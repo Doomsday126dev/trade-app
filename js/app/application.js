@@ -7723,7 +7723,10 @@ async function exportProductShareImage(){
     const blob=await renderProductShareImage(entries,owner,selections);
     if(owner!==cur||scope!==productShareScope||!productShareSnapshotCurrent()||JSON.stringify([...selections])!==JSON.stringify([...productShareBackgroundSelections]))return;
     await deliverImageBlob(blob,`pogo-${safeFilePart(owner)}-${scope}.png`,i18nCore.t('product.share'));
-  }catch{toast(i18nCore.t('export.failed'));}
+  }catch(error){
+    const reason=['export.imageTooLarge','export.imageBackgroundUnavailable'].includes(error?.message)?error.message:'export.failed';
+    toast(i18nCore.t(reason));
+  }
 }
 function productShareImageDetails(entry,section){
   const sectionFlags=section.priority?[]:section.flags||[];
@@ -7773,9 +7776,9 @@ async function renderProductShareImage(entries,owner,selections=new Map()){
       const maxIcon=maxPresentationType(entry)?await loadCanvasImage(maxPresentationIcon(maxPresentationType(entry))):null;
       const selectedId=selections.get(productSelectionKey(entry))||(entry.isBackgroundV2?entry.backgroundId:'');
       const backgroundChoice=selectedId&&productShareBackgroundChoices(entry).find(record=>record.id===selectedId);
-      if(selectedId&&!backgroundChoice)throw new Error('Background selection is no longer eligible');
+      if(selectedId&&!backgroundChoice)throw new Error('export.imageBackgroundUnavailable');
       const background=backgroundChoice?await loadCanvasImage(backgroundChoice.url):null;
-      if(backgroundChoice&&!background)throw new Error('Background artwork unavailable');
+      if(backgroundChoice&&!background)throw new Error('export.imageBackgroundUnavailable');
       return{entry,image,maxIcon,background,nameLines:wrap(maxPresentationName(name)),detailLines:wrap(productShareImageDetails(entry,section))};
     }));
     const heights=Array.from({length:Math.ceil(items.length/rowColumns)},(_,index)=>96+14*Math.max(...items.slice(index*rowColumns,(index+1)*rowColumns).map(item=>item.nameLines.length+item.detailLines.length)));
@@ -7789,9 +7792,14 @@ async function renderProductShareImage(entries,owner,selections=new Map()){
   }
   const bandHeight=band=>44+Math.max(...band.map(row=>row.heights.reduce((sum,h)=>sum+h,0)));
   const height=94+bands.reduce((total,band)=>total+bandHeight(band),0);
-  if(height>15000)throw new Error('Image scope is too large');
-  canvas.width=width*2;canvas.height=height*2;
-  const ctx=canvas.getContext('2d');ctx.scale(2,2);ctx.fillStyle='#111619';ctx.fillRect(0,0,width,height);
+  // Keep the complete list and reduce pixel density before asking mobile WebKit
+  // to allocate a large canvas. Never truncate the actual rows or their notes.
+  const scale=[2,1.5,1,.75].find(value=>Math.ceil(width*value)*Math.ceil(height*value)<=12000000&&Math.ceil(height*value)<=16384);
+  if(!scale)throw new Error('export.imageTooLarge');
+  canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+  const ctx=canvas.getContext('2d');
+  if(!ctx){canvas.width=0;canvas.height=0;throw new Error('export.imageTooLarge');}
+  ctx.scale(scale,scale);ctx.fillStyle='#111619';ctx.fillRect(0,0,width,height);
   drawFittedText(ctx,`${owner} · ${i18nCore.t('wants.title')}`,padding,32,width-padding*2,{max:20,min:14,color:'#ffffff'});
   drawFittedText(ctx,new Date().toLocaleDateString(i18nCore.getLocale()),padding,54,width-padding*2,{max:12,min:10,color:'#a9b1b7'});
   let y=74;
@@ -7822,7 +7830,9 @@ async function renderProductShareImage(entries,owner,selections=new Map()){
    });
    y+=bandHeight(band);
   });
-  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image export failed')),'image/png'));
+  try{
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('export.imageTooLarge')),'image/png'));
+  }finally{canvas.width=0;canvas.height=0;}
 }
 
 function refreshAll(){

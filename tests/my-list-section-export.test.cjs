@@ -12,7 +12,7 @@ function imageHarness(locale='en'){
     vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
   }
   const ctx={font:'',fillStyle:'',strokeStyle:'',lineWidth:1,textAlign:'left',scale(){},fillRect(){},strokeRect(){},measureText(text){return{width:String(text).length*6};},fillText(text,x,y){drawn.push({text:String(text),x,y});}};
-  const canvas={width:0,height:0,getContext(){return ctx;},toBlob(done){done({type:'image/png',size:1024});}};
+  const canvas={width:0,height:0,getContext(){return ctx;},toBlob(done){this.renderedWidth=this.width;this.renderedHeight=this.height;done({type:'image/png',size:1024});}};
   const t=(key,values={})=>String(window.PogoLocales[locale][key]||key).replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
   Object.assign(context,{
     PogoDomain:window.PogoDomain,productShareBackgroundSelections:new Map(),
@@ -54,7 +54,7 @@ test('active export uses ordered priority and exact special sections without los
   const entries=fixture(),before=JSON.stringify(entries);
   await context.renderProductShareImage(entries,'Fixture');
   assert.equal(JSON.stringify(entries),before);
-  assert.equal(canvas.width,1800);
+  assert.equal(canvas.renderedWidth,1800);
   const text=drawn.filter(item=>'text' in item);
   for(const label of ['High','Medium','Low','Lucky','XXL','XXS','Special trades','Lucky · XXL','Priority not set']){
     const headers=text.filter(item=>item.text===label&&item.fitted);
@@ -77,7 +77,7 @@ test('active export uses ordered priority and exact special sections without los
   assert.ok(text.some(item=>item.text.includes('♀')));
   assert.ok(text.some(item=>item.text.includes('♂')));
   assert.ok(artRequests.some(item=>item.catalogId==='raichu-alolan'&&item.gender==='m'));
-  assert.ok(text.every(item=>item.y<canvas.height/2),'all exact details fit within the exported image');
+  assert.ok(text.every(item=>item.y<canvas.renderedHeight/2),'all exact details fit within the exported image');
   assert.ok(!text.some(item=>item.text==='Other'||item.text==='Needs priority'||/Top want/.test(item.text)));
 });
 
@@ -112,4 +112,14 @@ test('mixed special section image preserves shiny-only requirement even without 
   const {context}=imageHarness();const section={priority:'',flags:['shiny']};
   assert.equal(context.productShareImageDetails(entry('Groudon',{no:383,shiny:true,noArt:true}),section),'Shiny only');
   assert.equal(context.productShareImageDetails(entry('Groudon',{no:383,shiny:false,noArt:true}),section),'');
+});
+
+test('oversized full list keeps all entries and renders within the mobile pixel budget',async()=>{
+  const {context,drawn,canvas}=imageHarness();
+  const entries=Array.from({length:480},(_,i)=>entry('Entry '+i,{p:'H',note:'An exact long note to wrap '.repeat(4)}));
+  await context.renderProductShareImage(entries,'Fixture');
+  assert.ok(canvas.renderedWidth<1800);
+  assert.ok(canvas.renderedWidth*canvas.renderedHeight<=12000000);
+  assert.equal(drawn.filter(x=>/^Entry [0-9]+$/.test(x.text)).length,480);
+  assert.equal(canvas.width,0);
 });
