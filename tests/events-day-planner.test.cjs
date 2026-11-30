@@ -7,3 +7,19 @@ test('exact-midnight end does not create a timed badge on the following day',()=
 test('fixed worldwide windows use the selected viewer timezone',()=>{const p=domain().dayAgenda([{eventID:'global',start:'2026-11-01T02:00:00Z',end:'2026-11-01T03:00:00Z'}],'2026-10-31',{timeZone:'America/Los_Angeles'});assert.equal(p.timed.length,1);});
 test('unknown venue timezone and date-only events never masquerade as confirmed timed windows',()=>{const d=domain(),events=[{eventID:'venue',eventType:'city-safari',start:'2026-11-01T10:00:00',end:'2026-11-01T18:00:00'},{eventID:'date',start:'2026-11-01',end:'2026-11-01'}];assert.equal(d.shortTimedEvent(events[0]),false);assert.equal(d.shortTimedEvent(events[1]),false);assert.equal(d.dayAgenda(events,'2026-11-01').uncertain.length,1);});
 test('authored benefit sentences capitalize only their prose and retain acronyms and original review dates',()=>{const d=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/event-details.json'),'utf8'));const text=d.events['season-24-twilight-trails'].bonuses.join(' ');assert.match(text,/Rank 25: Increased Gift/);assert.match(text,/Rank 50: Double Daily Adventure Incense/);assert.match(text,/Candy XL/);for(const record of Object.values(d.events))assert.equal(record.checkedAt,'2026-10-25T12:25:43.295763+00:00');});
+
+test('verified GBL gap is filled once and the next season takes over at exactly 21:00 UTC',()=>{
+ const p=domain();
+ const next={eventID:'december-gbl',name:'Next season',eventType:'go-battle-league',start:'2026-12-01T21:00:00Z',end:'2026-12-08T21:00:00Z'};
+ const live=[next],merged=p.reconcileVerifiedEventCoverage(live);
+ const old=merged.find(row=>row!==next);
+ assert.match(old.name,/Master League and Mega Catch Cup/);
+ assert.equal(live.length,1);
+ assert.equal(p.dayAgenda(merged,'2026-11-29',{timeZone:'America/New_York'}).ongoing[0],old);
+ assert.equal(p.eventGroup(old,Date.parse('2026-12-01T20:59:59.999Z')),'now');
+ assert.equal(p.eventGroup(old,Date.parse('2026-12-01T21:00:00.000Z')),'expired');
+ assert.equal(p.eventGroup(next,Date.parse('2026-12-01T21:00:00.000Z')),'now');
+ const restored=[next,{...old,eventID:'renamed-by-feed',start:'2026-11-24T13:00:00-08:00'}];
+ assert.equal(p.reconcileVerifiedEventCoverage(restored),restored);
+ assert.equal(p.reconcileVerifiedEventCoverage(merged),merged);
+});

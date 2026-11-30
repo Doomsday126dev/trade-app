@@ -25,7 +25,7 @@
   function eventGroup(event,now=Date.now(),soonWindow=3*86400000){
     if(timingBasis(event)==='venue-unknown')return'unconfirmed';
     const start=eventDate(event?.start).getTime(),end=eventDate(event?.end,dateOnly(event?.end)).getTime();
-    if(!Number.isFinite(end)||end<now)return'expired';
+    if(!Number.isFinite(end)||end<now||(end===now&&normalizedEventKind(event)==='go_battle_league'))return'expired';
     if(Number.isFinite(start)&&start<=now)return'now';
     if(Number.isFinite(start)&&start-now<=soonWindow)return'soon';
     return'later';
@@ -182,6 +182,17 @@
     const bonusSource=reviewedUsable?{url:reviewed.source,checkedAt:reviewed.checkedAt,stale:reviewed.status==='last-known'||now-Date.parse(reviewed.checkedAt)>48*3600000,language:'en'}:bonuses.length?{url:event.link||'https://github.com/bigfoott/ScrapedDuck',checkedAt:null,stale:false,language:'en'}:null;
     return{bonusSource,bonuses:reviewedUsable?reviewed.bonuses:[...new Set(bonuses)],caveats:reviewedUsable?reviewed.caveats:rows(community.bonusDisclaimers).map(text).filter(Boolean),encounters:[...new Set(encounters)],bosses:[...new Set(bosses)],research};
   }
+  // Explicitly verified gap, not a general revival of expired bundled events.
+  // Prefer feed coverage whenever it returns this rotation or an equivalent window.
+  const twilightFinalRotationId='gbl-twilight-trails_master-league_mega-catch-cup-great-league-edition';
+  function reconcileVerifiedEventCoverage(events){
+    const rotation=reviewedEventDetails.feed?.find(row=>row.eventID===twilightFinalRotationId);
+    if(!rotation)return events;
+    const start=Date.parse(rotation.start),end=Date.parse(rotation.end);
+    const hasRotation=events.some(row=>row?.eventID===twilightFinalRotationId||
+      (normalizedEventKind(row)==='go_battle_league'&&Date.parse(row.start)===start&&Date.parse(row.end)===end));
+    return hasRotation?events:[...events,rotation];
+  }
   function fallbackEventData(){return{events:reviewedEventDetails.feed||[],raids:[],fetchedAt:Date.parse(reviewedEventDetails.generatedAt)||0,raidsUnavailable:true,stale:true,sourceFallback:true};}
   function safeHttpsUrl(value){
     const raw=String(value||'');
@@ -192,5 +203,5 @@
       return url.href;
     }catch{return'';}
   }
-  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
+  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,reconcileVerifiedEventCoverage,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
 })(window);
