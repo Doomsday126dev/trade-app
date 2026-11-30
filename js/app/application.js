@@ -8301,7 +8301,10 @@ function productDeclarations(username=cur,providedSource){
   if(username===cur&&backgroundCatalogueReady()&&backgroundV2PrototypeAdapter?.testOnly===true){
     for(const row of backgroundV2PrototypeAdapter.list(auth?.currentUser?.uid||'')){
       const source=accountSyncCatalogEntryForId(row.catalogId)||{name:row.name,no:null};
-      entries.push({...row,intent:'lf',type:row.category,dn:pokemonDisplayName(source),no:source.no,key:row.key,isBackgroundV2:true,ref:{surface:'background-prototype',entityId:row.key,catalogId:row.catalogId}});
+      // The persisted request has an exact catalog ID, not a separate Max category.
+      // Resolve from that form, as eligibility and public-share projection do.
+      const category=maxTypeForEntry(source,'wishlist')||'wishlist';
+      entries.push({...row,intent:'lf',type:category,category,dn:pokemonDisplayName(source),no:source.no,key:row.key,isBackgroundV2:true,ref:{surface:'background-prototype',entityId:row.key,catalogId:row.catalogId}});
     }
   }
   return tradeListComparisonDomain.unifyDeclarations(entries.map(entry=>entry.isBackgroundV2?entry:{...entry,backgroundId:''}),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
