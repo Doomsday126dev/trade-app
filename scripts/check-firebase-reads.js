@@ -35,7 +35,8 @@ const localImage181Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-28\.
 const localMaxBackground182Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.182';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['a905389f87564d94b60879418c9fd90f3dd05521']:null;
 const localCalendar183Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.183';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['8eddeafaa13c8c5af2216c0e0ed6f5f4c4d0a18a']:null;
 const localExport184Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.184';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['df81c5be29930bf2c278d4a2e7ee3cca0630abfb']:null;
-const SOURCE_CALL_CONTRACT=SOURCE_CALL_CONTRACTS[runtimeSourceSha]||localExport184Contract||localCalendar183Contract||localMaxBackground182Contract||localImage181Contract||localDynamax180Contract||localFavorites179Contract||localCompact178Contract||localAudit177Contract||localBackgroundContract||localCatalogueContract||localRecoveryContract||localControlContract||defaultSourceCallContract;
+const localExport185Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.185';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['ced6be69ea5adc969a67eddba9181e4a7a67a732']:null;
+const SOURCE_CALL_CONTRACT=SOURCE_CALL_CONTRACTS[runtimeSourceSha]||localExport185Contract||localExport184Contract||localCalendar183Contract||localMaxBackground182Contract||localImage181Contract||localDynamax180Contract||localFavorites179Contract||localCompact178Contract||localAudit177Contract||localBackgroundContract||localCatalogueContract||localRecoveryContract||localControlContract||defaultSourceCallContract;
 const {collectReadSites,reconcileReadSites,expressionKey}=require('./lib/firebase-read-sites.cjs');
 const actualReadSites=collectReadSites(root);
 const inventory=reconcileReadSites(actualReadSites,SOURCE_CALL_CONTRACT.directReadSites,SOURCE_CALL_CONTRACT.readHandlerHashes);
