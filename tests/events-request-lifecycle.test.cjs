@@ -32,7 +32,7 @@ function harness({cached=null,bundled=null}={}){
   const context=vm.createContext({
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,String(value))},
     navigator:{onLine:true},Date,Promise,JSON,Error,SyntaxError,AbortController,
-    fetch:fetchImpl,eventPresentationDomain:{fallbackEventData:()=>bundled},
+    fetch:fetchImpl,eventPresentationDomain:{fallbackEventData:()=>bundled,reconcileVerifiedEventCoverage:events=>events},
     setTimeout(callback,delay){const id=++timerId,record={id,callback,delay,cleared:false};timers.set(id,record);timerHistory.push(record);return id;},
     clearTimeout(id){const record=timers.get(id);if(record)record.cleared=true;timers.delete(id);}
   });

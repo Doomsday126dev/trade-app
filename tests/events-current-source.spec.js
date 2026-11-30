@@ -26,3 +26,25 @@ test('cold start source outage keeps dated bundled facts and a stale status',asy
  await expect(page.locator('.events-source')).toHaveClass(/is-stale/);
  await expect.poll(()=>page.evaluate(()=>_eventData?.sourceFallback)).toBe(true);
 });
+
+test('refresh fills the verified ongoing GBL rotation missing from a successful live feed',async({page})=>{
+ const oldId='gbl-twilight-trails_master-league_mega-catch-cup-great-league-edition';
+ const next={eventID:'december-gbl',name:'New GBL season',eventType:'go-battle-league',heading:'GO Battle League',start:'2026-12-01T21:00:00Z',end:'2026-12-08T21:00:00Z'};
+ let rows=[next];
+ await fixture(page);
+ await page.route('https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/*.min.json',route=>route.fulfill({json:route.request().url().endsWith('/events.min.json')?rows:[]}));
+ await page.clock.install({time:new Date('2026-11-30T02:03:00Z')});
+ await page.evaluate(async()=>{
+  await changeInterfaceLocale('en');
+  localStorage.removeItem('pogoEventCache_v1');_eventData=null;_eventLoadState='idle';
+  await fetchPogoEvents(true);
+  switchTab('schedule');eventAllSchedule=false;eventCalendarDate='2026-11-29';renderEventsOnly();
+ });
+ await page.locator('[data-event-action="filter"][data-type="gbl"]').click();
+ await expect(page.locator('.event-card[data-event-id="'+oldId+'"]')).toBeVisible();
+ await expect(page.locator('.events-source')).not.toHaveClass(/is-stale/);
+ rows.push({eventID:oldId,name:'Feed-restored rotation',eventType:'go-battle-league',heading:'GO Battle League',start:'2026-11-24T21:00:00Z',end:'2026-12-01T21:00:00Z'});
+ await page.locator('.events-source [data-event-action="retry"]').click();
+ await expect.poll(()=>page.evaluate(id=>_eventData.events.filter(x=>x.eventID===id).map(x=>x.name),oldId)).toEqual(['Feed-restored rotation']);
+ await expect(page.locator('.event-card[data-event-id="'+oldId+'"]')).toHaveCount(1);
+});

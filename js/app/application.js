@@ -12292,8 +12292,11 @@ function readCachedEventRecord(){
     const cached=JSON.parse(localStorage.getItem(EVENT_CACHE_KEY)||'null');
     const data=cached?.data;
     if(!cached||!Number.isFinite(cached.t)||!data||!Array.isArray(data.events)||!Array.isArray(data.raids))return null;
-    return cached;
+    return {...cached,data:withVerifiedEventCoverage(data)};
   }catch{return null;}
+}
+function withVerifiedEventCoverage(data){
+  return {...data,events:eventPresentationDomain.reconcileVerifiedEventCoverage(data.events)};
 }
 function eventRequestFailureKind(error,operation){
   if(operation.replaced)return'replaced';
@@ -12333,9 +12336,9 @@ async function fetchPogoEvents(force=false){
     const raidsUnavailable=!raidsResp?.ok||!Array.isArray(raids);if(!Array.isArray(raids))raids=[];
     const next={events,raids,fetchedAt:Date.now(),raidsUnavailable,stale:false};
     if(generation!==_eventRequestGeneration)return _eventData||next;
-    _eventData=next;
+    _eventData=withVerifiedEventCoverage(next);
     _eventLoadState='ready';
-    try{localStorage.setItem(EVENT_CACHE_KEY,JSON.stringify({t:Date.now(),data:_eventData}));}catch{}
+    try{localStorage.setItem(EVENT_CACHE_KEY,JSON.stringify({t:Date.now(),data:next}));}catch{}
     return _eventData;
   }catch(e){
     if(generation!==_eventRequestGeneration)return _eventData||{events:[],raids:[],fetchedAt:0};
