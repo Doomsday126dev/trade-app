@@ -241,6 +241,8 @@
       runLoginHealthCheck:'b2f35aaa44abd53a8d4a556adfda7c80bfc7e082bccb8e654caf42cd53ae8635'})
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
+    // .185 preserves the .184 export code and reviewed Firebase reads.
+    'ced6be69ea5adc969a67eddba9181e4a7a67a732':AUDIT177_SOURCE_CALL_CONTRACT,
     // .184 changes export and catalog coverage, not the reviewed Firebase reads.
     'df81c5be29930bf2c278d4a2e7ee3cca0630abfb':AUDIT177_SOURCE_CALL_CONTRACT,
     // .183 changes external event coverage, not the reviewed Firebase reads.

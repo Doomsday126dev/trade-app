@@ -197,12 +197,12 @@ test('workflow permissions remain minimal and deploy/build jobs stay separate',(
 });
 
 const WILD_AREA_2026_BACKGROUND='assets/backgrounds/ece24c2225e0cc3c605d48204cabd9bf47804849accc13e6addd8e1595c812ff.jpg';
-const expectedFrontendFileCount=RELEASE_ID==='2026-11-29.184'?1614:1613;
+const expectedFrontendFileCount=RELEASE_ID==='2026-11-29.185'?1614:1613;
 
 test('reviewed frontend allowlist stays exact and excludes control/private trees',()=>{
   const result=validator.validateReleaseCoherence(root,{expectedReleaseId:RELEASE_ID});
   assert.equal(result.files.length,expectedFrontendFileCount);assert.equal(result.scriptCount,90);
-  if(RELEASE_ID==='2026-11-29.184')assert.ok(result.files.includes(WILD_AREA_2026_BACKGROUND));
+  if(RELEASE_ID==='2026-11-29.185')assert.ok(result.files.includes(WILD_AREA_2026_BACKGROUND));
   assert.equal(result.allowlist.hostedOnlyScriptFiles.length,6);
   assert.equal(result.allowlist.scriptFiles[0],'js/services/traffic.js');
   assert.ok(result.allowlist.lazyScriptFiles.includes('js/app/publicShareApp.js'));
