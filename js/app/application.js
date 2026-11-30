@@ -7715,11 +7715,20 @@ async function copyProductShareText(){
   try{await copyText(text);toast(i18nCore.t('share.textCopied'));}catch{toast(i18nCore.t('strings.copyFailed'));}
 }
 async function exportProductShareImage(){
-  if(!productShareSnapshotCurrent()){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
-  if(!productShareSnapshot.length){toast(i18nCore.t('export.entriesRequired'));return;}
-  const entries=accountSyncClone(productShareSnapshot),owner=cur,scope=productShareScope;
+  const owner=cur,uid=auth?.currentUser?.uid||'',scope=productShareScope;
+  const modal=document.getElementById('product-share-modal');
   try{
-    const selections=new Map(productShareBackgroundSelections);
+    // Don't download a partial snapshot while My List is restoring saved backgrounds.
+    const loading=backgroundRuntimeLoading||backgroundCatalogueLoading;
+    if(loading){
+      if(backgroundRuntimeLoading)await loading;
+      else{await loading;await backgroundRuntimeLoading;}
+      if(owner!==cur||uid!==(auth?.currentUser?.uid||'')||scope!==productShareScope||productShareMode!=='image'||!modal?.classList.contains('open'))return;
+      if(!productShareSnapshotCurrent())refreshProductShare();
+    }
+    if(!productShareSnapshotCurrent()){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
+    if(!productShareSnapshot.length){toast(i18nCore.t('export.entriesRequired'));return;}
+    const entries=accountSyncClone(productShareSnapshot),selections=new Map(productShareBackgroundSelections);
     const blob=await renderProductShareImage(entries,owner,selections);
     if(owner!==cur||scope!==productShareScope||!productShareSnapshotCurrent()||JSON.stringify([...selections])!==JSON.stringify([...productShareBackgroundSelections]))return;
     await deliverImageBlob(blob,`pogo-${safeFilePart(owner)}-${scope}.png`,i18nCore.t('product.share'));
