@@ -9,6 +9,8 @@ on:
       - 'js/app/application.js'
       - 'js/data/accountSync*.js'
       - 'tests/favorite-*'
+      # Validate ordinary-user access if release artifact qualification changes.
+      - 'tests/pages-deployment-control.test.cjs'
       - 'tests/support/favorite*'
       - 'tests/firebase/database.rules.favorite-resolver.json'
       - 'scripts/*favorite-resolver*'
