@@ -241,6 +241,8 @@
       runLoginHealthCheck:'b2f35aaa44abd53a8d4a556adfda7c80bfc7e082bccb8e654caf42cd53ae8635'})
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
+    // .182 preserves all reviewed Firebase reads; only the saved background projection changes.
+    'a905389f87564d94b60879418c9fd90f3dd05521':AUDIT177_SOURCE_CALL_CONTRACT,
     // .181 exact runtime changes image rendering and catalog, not the reviewed reads.
     'f7f3dcd26551918976cca1fa38f7a8cbb25c2615':AUDIT177_SOURCE_CALL_CONTRACT,
     // .180: exact stamped runtime; catalog data and Favorites copy do not change reviewed Firebase reads.

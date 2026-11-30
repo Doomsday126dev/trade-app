@@ -17,3 +17,39 @@ test('verified subset is usable only after explicit rollout while completeness r
  const result=await page.evaluate(async()=>{const response=await fetch('data/background-runtime-catalog.json');backgroundExportCatalog=BackgroundEditorAdapter.readCatalogue(await response.json(),{resolveEntry:accountSyncCatalogEntryForId});const before=backgroundCatalogueReady();BACKGROUND_ROLLOUT.enabled=true;try{const after=backgroundCatalogueReady(),choices=productShareBackgroundChoices({name:'Pikachu',catalogId:'pokemon:25:standard:legacy:Pikachu',category:'wishlist',shiny:false}).length;backgroundExportCatalog={...backgroundExportCatalog,releaseScope:null};return{before,after,choices,complete:backgroundExportCatalog.coverageComplete,missingScope:backgroundCatalogueReady()};}finally{BACKGROUND_ROLLOUT.enabled=true;}});
  expect(result.before).toBe(false);expect(result.after).toBe(true);expect(result.choices).toBeGreaterThan(0);expect(result.complete).toBe(false);expect(result.missingScope).toBe(false);
 });
+
+const {addDialog,priority}=require('./helpers/want-editor-application.cjs');
+const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
+const dark='sb-go-fest-2025-dark-skies',mega='sb-go-tour-2026-mega';
+test('exact saved shiny Dark Skies Dynamax Latias and Latios survive reload and image export',async({page})=>{
+ await install(page,null,{backgroundRollout:false});await enableLocalBackgrounds(page);
+ for(const [name,bg] of [['Latias',mega],['Latias (Dynamax)',dark],['Latios (Dynamax)',dark]]){
+  await addDialog(page,name);await page.locator('#combined-shiny').check();await priority(page,'H');
+  await page.locator('#combined-preferences summary').click();await page.locator('#combined-background').selectOption(bg);
+  await page.locator('#combined-save').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();
+ }
+ const saved=await page.evaluate(()=>({background:__localBackgroundStore,account:__editorFixture.remote,rows:backgroundOwnerRuntime.repository.snapshot().entries}));
+ expect(saved.rows.map(e=>[e.backgroundId,e.shiny])).toEqual([[mega,true],[dark,true],[dark,true]]);
+ await install(page,saved.account,{backgroundRollout:false});await enableLocalBackgrounds(page,saved.background);
+ const result=await page.evaluate(()=>{
+  const rows=productDeclarations().entries.filter(e=>e.isBackgroundV2);
+  return rows.map(e=>({name:e.name,category:e.category,id:e.catalogId,bg:e.backgroundId,choice:productShareBackgroundChoices(e).find(i=>i.id===e.backgroundId)?.label,shiny:e.shiny}));
+ });
+ console.log(JSON.stringify(result));
+ expect(result).toHaveLength(3);
+ expect(result[0]).toMatchObject({category:'wishlist',bg:mega,shiny:true,choice:'GO Tour 2026 Mega'});
+ for(const e of result.slice(1))expect(e).toMatchObject({category:'dynamax',bg:dark,shiny:true,choice:'GO Fest 2025 Dark Skies'});
+ await expect(page.locator('.wants-row').filter({hasText:'GO Fest 2025 Dark Skies'})).toHaveCount(2);
+ await expect(page.getByText('Background unavailable',{exact:true})).toHaveCount(0);
+ const out=await page.evaluate(async()=>{
+  const rows=productDeclarations().entries.filter(e=>e.isBackgroundV2),read=backgroundOwnerRuntime.repository.snapshot();const orig=drawImageContain,calls=[];
+  loadCanvasImageWithFallback=async()=>null;
+  drawImageContain=function(ctx,img,...args){if(img.src.includes('/assets/backgrounds/'))calls.push(img.src.split('/').at(-1));return orig.call(this,ctx,img,...args);};
+  const blob=await renderProductShareImage(rows,'Fixture');
+  return {type:blob.type,size:blob.size,calls,rows:read.entries,writes:__localBackgroundTransport.writes.length};
+ });
+ expect(out).toMatchObject({type:'image/png',rows:saved.rows,writes:0});
+ expect(out.size).toBeGreaterThan(0);
+ expect(out.calls.filter(x=>x==='4b7d3e7af923db28eac17e304c54b27e9b1a63f96498377824cd5997dc800168.png')).toHaveLength(2);
+ expect(out.calls.filter(x=>x==='3886e5b6a16c08772305dc718f37d53296630f917ddf5b070acdc969daefd476.webp')).toHaveLength(1);
+});
