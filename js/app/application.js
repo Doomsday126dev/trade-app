@@ -2822,6 +2822,7 @@ function resetSessionTransientUi(reason='session_boundary'){
   _safeTransferSelected=null;
   _qaSelected={lf:new Set(),ft:new Set()};
   _activeDiff=null;
+  if(typeof resetShareBrowsing==='function')resetShareBrowsing();
   closeTradeMatchModal(false);
   _tradeComparisonReturn=null;
   _swipeState=null;
@@ -5176,6 +5177,33 @@ const _snapshotFirstSeen=new Set();
 let _activeShareView=null;
 let _shareReturnScroll=null;
 let _pendingShareRequest=null;
+const wantsView=window.PogoUi.wantsView;
+let pendingComparison=wantsView.takeContinuation(),shareBrowsing=null;
+wantsView.initTheme(applyTheme);
+
+async function resumeSharedComparison(target){
+  const owner=cur,generation=_sessionTransientGeneration,user=auth?.currentUser;
+  const current=()=>cur===owner&&generation===_sessionTransientGeneration&&user===auth?.currentUser;
+  const {username,type}=target;
+  if(!owner||owner===username||!user?.uid||Date.now()-target.created>600000)return;
+  try{await openShareViewFromRequest({username,type});}
+  catch{if(current()&&_activeShareView?.username===username)renderUnavailableShareView(username,i18nCore.t('trainer.sharedReadFailed'));return;}
+  if(!current()||_activeShareView?.username!==username||selectedTrainerRuntime.username!==username||
+    !selectedTrainerRuntime.publicData?.users?.[username]||!document.getElementById('share-view').classList.contains('active'))return;
+  shareBrowsing={owner,username,q:target.q,priority:target.priority};
+  renderShareView(username,type);
+  window.scrollTo({top:target.scroll,behavior:'instant'});
+  document.getElementById('apri-share-compare')?.focus({preventScroll:true});
+  openTradeMatchModal(username);
+}
+function resetShareBrowsing(){
+  shareBrowsing=null;
+  document.getElementById('aw-browse')?.remove();
+  document.querySelector('#share-view .share-match-overview')?.remove();
+  const out=document.getElementById('share-list-out');
+  if(out){out.onclick=null;delete out._recipientWants;}
+  if(_activeTradeMatch)closeTradeMatchModal(false);
+}
 let _publicShareRequestGeneration=0;
 function startManagedSnapshotListener(path,{next,error}){
   if(!firebaseDataProtectionReady){
@@ -5448,6 +5476,8 @@ async function loadShareViewData(username){
   return loadPublicShareData(username);
 }
 function renderUnavailableShareView(username,message){
+  resetShareBrowsing();
+  if(selectedTrainerRuntime.username===username)selectedTrainerRuntime={username,publicData:null,source:''};
   _activeShareView={username,type:'wishlist'};
   hidePreAuth();
   document.getElementById('app').style.display='none';
@@ -5455,7 +5485,7 @@ function renderUnavailableShareView(username,message){
   document.getElementById('config-pg').style.display='none';
   document.getElementById('share-view').classList.add('active');
   const hdr=document.getElementById('share-hdr');
-  if(hdr)hdr.innerHTML=`<div class="share-hdr-info"><div class="share-hdr-name">${escHtml(i18nCore.t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${escHtml(i18nCore.t('share.publicLink'))}</span></div></div>`;
+  if(hdr)hdr.innerHTML=`<div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${escHtml(i18nCore.t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${escHtml(i18nCore.t('share.publicLink'))}</span></div></div>`;
   const tabs=document.getElementById('share-list-tabs');
   if(tabs)tabs.innerHTML='';
   const out=document.getElementById('share-list-out');
@@ -5469,6 +5499,7 @@ function publicShareStatusMessageKey(status){
   return'trainer.sharedUnavailable';
 }
 function clearShareViewSubscriptions(){
+  resetShareBrowsing();
   managedListenerLifecycle.clearSelectedTrainer('share_closed');
   clearSelectedTrainerData();
   allData=getLocal();
@@ -7475,6 +7506,10 @@ function showApp(){
   });
   // Bump last-seen so admins know the user opened the app (not just edited)
   bumpLastSeen();
+  if(cur&&auth?.currentUser?.uid&&pendingComparison){
+    const target=pendingComparison;pendingComparison=null;
+    void resumeSharedComparison(target);
+  }
 }
 const renderFrame=window.requestAnimationFrame?.bind(window)||((fn)=>setTimeout(fn,0));
 const cancelRenderFrame=window.cancelAnimationFrame?.bind(window)||clearTimeout;
@@ -11751,20 +11786,30 @@ async function copyDiffSearch(section,btn){
 }
 function openTradeMatchModal(otherUsername){
   if(!cur||otherUsername===cur){toast(i18nCore.t('compare.pickAnother'));return;}
-  const publicShareActive=_activeShareView?.username===otherUsername&&!!selectedTrainerRuntime.publicData;
+  const publicShareActive=_activeShareView?.username===otherUsername&&trainerTradeListsAvailable(otherUsername);
   if(!publicShareActive&&!guardReadScopeTrainer(otherUsername,'trade match'))return;
+  // A wider read scope permits navigation, never substitution of a private peer list.
+  if(!trainerTradeListsAvailable(otherUsername)){toast(i18nCore.t('tradeMatch.unavailableHelp'));return;}
   closeDiffModal();
   if(!_activeTradeMatch)_tradeMatchPrevFocus=document.activeElement;
-  _activeTradeMatch={them:otherUsername};
+  _activeTradeMatch={them:otherUsername,owner:cur,generation:_sessionTransientGeneration,
+    q:'',facet:'all',group:'all',filters:false,expanded:new Set(),scroll:window.scrollY};
+  document.documentElement.classList.add('aw-comparing');
   renderTradeMatchModal();
 }
 function closeTradeMatchModal(restoreFocus=true){
   document.getElementById('trade-match-modal')?.remove();
   if(_tradeMatchKeyHandler)document.removeEventListener('keydown',_tradeMatchKeyHandler);
   _tradeMatchKeyHandler=null;
+  document.documentElement.classList.remove('aw-comparing');
+  const scroll=_activeTradeMatch?.scroll;
   _activeTradeMatch=null;
   const returnFocus=_tradeMatchPrevFocus;_tradeMatchPrevFocus=null;
-  if(restoreFocus&&returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus();
+  if(restoreFocus){
+    const target=returnFocus?.isConnected&&returnFocus!==document.body?returnFocus:document.getElementById('apri-share-compare');
+    target?.focus({preventScroll:true});
+    if(scroll!=null)window.scrollTo({top:scroll,behavior:'instant'});
+  }
 }
 function tradeListWants(username){
   const entries=[];
@@ -11791,21 +11836,43 @@ function ownTradeListsAvailable(){
     :_pathLoadState[type]==='loaded')&&!!allData.users?.[cur];
 }
 function trainerTradeListsAvailable(them){
-  if(selectedTrainerRuntime.username===them&&!!selectedTrainerRuntime.publicData)return true;
-  return protectedOwnerSession()&&OWNED_MY_LIST_TYPES.every(type=>_pathLoadState[type]==='loaded')&&!!allData.users?.[them];
+  return selectedTrainerRuntime.username===them&&!!selectedTrainerRuntime.publicData?.users?.[them];
 }
 function computeTradeMatchSummary(them){
-  const myAvailable=ownTradeListsAvailable(),theirAvailable=trainerTradeListsAvailable(them);
-  const availability={wants:myAvailable&&theirAvailable};
+  const availability={wants:!!cur&&cur!==them&&ownTradeListsAvailable()&&trainerTradeListsAvailable(them)};
   if(!availability.wants)return{both:[],onlyMine:[],onlyTheirs:[],availability};
-  const publicData=selectedTrainerRuntime.username===them?selectedTrainerRuntime.publicData:null;
-  const offersAvailable=availability.wants&&(publicData?Array.isArray(publicData.users?.[them]?.publicDeclarations):Object.hasOwn(allData.users?.[them]||{},'specialTradeBoard'));
-  const result=tradeListComparisonDomain.compareDeclarations({mine:productDeclarations(cur).entries,theirs:productDeclarations(them).entries,offersAvailable},{
-    nameKey:pokemonCatalogDomain.catalogKey,
-    normalizeQualifier:normalizeTradeQualifier
-  });
-  return{...result,availability};
+  // The other side must be the actual published projection, never a local
+  // profile, a stale cache of another session, or even an admin's wider view.
+  const read=rows=>rows.filter(entry=>entry.intent==='lf').map(entry=>({
+    ...entry,gender:entry.gender||entryGender(entry.mod),mod:tradeIntentFreeform(entry.mod)
+  }));
+  const mine=read(productDeclarations(cur).entries);
+  const theirs=read(productDeclarations(them,selectedTrainerRuntime.publicData).entries);
+  const options={nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier};
+  const {both,onlyMine,onlyTheirs}=tradeListComparisonDomain.compareDeclarations({mine,theirs},options);
+  // Metadata is deliberately outside identity. Two distinct notes on an
+  // identical request must not create two wants or silently overwrite either.
+  const key=row=>tradeListComparisonDomain.wantedIntentKey(row,options);
+  const form=row=>JSON.stringify([options.nameKey(row.name),row.type]);
+  const annotations=rows=>{
+    const requests=new Map(),forms=new Set();
+    for(const row of rows){
+      const id=key(row),p=row.p,note=publicSharePublicationDomain.publicNoteForDisplay(row.note).trim();
+      const values=requests.get(id)||[];
+      if(!values.some(item=>item.p===p&&item.note===note))values.push({p,note});
+      requests.set(id,values);forms.add(form(row));
+    }
+    return{requests,forms};
+  };
+  const me=annotations(mine),peer=annotations(theirs);
+  const decorate=row=>{
+    const id=key(row),myLabels=me.requests.get(id)||[],theirLabels=peer.requests.get(id)||[];
+    const different=!(myLabels.length&&theirLabels.length)&&me.forms.has(form(row))&&peer.forms.has(form(row));
+    return{...row,myLabels,theirLabels,different};
+  };
+  return{both:both.map(decorate),onlyMine:onlyMine.map(decorate),onlyTheirs:onlyTheirs.map(decorate),availability};
 }
+
 function tradeIntentFreeform(mod){
   return normalizeTradeQualifier(mod)
     .replace(/(^|[^\p{L}\p{N}])[MF](?=$|[^\p{L}\p{N}])/gu,'$1')
@@ -11818,8 +11885,8 @@ function tradeIntentQualifierTokens(intent){
   if(intent.lucky)tokens.push({label:i18nCore.t('share.flagLucky')});
   if(intent.shiny)tokens.push({label:i18nCore.t('share.flagShiny')});
   const releaseLabel=catalogueVariantReleaseLabel(intent);if(releaseLabel)tokens.push({label:releaseLabel});
-  if(intent.xxl)tokens.push({label:i18nCore.t('share.flagXxl')});
-  if(intent.xxs)tokens.push({label:i18nCore.t('share.flagXxs')});
+  if(intent.xxl)tokens.push({label:'XXL'});
+  if(intent.xxs)tokens.push({label:'XXS'});
   if(intent.backgroundId)tokens.push({label:i18nCore.t('background.badgeLabel',{name:''}),cls:'background',backgroundId:intent.backgroundId});
   const gender=intent.gender||entryGender(intent.mod);
   if(gender)tokens.push({label:i18nCore.t(gender==='f'?'share.flagFemale':'share.flagMale')});
@@ -11852,67 +11919,198 @@ function tradeMatchSearchHtml(entries,key,label,available){
   if(!available)return'';
   return`<div class="trade-match-search" data-contextual-direction="${escAttr(key)}">${contextualIntentSearchHtml(entries,label)}</div>`;
 }
-function renderTradeMatchSummary(them){
-  const m=computeTradeMatchSummary(them);
-  const chip=(it,cls='')=>{
-    const img=it.no?spriteImg(it.no,38,'',it.name,it.gender||'',it.dn,{shiny:it.shiny===true}):'<span aria-hidden="true">◌</span>';
-    const gender=it.gender?` ${it.gender==='f'?'♀':'♂'}`:'';
-    const qualifiers=tradeIntentQualifierTokens(it);
-    if(it.backgroundId&&!qualifiers.some(token=>token.cls==='background'))qualifiers.push({label:i18nCore.t('background.badgeLabel',{name:''}),cls:'background',backgroundId:it.backgroundId});
-    return`<article class="diff-match-chip ${cls}"  title="${escAttr(it.dn+gender)}">${img}<div class="diff-match-main"><span class="diff-match-name">${escHtml(it.dn)}${gender}</span>${qualifiers.length?`<span class="diff-match-qualifiers">${qualifiers.map(token=>token.backgroundId?'':`<span class="diff-match-qualifier ${escAttr(token.cls||'')}">${escHtml(token.label)}</span>`).join('')}</span>`:''}</div></article>`;
+function wantsLabel(key,params){return i18nCore.t(`wantsView.${key}`,params);}
+function renderTradeMatchSummary(them,m=computeTradeMatchSummary(them),state={}){
+  const l=wantsLabel,t=i18nCore.t,params={trainer:them};
+  if(!m.availability.wants)return `<div class="aw-empty" role="status"><p>${escHtml(t('tradeMatch.unavailableHelp'))}</p><button type="button" data-aw-retry>${escHtml(l('retry'))}</button></div>`;
+  const {group='all',facet='all',q=''}=state;
+  const priorityCell=(labels,mine)=>{
+    if(!labels?.length)return `<div class="aw-person aw-missing"><span class="aw-sr">${escHtml(l('notListed'))}</span><span aria-hidden="true">—</span></div>`;
+    const who=mine?l('mine'):them;
+    return `<div class="aw-person">${labels.map(({p,note})=>{
+      const priority=publicSharePriorityLabel(p),short=['H','M','L'].includes(p)?p:'';
+      const full=l(mine?'minePriority':'theirPriority',{trainer:them,priority});
+      return `<div class="aw-label" role="group" aria-label="${escAttr(full)}">
+        <span aria-hidden="true" class="aw-who">${escHtml(who)}</span>
+        <span aria-hidden="true" class="aw-tag ${short}"><span>${escHtml(priority)}</span>${short?`<b>${short}</b>`:''}</span>
+        ${note?`<p>${escHtml(note)}</p>`:''}
+      </div>`;
+    }).join('')}</div>`;
   };
-  const box=(cls,title,direction,items,available,empty)=>`<section class="diff-match-box ${cls}" aria-labelledby="trade-match-${cls}-title">
-    <div class="diff-match-title" id="trade-match-${cls}-title">${escHtml(title)}<span class="diff-match-count">${available?i18nCore.formatNumber(items.length):'—'}</span></div>
-    <p class="diff-match-direction">${escHtml(direction)}</p>
-    ${!available?`<div class="diff-match-empty">${escHtml(i18nCore.t('tradeMatch.unavailableHelp'))}</div>`:items.length?`<div class="diff-match-list">${items.map((it,i)=>chip(it,i>=14?'extra':'')).join('')}${items.length>14?`<button type="button" class="diff-match-chip diff-match-more" data-more="${escAttr(i18nCore.t('tradeMatch.moreCount',{count:i18nCore.formatNumber(items.length-14)}))}" onclick="toggleTradeMatchSection(this)" aria-expanded="false">${escHtml(i18nCore.t('tradeMatch.moreCount',{count:i18nCore.formatNumber(items.length-14)}))}</button>`:''}</div>`:`<div class="diff-match-empty">${escHtml(empty)}</div>`}
-    ${tradeMatchSearchHtml(items,cls,i18nCore.t('tradeMatch.searchString',{section:title}),available)}
-  </section>`;
-  return`<div class="trade-match-intro"><strong>${escHtml(i18nCore.t('tradeMatch.summary'))}</strong><span>${escHtml(i18nCore.t('tradeMatch.intro',{trainer:them}))}</span></div>
-    <div class="trade-match-overview" aria-label="${escAttr(i18nCore.t('tradeMatch.detailsLabel'))}">${tradeMatchMetric(i18nCore.t('tradeMatch.bothWant'),m.both,m.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyIWant'),m.onlyMine,m.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyTheyWant',{trainer:them}),m.onlyTheirs,m.availability.wants)}</div>
-    <div class="diff-match-panel" aria-label="${escAttr(i18nCore.t('tradeMatch.detailsLabel'))}">
-    ${box('both',i18nCore.t('tradeMatch.bothWant'),i18nCore.t('tradeMatch.bothDirection',{trainer:them}),m.both,m.availability.wants,i18nCore.t('tradeMatch.emptyBoth',{trainer:them}))}
-    ${box('mine',i18nCore.t('tradeMatch.onlyIWant'),i18nCore.t('tradeMatch.mineDirection',{trainer:them}),m.onlyMine,m.availability.wants,i18nCore.t('tradeMatch.emptyMine',{trainer:them}))}
-    ${box('theirs',i18nCore.t('tradeMatch.onlyTheyWant',{trainer:them}),i18nCore.t('tradeMatch.theirsDirection',{trainer:them}),m.onlyTheirs,m.availability.wants,i18nCore.t('tradeMatch.emptyTheirs',{trainer:them}))}
+  const chip=(it,index)=>{
+    const img=it.no?spriteImg(it.no,46,'',it.name,it.gender||'',it.dn,{shiny:it.shiny===true}):'<span aria-hidden="true">◌</span>';
+    const parts=it.dn.match(/^(.+?) \((.+)\)$/);
+    const qualifiers=tradeIntentQualifierTokens(it).map(token=>token.backgroundId?
+      productShareBackgroundChoices(it).find(choice=>choice.id===token.backgroundId)?.label||token.backgroundId:token.label);
+    if(parts)qualifiers.unshift(parts[2]);
+    return `<article class="diff-match-chip${index>=14?' extra':''}" title="${escAttr(it.dn)}">
+      <div class="aw-sprite">${img}</div>
+      <div class="diff-match-main"><span class="diff-match-name">${escHtml(parts?.[1]||it.dn)}</span>
+      ${qualifiers.length?`<span class="diff-match-qualifiers"><span class="diff-match-qualifier">${escHtml(qualifiers.join(' · '))}</span></span>`:''}
+      ${it.different?`<span class="aw-different">${escHtml(l('diff'))}</span>`:''}</div>
+      ${priorityCell(it.myLabels,true)}${priorityCell(it.theirLabels,false)}</article>`;
+  };
+  const annotations=it=>[...(it.myLabels||[]),...(it.theirLabels||[])];
+  const filterOptions=[
+    ['all',l('all'),()=>true],['high',l('high'),it=>annotations(it).some(label=>label.p==='H')],
+    ['shiny',t('share.flagShiny'),it=>it.shiny],['lucky',t('share.flagLucky'),it=>it.lucky],
+    ['xxl','XXL',it=>it.xxl],['xxs','XXS',it=>it.xxs],
+    ['notes',l('notes'),it=>annotations(it).some(label=>label.note)],['different',l('diff'),it=>it.different]
+  ];
+  const selected=filterOptions.find(([key])=>key===facet)||filterOptions[0];
+  const query=items=>q?items.filter(it=>wantsView.matches({...it,note:annotations(it).map(label=>label.note).join(' '),
+    dn:[it.dn,...tradeIntentQualifierTokens(it).map(token=>token.label)].join(' ')},q)):items;
+  const groups=[
+    ['both',l('both'),query(m.both)],['theirs',l('them'),query(m.onlyTheirs)],['mine',l('me'),query(m.onlyMine)]
+  ];
+  const inGroup=groups.filter(([key])=>group==='all'||group===key).flatMap(([, ,items])=>items);
+  const filtered=groups.map(([key,name,items])=>[key,name,items.filter(selected[2])]);
+  const all=filtered.reduce((n,[,,items])=>n+items.length,0);
+  const shown=group==='all'?all:filtered.find(([key])=>key===group)[2].length;
+  const tabs=wantsView.tabs([['all',t('common.all'),all],...filtered.map(([key,name,items])=>[key,name,items.length])],group,'aw-group');
+  const clearFacet=facet==='all'?'':`<button type="button" data-aw-clear-facet>${escHtml(selected[1])} ×</button>`;
+  const filterHtml=`<aside id="aw-options" aria-label="${escAttr(l('filters'))}" class="${state.filters?'open':''}">
+    <div class="aw-filters"><h2>${escHtml(l('filters'))}</h2>
+    ${filterOptions.map(([key,title,test])=>`<button type="button" data-aw-facet="${key}" aria-pressed="${key===facet}">${escHtml(title)} <span>${inGroup.filter(test).length}</span></button>`).join('')}
+    <p>${escHtml(l('filterHint'))}</p></div><p><strong>${escHtml(l('rulesTitle'))}</strong>${escHtml(l('rules'))}</p>
+  </aside>`;
+  const box=(cls,description,direction)=>{
+    const [,title,items]=filtered.find(([key])=>key===cls);
+    if((group!=='all'&&group!==cls)||!items.length)return'';
+    const expanded=state.expanded?.has(cls)||false;
+    const more=t('tradeMatch.moreCount',{count:i18nCore.formatNumber(items.length-14)});
+    const search=tradeMatchSearchHtml(items,cls,i18nCore.t('tradeMatch.searchString',{section:title}),true);
+    return `<section class="diff-match-box ${cls}${expanded?' expanded':''}" aria-labelledby="trade-match-${cls}-title">
+      <div class="aw-columns" title="${escAttr(description)}"><h2 id="trade-match-${cls}-title">${escHtml(title)} <span class="diff-match-count">${items.length}</span></h2>
+        <strong>${escHtml(l('mine'))}</strong><strong>${escHtml(them)}</strong></div>
+      <p class="aw-sr">${escHtml(direction)}</p>
+      <div class="aw-rows">${items.slice(0,expanded?items.length:14).map(chip).join('')}</div>
+      ${items.length>14?`<button type="button" class="diff-match-more" data-more="${escAttr(more)}" aria-expanded="${expanded}">${escHtml(expanded?t('common.showLess'):more)}</button>`:''}
+      ${search?`<div class="aw-go"><small>${escHtml(l('species'))}</small>${search}</div>`:''}
+    </section>`;
+  };
+  const total=m.both.length+m.onlyMine.length+m.onlyTheirs.length;
+  const notice=!total?l('empty'):!shown?(q||facet!=='all'?l('noResults'):l('emptyGroup')):
+    !m.both.length&&(!m.onlyMine.length||!m.onlyTheirs.length)?(!m.onlyMine.length?l('myEmpty'):l('theirEmpty',params)):'';
+  return `<div class="aw-group-tabs">${tabs}${clearFacet}</div>${filterHtml}
+    <div id="aw-results"><div class="aw-sr" role="status">${escHtml(l('searchCount',{count:shown}))}</div>
+    ${notice?`<div class="aw-empty"><p>${escHtml(notice)}</p>${!shown&&total?`<button type="button" data-aw-reset>${escHtml(l('reset'))}</button>`:''}</div>`:''}
+    ${box('both',t('tradeMatch.bothWant'),t('tradeMatch.bothDirection',params))}
+    ${box('theirs',t('tradeMatch.onlyTheyWant',params),t('tradeMatch.theirsDirection',params))}
+    ${box('mine',t('tradeMatch.onlyIWant'),t('tradeMatch.mineDirection',params))}
   </div>`;
 }
 function renderTradeMatchModal(){
-  if(!_activeTradeMatch)return;
-  const{them}=_activeTradeMatch;
-  // Copy buttons use document delegation; only a direct backdrop click closes this dialog.
+  const state=_activeTradeMatch;if(!state)return;
+  const {them}=state;
+  if(state.owner!==cur||state.generation!==_sessionTransientGeneration||!trainerTradeListsAvailable(them)){
+    closeTradeMatchModal(false);return;
+  }
+  const m=computeTradeMatchSummary(them),l=wantsLabel,t=i18nCore.t;
+  const existing=document.getElementById('trade-match-modal');
+  const prev=existing?.querySelector('.trade-match-modal')?.scrollTop||0;
+  const searchFocused=document.activeElement?.id==='aw-lookup';
+  const caret=searchFocused?document.activeElement.selectionStart:0;
+  const summary=m.availability.wants?l('summary',{trainer:them,mine:m.both.length+m.onlyMine.length,theirs:m.both.length+m.onlyTheirs.length}):t('tradeMatch.notShared');
+  // Only the deliberate close and backdrop should dismiss; GO search uses document delegation.
   const html=`<div class="diff-modal-overlay open" id="trade-match-modal" role="dialog" aria-modal="true" aria-labelledby="trade-match-title" onclick="if(event.target===this)closeTradeMatchModal()">
     <div class="diff-modal trade-match-modal">
-      <div class="diff-hdr">
-        <div class="diff-hdr-title" id="trade-match-title">${escHtml(i18nCore.t('tradeMatch.title',{trainer:them}))}</div>
-        <button class="diff-hdr-close" onclick="closeTradeMatchModal()" aria-label="${escAttr(i18nCore.t('common.close'))}">×</button>
+      <div class="aw-top"><div>${wantsView.brand()}
+        <button type="button" class="diff-hdr-close" aria-label="${escAttr(t('tradeMatch.backToList'))}" onclick="closeTradeMatchModal()">← <span>${escHtml(l('shared'))}</span></button>
+        ${wantsView.themeButton()}<span class="aw-avatar" aria-hidden="true">${escHtml(Array.from(cur).slice(0,2).join('').toUpperCase())}</span>
+      </div></div>
+      <div class="aw-layout">
+        <div class="aw-title"><h1 id="trade-match-title">${escHtml(l('heading',{trainer:them}))}</h1><p>${escHtml(summary)}</p></div>
+        ${m.availability.wants?`<div class="aw-lookup">${wantsView.search('aw-lookup',l('lookup'),state.q)}
+          <button type="button" aria-expanded="${state.filters}" aria-label="${escAttr(l('filters'))}" aria-controls="aw-options" class="aw-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12m4 0h4M16 3v6M2 12h4m4 0h12M8 9v6M2 18h12m4 0h4M16 15v6"/></svg></button></div>`:''}
+        <div class="aw-output">${renderTradeMatchSummary(them,m,state)}</div>
       </div>
-      <div class="trade-match-body">
-        ${renderTradeMatchSummary(them)}
-        <div class="trade-match-actions"><button type="button" class="bghost" onclick="closeTradeMatchModal()">${escHtml(i18nCore.t('tradeMatch.backToList'))}</button><button type="button" class="bpri" onclick="editMyListFromTradeMatch()">${escHtml(i18nCore.t('tradeMatch.editMyList'))}</button></div>
-      </div>
+      <div class="aw-return"><button type="button" onclick="closeTradeMatchModal()">← ${escHtml(l('shared'))}</button><button type="button" onclick="editMyListFromTradeMatch()">${escHtml(t('tradeMatch.editMyList'))}</button></div>
     </div>
   </div>`;
-  document.getElementById('trade-match-modal')?.remove();
+  existing?.remove();
   document.body.insertAdjacentHTML('beforeend',html);
+  const modal=document.getElementById('trade-match-modal'),panel=modal.querySelector('.trade-match-modal');
+  const search=modal.querySelector('#aw-lookup'),toggle=modal.querySelector('.aw-toggle');
+  const small=()=>matchMedia('(max-width:999px)').matches;
+  function restore(selector){
+    const target=modal.querySelector(selector);if(!target)return;
+    target.focus({preventScroll:true});
+  }
+  function setFilters(open){
+    state.filters=open;
+    toggle?.setAttribute('aria-expanded',String(open));
+    modal.querySelector('#aw-options')?.classList.toggle('open',open);
+    if(open)restore('[data-aw-facet][aria-pressed="true"]');else restore('.aw-toggle');
+  }
+  function refresh(selector){
+    state.expanded.clear();
+    modal.querySelector('.aw-output').innerHTML=renderTradeMatchSummary(them,m,state);
+    toggle?.classList.toggle('active',state.facet!=='all');
+    panel.scrollTop=0;
+    if(selector)restore(selector);
+  }
+  if(search){
+    search.maxLength=100;
+    search.oninput=()=>{state.q=search.value;state.filters=false;toggle.setAttribute('aria-expanded','false');refresh();};
+    toggle.classList.toggle('active',state.facet!=='all');
+    toggle.onclick=()=>setFilters(!state.filters);
+  }
+  modal.addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    const {awGroup,awFacet}=button.dataset;
+    if(awGroup){state.group=awGroup;refresh('[data-aw-group="'+awGroup+'"]');}
+    if(awFacet){
+      state.facet=awFacet;
+      if(small())setFilters(false);
+      refresh(small()?'.aw-toggle':'[data-aw-facet="'+awFacet+'"]');
+    }
+    if(button.hasAttribute('data-aw-clear-facet')){
+      state.facet='all';refresh(small()?'.aw-toggle':'[data-aw-facet="all"]');
+    }
+    if(button.hasAttribute('data-aw-reset')){
+      state.facet='all';state.group='all';state.q='';search.value='';refresh('#aw-lookup');
+    }
+    if(button.hasAttribute('data-aw-retry'))renderTradeMatchModal();
+    if(button.matches('.diff-match-more'))toggleTradeMatchSection(button);
+  });
+  panel.scrollTop=prev;
+  if(searchFocused&&search){restore('#aw-lookup');search.setSelectionRange(caret,caret);}
+  else restore('.diff-hdr-close');
+
   if(_tradeMatchKeyHandler)document.removeEventListener('keydown',_tradeMatchKeyHandler);
   _tradeMatchKeyHandler=event=>{
     const modal=document.getElementById('trade-match-modal');if(!modal)return;
-    if(event.key==='Escape'){event.preventDefault();closeTradeMatchModal();return;}
+    if(event.key==='Escape'){event.preventDefault();if(state.filters&&small())setFilters(false);else closeTradeMatchModal();return;}
     if(event.key!=='Tab')return;
-    const focusable=[...modal.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent!==null);
+    const focusable=[...modal.querySelectorAll('button,[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent!==null);
     if(!focusable.length)return;
     const first=focusable[0],last=focusable[focusable.length-1];
     if(event.shiftKey&&document.activeElement===first){last.focus();event.preventDefault();}
     else if(!event.shiftKey&&document.activeElement===last){first.focus();event.preventDefault();}
   };
   document.addEventListener('keydown',_tradeMatchKeyHandler);
-  requestAnimationFrame(()=>document.querySelector('#trade-match-modal .diff-hdr-close')?.focus());
+
 }
 function toggleTradeMatchSection(btn){
   const box=btn.closest('.diff-match-box');
   if(!box)return;
-  const expanded=box.classList.toggle('expanded');
-  btn.setAttribute('aria-expanded',expanded?'true':'false');
-  btn.textContent=expanded?i18nCore.t('common.showLess'):(btn.dataset.more||i18nCore.t('common.showMore'));
+  const group=['both','mine','theirs'].find(key=>box.classList.contains(key));
+  if(!group||!_activeTradeMatch)return;
+  const expanded=!_activeTradeMatch.expanded.has(group);
+  _activeTradeMatch.expanded[expanded?'add':'delete'](group);
+  btn.setAttribute('aria-expanded',String(expanded));
+  const active=document.activeElement===btn;
+  const before=box.getBoundingClientRect().top;
+  renderTradeMatchModal();
+  const section=document.querySelector('#trade-match-modal .diff-match-box.'+group);
+  if(!section)return;
+  const target=expanded?section.querySelectorAll('article')[14]:section.querySelector('.diff-match-more');
+  if(active&&target){
+    if(expanded)target.tabIndex=-1;
+    target.focus({preventScroll:true});
+  }
+  if(!expanded&&before<0)section.scrollIntoView({block:'start'});
 }
 function renderTradeComparisonReturn(){
   const banner=document.getElementById('trade-return-banner');if(!banner)return;
@@ -13572,6 +13770,7 @@ function resetNewTrainerProfileScroll(previousUsername,username){
   return true;
 }
 function enterShareLoadingShell(username,type='wishlist'){
+  resetShareBrowsing();
   const previousUsername=_activeShareView?.username||'',startedAt=performance.now();
   if(document.getElementById('app')?.style.display!=='none')_shareReturnScroll={x:window.scrollX,y:window.scrollY};
   if(previousUsername!==username)clearShareViewSubscriptions();
@@ -13583,7 +13782,7 @@ function enterShareLoadingShell(username,type='wishlist'){
   document.getElementById('config-pg').style.display='none';
   document.getElementById('share-view').classList.add('active');
   const hdr=document.getElementById('share-hdr');
-  if(hdr)hdr.innerHTML=`<div class="share-loading-avatar" aria-hidden="true">${escHtml(String(username||'?').slice(0,2).toUpperCase())}</div><div class="share-hdr-info"><div class="share-hdr-name">${escHtml(i18nCore.t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${escHtml(i18nCore.t('trainer.profileLoading'))}</span></div></div>`;
+  if(hdr)hdr.innerHTML=`<div class="share-loading-avatar" aria-hidden="true">${escHtml(String(username||'?').slice(0,2).toUpperCase())}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${escHtml(i18nCore.t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${escHtml(i18nCore.t('trainer.profileLoading'))}</span></div></div>`;
   const tabs=document.getElementById('share-list-tabs');if(tabs)tabs.innerHTML='';
   const out=document.getElementById('share-list-out');if(out)out.innerHTML=stateHtml(stateModel('loading',{title:i18nCore.t('trainer.profileLoading'),detail:i18nCore.t('trainer.profileLoadingHelp')}));
   resetNewTrainerProfileScroll(previousUsername,username);
@@ -13647,8 +13846,10 @@ document.getElementById('share-list-tabs')?.addEventListener('click',publicShare
 function renderShareView(username,type,intent){
   intent='lf';
   _activeShareView={username,type,intent};
-  const ud=allData.users?.[username]||{};
-  const declarations=productDeclarations(username).entries.filter(entry=>entry.intent===intent),list=declarations.filter(entry=>entry.category===type);
+  const source=selectedTrainerRuntime.username===username?selectedTrainerRuntime.publicData:null;
+  if(username!==cur&&!source?.users?.[username])return renderUnavailableShareView(username,i18nCore.t('trainer.sharedReadFailed'));
+  const ud=(source||allData).users?.[username]||{};
+  const declarations=productDeclarations(username,source).entries.filter(entry=>entry.intent===intent),list=declarations.filter(entry=>entry.category===type);
   const favorite=ensureTrainerHistoryStore()?.isFavorite(username)||false;
   const hdr=document.getElementById('share-hdr');
   const bioHtml=ud.bio?`<div class="share-hdr-bio">"${escHtml(ud.bio)}"</div>`:'';
@@ -13657,14 +13858,14 @@ function renderShareView(username,type,intent){
   const matchOverview=hasVisibleMatches?`<div class="share-match-overview" aria-label="${escAttr(i18nCore.t('tradeMatch.detailsLabel'))}">${tradeMatchMetric(i18nCore.t('tradeMatch.bothWant'),matchSummary.both,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyIWant'),matchSummary.onlyMine,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyTheyWant',{trainer:username}),matchSummary.onlyTheirs,matchSummary.availability.wants)}</div>`:'';
   hdr.innerHTML=`${userAvatarHtml(username,64)}
     <div class="share-hdr-info">
-      <div class="share-hdr-name">${escHtml(i18nCore.t('share.listTitle',{username}))}</div>
+      <div class="share-hdr-name" role="heading" aria-level="1">${escHtml(i18nCore.t('share.listTitle',{username}))}</div>
       ${matchOverview}
       <div class="share-hdr-meta">
         ${ud.friendCode?`<span class="meta-item">🎮 <code style="font-family:var(--mono);font-size:12px">${escHtml(ud.friendCode)}</code></span>`:''}
         ${ud.discord?`<span class="meta-item profile-discord">${escHtml(ud.discord)}</span>`:''}
         <span class="meta-item">📅 ${escHtml(publicShareUpdatedLabel(ud.lastUpdated))}</span>
       </div>
-      ${cur&&cur!==username?`<div class="share-profile-actions"><button class="bpri" onclick="openActiveShareComparison()">${escHtml(i18nCore.t('trainer.compareAction'))}</button><button class="bghost" data-share-action="${favorite?'favorite-remove':'favorite'}" data-username="${escAttr(username)}" aria-pressed="${favorite}">${favorite?'★':'☆'} ${escHtml(i18nCore.t(favorite?'trainer.favoriteRemove':'trainer.favoriteAdd'))}</button></div>`:''}
+      ${cur&&cur!==username?`<div class="share-profile-actions"><button class="bghost" data-share-action="${favorite?'favorite-remove':'favorite'}" data-username="${escAttr(username)}" aria-pressed="${favorite}">${favorite?'★':'☆'} ${escHtml(i18nCore.t(favorite?'trainer.favoriteRemove':'trainer.favoriteAdd'))}</button></div>`:''}
       ${bioHtml}
     </div>`;
   // Tabs
@@ -13673,8 +13874,15 @@ function renderShareView(username,type,intent){
     const count=declarations.filter(entry=>entry.category===t).length;
     if(!count)return'';
     const label=publicShareListLabel(t);
-    return `<button class="ltab ${t===type?'active':''}" data-share-action="list" data-username="${escAttr(username)}" data-list-type="${t}">${escHtml(i18nCore.t('share.listTab',{label,count:i18nCore.formatNumber(count)}))}</button>`;
+    return `<button class="ltab ${t===type?'active':''}" aria-pressed="${t===type}" data-share-action="list" data-username="${escAttr(username)}" data-list-type="${t}">${escHtml(i18nCore.t('share.listTab',{label,count:i18nCore.formatNumber(count)}))}</button>`;
   }).join('');
+  wantsView.sharedHeader();
+  if(shareBrowsing?.owner!==cur||shareBrowsing?.username!==username)shareBrowsing={owner:cur,username,q:'',priority:'all'};
+  wantsView.attachBrowse({state:shareBrowsing,rows:list,render:rows=>renderSignedShareSections(username,type,rows),
+    compare:cur&&cur!==username?openActiveShareComparison:null});
+  if(_activeTradeMatch?.them===username)renderTradeMatchModal();
+}
+function renderSignedShareSections(username,type,list){
   // Body — render in same style as user-str-block
   const out=document.getElementById('share-list-out');
   if(!list.length){

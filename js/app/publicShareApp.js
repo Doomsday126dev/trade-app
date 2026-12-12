@@ -7,7 +7,8 @@
   const LIST_KEYS=Object.freeze({wishlist:'list.wishlist',dynamax:'list.dynamax',gmax:'list.gigantamax',costumes:'list.others'});
   const SECTION_PAGE_SIZE=80;
   const diagnostics={mode:'anonymous-public-share',authSdkRequested:false,privateReads:0,readPaths:[],events:[]};
-  const state={request:null,snapshot:null,backgroundRows:[],type:'wishlist',status:'idle',collapsedSections:new Set(),sectionLimits:Object.create(null)};
+  const wants=global.PogoUi.wantsView;
+  const state={browse:{priority:'all',q:''},request:null,snapshot:null,backgroundRows:[],type:'wishlist',status:'idle',collapsedSections:new Set(),sectionLimits:Object.create(null)};
   let backgroundCatalogPromise=null;
   const spriteOptical=(()=>{
     const CACHE_KEY='pogoPublicSpriteOptical_v1',TARGET_FILL=0.78,MAX_SCALE=2.8,MAX_CACHE_ENTRIES=500,CONCURRENCY=2;
@@ -116,15 +117,17 @@
     document.getElementById('share-view')?.classList.add('active');
   }
   function publicError(message,detail=t('share.publicTryAgain')){
+    document.getElementById('aw-browse')?.remove();
     state.snapshot=null;state.backgroundRows=[];document.getElementById('share-list-tabs')?.replaceChildren();
     const header=document.getElementById('share-hdr');if(header)header.textContent=t('share.listTitle',{username:state.request?.username||''});
     const out=document.getElementById('share-list-out');
     if(out)out.innerHTML=`<div class="empty public-share-empty" role="status"><div class="empty-icon" aria-hidden="true">🔗</div><h3>${esc(message)}</h3><p>${esc(detail)}</p><button type="button" class="btn btn-secondary" data-public-share-action="retry">${esc(t('share.publicRetry'))}</button></div>`;
   }
   function loadingShell(username){
+    document.getElementById('aw-browse')?.remove();
     hidePrivateShell();translate(document);
     const header=document.getElementById('share-hdr');
-    if(header)header.innerHTML=`<div class="share-loading-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${esc(t('trainer.profileLoading'))}</span></div></div>`;
+    if(header)header.innerHTML=`<div class="share-loading-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${esc(t('trainer.profileLoading'))}</span></div></div>`;
     const tabs=document.getElementById('share-list-tabs');if(tabs)tabs.replaceChildren();
     const out=document.getElementById('share-list-out');
     if(out)out.innerHTML=`<div class="empty public-share-empty" role="status"><div class="empty-icon public-share-spinner" aria-hidden="true">◌</div><h3>${esc(t('trainer.profileLoading'))}</h3><p>${esc(t('trainer.profileLoadingHelp'))}</p></div>`;
@@ -223,7 +226,7 @@
     const profile=snapshot.profile||{},username=snapshot.username;
     const header=document.getElementById('share-hdr');
     if(!header)return;
-    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(profile.lastUpdated||snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
+    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(profile.lastUpdated||snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
   }
   function renderTabs(snapshot){
     if(snapshot.profile?.friendCode&&!document.querySelector('[data-public-share-action="copy-friend"]'))document.querySelector('#share-hdr .share-hdr-info')?.insertAdjacentHTML('beforeend',`<div class="share-profile-actions"><button type="button" class="btn btn-secondary" data-public-share-action="copy-friend" aria-live="polite">${esc(t('product.copyFriend'))}</button></div>`);
@@ -237,6 +240,12 @@
       const value=entry.value??entry,model=entryModel(value);
       return{...entry,...model,gender:entry.gender||value?.gender||global.PogoDomain.priorityValues.entryGender(model.mod),note:entry.note||value?.note||'',no:global.PogoDomain.spriteSlugs.publicSpriteDex(entry.name)};
     });
+    wants.sharedHeader();
+    wants.attachBrowse({state:state.browse,rows:list,anonymous:true,
+      compare:()=>wants.continueInApp(snapshot.username,state.type,state.browse),
+      render:filtered=>renderSections(filtered)});
+  }
+  function renderSections(list){
     const out=document.getElementById('share-list-out');if(!out)return;
     if(!list.length){
       out.innerHTML=`<div class="empty public-share-empty"><div class="empty-icon" aria-hidden="true">📋</div><h3>${esc(t('share.emptyTitle'))}</h3><p>${esc(t('share.emptyHelp'))}</p></div>${ctaHtml()}`;
@@ -432,6 +441,14 @@
   }
   async function start(request){
     if(state.status!=='idle')return;
+    try{
+      const preference=JSON.parse(localStorage.getItem('pogoTheme'));
+      if(['dark','light'].includes(preference))document.documentElement.dataset.theme=preference;
+    }catch{}
+    wants.initTheme(theme=>{
+      document.documentElement.dataset.theme=theme;
+      try{localStorage.setItem('pogoTheme',JSON.stringify(theme));}catch{}
+    });
     state.request=request;state.type=request?.type||'wishlist';state.status='loading';
     global.addEventListener('pagehide',()=>{publicReadGeneration++;stopPublicUpdates();});
     global.addEventListener('pageshow',event=>{if(event.persisted)void retry();});
