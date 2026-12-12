@@ -545,8 +545,15 @@ test.describe('anonymous public share bootstrap',()=>{
       scale:Number(card.querySelector('img').style.transform.match(/[\d.]+/)?.[0]||1)
     }));
     expect(geometry.cardHeight).toBeGreaterThanOrEqual(52);
-    expect(geometry.column).toBeGreaterThanOrEqual(32);
-    expect(geometry.column).toBeLessThanOrEqual(34);
+    const viewport=page.viewportSize();
+    expect(geometry.column).toBe(viewport.width<360?36:44);
+    for(const [width,expectedColumn] of [[320,36],[359,36],[360,44],[390,44],[1440,44]]){
+      await page.setViewportSize({width,height:viewport.height});
+      const sprite=snom.locator('.share-pcard-sprite-wrap');
+      await expect(sprite).toHaveCSS('width',expectedColumn+'px');
+      await expect(sprite).toHaveCSS('height',expectedColumn+'px');
+    }
+    await page.setViewportSize(viewport);
     expect(geometry.scale).toBeGreaterThanOrEqual(1);
     expect(requests.some(url=>/raw\.githubusercontent\.com\/PokeAPI\/sprites\/master\/sprites\/pokemon\/other\/home\/872\.png/.test(url))).toBe(true);
 
