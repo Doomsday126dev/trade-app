@@ -241,6 +241,8 @@
       runLoginHealthCheck:'b2f35aaa44abd53a8d4a556adfda7c80bfc7e082bccb8e654caf42cd53ae8635'})
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
+    // .187 retains the reviewed .186 call sites, owner gates and handler hashes.
+    '81f9be5ce3018540f77bc6e9c921ebf2853a7cef':AUDIT177_SOURCE_CALL_CONTRACT,
     // .186: unchanged .185 reads, handler hashes and repository calls.
     '94f90d5767d543288ebc3c5ce36be8731d768267':AUDIT177_SOURCE_CALL_CONTRACT,
     // .185 preserves the .184 export code and reviewed Firebase reads.
