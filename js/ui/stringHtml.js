@@ -777,6 +777,24 @@ html[data-theme="dark"] #share-view {
 }
 @media(min-width:1000px){#trade-match-modal [data-aw-clear-facet]{display:none}}
 @media(max-width:899px){body:has(#share-view.active .aw-dock) #toast{bottom:calc(100px + env(safe-area-inset-bottom))}}
+#update-banner{background:var(--card);color:var(--text);border:1px solid var(--border)}
+#update-banner .update-banner-btn{background:var(--accent);color:#201905}
+#update-banner .update-banner-dismiss{color:var(--text)}
+@media(max-width:700px){
+  body:has(#app > .tabs):not(:has(.ov.open)) #feedback-stack{bottom:calc(var(--product-nav-height) + 10px + env(safe-area-inset-bottom))}
+}
+body:has(.ov.open) #feedback-stack{top:calc(8px + env(safe-area-inset-top));bottom:auto}
+#feedback-stack #toast{pointer-events:none}
+.wants-feedback:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;font-size:14px}
+.wants-feedback span{flex:1 1 160px;overflow-wrap:anywhere}
+.wants-feedback .btn{min-height:44px}
+
+#safe-transfer-modal .ov-x{float:inline-end;display:grid;place-items:center;min-width:44px;min-height:44px;margin:0 0 8px 8px;border:1px solid var(--border);border-radius:10px;font-size:1.4rem;color:var(--text)}
+#safe-transfer-modal .ov-x:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#safe-transfer-modal .stb-modal-body{clear:both}
+#safe-transfer-modal #stb-title{min-height:44px;overflow-wrap:anywhere}
+#event-detail-body .event-source-action{margin-block:12px;min-height:44px;max-width:100%;white-space:normal;text-align:center}
+#event-detail-body .event-unknown{margin-block:12px;line-height:1.45}
 `;
     document.head.append(style);
   }
