@@ -51,3 +51,25 @@ test('discovery summary puts missing Max names and changed miner compare link be
  const summary=summarize(f.report,f.register,f.context),md=markdown(summary);assert.equal(actionable(f.report).length,2);assert(md.indexOf('dynamax Mawile')<md.indexOf('Mimikyu'));assert.match(md,/compare\/a{40}\.\.\.b{40}/);assert.equal(summary.rows.length,3);
  const note=annotation({...f.report,sourceIssues:[],actionSummary:summary});assert.match(note,/dynamax Mawile/);assert.match(annotation({queue:[],sourceIssues:[{source:'feed\n::warning::injected',kind:'failed'}]}),/%0A::warning/);
 });
+test('CI source diagnostics keep live HTTP and schema errors distinct from stale cached evidence',()=>{
+ const {annotation,statusMarkdown}=require('../scripts/catalogue-review-summary.cjs');
+ const http={source:'news',kind:'live-source-failed',error:'HTTP 503'};
+ const schema={source:'season',kind:'live-source-failed',error:'Season Max section missing; coverage is unknown'};
+ const cached={source:'max-inventory',kind:'stale-or-failed-source',observedAt:'2026-11-19'};
+ assert.match(annotation({sourceIssues:[http,schema]}),/^::error title=Catalogue live source check failed::.*HTTP 503.*Season Max section missing/);
+ assert.match(annotation({sourceIssues:[cached]}),/^::error title=Catalogue cached source evidence not current::.*2026-11-19/);
+ const mixed={sourceIssues:[http,cached]},before=JSON.stringify(mixed);
+ assert.match(statusMarkdown(mixed),/Live source check failed.*HTTP 503.*Cached source evidence stale, missing or invalid.*max-inventory/);
+ assert.equal(JSON.stringify(mixed),before);
+});
+test('CI names separate review expiry and announced candidates without turning the error into a pass',()=>{
+ const {annotation,statusMarkdown}=require('../scripts/catalogue-review-summary.cjs');
+ const pending={mode:'live-source',status:'review-required',sourceIssues:[],queue:[{finding:{kind:'discovery-review-stale',observedAt:'2026-10-26'}},{releaseState:'announced',finding:{kind:'known-release-review-hold'}},{releaseState:'uncertain'}]};
+ const output=annotation(pending);
+ assert.match(output,/^::error title=Catalogue evidence review required::/);
+ assert.match(output,/Announcement review not current.*2026-10-26/);
+ assert.match(output,/1 announced\/upcoming candidate retained separately; not release or artwork approval/);
+ assert.doesNotMatch(output,/Coverage is unknown/);
+ assert.match(statusMarkdown({...pending,mode:'offline-integrity-only'}),/no live source observation/);
+ assert.match(statusMarkdown({sourceIssues:[{source:'season',kind:'live-source-failed',error:'invalid <script>\ncontent'}]}),/invalid &lt;script&gt; content/);
+});

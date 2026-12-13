@@ -19,8 +19,9 @@ test('coverage detects removal of an entire entry, not just malformed existing a
 
 test('ordinary species or Gigantamax cannot satisfy a Dynamax release',()=>{
   const wrong={wishlist:[],gmax:[]};
-  for(const entry of evidence.records){wrong.wishlist.push({no:entry.no,name:entry.name});wrong.gmax.push({no:entry.no,name:entry.name});}
-  assert.equal(missingReleasedEntries(wrong,evidence).length,evidence.records.length);
+  const dynamax={...evidence,records:evidence.records.filter(entry=>entry.collection==='dynamax')};
+  for(const entry of dynamax.records){wrong.wishlist.push({no:entry.no,name:entry.name});wrong.gmax.push({no:entry.no,name:entry.name});}
+  assert.equal(missingReleasedEntries(wrong,dynamax).length,dynamax.records.length);
 });
 
 test('empty, duplicate and future release expectations fail closed',()=>{
@@ -108,4 +109,22 @@ test('Espurr is a released exact Max identity with pinned normal and Shiny art; 
   const exact=checks.find(x=>x.no===677&&x.shiny===shiny&&x.url===url);
   assert.equal(exact.sha256,sha);assert.equal(exact.status,'verified-bytes');assert.ok(exact.decoded);
  }
+});
+
+
+test('Gigantamax Inteleon binds its official Shiny debut to distinct pre-existing exact picture pins',()=>{
+ const {checkReleasedGigantamaxArt,loadPublicDex,loadPublicSpriteRoutes}=require('../scripts/check-released-catalog.cjs');
+ const dex=loadPublicDex(),sprites=loadPublicSpriteRoutes(),checks=require('../data/catalogue-art-checks.json').records;
+ const row=recent.records.find(r=>r.id==='gmax:818:shiny'),only={...evidence,records:[row]};
+ assert.equal(row.releasedOn,'2026-12-05');assert.equal(row.name,'Inteleon (Gigantamax)');assert.equal(row.exactHomeArtwork.id,10211);
+ assert.deepEqual(missingReleasedEntries({dynamax:[{no:818,name:row.name}],wishlist:[{no:818,name:row.name}]},only),[row]);
+ assert.doesNotThrow(()=>checkReleasedGigantamaxArt(dex,sprites,only,checks));
+ assert.throws(()=>checkReleasedGigantamaxArt({dex:()=>0},sprites,only,checks),/missing exact public/);
+ assert.throws(()=>checkReleasedGigantamaxArt(dex,sprites,only,checks.filter(r=>r.no!==10211||!r.shiny)),/Shiny artwork/);
+ const duplicate=structuredClone(only);duplicate.records[0].exactHomeArtwork.shinySha256=row.exactHomeArtwork.normalSha256;
+ assert.throws(()=>checkReleasedGigantamaxArt(dex,sprites,duplicate,checks),/distinct pinned/);
+ const missingOfficial=structuredClone(only);missingOfficial.records[0].officialEvidence.sha256='';
+ assert.throws(()=>checkReleasedGigantamaxArt(dex,sprites,missingOfficial,checks),/dated official/);
+ assert.throws(()=>checkReleasedGigantamaxArt(dex,{publicSpriteUrls:()=>['base-inteleon']},only,checks),/normal artwork or public route changed/);
+ assert.equal(require('../data/recent-release-review-holds.json').entries.some(x=>x.id===row.id),false);
 });

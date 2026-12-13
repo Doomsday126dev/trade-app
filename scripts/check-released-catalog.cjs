@@ -12,7 +12,7 @@ function missingReleasedEntries(database,evidence){
   return evidence.records.filter(record=>{
     if(!record.id||ids.has(record.id))throw new Error('Release evidence IDs must be unique');
     ids.add(record.id);
-    if(!['dynamax','costumes'].includes(record.collection)||!Number.isInteger(record.no)||!record.name||
+    if(!['dynamax','costumes','gmax'].includes(record.collection)||!Number.isInteger(record.no)||!record.name||
        !/^\d{4}-\d{2}-\d{2}$/.test(record.releasedOn)||record.releasedOn>evidence.asOf||
        !record.sources?.length||record.sources.some(url=>!/^https:\/\//.test(url)))
       throw new Error(`Incomplete release evidence: ${record.id}`);
@@ -40,11 +40,54 @@ function loadPublicDex(){
   vm.runInNewContext(fs.readFileSync(path.join(root,'js/domain/publicPokemonDex.js'),'utf8'),{window});
   return window.PogoDomain.publicPokemonDex;
 }
+function loadPublicSpriteRoutes(){
+  const window={URL};
+  const context=vm.createContext({window,URL});
+  for(const file of ['publicPokemonDex.js','spriteSlugs.js','costumeSpriteCatalog.js'])
+    vm.runInContext(fs.readFileSync(path.join(root,'js/domain',file),'utf8'),context,{filename:file});
+  return window.PogoDomain.spriteSlugs;
+}
+function checkReleasedGigantamaxArt(api,sprites,evidence,records){
+  const sha256=/^[a-f0-9]{64}$/,gitSha=/^[a-f0-9]{40}$/;
+  const rootUrl='https://raw.githubusercontent.com/PokeAPI/sprites/';
+  for(const record of evidence.records.filter(row=>row.collection==='gmax')){
+    const error=detail=>{throw Error(`Released Gigantamax proof failed: ${record.id}: ${detail}`);};
+    const sources=record.officialEvidence,art=record.exactHomeArtwork;
+    if(!record.name.endsWith(' (Gigantamax)')||api.dex(record.name)!==record.no)
+      error('missing exact public Gigantamax identity');
+    if(record.releasedShiny!==true||!/^https:\/\/pokemongo\.com\/(?:en\/)?news\//.test(sources?.url||'')||
+        !record.sources.includes(sources.url)||!sha256.test(sources.sha256||'')||!Number.isFinite(Date.parse(sources.retrievedAt))||
+        sources.localEncounter?.date!==record.releasedOn||!/^\d\d:\d\d$/.test(sources.localEncounter?.start||'')||
+        !/^\d\d:\d\d$/.test(sources.localEncounter?.end||'')||sources.localEncounter?.start>=sources.localEncounter?.end||
+        sources.localEncounter?.timeZone!=='event-local')
+      error('missing exact dated official Shiny encounter evidence');
+    if(!Number.isInteger(art?.id)||art.id===record.no||!gitSha.test(art.sourceCommit||'')||
+       !sha256.test(art.normalSha256||'')||!sha256.test(art.shinySha256||'')||art.shinySha256===art.normalSha256)
+      error('missing distinct pinned form and Shiny artwork');
+    const pixels=[];
+    for(const shiny of [false,true]){
+      const sourcePath=`sprites/pokemon/other/home/${shiny?'shiny/':''}${art.id}.png`;
+      const runtimeUrl=`${rootUrl}master/${sourcePath}`,pinnedUrl=`${rootUrl}${art.sourceCommit}/${sourcePath}`;
+      const exact=records.filter(row=>row.no===art.id&&row.shiny===shiny&&row.gender===''&&row.sourcePath===sourcePath);
+      const row=exact[0];
+      if(exact.length!==1||row.url!==runtimeUrl||row.fetchedUrl!==pinnedUrl||row.sourceCommit!==art.sourceCommit||
+          row.sha256!==(shiny?art.shinySha256:art.normalSha256)||!gitSha.test(row.gitBlobSha||'')||
+          row.status!=='verified-bytes'||row.decoded!==true||row.width!==512||row.height!==512||
+          !(row.visiblePixels>0)||!/^[a-f0-9]{8}$/.test(row.pixelHash||'')||
+          sprites.publicSpriteUrls(record.name,'',record.no,shiny)[0]!==runtimeUrl)
+        error(shiny?'Shiny artwork or public route changed':'normal artwork or public route changed');
+      pixels.push(row.pixelHash);
+    }
+    if(pixels[0]===pixels[1])error('normal and Shiny pixels are identical');
+  }
+}
 if(require.main===module){
   try{
     const recent=JSON.parse(fs.readFileSync(path.join(root,'data/recent-release-coverage.json'),'utf8')),costume=JSON.parse(fs.readFileSync(path.join(root,'data/caterpie-release-coverage.json'),'utf8'));const evidence={...recent,records:[...recent.records,...costume.records]};
     const missing=missingReleasedEntries(loadCatalog(),evidence);
-    checkPublicEligibility(loadPublicDex(),evidence);
+    const publicDex=loadPublicDex();
+    checkPublicEligibility(publicDex,evidence);
+    checkReleasedGigantamaxArt(publicDex,loadPublicSpriteRoutes(),evidence,JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-art-checks.json'),'utf8')).records);
     if(missing.length)throw new Error(`Missing released catalog entries: ${missing.map(entry=>entry.id).join(', ')}`);
     const sprites=JSON.parse(fs.readFileSync(path.join(root,'data/costume-sprite-catalog.json'),'utf8'));
     for(const record of evidence.records.filter(r=>r.requiredArtwork)){
@@ -55,4 +98,4 @@ if(require.main===module){
     console.log(`All ${evidence.records.length} independently reviewed releases are present (as of ${evidence.asOf}).`);
   }catch(error){console.error(error.message);process.exitCode=1;}
 }
-module.exports={missingReleasedEntries,loadCatalog,checkPublicEligibility,loadPublicDex};
+module.exports={missingReleasedEntries,loadCatalog,checkPublicEligibility,loadPublicDex,loadPublicSpriteRoutes,checkReleasedGigantamaxArt};
