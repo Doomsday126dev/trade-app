@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const {install:installWantEditor,addDialog,entities}=require('./helpers/want-editor-application.cjs');
 async function fixture(page){
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const runtimeOrigin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
@@ -25,10 +26,10 @@ async function fixture(page){
     export function getDatabase(){return {}}
     export function ref(_db,path){return {path}}
     export async function get(target){
-      const projection=globalThis.__phase2PublishedShare;
-      if(projection&&target.path==='publicShares/'+projection.username){
+      const value=globalThis.__phase2PublishedValues?.[target.path];
+      if(value){
         globalThis.__phase2ProjectionReads.push(target.path);
-        return {exists:()=>true,val:()=>projection};
+        return {exists:()=>true,val:()=>value};
       }
       return {exists:()=>false,val:()=>null};
     }
@@ -56,22 +57,32 @@ async function fixture(page){
   await page.evaluate(()=>waitForMyListRender());
   await expect(page.locator('#app')).toBeVisible();
 }
-async function openPublishedTrainer(page,username,rows){
-  await page.evaluate(({username,rows})=>{
+async function openPublishedTrainer(page,username,rows,{background=null}={}){
+  const sharePath=`publicShares/${username}`,token='bgs_'+'f'.repeat(32),revision='r1';
+  const backgroundPath=`backgroundStores/${token}/snapshots/${revision}`;
+  await page.evaluate(({username,rows,sharePath,background,backgroundPath,token,revision})=>{
     const declarations=publicSharePublicationDomain.publicDeclarations(rows.map(row=>({intent:'lf',category:'wishlist',...row})));
-    window.__phase2PublishedShare={version:2,username,profile:{},lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},
+    const projection={version:2,username,profile:{},lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},
       publishedListTypes:['wishlist','dynamax','gmax','costumes'],declarations,declarationCount:declarations.length};
+    window.__phase2PublishedValues={[sharePath]:projection};
+    if(background){
+      Object.assign(projection,{version:3,backgroundRef:token,backgroundRevision:revision});
+      const {catalogId,id:backgroundId}=background;
+      window.__phase2PublishedValues[backgroundPath]={entriesJson:JSON.stringify([{
+        catalogId,backgroundId,priority:'H',note:'',gender:'',variant:'',shiny:false,lucky:false,xxl:false,xxs:false,quantity:1
+      }])};
+    }
     window.__phase2ProjectionReads=[];
     db=window.__phase2SyntheticDb;
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__copied=value;}}});
-  },{username,rows});
+  },{username,rows,sharePath,background,backgroundPath,token,revision});
   await page.locator('#nav-find').click();
   const input=page.locator('#find-trainer-input');
   await input.fill(username);
   await input.press('Enter');
   await expect(page.locator('#share-view')).toBeVisible();
   await expect(page.locator('#share-hdr')).toContainText(username);
-  expect(await page.evaluate(()=>__phase2ProjectionReads)).toEqual([`publicShares/${username}`]);
+  await expect.poll(()=>page.evaluate(()=>__phase2ProjectionReads)).toEqual(background?[sharePath,backgroundPath]:[sharePath]);
 }
 test('share scope controls output, selection persists across filtering and no data changes',async({page})=>{
   await fixture(page);
@@ -144,16 +155,15 @@ test('signed-in recipient sections preserve special wants and copy only that tra
 
 test('signed-in recipient shows exact background art and label only on its saved request',async({page})=>{
   await fixture(page);
+  // The layer-order assertion requires decoded foreground pixels but does not
+  // depend on the availability of a third-party sprite CDN.
+  await page.route(/^https:\/\/(?:img\.pokemondb\.net\/sprites|raw\.githubusercontent\.com\/PokeAPI\/sprites)\//i,
+    route=>route.fulfill({path:require('node:path').join(__dirname,'../assets/sprites/go/bulbasaur-red-party-hat.png'),
+      contentType:'image/png',headers:{'access-control-allow-origin':'*'}}));
+
   const record=require('../data/background-runtime-catalog.json').records.find(row=>row.id==='lc-2026-jp-jetgreen'&&row.catalogId==='pokemon:1:standard:legacy:Bulbasaur'&&!row.shiny);
   expect(record).toBeTruthy();
-  await page.evaluate(item=>{
-    backgroundExportCatalog={coverageComplete:true,loaded:true,releaseScope:'verified-subset',records:[item]};
-    allData.users.RecipientFixture={publicDeclarations:[
-      {intent:'lf',category:'wishlist',name:'Bulbasaur',p:'H',mod:'',gender:'',backgroundId:item.id,note:'',lucky:false,shiny:false,xxl:false,xxs:false,isBackgroundV2:true},
-      {intent:'lf',category:'wishlist',name:'Pikachu',p:'M',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}
-    ]};
-    document.getElementById('app').style.display='none';document.getElementById('share-view').classList.add('active');renderShareView('RecipientFixture','wishlist');
-  },record);
+  await openPublishedTrainer(page,'RecipientFixture',[{name:'Pikachu',p:'M'}],{background:record});
   const cards=page.locator('#share-list-out .share-pcard');await expect(cards).toHaveCount(2);
   await expect(cards.filter({hasText:'Bulbasaur'}).locator('.share-pcard-background-label')).toHaveText(record.label);
   await expect(cards.filter({hasText:'Bulbasaur'}).locator('img.share-pcard-background')).toHaveAttribute('src',record.url);
@@ -191,24 +201,36 @@ test('large signed-in recipient sections page cards while preserving the full se
 });
 
 test('wants-only add is one canonical batch, failed save retains the draft',async({page})=>{
-  await fixture(page);
-  await page.evaluate(()=>{
-    accountSyncCanonicalEntities=[];
-    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{}});
-    accountSyncAuthorityCurrent=()=>true;
-    applyAccountSyncTradeMutations=async mutations=>{window.__mutations=mutations;return{ok:false};};
-    openCombinedEditor();
-  });
-  await page.locator('#combined-name').fill('Charmander');await page.locator('#combined-name').press('Escape');
+  await installWantEditor(page);
+  const before=await entities(page);
+  await addDialog(page,'Charmander');
   await expect(page.locator('#combined-ft')).toHaveCount(0);
   await expect(page.locator('#combined-backgroundId')).toHaveCount(0);
   await page.locator('#combined-shiny').check();
+  await page.evaluate(()=>{
+    const apply=applyAccountSyncTradeMutations;
+    window.__mutations=[];
+    applyAccountSyncTradeMutations=(batch,...args)=>{window.__mutations.push(structuredClone(batch));return apply(batch,...args);};
+    const put=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(...args){
+      if(this.name==='operations'){
+        IDBObjectStore.prototype.put=put;
+        throw new DOMException('Synthetic journal full','QuotaExceededError');
+      }
+      return put.apply(this,args);
+    };
+  });
   await page.locator('#combined-save').click();
+  await expect(page.locator('#combined-error')).not.toBeEmpty();
   await expect(page.locator('#combined-editor-modal')).toBeVisible();
   await expect(page.locator('#combined-name')).toHaveValue('Charmander');
-  const mutations=await page.evaluate(()=>__mutations);
-  expect(mutations.map(x=>x.identity.lane)).toEqual(['looking-for']);
-  expect(mutations.every(x=>x.values.shiny)).toBe(true);
+  await expect(page.locator('#combined-shiny')).toBeChecked();
+  await expect(page.locator('#combined-save')).toBeEnabled();
+  const batches=await page.evaluate(()=>__mutations);
+  expect(batches).toHaveLength(1);
+  expect(batches[0]).toHaveLength(1);
+  expect(batches[0][0]).toMatchObject({kind:'add',identity:{lane:'looking-for'},values:{shiny:true}});
+  expect(await entities(page)).toEqual(before);
 });
 test('unchanged rows retain keyboard focus and an open selection search stays scoped',async({page})=>{
   await fixture(page);
