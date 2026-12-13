@@ -59,7 +59,7 @@
   {"no":34,"name":"Nidoking","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/034.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":35,"name":"Clefairy","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/035.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":36,"name":"Clefable","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/036.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
-  {"no":36,"name":"Mega Clefable","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/036-m.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"explicitly-unavailable"},
+  {"no":36,"name":"Mega Clefable","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/036-m.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":37,"name":"Vulpix","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/037.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":37,"name":"Vulpix (Alola Form)","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/037-a.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":38,"name":"Ninetales","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/038.png","source":"https://www.serebii.net/pokemongo/gen1pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
@@ -1031,7 +1031,7 @@
   {"no":768,"name":"Mega Golisopod","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/768-m.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"explicitly-unavailable"},
   {"no":769,"name":"Sandygast","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/769.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":770,"name":"Palossand","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/770.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
-  {"no":771,"name":"Pyukumuku","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/771.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"explicitly-unavailable"},
+  {"no":771,"name":"Pyukumuku","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/771.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":772,"name":"Type: Null","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/772.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"explicitly-unavailable"},
   {"no":773,"name":"Silvally","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/773.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"explicitly-unavailable"},
   {"no":774,"name":"Minior","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/774.png","source":"https://www.serebii.net/pokemongo/gen7pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
@@ -1331,5 +1331,6 @@
   {"no":903,"name":"Sneasler","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/903.png","source":"https://www.serebii.net/pokemongo/hisuipokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":904,"name":"Overqwil","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/904.png","source":"https://www.serebii.net/pokemongo/hisuipokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
   {"no":905,"name":"Enamorus","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/905.png","source":"https://www.serebii.net/pokemongo/hisuipokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
-  {"no":905,"name":"Enamorus (Therian Forme)","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/905-s.png","source":"https://www.serebii.net/pokemongo/hisuipokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"}
+  {"no":905,"name":"Enamorus (Therian Forme)","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/905-s.png","source":"https://www.serebii.net/pokemongo/hisuipokemon.shtml","availabilityClaim":"listed-without-unavailable-marker"},
+  {"no":194,"name":"Wooper (Paldean Form - Holiday 2026)","sourceSprite":"https://www.serebii.net/pokemongo/pokemon/194-holiday2026.png","source":"https://www.serebii.net/pokemongo/gen2pokemon.shtml","availabilityClaim":"listed-without-unavailable-marker","discoveredAt":"2026-12-13T01:37:59.779Z"}
 ]

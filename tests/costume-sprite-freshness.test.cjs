@@ -109,10 +109,10 @@ test('current review evidence records exact retrieval times, URLs, hashes and un
   assert.equal(sources.worldsOfficial.result,'released');
   const released=data.releases.entries.filter(row=>row.lifecycleStatus==='released');
   const announced=data.releases.entries.filter(row=>row.lifecycleStatus==='announced');
-  assert.equal(released.length,25);assert.equal(announced.length,1);
+  assert.equal(released.length,26);assert.equal(announced.length,0);
   assert.ok(released.every(row=>['unavailable','exact-reviewed'].includes(row.artworkStatus)));
-  assert.ok(data.releases.entries.every(row=>{const supplement=data.releases.additionalReviews?.find(review=>review.ids.includes(row.id));const reviewTime=supplement?Date.parse(supplement.reviewedAt):reviewedAt;return Date.parse(row.lastVerifiedAt)<=reviewTime&&row.evidenceRetrieval.url===row.evidenceUrl;}));
-  assert.equal(announced[0].catalogName,'Pikachu (PokeXciting Philippines)');
+  assert.ok(data.releases.entries.every(row=>{const supplement=data.releases.additionalReviews?.filter(review=>review.ids.includes(row.id)).sort((a,b)=>Date.parse(b.reviewedAt)-Date.parse(a.reviewedAt))[0];const reviewTime=supplement?Date.parse(supplement.reviewedAt):reviewedAt;return Date.parse(row.lastVerifiedAt)<=reviewTime&&row.evidenceRetrieval.url===row.evidenceUrl;}));
+
   assert.equal(released.find(row=>row.catalogName==='Pikachu (Batik Shirt)').artworkStatus,'exact-reviewed');
   assert.equal(released.find(row=>row.catalogName==='Pikachu (Astronaut)').artworkStatus,'exact-reviewed');
 });
@@ -240,7 +240,27 @@ test('November official source review qualifies new observations without mutatin
  assert.match(review.findings.join(' '),/empty|no public events/);
  assert.match(review.findings.join(' '),/Manila costume encounter from September 12, 2026/);
  const manila=releases.entries.find(r=>r.catalogName==='Pikachu (PokeXciting Philippines)');
- assert.equal(manila.releaseDate,'2027-01-23');assert.equal(manila.lifecycleStatus,'announced');
+ assert.equal(manila.supersededEvidence.releaseDate,'2027-01-23');
+ assert.equal(manila.supersededEvidence.lifecycleStatus,'announced');
  assert.equal(pending.entries.length,7);assert.ok(pending.entries.every(r=>r.identityStatus==='unresolved'));
  assert.equal(snapshot.pages.length,128);
+});
+
+test('Manila normal evidence separates the regional stamp encounter from the January venue event',()=>{
+ const {releases}=inputs(),row=releases.entries.find(r=>r.catalogName==='Pikachu (PokeXciting Philippines)');
+ assert.equal(row.lifecycleStatus,'released');
+ assert.equal(row.releaseDate,'2026-09-12');
+ assert.equal(row.releaseScope.normal,'Manila regional stamp encounter only');
+ assert.equal(row.releaseScope.shiny,'not established by this review');
+ assert.equal(row.releaseScope.trade,'not assessed');
+ assert.match(row.evidenceUrl,/event-apac-stamp-rally-2026$/);
+ assert.match(row.evidenceRetrieval.sha256,/^[a-f0-9]{64}$/);
+ assert.equal(row.dedicatedEvent.startDate,'2027-01-23');
+ assert.equal(row.dedicatedEvent.endDate,'2027-01-24');
+ assert.match(row.dedicatedEvent.evidenceUrl,/^https:\/\/ph\.portal-pokemon\.com\//);
+ const hold=read('recent-release-review-holds.json').entries.find(r=>r.id==='winter-holiday-2026:costumes-and-rolycoly');
+ assert.equal(hold.releaseStatus,'announced');
+ assert.equal(hold.releaseOnOrAfter,'2026-12-22');
+ assert.match(hold.acquisitionWindow,/10:00 a.m. event-local/);
+ assert.equal(releases.entries.some(r=>['Tangela (Holiday Attire)','Tangrowth (Holiday Attire)','Wooper (Paldean Holiday Attire)','Clodsire (Holiday Attire)'].includes(r.catalogName)),false);
 });

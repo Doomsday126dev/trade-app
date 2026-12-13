@@ -1,76 +1,74 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-10-26T00:00:00Z",
-  "qualification": "Observed index baseline, not a claim that every linked article was reviewed. Known scoped release expectations are maintained separately.",
+  "observedAt": "2026-12-13T01:36:12.173Z",
+  "qualification": "Current hashed English/Korean index and season observations. All 56 newly observed official article URLs have individually reviewed source receipts and bounded dispositions. Not a claim of complete local availability, eligibility, or approved art. Supplemental sources remain separate.",
   "news": [
     {
       "url": "https://pokemongo.com/news",
       "links": [
-        "https://pokemongo.com/news/apac-mall-exploration-2026",
-        "https://pokemongo.com/news/chandelure-super-mega-raid-day-2026",
-        "https://pokemongo.com/news/choose-your-path-twilight-trails-2026",
-        "https://pokemongo.com/news/city-safari-boston-rescheduled",
-        "https://pokemongo.com/news/city-safari-boston-update",
-        "https://pokemongo.com/news/city-safari-brisbane-know-before-you-go",
-        "https://pokemongo.com/news/communityday-november-2026-pawniard",
-        "https://pokemongo.com/news/communityday-october-2026-zorua",
-        "https://pokemongo.com/news/dynamax-uxie-mesprit-azelf-max-battle-day-2026",
-        "https://pokemongo.com/news/european-space-agency-event",
-        "https://pokemongo.com/news/event-singapore-30th-anniversary-2026",
-        "https://pokemongo.com/news/fall-marathon-buddy-trek-2026",
-        "https://pokemongo.com/news/festival-of-lights-2026",
-        "https://pokemongo.com/news/go-pass-november-2026",
-        "https://pokemongo.com/news/go-pass-october-2026",
-        "https://pokemongo.com/news/go-wild-area-stamp-rally-details-2026",
-        "https://pokemongo.com/news/gowa-global-europe-2026",
-        "https://pokemongo.com/news/halloween-part-1-2026",
-        "https://pokemongo.com/news/halloween-part-2-2026",
-        "https://pokemongo.com/news/into-the-wild-2026",
-        "https://pokemongo.com/news/minior-meteor-showers-2026",
-        "https://pokemongo.com/news/pgo-gameplay-update-oct-2026",
-        "https://pokemongo.com/news/pokemon-night-out-irl-details2026",
-        "https://pokemongo.com/news/pokemon-night-out-twitch-drops2026",
-        "https://pokemongo.com/news/pokemon-x-adidas-2026",
-        "https://pokemongo.com/news/pokemongo-iitdelhi-2026",
-        "https://pokemongo.com/news/sandile-hatch-day-2026",
-        "https://pokemongo.com/news/save-the-date-go-tour-2027",
-        "https://pokemongo.com/news/tcg-30th-celebration-event",
-        "https://pokemongo.com/news/world-space-week-2026"
+        "https://pokemongo.com/news/black-friday-2026",
+        "https://pokemongo.com/news/chingling-hatch-day-2026",
+        "https://pokemongo.com/news/choose-your-path-daydream-destinations-2026",
+        "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
+        "https://pokemongo.com/news/clone-special-raid-day-2026",
+        "https://pokemongo.com/news/community-day-december-2026",
+        "https://pokemongo.com/news/community-meetups-go-wild-area-2026-details-asia-pacific",
+        "https://pokemongo.com/news/duolingo-2026",
+        "https://pokemongo.com/news/forever-stamp-rally-go-wild-area-2026",
+        "https://pokemongo.com/news/get-ready-for-gowildarea-2026",
+        "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+        "https://pokemongo.com/news/go-battle-league-daydream-destinations",
+        "https://pokemongo.com/news/go-pass-december-2026",
+        "https://pokemongo.com/news/gowildarea-2026-timed-research",
+        "https://pokemongo.com/news/gowildarea-global-2026-osaka-gameplay-update",
+        "https://pokemongo.com/news/gowildarea-mexicocity-friday-update",
+        "https://pokemongo.com/news/latin-america-international-championships-2026",
+        "https://pokemongo.com/news/live-events-ticketing-improvements-2026",
+        "https://pokemongo.com/news/monthly-content-update-dec2026",
+        "https://pokemongo.com/news/new-years-2027",
+        "https://pokemongo.com/news/paid-gifts-2026",
+        "https://pokemongo.com/news/pikachus-indonesia-journey-2026",
+        "https://pokemongo.com/news/pokemon-champions-celebration-event-2026",
+        "https://pokemongo.com/news/pokemon-crocs-2026",
+        "https://pokemongo.com/news/pokemon-go-summer-splash-2026",
+        "https://pokemongo.com/news/save-the-date-s25",
+        "https://pokemongo.com/news/tropical-paradise-2026",
+        "https://pokemongo.com/news/winter-holiday-2026"
       ]
     },
     {
       "url": "https://pokemongo.com/ko/news",
       "links": [
-        "https://pokemongo.com/ko/news/chandelure-super-mega-raid-day-2026",
-        "https://pokemongo.com/ko/news/choose-your-path-twilight-trails-2026",
+        "https://pokemongo.com/ko/news/black-friday-2026",
+        "https://pokemongo.com/ko/news/choose-your-path-daydream-destinations-2026",
+        "https://pokemongo.com/ko/news/clefable-super-mega-raid-day-2026",
+        "https://pokemongo.com/ko/news/clone-special-raid-day-2026",
+        "https://pokemongo.com/ko/news/community-day-december-2026",
+        "https://pokemongo.com/ko/news/community-meetups-go-wild-area-2026-details-asia-pacific",
         "https://pokemongo.com/ko/news/communityday-november-2026-pawniard",
-        "https://pokemongo.com/ko/news/communityday-october-2026-zorua",
-        "https://pokemongo.com/ko/news/communitydayclassic-gible-september-2026",
-        "https://pokemongo.com/ko/news/dynamax-uxie-mesprit-azelf-max-battle-day-2026",
-        "https://pokemongo.com/ko/news/fall-marathon-buddy-trek-2026",
-        "https://pokemongo.com/ko/news/fc-seoul-2026",
-        "https://pokemongo.com/ko/news/gigantamax-cinderace-max-battle-day-2026",
-        "https://pokemongo.com/ko/news/go-battle-league-twilight-trails",
+        "https://pokemongo.com/ko/news/duolingo-2026",
+        "https://pokemongo.com/ko/news/dynamax-trails-eternamax-eternatus-2026",
+        "https://pokemongo.com/ko/news/forever-stamp-rally-go-wild-area-2026",
+        "https://pokemongo.com/ko/news/get-ready-for-gowildarea-2026",
+        "https://pokemongo.com/ko/news/gigantamax-inteleon-max-battle-day-2026",
+        "https://pokemongo.com/ko/news/go-battle-league-daydream-destinations",
+        "https://pokemongo.com/ko/news/go-pass-december-2026",
         "https://pokemongo.com/ko/news/go-pass-november-2026",
-        "https://pokemongo.com/ko/news/go-pass-october-2026",
-        "https://pokemongo.com/ko/news/gowildarea-sendai-ticket-update",
-        "https://pokemongo.com/ko/news/halloween-part-1-2026",
-        "https://pokemongo.com/ko/news/halloween-part-2-2026",
-        "https://pokemongo.com/ko/news/hangul-nal-2026",
-        "https://pokemongo.com/ko/news/harvest-festival-2026",
-        "https://pokemongo.com/ko/news/harvest-festival-tgr-2026",
-        "https://pokemongo.com/ko/news/into-the-wild-2026",
-        "https://pokemongo.com/ko/news/mega-finale-2026-community",
-        "https://pokemongo.com/ko/news/mega-squads-2026",
-        "https://pokemongo.com/ko/news/minior-meteor-showers-2026",
-        "https://pokemongo.com/ko/news/pgo-gameplay-update-oct-2026",
-        "https://pokemongo.com/ko/news/pokemon-horizons-celebration-event-2026",
-        "https://pokemongo.com/ko/news/pokemon-x-adidas-2026",
-        "https://pokemongo.com/ko/news/sandile-hatch-day-2026",
-        "https://pokemongo.com/ko/news/save-the-date-go-tour-2027",
-        "https://pokemongo.com/ko/news/staraptor-super-mega-raid-day-2026",
-        "https://pokemongo.com/ko/news/weekly-branching-tr-korea-2026",
-        "https://pokemongo.com/ko/news/world-space-week-2026"
+        "https://pokemongo.com/ko/news/go-wild-area-stamp-rally-details-2026",
+        "https://pokemongo.com/ko/news/gowildarea-2026-timed-research",
+        "https://pokemongo.com/ko/news/ko-fossil-museum",
+        "https://pokemongo.com/ko/news/ko-gowa-global-on-site-event-2026",
+        "https://pokemongo.com/ko/news/live-events-ticketing-improvements-2026",
+        "https://pokemongo.com/ko/news/monthly-content-update-dec2026",
+        "https://pokemongo.com/ko/news/new-years-2027",
+        "https://pokemongo.com/ko/news/paid-gifts-2026",
+        "https://pokemongo.com/ko/news/pgo-explorer-gadget-2026-update",
+        "https://pokemongo.com/ko/news/pokemon-champions-celebration-event-2026",
+        "https://pokemongo.com/ko/news/pokemon-crocs-2026",
+        "https://pokemongo.com/ko/news/save-the-date-s25",
+        "https://pokemongo.com/ko/news/tropical-paradise-2026",
+        "https://pokemongo.com/ko/news/twilight-wishes-2026",
+        "https://pokemongo.com/ko/news/winter-holiday-2026"
       ]
     }
   ],
@@ -79,28 +77,46 @@
     "entries": [
       {
         "type": "dynamax",
-        "name": "Rhyhorn"
+        "name": "Alolan Sandshrew"
       },
       {
         "type": "dynamax",
-        "name": "Sneasel"
+        "name": "Slowpoke"
       },
       {
         "type": "dynamax",
-        "name": "Sizzlipede"
+        "name": "Corphish"
       },
       {
-        "type": "dynamax",
-        "name": "Uxie"
+        "type": "gmax",
+        "name": "Inteleon"
       },
       {
-        "type": "dynamax",
-        "name": "Mesprit"
-      },
-      {
-        "type": "dynamax",
-        "name": "Azelf"
+        "type": "gmax",
+        "name": "Toxtricity",
+        "sourceCaption": "Gigantamax Toxtricity (Amped Form and Low Key Form)"
       }
     ]
-  }
+  },
+  "observations": [
+    {
+      "url": "https://pokemongo.com/news",
+      "status": 200,
+      "observedAt": "2026-12-13T01:36:09.567Z",
+      "sha256": "b58e1a6e157d69e14344e12c554fc2256c4101c96471e0d1219a1f0f8dd79401"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news",
+      "status": 200,
+      "observedAt": "2026-12-13T01:36:11.464Z",
+      "sha256": "9c3c6a3f22df48f301fd987628866549b4d2550bf75a3c93c9602cb2f8a656c4"
+    },
+    {
+      "url": "https://pokemongo.com/seasons",
+      "status": 200,
+      "observedAt": "2026-12-13T01:36:12.173Z",
+      "sha256": "95282de383f86a3f51cbf3edf5f49f52a97338356625584d54646e916d007668"
+    }
+  ],
+  "reviewReceipt": "docs/verification/costume-official-announcement-review-2026-12-12.tsv"
 }
