@@ -197,7 +197,7 @@ test('workflow permissions remain minimal and deploy/build jobs stay separate',(
 });
 
 const WILD_AREA_2026_BACKGROUND='assets/backgrounds/ece24c2225e0cc3c605d48204cabd9bf47804849accc13e6addd8e1595c812ff.jpg';
-const includesWildArea=['2026-11-29.185','2026-12-12.186'].includes(RELEASE_ID);
+const includesWildArea=['2026-11-29.185','2026-12-12.186','2026-12-12.187'].includes(RELEASE_ID);
 const expectedFrontendFileCount=includesWildArea?1614:1613;
 
 test('reviewed frontend allowlist stays exact and excludes control/private trees',()=>{
