@@ -2610,6 +2610,10 @@ function bindAuthObserver(){
   if(_authObserverBound||!auth||typeof onAuthStateChanged!=='function')return;
   _authObserverBound=true;
   onAuthStateChanged(auth,user=>{
+    if(!user||user.uid!==currentAuthUid){
+      clearSettingsPinDraft();
+      _pinSaveOperation=null;
+    }
     noteProviderAuthState(user);
     providerLinkingController?.observeAuth();
     if(user&&_lastAuthenticatedIdentityUid!==user.uid){
@@ -2797,7 +2801,22 @@ function sessionTransientCallback(callback){
     return true;
   };
 }
+// The Settings DOM outlives a dialog and may outlive its authenticated owner.
+let pinDraftRevision=0;
+function clearSettingsPinDraft(){
+  pinDraftRevision++;
+  for(const id of ['np1','np2']){
+    const field=document.getElementById(id);
+    if(field)field.value='';
+  }
+  const error=document.getElementById('pin-err');
+  if(error)error.textContent='';
+}
 function resetSessionTransientUi(reason='session_boundary'){
+  clearSettingsPinDraft();
+  if(document.getElementById('settings-modal')?.classList.contains('open'))setSettingsUnderlyingContentInert(false);
+  _modalActiveId='';
+  _pinSaveOperation=null;
   savedWantKey='';document.getElementById('wants-reveal').hidden=true;
   combinedSelection.clear();combinedOwner='';combinedEditor=null;wantsSelectionMode=false;wantsPriorityFilter='ALL';wantsSectionLimits.clear();wantsCollapsedSections.clear();wantsCustomScopes.clear();productShareSnapshot=[];productShareOwner='';productShareScope='full';
   document.getElementById('wants-removal-status').hidden=true;document.getElementById('wants-removal-status').textContent='';document.getElementById('wants-selection-tools').hidden=true;document.getElementById('wants-select-toggle').hidden=false;document.getElementById('combined-selected-count').textContent='';document.getElementById('tab-mylist').classList.remove('wants-selecting');
@@ -2935,6 +2954,8 @@ function ownedSessionAlreadyActive(uid,username){
   return!!owner&&owner.uid===uid&&owner.username===username;
 }
 function suspendOwnedSession(reason='auth_loss'){
+  clearSettingsPinDraft();
+  _pinSaveOperation=null;
   invalidateAccountSyncRecovery(reason);
   stopAccountSyncRuntime().catch(error=>console.warn('Account sync shutdown failed',String(error?.code||'unknown')));
   managedPublicSharePublication.invalidate(reason);
@@ -11072,7 +11093,7 @@ function captureSettingsMutationSession(){
   return{username,current,uiCurrent:()=>current()&&uiGeneration===_settingsDraftGeneration};
 }
 function syncSettingsMutationControls(){
-  const pin=document.getElementById('settings-pin-save');if(pin){const busy=!!_pinSaveOperation?.session.uiCurrent();pin.disabled=busy;pin.setAttribute('aria-busy',String(busy));}
+  const pin=document.getElementById('settings-pin-save');if(pin){const busy=!!_pinSaveOperation?.session.current();pin.disabled=busy;pin.setAttribute('aria-busy',String(busy));}
   const appearance=document.querySelector('#settings-background-group .btn-primary');if(appearance){const busy=!!_appearanceSaveOperation?.session.uiCurrent();appearance.disabled=busy;appearance.setAttribute('aria-busy',String(busy));}
 }
 function profileDraftValues(){
@@ -11160,24 +11181,34 @@ async function saveProfile(event){
   }
 }
 async function savePinSettings(){
-  if(_pinSaveOperation?.session.uiCurrent())return;
-  const p1=document.getElementById('np1')?.value||'',p2=document.getElementById('np2')?.value||'',err=document.getElementById('pin-err');if(err)err.textContent='';
-  if(!isSixDigitPin(p1)){if(err)err.textContent=i18nCore.t('validation.pinSixDigits');return;}
-  if(p1!==p2){if(err)err.textContent=i18nCore.t('profile.pinMismatch');return;}
-  const user=auth?.currentUser;if(!user){if(err)err.textContent=i18nCore.t('profile.reauthenticate');return;}
+  if(_pinSaveOperation?.session.current())return;
+  if(_modalActiveId!=='settings-modal'||_settingsContext!=='account'||!auth?.currentUser?.uid||!usernamePinAccessUsable()){
+    clearSettingsPinDraft();return;
+  }
+  const err=document.getElementById('pin-err');if(err)err.textContent='';
+  const user=auth.currentUser,revision=pinDraftRevision;
+  let value=document.getElementById('np1').value;
+  if(!isSixDigitPin(value)){if(err)err.textContent=i18nCore.t('validation.pinSixDigits');return;}
+  if(value!==document.getElementById('np2').value){if(err)err.textContent=i18nCore.t('profile.pinMismatch');return;}
   const session=captureSettingsMutationSession(),operation={session};_pinSaveOperation=operation;syncSettingsMutationControls();
   const current=()=>session.current()&&_pinSaveOperation===operation;
   let passwordUpdated=false;
   try{
-    await updatePassword(user,p1);passwordUpdated=true;if(!current())return;
-    const pin=await hashPin(p1);if(!current())return;
+    // Release the plaintext reference before waiting for the remote acknowledgement.
+    // Only an acknowledged, still-owned update may publish the derived metadata.
+    const digest=hashPin(value).catch(()=>null);
+    const pending=updatePassword(user,value);
+    value='';
+    await pending;passwordUpdated=true;if(!current())return;
+    const pin=await digest;if(!current())return;
+    if(!pin)throw new Error('pin/metadata-unconfirmed');
     const result=await writeUser(session.username,{pin,pinHashed:true},{current});
-    if(!current()||!session.uiCurrent())return;
+    if(!current()||!session.uiCurrent()||revision!==pinDraftRevision)return;
     if(result===false)throw new Error('pin/metadata-unconfirmed');
-    if(document.getElementById('np1').value===p1&&document.getElementById('np2').value===p2){document.getElementById('np1').value='';document.getElementById('np2').value='';}
+    clearSettingsPinDraft();
     toast(i18nCore.t(result?.delivery==='queued'?'profile.pinMetadataQueued':'settings.pinSaved'));
-  }catch(error){if(current()&&session.uiCurrent()&&err)err.textContent=i18nCore.t(error?.code==='auth/requires-recent-login'?'profile.reauthenticate':passwordUpdated?'profile.pinMetadataUnconfirmed':'profile.pinUpdateFailed');}
-  finally{if(_pinSaveOperation===operation){_pinSaveOperation=null;reconcileUpdateNotice();if(session.uiCurrent())syncSettingsMutationControls();}}
+  }catch(error){if(current()&&session.uiCurrent()&&revision===pinDraftRevision&&err)err.textContent=i18nCore.t(error?.code==='auth/requires-recent-login'?'profile.reauthenticate':passwordUpdated?'profile.pinMetadataUnconfirmed':'profile.pinUpdateFailed');}
+  finally{if(_pinSaveOperation===operation){_pinSaveOperation=null;reconcileUpdateNotice();if(session.current())syncSettingsMutationControls();}}
 }
 async function saveAppearance(){
   if(_appearanceSaveOperation?.session.uiCurrent())return;
@@ -11668,6 +11699,7 @@ function renderConnectedAccounts(){
   const controllerState=providerLinkingController?.snapshot?.()||null;
   const operationStates=controllerState?.providerKey?{[controllerState.providerKey]:['connected','connecting','prepared','waiting-browser','reauthenticate','disconnecting'].includes(controllerState.status)?controllerState.status:'needs-attention'}:{};
   const usernamePinAvailable=usernamePinAccessUsable();
+  if(!usernamePinAvailable||_settingsContext!=='account')clearSettingsPinDraft();
   const pinPanel=document.getElementById('settings-security-pin-panel');if(pinPanel)pinPanel.hidden=!usernamePinAvailable;
   const methods=providerLinkingRegistry?providerLinkingRegistry.methods({providerData:auth?.currentUser?.providerData||[],usernamePinAvailable,operationStates}):[
     {key:'username-pin',visible:true,state:usernamePinAvailable?'connected':'unavailable',detailKey:'security.usernamePinHelp'}
@@ -11866,6 +11898,7 @@ function closeModal(id){
   const options=arguments[1]||{};
   if(id==='product-share-modal')productShareImageAttempt=null;
   if(id==='combined-editor-modal')combinedEditor=null;
+  if(id==='settings-modal')clearSettingsPinDraft();
   if(id==='settings-modal'&&options.route!==false&&closeSettingsRoute())return;
   if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.('closed');
   if(id==='settings-modal'&&document.getElementById(id)?.classList.contains('open'))_settingsDraftGeneration++;
@@ -16407,6 +16440,8 @@ function bootPogoApp(){
     const popover=document.getElementById('account-popover');
     if(e.key==='Escape'&&popover&&!popover.hidden){e.preventDefault();closeAccountMenu();}
   });
+  window.addEventListener('pagehide',clearSettingsPinDraft);
+  for(const id of ['np1','np2'])document.getElementById(id)?.addEventListener('input',()=>{pinDraftRevision++;});
   window.addEventListener('popstate',syncSettingsRoute);
   window.addEventListener('popstate',restoreTrainerStep);
   window.addEventListener('hashchange',syncSettingsRoute);
