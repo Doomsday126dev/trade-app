@@ -7568,6 +7568,7 @@ function switchTab(t,opts={}){
   if(opts.render!==false)queueRenderActiveTab(t);
 }
 let productShareScope='full',productShareSnapshot=[],productShareOwner='',productShareOwnerUid='',productShareMode='link';
+let productShareImageAttempt=null;
 // Worldwide coverage remains incomplete; only explicitly reviewed subset records can be activated.
 let backgroundExportCatalog={coverageComplete:false,records:[]};
 function backgroundCatalogueReady(){return backgroundExportCatalog.coverageComplete===true||(BACKGROUND_ROLLOUT.enabled&&backgroundExportCatalog.loaded===true&&backgroundExportCatalog.releaseScope==='verified-subset');}
@@ -7685,6 +7686,7 @@ function productScopeEntries(scope=productShareScope){
   return scope==='top'?entries.filter(e=>e.intent==='lf'&&e.p==='H'):scope==='selected'?entries.filter(e=>combinedSelection.has(productSelectionKey(e))):entries;
 }
 function openProductShare(mode='link'){
+  productShareImageAttempt=null;
   productShareScope='full';productShareOwner=cur;productShareOwnerUid=auth?.currentUser?.uid||'';productShareBackgroundSelections.clear();
   document.getElementById('product-share-scope').value='full';
   productShareMode=mode;document.getElementById('product-share-preview-wrap').open=mode==='image';openModal('product-share-modal');refreshProductShare();
@@ -7701,7 +7703,9 @@ function productShareDescription(entry){
   return [entry.dn||entry.name,entry.isBackgroundV2?(productShareBackgroundChoices(entry).find(item=>item.id===entry.backgroundId)?.label||i18nCore.t('background.unavailable')):'',productShareCategoryLabel(entry),entry.shiny?i18nCore.t('share.flagShiny'):'',catalogueVariantReleaseLabel(entry),entry.gender==='f'?'♀':entry.gender==='m'?'♂':'',entry.mod,entry.lucky?i18nCore.t('myList.lucky'):'',entry.xxl?'XXL':'',entry.xxs?'XXS':'',entry.p?priLabel(entry.p):'',publicSharePublicationDomain.publicNoteForDisplay(entry.note)].filter(Boolean).join(' · ');
 }
 function refreshProductShare(){
-  productShareScope=document.getElementById('product-share-scope').value;
+  const scope=document.getElementById('product-share-scope').value;
+  if(scope!==productShareScope)productShareImageAttempt=null;
+  productShareScope=scope;
   productShareSnapshot=accountSyncClone(productScopeEntries());
   clearPublicLinkFeedback();publicLinkAttempt++;
   const preview=document.getElementById('product-share-preview');
@@ -7711,6 +7715,7 @@ function refreshProductShare(){
 }
 function setProductShareMode(mode){
   if(!['link','image','text','search','markdown','csv'].includes(mode))mode='link';
+  if(mode!==productShareMode)productShareImageAttempt=null;
   productShareMode=mode;
   document.getElementById('product-share-format').value=mode;
   const partial=productShareScope!=='full';
@@ -7752,24 +7757,34 @@ async function copyProductShareText(){
 async function exportProductShareImage(){
   const owner=cur,uid=auth?.currentUser?.uid||'',scope=productShareScope;
   const modal=document.getElementById('product-share-modal');
+  if(productShareImageAttempt||productShareMode!=='image'||!modal?.classList.contains('open'))return;
+  const attempt={};productShareImageAttempt=attempt;
+  const current=()=>productShareImageAttempt===attempt&&owner===cur&&uid===(auth?.currentUser?.uid||'')&&
+    scope===productShareScope&&productShareMode==='image'&&modal.classList.contains('open');
   try{
     // Don't download a partial snapshot while My List is restoring saved backgrounds.
     const loading=backgroundRuntimeLoading||backgroundCatalogueLoading;
     if(loading){
       if(backgroundRuntimeLoading)await loading;
       else{await loading;await backgroundRuntimeLoading;}
-      if(owner!==cur||uid!==(auth?.currentUser?.uid||'')||scope!==productShareScope||productShareMode!=='image'||!modal?.classList.contains('open'))return;
+      if(!current())return;
       if(!productShareSnapshotCurrent())refreshProductShare();
     }
     if(!productShareSnapshotCurrent()){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
     if(!productShareSnapshot.length){toast(i18nCore.t('export.entriesRequired'));return;}
     const entries=accountSyncClone(productShareSnapshot),selections=new Map(productShareBackgroundSelections);
+    const snapshot=JSON.stringify(entries);
+    const canDeliver=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
+      JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
     const blob=await renderProductShareImage(entries,owner,selections);
-    if(owner!==cur||scope!==productShareScope||!productShareSnapshotCurrent()||JSON.stringify([...selections])!==JSON.stringify([...productShareBackgroundSelections]))return;
-    await deliverImageBlob(blob,`pogo-${safeFilePart(owner)}-${scope}.png`,i18nCore.t('product.share'));
+    if(!canDeliver())return;
+    await deliverImageBlob(blob,`pogo-${safeFilePart(owner)}-${scope}.png`,i18nCore.t('product.share'),canDeliver);
   }catch(error){
+    if(!current())return;
     const reason=['export.imageTooLarge','export.imageBackgroundUnavailable'].includes(error?.message)?error.message:'export.failed';
     toast(i18nCore.t(reason));
+  }finally{
+    if(productShareImageAttempt===attempt)productShareImageAttempt=null;
   }
 }
 function productShareImageDetails(entry,section){
@@ -7781,7 +7796,16 @@ function productShareImageDetails(entry,section){
   return [form,entry.isBackgroundV2?(productShareBackgroundChoices(entry).find(item=>item.id===entry.backgroundId)?.label||i18nCore.t('background.unavailable')):'',gender==='f'?'♀':gender==='m'?'♂':'',mod,catalogueVariantReleaseLabel(entry),
     entry.shiny?i18nCore.t('share.flagShiny'):'',flag('lucky',i18nCore.t('myList.lucky')),flag('xxl','XXL'),flag('xxs','XXS'),entry.note].filter(Boolean).join(' · ');
 }
-function drawProductShareMissingArt(ctx,x,y,width,height){
+function drawProductShareMissingArt(ctx,x,y,width,height,hasBackground=false){
+  if(hasBackground){
+    // Keep the backdrop visible and label only the missing foreground.
+    ctx.save();
+    ctx.fillStyle='rgba(17,22,25,.85)';ctx.fillRect(x,y+height-17,width,17);
+    ctx.textAlign='center';
+    drawFittedText(ctx,i18nCore.t('export.artUnavailable'),x+width/2,y+height-5,width-6,{max:9,min:7,weight:600,color:'#eef2f4'});
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle='#20282d';ctx.fillRect(x,y,width,height);
   ctx.strokeStyle='#59656d';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,width-1,height-1);
   ctx.textAlign='center';ctx.fillStyle='#d8e0e5';ctx.font='700 22px sans-serif';
@@ -7863,7 +7887,7 @@ async function renderProductShareImage(entries,owner,selections=new Map()){
       const artX=x+(cellWidth-76)/2;
       if(background)drawImageContain(ctx,background,artX,rowTop,76,76);
       if(image)drawImageContain(ctx,image,artX,rowTop,76,76);
-      else drawProductShareMissingArt(ctx,artX,rowTop,76,76);
+      else drawProductShareMissingArt(ctx,artX,rowTop,76,76,!!background);
       if(maxIcon)drawImageContain(ctx,maxIcon,x+cellWidth-22,rowTop+2,18,18);
       ctx.textAlign='center';ctx.font='12px sans-serif';ctx.fillStyle='#eef2f4';
       nameLines.forEach((line,lineIndex)=>ctx.fillText(line,x+cellWidth/2,rowTop+88+lineIndex*14));
@@ -8981,7 +9005,8 @@ function shouldUseNativeImageShare(){
   const narrowViewport=window.innerWidth<=900;
   return mobileUA||(coarsePointer&&narrowViewport);
 }
-async function deliverImageBlob(blob,filename,title='PoGo Trades image'){
+async function deliverImageBlob(blob,filename,title='PoGo Trades image',isCurrent=()=>true){
+  if(!isCurrent())return 'cancelled';
   if(shouldUseNativeImageShare()&&typeof navigator!=='undefined'&&navigator.canShare&&typeof File!=='undefined'){
     const file=new File([blob],filename,{type:blob.type||'image/png'});
     try{
@@ -8994,6 +9019,7 @@ async function deliverImageBlob(blob,filename,title='PoGo Trades image'){
       console.warn('Native image share failed, falling back to download',e);
     }
   }
+  if(!isCurrent())return 'cancelled';
   downloadBlob(blob,filename);
   return 'downloaded';
 }
@@ -11656,6 +11682,7 @@ function openModal(id,options={}){
 }
 function closeModal(id){
   const options=arguments[1]||{};
+  if(id==='product-share-modal')productShareImageAttempt=null;
   if(id==='combined-editor-modal')combinedEditor=null;
   if(id==='settings-modal'&&options.route!==false&&closeSettingsRoute())return;
   if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.('closed');
@@ -16066,7 +16093,8 @@ async function startFirebaseStartup(shareReq){
     await loadFirebaseSdk();
     setupFirebase(FIREBASE_URL);
     const restoredUser=await waitForAuthState();
-    if(!restoredUser&&!shareReq)showLogin({preserveCredentials:true});
+    const showedLogin=!restoredUser&&!shareReq;
+    if(showedLogin)showLogin({preserveCredentials:true});
     try{
       await ensureFirebaseDataProtection();
     }catch(error){
@@ -16083,7 +16111,10 @@ async function startFirebaseStartup(shareReq){
     if(shareReq)await openShareViewFromRequest(shareReq);
     else if(restoredUser&&auth?.currentUser?.uid===restoredUser.uid&&currentAuthUid===restoredUser.uid&&cur){
       if(document.getElementById('app')?.style.display==='none')showApp();
-    }else showLogin();
+    }else if(!showedLogin){
+      // Only initialize the login screen if startup did not already show it.
+      showLogin();
+    }
   }catch(e){
     console.warn('Firebase SDK failed to load',e);
     setSyncStatus('offline');
