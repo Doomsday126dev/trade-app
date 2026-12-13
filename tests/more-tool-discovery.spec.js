@@ -48,24 +48,34 @@ test('Profile is deterministic after Language/Security; Settings keeps drafts, n
 });
 
 test('Settings compatibility tools use one dialog and restore the originating tool without extra history',async({page})=>{
-  await install(page);await page.locator('#more-settings').click();
-  const returnRoute=page.url().split('#')[0];
-  await page.goto(page.url().split('#')[0]+'#settings/tools');
-  const history=await page.evaluate(()=>history.length),before=await snapshot(page);
-  for(const [id,modal]of [['settings-import','import-modal'],['settings-export','product-share-modal'],['settings-transfer','safe-transfer-modal'],['settings-shortcuts','shortcuts-modal']]){
-    const invoker=page.locator('#'+id);await invoker.focus();await page.keyboard.press('Enter');await expect(page.locator('#'+modal)).toBeVisible();await oneModal(page);
-    if(id==='settings-export')await expect(page.locator('#product-share-tab-image')).toHaveAttribute('aria-selected','true');
-    await page.keyboard.press('Escape');await expect(page.locator('#settings-modal')).toBeVisible();await oneModal(page);await expect(invoker).toBeFocused();
-    expect(await page.evaluate(()=>history.length)).toBe(history);
+  await install(page);const before=await snapshot(page),returnRoute=page.url().split('#')[0];
+  for(const [tool,modal,origin]of [
+    ['import','import-modal','.more-entry[onclick*=tools]'],
+    ['export','product-share-modal','.wants-list-toolbar [onclick*=openProductShare]'],
+    ['safe-transfer','safe-transfer-modal','.more-entry[onclick*=tools]'],
+    ['shortcuts','shortcuts-modal','#account-trigger']
+  ]){
+    await page.locator('#nav-more').click();await page.locator('.more-entry[onclick*=tools]').click();
+    await expect(page).toHaveURL(/#settings\/tools$/);
+    const length=await page.evaluate(()=>history.length);
+    await page.locator('.settings-tool[onclick*="'+tool+'"]').press('Enter');
+    await expect(page.locator('#'+modal)).toBeVisible();await oneModal(page);await expect(page).toHaveURL(returnRoute);
+    if(tool==='export'){await expect(page.locator('#product-share-format')).toHaveValue('link');expect(await page.evaluate(()=>productShareScope)).toBe('full');}
+    await page.keyboard.press('Escape');await expect(page.locator('.ov.open')).toHaveCount(0);await expect(page.locator(origin)).toBeFocused();
+    expect(await page.evaluate(()=>history.length)).toBe(length);
+    await page.goBack();await expect(page).toHaveURL(returnRoute);
   }
   expect(await snapshot(page)).toEqual(before);
-  await page.locator('#settings-import').click();await page.goBack();await expect(page.locator('#import-modal')).toBeHidden();
-  // A URL-entered compatibility route is adopted as its own Settings root.
-  // Native Back leaves that root; it is not a click on a retired Tools tab.
-  await expect(page).toHaveURL(returnRoute);await expect(page.locator('.ov.open')).toHaveCount(0);
+  await page.locator('#nav-more').click();await page.goto(returnRoute+'#settings/tools');
+  await expect(page.locator('[data-settings-section="tools"]')).toBeVisible();
+  await page.goBack();await expect(page).toHaveURL(returnRoute);await expect(page.locator('.ov.open')).toHaveCount(0);
   expect(await page.evaluate(()=>document.getElementById('app').inert)).toBe(false);
   await page.goForward();await expect(page.locator('[data-settings-section="tools"]')).toBeVisible();
   await closeSettings(page);expect(await page.evaluate(()=>document.getElementById('app').inert)).toBe(false);
+  await page.locator('.more-entry[onclick*=tools]').click();await page.locator('.settings-tool[onclick*=import]').click();
+  await expect(page.locator('#import-modal')).toBeVisible();await page.goBack();
+  await expect(page).toHaveURL(returnRoute);await expect(page.locator('#import-modal')).toBeHidden();
+  expect(await page.evaluate(()=>document.getElementById('app').inert)).toBe(false);
 });
 
 test('actual import preview/cancel is inert and bounded confirmed import uses the real journal',async({page})=>{
@@ -93,39 +103,62 @@ test('empty import entry needs complete owned data, not an empty filter or pendi
 });
 
 test('More native Tab order, focus ring and repeated Help dismissal stay on the active surface',async({page})=>{
-  await install(page);await page.locator('#more-transfer').focus();
-  for(const id of ['more-share','more-import','more-profile','more-settings','more-help']){
-    await page.keyboard.press('Tab');await expect(page.locator('#'+id)).toBeFocused();
-    expect(await page.locator('#'+id).evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
+  await install(page);await page.locator('.more-profile').focus();
+  for(const selector of ['[onclick*=security]','[onclick*=appearance]','[onclick*=language]','[onclick*=tools]','[onclick*=data]','#more-updates','[onclick*=openSyncDetail]','[onclick*=openLegalAcknowledgements]','[href="?legal=privacy"]']){
+    const entry=page.locator('.more-entry'+selector);
+    await page.keyboard.press('Tab');await expect(entry).toBeFocused();
+    expect(await entry.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
   }
   for(let i=0;i<3;i++){
-    await page.keyboard.press('Enter');await expect(page.locator('#shortcuts-modal')).toBeVisible();
+    await page.locator('.more-entry[onclick*=tools]').press('Enter');await page.locator('#settings-shortcuts').press('Enter');
+    await expect(page.locator('#shortcuts-modal')).toBeVisible();
     await expect(page.locator('#shortcuts-modal .bpri')).toBeFocused();
     await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#shortcuts-modal'))).toBe(true);
-    await page.keyboard.press('Escape');await expect(page.locator('#more-help')).toBeFocused();
+    await page.keyboard.press('Escape');await expect(page.locator('#account-trigger')).toBeFocused();
+    await page.goBack();
   }
   expect(await page.evaluate(()=>managedSubscriptions.snapshot().filter(s=>s.scope==='legacyAdmin'))).toEqual([]);
 });
 
-test('transfer entry starts with no implicit scope; exact one/multiple selections and contextual origin are retained',async({page})=>{
-  await install(page);await page.evaluate(()=>lsSet(safeTransferPreferenceKey(SAFE_TRANSFER_DEFAULT_KEY),['ada','bert']));
-  await page.locator('#more-transfer').click();await oneModal(page);await expect(page.locator('.stb-trainer-chip')).toHaveCount(2);
-  await expect(page.locator('.stb-trainer-chip.on')).toHaveCount(0);expect(await page.evaluate(()=>__discovery.reads)).toEqual([]);
+async function openTransfer(page){
+  await page.locator('.more-entry[onclick*=tools]').click();
+  await page.locator('.settings-tool[onclick*=safe-transfer]').click();await oneModal(page);
+}
+async function transferFixture(page){
+  await install(page);await page.evaluate(()=>{
+    const user=auth.currentUser,generation=_sessionTransientGeneration,username=cur;
+    const current=()=>auth.currentUser===user&&cur===username&&generation===_sessionTransientGeneration;
+    const resolve=async handles=>handles.map(handle=>({handle,status:'resolved',canonicalHandle:handle,targetUid:'synthetic-'+handle}));
+    favoriteIdentityResolverSession={current,queue:PogoServices.favoriteResolverClient.createSessionIdentityQueue({resolve,sessionCurrent:current})};
+    managedProviderPublicShareClient={read:async()=>({ok:false,status:'not_found'})};
+    lsSet(safeTransferPreferenceKey(SAFE_TRANSFER_DEFAULT_KEY),['ada','retired']);
+  });
+}
+test('transfer entry restores only active saved trainers; exact zero, one and multiple selections and origin are retained',async({page})=>{
+  await transferFixture(page);await openTransfer(page);await expect(page.locator('.stb-trainer-chip')).toHaveCount(2);
+  await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
+  await expect(page.locator('.stb-trainer-chip.on')).toHaveText(['Ada']);
+  expect(await page.evaluate(()=>__discovery.reads)).toEqual(['publicShares/Ada']);
+  await page.locator('.stb-link-btn[onclick*=false]').click();
+  await expect(page.locator('.stb-trainer-chip.on')).toHaveCount(0);
+  expect(await page.evaluate(()=>_safeTransferController.snapshot().manualCommand)).toBe('');
+  expect(await page.evaluate(()=>__discovery.reads)).toEqual(['publicShares/Ada']);
   await page.locator('[data-safe-transfer-trainer="ada"]').click();await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
   expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Ada']);
-  expect(await page.evaluate(()=>__discovery.reads)).toEqual(['publicShares/Ada']);
+  expect(await page.evaluate(()=>__discovery.reads)).toEqual(['publicShares/Ada','publicShares/Ada']);
   await page.locator('[data-safe-transfer-trainer="bert"]').click();await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
   expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Ada','Bert']);
-  await page.keyboard.press('Escape');await expect(page.locator('#more-transfer')).toBeFocused();
-  await page.locator('#nav-find').click();await page.locator('#trainer-mode-favorites').click();await page.locator('#trainer-transfer-review').click();
+  await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
+  await page.locator('#nav-find').click();await page.locator('#trainer-mode-favorites').click();await page.locator('#nav-more').click();await openTransfer(page);
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');await page.locator('[data-safe-transfer-trainer="ada"]').click();
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Bert']);
-  await page.keyboard.press('Escape');await expect(page.locator('#trainer-transfer-review')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
 });
 
 test('changed selection, unavailable/stale source and account boundary remain fail-closed in the real controller',async({page})=>{
-  await install(page);await page.evaluate(()=>{__discovery.defer=true;});await page.locator('#more-transfer').click();
-  await page.locator('[data-safe-transfer-trainer="ada"]').click();await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','loading');
+  await transferFixture(page);await page.evaluate(()=>{__discovery.defer=true;});await openTransfer(page);
+  await page.waitForFunction(()=>__discovery.waiters.length===1);
+  await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','loading');
   await page.locator('[data-safe-transfer-trainer="bert"]').click();await page.locator('[data-safe-transfer-trainer="ada"]').click();
   await page.evaluate(()=>{__discovery.defer=false;__discovery.waiters.splice(0).forEach(resolve=>resolve());});await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
   expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Bert']);
@@ -135,27 +168,35 @@ test('changed selection, unavailable/stale source and account boundary remain fa
     expect(await page.evaluate(()=>_safeTransferController.snapshot().manualCommand)).toBe('');
   }
   await page.evaluate(()=>{__discovery.defer=true;});await page.locator('[data-safe-transfer-trainer="bert"]').click();await page.locator('[data-safe-transfer-trainer="bert"]').click();
+  await page.waitForFunction(()=>__discovery.waiters.length>0);
   await page.evaluate(()=>{resetSessionTransientUi('discovery-account-change');auth.currentUser.uid='another-uid';cur='Other';__discovery.waiters.splice(0).forEach(resolve=>resolve());});
   await expect(page.locator('.ov.open')).toHaveCount(0);expect(await page.evaluate(()=>document.getElementById('app').inert)).toBe(false);
   expect(await page.evaluate(()=>_safeTransferController.snapshot().manualCommand)).toBe('');
 });
 
 test('ordinary/signed-out identities cannot run Admin or backup; protected owner navigation alone starts only existing admin reads',async({page})=>{
-  await install(page);await expect(page.locator('#more-admin-group')).toBeHidden();
+  await install(page);await expect(page.locator('#more-admin-link')).toBeHidden();
   const before=await snapshot(page);
-  expect(await page.evaluate(()=>openMoreDestination('admin',document.getElementById('more-admin-link')))).toBe(false);
+  await page.evaluate(()=>switchTab('admin'));await expect(page.locator('#tab-admin')).toBeHidden();await expect(page.locator('#tab-mylist')).toBeVisible();
   expect(await page.evaluate(()=>exportData())).toBe(false);expect(await page.evaluate(()=>__discovery.adminReads)).toEqual([]);
   expect(await snapshot(page)).toEqual(before);
   await page.evaluate(()=>{auth.currentUser=null;cur=null;currentAuthUid=null;});
-  expect(await page.evaluate(()=>['share','import','transfer','help'].map(tool=>openTaskTool(tool,document.getElementById('more-share'))))).toEqual([false,false,false,false]);
-  expect(await page.evaluate(()=>openMoreDestination('profile',document.getElementById('more-profile')))).toBe(false);await expect(page.locator('.ov.open')).toHaveCount(0);
+  await page.evaluate(async()=>{
+    for(const tool of ['export','import','safe-transfer','shortcuts','backup'])openSettingsTool(tool);
+    openAccountSettingsSection('profile');await new Promise(resolve=>setTimeout(resolve,0));
+  });
+  await expect(page.locator('.ov.open')).toHaveCount(0);expect(await page.evaluate(()=>__discovery.adminReads)).toEqual([]);
   await page.evaluate(async()=>{await stopAccountSyncRuntime();cur=OWNER;auth.currentUser={uid:'synthetic-protected-owner'};currentAuthUid=auth.currentUser.uid;allData.users[OWNER]={authUid:auth.currentUser.uid,isOwner:true};managedListenerLifecycle.activateSession({uid:auth.currentUser.uid,username:cur});switchTab('more');});
   await expect(page.locator('#more-admin-link')).toBeVisible();expect(await page.evaluate(()=>__discovery.adminReads)).toEqual([]);
   await page.locator('#more-admin-link').click();await expect(page.locator('#tab-admin')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>__discovery.adminReads.length)).toBeGreaterThan(0);
   await page.locator('#nav-more').click();expect(await page.evaluate(()=>managedSubscriptions.snapshot().filter(s=>s.scope==='legacyAdmin'))).toEqual([]);
   expect(await page.evaluate(()=>__discovery.adminStops)).toEqual(await page.evaluate(()=>__discovery.adminReads));
-  await page.evaluate(()=>resetSessionTransientUi('owner-left'));await expect(page.locator('#more-admin-group')).toBeHidden();
+  await page.evaluate(()=>{firebaseSignOut=async()=>{auth.currentUser=null;};});
+  await page.locator('#tab-more .signout').click();
+  await expect(page.locator('#login-pg')).toBeVisible();await expect(page.locator('#more-admin-link')).toBeHidden();
+  expect(await page.evaluate(()=>protectedOwnerSession())).toBe(false);
+  expect(await page.evaluate(()=>managedSubscriptions.snapshot().filter(s=>s.scope==='legacyAdmin'))).toEqual([]);
 });
 
 test('mobile Events remains reachable and More scope/destination labels localize through actual Settings',async({page})=>{
@@ -163,8 +204,10 @@ test('mobile Events remains reachable and More scope/destination labels localize
   await page.locator('#nav-events').click();await expect(page.locator('#tab-schedule')).toBeVisible();await expect(page.locator('#nav-events')).toHaveAttribute('aria-selected','true');await expect(page.locator('#more-events')).toHaveCount(0);
   await page.locator('#nav-more').click();
   for(const locale of ['de','ja','es','en']){
-    await page.locator('#more-settings').click();await page.locator('[data-settings-target="language"]').click();await page.locator('#settings-language').selectOption(locale);await closeSettings(page);
-    await expect(page.locator('#more-transfer strong')).toHaveText(await page.evaluate(()=>i18nCore.t('discovery.transfer')));
+    await page.locator('.more-entry[onclick*=language]').click();await page.locator('#settings-language').selectOption(locale);await closeSettings(page);
+    await page.locator('.more-entry[onclick*=tools]').click();
+    await expect(page.locator('.settings-tool [data-i18n="safeTransfer.title"]')).toHaveText(await page.evaluate(()=>i18nCore.t('safeTransfer.title')));
+    await closeSettings(page);
     await page.locator('.more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();await closeSettings(page);
   }
 });

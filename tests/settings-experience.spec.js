@@ -8,7 +8,7 @@ test.beforeEach(async({page})=>{
   await page.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
 });
 async function open(page,section){
-  await page.locator(`.more-entry[onclick*="section:'${section}'"]`).click();
+  await page.locator(section==='profile'?'.more-profile':`.more-entry[onclick*="section:'${section}'"]`).click();
   // Section navigation focuses its heading on the next frame. Wait for that
   // actual keyboard destination before native WebKit text input can race it.
   await expect(page.locator(`[data-settings-section="${section}"] h2`)).toBeFocused();
@@ -35,28 +35,33 @@ test('language controls retain automatic and explicit equal choices across app c
 
 test('PIN reveal, validation, reauthentication failure and cancellation use actual handlers without credential retention',async({page})=>{
   await install(page);const writes=await page.evaluate(()=>[...__editorFixture.writes]);await pinAccount(page);await open(page,'security');
-  await expect(page.locator('#settings-pin-form')).toBeHidden();
-  await page.locator('#settings-pin-toggle').focus();await page.keyboard.press('Enter');
-  await expect(page.locator('#np1')).toBeFocused();await page.locator('#np1').fill('123');await page.locator('#settings-pin-form [type=submit]').click();
+  await expect(page.locator('#settings-security-pin-panel')).toBeVisible();
+  for(const field of ['#np1','#np2'])await expect(page.locator(field)).toHaveAttribute('type','password');
+  await page.locator('#np1').focus();await expect(page.locator('#np1')).toBeFocused();await page.locator('#np1').fill('123');await page.locator('#settings-pin-save').click();
   await expect(page.locator('#pin-err')).toContainText('6');
-  await page.locator('#np1').fill('123456');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-form [type=submit]').click();
+  await page.locator('#np1').fill('123456');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-save').click();
   await expect(page.locator('#pin-err')).toHaveText(/match/i);
   await page.evaluate(()=>{window.__passwordCalls=0;updatePassword=async()=>{__passwordCalls++;throw Object.assign(Error('Synthetic recent-login requirement'),{code:'auth/requires-recent-login'});};});
-  await page.locator('#np2').fill('123456');await page.locator('#settings-pin-form [type=submit]').click();
+  await page.locator('#np2').fill('123456');await page.locator('#settings-pin-save').click();
   await expect(page.locator('#pin-err')).toHaveText('Sign out and sign back in before changing your PIN.');expect(await page.evaluate(()=>__passwordCalls)).toBe(1);
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
   await capture(page,'pin-reauth');
-  await page.locator('#settings-pin-form [type=button]').click();await expect(page.locator('#settings-pin-toggle')).toBeFocused();
-  await expect(page.locator('#np1')).toHaveValue('');await expect(page.locator('#np2')).toHaveValue('');
-  await page.locator('#settings-pin-toggle').click();await page.locator('#np1').fill('123456');
-  await page.locator('.settings-modal-close').click();await expect(page.locator('#more-settings')).toBeFocused();
-  await expect(page.locator('#np1')).toHaveValue('');
+  await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=security]')).toBeFocused();
+  const emptyFields=()=>page.evaluate(()=>['np1','np2'].map(id=>document.getElementById(id).value===''));
+  expect.soft(await emptyFields(),'Escape clears both fields').toEqual([true,true]);
+  await open(page,'security');expect.soft(await emptyFields(),'Reopen starts empty').toEqual([true,true]);await page.locator('#np1').fill('123456');
+  await page.locator('.settings-modal-close').click();await expect(page.locator('.more-entry[onclick*=security]')).toBeFocused();
+  expect.soft(await emptyFields(),'Close clears both fields').toEqual([true,true]);
+  await page.evaluate(()=>{firebaseSignOut=async()=>{auth.currentUser=null;};});
+  await page.locator('#tab-more .signout').click();await expect(page.locator('#login-pg')).toBeVisible();
+  expect(await emptyFields(),'Sign out clears both fields').toEqual([true,true]);
 });
 
 test('provider-only account cannot reveal PIN; capability and collision presentation stay authoritative',async({page})=>{
   await install(page);const writes=await page.evaluate(()=>[...__editorFixture.writes]);await page.evaluate(()=>{auth.currentUser.providerData=[{providerId:'google.com'}];});await open(page,'security');
-  await expect(page.locator('#settings-pin-toggle')).toBeHidden();await expect(page.locator('#settings-pin-form')).toBeHidden();
-  expect(await page.evaluate(()=>{toggleSettingsPinForm(true);return document.getElementById('settings-pin-form').hidden;})).toBe(true);
+  for(const selector of ['#settings-security-pin-panel','#np1','#np2','#settings-pin-save'])await expect(page.locator(selector)).toBeHidden();
+  await page.evaluate(()=>renderConnectedAccounts());
+  await expect(page.locator('#settings-security-pin-panel')).toHaveJSProperty('hidden',true);
   const collision=await page.evaluate(()=>googleProviderPresentation({state:'not-connected',linked:false},{providerKey:'google',code:'provider-link/collision',status:'needs-attention'}));
   expect(collision.disabled).toBe(true);expect(collision.state).toBe('needs-attention');
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
@@ -87,63 +92,75 @@ test('sync status follows real runtime pending, offline and recovered saved stat
 });
 
 test('Help installation reflects unavailable, browser-offered and standalone capabilities; cancellation does not claim success',async({page})=>{
-  await install(page);await page.locator('#more-help').click();await page.locator('#help-install summary').click();
-  await expect(page.locator('#settings-install')).toBeHidden();await expect(page.locator('#help-install-status')).toContainText('hasn’t offered');
+  await install(page);await open(page,'data');
+  const installAction=page.locator('#settings-install');
+  await expect(installAction).toBeVisible();await installAction.click();
+  await expect(page.locator('#toast')).toContainText(await page.evaluate(()=>i18nCore.t('install.unavailable')));
   await page.evaluate(()=>{window.__promptCalls=0;const event=new Event('beforeinstallprompt',{cancelable:true});event.prompt=async()=>{__promptCalls++;};event.userChoice=Promise.resolve({outcome:'dismissed'});dispatchEvent(event);});
   await expect(page.locator('#settings-install')).toBeVisible();await page.locator('#settings-install').click();expect(await page.evaluate(()=>__promptCalls)).toBe(1);
-  await expect(page.locator('#settings-install')).toBeHidden();await expect(page.locator('#toast')).not.toContainText('Installing');
-  await page.evaluate(()=>{const original=matchMedia;window.matchMedia=query=>query==='(display-mode: standalone)'?{matches:true}:original(query);renderHelpAppInformation();});
-  await expect(page.locator('#help-install-status')).toContainText('standalone');await expect(page.locator('#settings-install')).toBeHidden();
-  await page.locator('#help-about summary').click();await expect(page.locator('#settings-release-id')).toContainText('2026-09-23.123');
-  await expect(page.locator('#help-about a')).toHaveAttribute('href','?legal=privacy');
-  const legal=page.locator('#help-about button');await legal.click();await expect(page.locator('#legal-dialog')).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>_deferredInstallPrompt===null)).toBe(true);
+  await expect(page.locator('#toast')).not.toContainText('Installing');
+  await page.evaluate(()=>{const original=matchMedia;window.matchMedia=query=>query==='(display-mode: standalone)'?{matches:true}:original(query);});
+  await installAction.click();expect(await page.evaluate(()=>__promptCalls)).toBe(1);
+  await expect(page.locator('#toast')).toContainText(await page.evaluate(()=>i18nCore.t('install.unavailable')));
+  const release=await page.evaluate(()=>window.__POGO_RELEASE_ID);expect(release).toMatch(/^20\d\d-\d\d-\d\d\.\d+$/);
+  await expect(page.locator('#settings-release-id')).toContainText(release);
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('a.more-entry')).toHaveAttribute('href','?legal=privacy');
+  const legal=page.locator('.more-entry[onclick*=openLegalAcknowledgements]');await legal.click();await expect(page.locator('#legal-dialog')).toBeVisible();
   await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#legal-dialog'))).toBe(true);
-  await page.keyboard.press('Escape');await expect(page.locator('#legal-dialog')).toBeHidden();await expect(page.locator('#shortcuts-modal')).toBeVisible();await expect(legal).toBeFocused();
-  await page.keyboard.press('Escape');await expect(page.locator('#more-help')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('#legal-dialog')).toBeHidden();await expect(legal).toBeFocused();
 });
 
 for(const width of [1440,390,320])for(const locale of ['en','ja','es','de'])test(`Settings actual controls ${locale} ${width}px reflow and keyboard`,async({page})=>{
   await page.setViewportSize({width,height:900});await install(page);await pinAccount(page);await open(page,'language');
   await page.locator('#settings-language').selectOption(locale);await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe(locale);
   await expect(page.locator('.settings-modal-close')).toHaveAccessibleName(await page.evaluate(()=>i18nCore.t('account.closeSettings')));
-  await expect(page.locator('.settings-modal-close svg path')).toHaveAttribute('d','m6 6 12 12M18 6 6 18');
+  await expect(page.locator('.settings-modal-close svg use')).toHaveAttribute('href','#ui-icon-chevron-left');
   for(const section of ['language','security','data']){
     if(width<768&&section!=='language')await page.locator('.settings-mobile-back').click();
     if(section!=='language'){await page.locator(`[data-settings-target="${section}"]`).click();await expect(page.locator(`[data-settings-section="${section}"] h2`)).toBeFocused();}
     if(section==='security'){
-      const copy={en:'Sign in with your trainer name and PIN.',ja:'トレーナー名とPINでログインします。',es:'Inicia sesión con tu nombre de Entrenador y PIN.',de:'Melde dich mit deinem Trainernamen und deiner PIN an.'};
+      const copy={'en': 'Your existing sign-in remains connected to this Firebase account.', 'ja': '現在のログイン方法は同じ Firebase アカウントに連携されています。', 'es': 'Tu inicio de sesión actual permanece conectado a esta misma cuenta de Firebase.', 'de': 'Deine bestehende Anmeldung bleibt mit demselben Firebase-Konto verknüpft.'};
       await expect(page.locator('[data-provider="username-pin"] [data-provider-detail]')).toHaveText(copy[locale]);
     }
-    const measurements=await page.locator(`[data-settings-section="${section}"]`).evaluate(panel=>({width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,controls:[...panel.querySelectorAll('button,select,input')].filter(el=>el.getClientRects().length&&!el.hidden).map(el=>({id:el.id,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,inside:el.getBoundingClientRect().left>=0&&el.getBoundingClientRect().right<=innerWidth+1,contentFits:el.scrollWidth<=el.clientWidth+1}))}));
-    expect(measurements.overflow).toBe(false);expect(measurements.controls.every(c=>c.inside&&c.contentFits&&c.height>=44)).toBe(true);
+    if(section==='language'){
+      const toggle=page.locator('#settings-search-language-override'),label=page.locator('label[for=settings-search-language-override] span');
+      await label.click();await expect(toggle).toBeChecked();
+      await label.click();await expect(toggle).not.toBeChecked();
+    }
+    const measurements=await page.locator(`[data-settings-section="${section}"]`).evaluate(panel=>({width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,controls:[...panel.querySelectorAll('button,select,input')].filter(el=>el.getClientRects().length&&!el.hidden).map(el=>({id:el.id,width:el.getBoundingClientRect().width,height:(el.type==='checkbox'?el.labels[0]:el).getBoundingClientRect().height,inside:el.getBoundingClientRect().left>=0&&el.getBoundingClientRect().right<=innerWidth+1,contentFits:el.scrollWidth<=el.clientWidth+1}))}));
+    expect(measurements.overflow).toBe(false);expect(measurements.controls.filter(c=>!c.inside||!c.contentFits||c.height<44)).toEqual([]);
     await capture(page,`${section}-${locale}-${width}`);
     if(process.env.SETTINGS_REVIEW_DIR)writeFileSync(path.join(process.env.SETTINGS_REVIEW_DIR,`${section}-${locale}-${width}.json`),JSON.stringify(measurements,null,2));
   }
   await page.locator('.settings-modal-close').focus();await page.keyboard.press('Shift+Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#settings-modal'))).toBe(true);
-  await page.locator('.settings-modal-close').click();await expect(page.locator('#more-settings')).toBeFocused();
-  await page.locator('#more-help').click();await page.locator('#help-install summary').click();await page.locator('#help-about summary').click();
-  await page.locator('#help-about summary').focus();await page.keyboard.press('Tab');await expect(page.locator('#help-about button')).toBeFocused();
-  await page.keyboard.press('Tab');await expect(page.locator('#help-about a')).toBeFocused();await page.keyboard.press('Tab');
+  await page.locator('.settings-modal-close').click();await expect(page.locator('.more-entry[onclick*=language]')).toBeFocused();
+  await page.locator('.more-entry[onclick*=openLegalAcknowledgements]').focus();await page.keyboard.press('Tab');
+  await expect(page.locator('a.more-entry')).toBeFocused();
+  await open(page,'tools');await page.locator('#settings-shortcuts').press('Enter');
   await expect(page.locator('#shortcuts-modal .mact button')).toBeFocused();await expect(page.locator('#shortcuts-modal .mact button')).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 test('legacy Tools route normalizes the remembered mobile section before close and reopen',async({page})=>{
-  await page.setViewportSize({width:390,height:700});await install(page);await page.locator('#more-settings').click();
-  await page.goto(page.url().split('#')[0]+'#settings/tools');await expect(page.locator('[data-settings-section="tools"]')).toBeVisible();
-  await page.locator('.settings-mobile-back').focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(/#settings$/);
-  await expect(page.locator('[data-settings-target="profile"]')).toBeFocused();
-  expect(await page.evaluate(()=>_settingsSection)).toBe('profile');
-  await expect(page.locator('[data-settings-target="profile"]')).toHaveAttribute('aria-current','page');
-  await expect(page.locator('[data-settings-section="profile"]')).not.toHaveAttribute('hidden');
+  await page.setViewportSize({width:390,height:700});await install(page);await open(page,'tools');
+  await expect(page).toHaveURL(/#settings\/tools$/);
+  await page.locator('.settings-mobile-back').press('Enter');await expect(page).toHaveURL(/#settings$/);
+  await expect(page.locator('[data-settings-target="tools"]')).toBeFocused();
+  expect(await page.evaluate(()=>_settingsSection)).toBe('tools');
+  await expect(page.locator('[data-settings-target="tools"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('[data-settings-section="tools"]')).not.toHaveAttribute('hidden');
+  await page.keyboard.press('Enter');await expect(page).toHaveURL(/#settings\/tools$/);
+  await page.goBack();await expect(page).toHaveURL(/#settings$/);
   await page.goForward();await expect(page).toHaveURL(/#settings\/tools$/);
   await expect(page.locator('[data-settings-section="tools"]')).toBeVisible();
   expect(await page.evaluate(()=>_settingsSection)).toBe('tools');
   await page.goBack();await expect(page).toHaveURL(/#settings$/);
-  expect(await page.evaluate(()=>_settingsSection)).toBe('profile');
-  await expect(page.locator('[data-settings-target="profile"]')).toHaveAttribute('aria-current','page');
-  await page.locator('.settings-modal-close').click();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('#more-settings')).toBeFocused();
-  await page.locator('#more-settings').click();await expect(page.locator('#settings-layout')).toHaveClass(/mobile-list/);
+  expect(await page.evaluate(()=>_settingsSection)).toBe('tools');
+  await expect(page.locator('[data-settings-target="tools"]')).toHaveAttribute('aria-current','page');
+  await page.locator('.settings-modal-close').click();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
+  await open(page,'profile');await page.locator('.settings-mobile-back').click();await expect(page.locator('#settings-layout')).toHaveClass(/mobile-list/);
   expect(await page.evaluate(()=>_settingsSection)).toBe('profile');
   await expect(page.locator('[data-settings-target="profile"]')).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
@@ -151,8 +168,8 @@ test('legacy Tools route normalizes the remembered mobile section before close a
   await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
   await expect(page.locator('[data-settings-target="profile"]')).toHaveAttribute('aria-current','page');
   expect(await page.evaluate(()=>_settingsSection)).toBe('profile');
-  await page.locator('.settings-modal-close').click();await expect(page.locator('#more-settings')).toBeFocused();
-  await page.locator('#more-settings').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
+  await page.locator('.settings-modal-close').click();await expect(page.locator('.more-profile')).toBeFocused();
+  await page.locator('.more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
   await expect(page.locator('[data-settings-target="profile"]')).toHaveAttribute('aria-current','page');
 });
 
@@ -162,12 +179,12 @@ test('ordinary remembered section and unsaved Profile draft survive mobile list 
   expect(await page.evaluate(()=>_settingsSection)).toBe('language');
   await expect(page.locator('[data-settings-target="language"]')).toHaveAttribute('aria-current','page');
   await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
-  await page.locator('.settings-modal-close').click();await page.locator('#more-settings').click();
+  await page.locator('.settings-modal-close').click();await open(page,'language');await page.locator('.settings-mobile-back').click();
   await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
   await page.locator('[data-settings-target="profile"]').click();await page.locator('#prof-bio').fill('Unsaved synthetic draft');
   await expect(page.locator('#profile-err')).toHaveText('Unsaved changes');
   await page.locator('.settings-mobile-back').click();await page.locator('.settings-modal-close').click();
-  await expect(page.locator('#more-settings')).toBeFocused();await page.locator('#more-settings').click();
+  await expect(page.locator('.more-entry[onclick*=language]')).toBeFocused();await open(page,'profile');await page.locator('.settings-mobile-back').click();
   await expect(page.locator('[data-settings-target="profile"]')).toBeFocused();await page.keyboard.press('Enter');
   await expect(page.locator('#prof-bio')).toHaveValue('Unsaved synthetic draft');
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
@@ -184,17 +201,17 @@ test('mobile detail Back and Close settings have distinct labels, history and dr
   await back.click();await expect(page).toHaveURL(/#settings$/);await expect(page.locator('[data-settings-target="profile"]')).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('#prof-bio')).toHaveValue('Keep this unsaved synthetic draft');
   await page.keyboard.press('Escape');await expect(page).toHaveURL(/#settings$/);
-  await page.keyboard.press('Escape');await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('#more-settings')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('.more-profile')).toBeFocused();
   await open(page,'profile');await expect(page.locator('#prof-bio')).toHaveValue('Keep this unsaved synthetic draft');
-  await close.click();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('#more-settings')).toBeFocused();
+  await close.click();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('.more-profile')).toBeFocused();
   expect(await page.evaluate(()=>allData.users[cur].bio||'')).toBe('');
 });
 
 test('German enlarged text and short mobile viewport retain PIN actions and one scrolling detail',async({page})=>{
   await page.setViewportSize({width:320,height:500});await install(page);await pinAccount(page);await open(page,'language');await page.locator('#settings-language').selectOption('de');
   await page.addStyleTag({content:'#settings-modal{font-size:200%}#settings-modal button,#settings-modal input,#settings-modal select,#settings-modal label,#settings-modal p,#settings-modal strong,#settings-modal span{font-size:inherit}'});
-  await page.locator('.settings-mobile-back').click();await page.locator('[data-settings-target="security"]').click();await page.locator('#settings-pin-toggle').click();
-  await page.locator('#np1').press('Tab');await expect(page.locator('#np2')).toBeFocused();await page.keyboard.press('Tab');await page.keyboard.press('Tab');
-  await expect(page.locator('#settings-pin-form [type=submit]')).toBeFocused();await expect(page.locator('#settings-pin-form [type=submit]')).toBeInViewport();
+  await page.locator('.settings-mobile-back').click();await page.locator('[data-settings-target="security"]').click();await expect(page.locator('#settings-security-pin-panel')).toBeVisible();
+  await page.locator('#np1').press('Tab');await expect(page.locator('#np2')).toBeFocused();await page.keyboard.press('Tab');
+  await expect(page.locator('#settings-pin-save')).toBeFocused();await expect(page.locator('#settings-pin-save')).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await capture(page,'security-de-320-enlarged-short');
 });
