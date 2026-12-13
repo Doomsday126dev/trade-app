@@ -11837,13 +11837,16 @@ function syncPendingSettingsRouteAfterAuth(){
 function openSettingsTool(tool){
   if(!cur)return;
   const session=captureSettingsMutationSession();
+  const launch=tool==='import'?{opener:_modalPrevFocus,scroll:validSettingsScrollSnapshot(),navigation:importNavigation}:null;
   closeModal('settings-modal',{route:false});
   if(parseSettingsRoute().matches)history.replaceState({...history.state,settingsPanel:false},'',settingsRouteUrl(false));
   setTimeout(()=>{
     if(!session.current())return;
     if(tool==='health')openLoginHealthCheck();
     else if(tool==='shortcuts')openModal('shortcuts-modal',{returnFocus:document.getElementById('account-trigger')});
-    else if(tool==='import')openImport();
+    else if(tool==='import'){
+      if(launch.navigation===importNavigation&&!_modalActiveId)openImport(launch);
+    }
     else if(tool==='export'){switchTab('mylist');openProductShare();}
     else if(tool==='safe-transfer')openSafeTransferModal();
     else if(tool==='backup'&&protectedOwnerSession())exportData();
@@ -11917,7 +11920,19 @@ function closeModal(id){
     // leave focus in a hidden format select after Escape: it eats shortcuts.
     if(!visible(returnFocus))returnFocus=[...document.querySelectorAll('.wants-list-toolbar button'),...document.querySelectorAll('#nav-more,#nav-mylist')].find(visible);
   }
-  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'?{preventScroll:true}:undefined);
+  if(id==='import-modal'){
+    const scroll=importReturnScroll,session=importSession,navigation=importNavigation;
+    importReturnScroll=null;
+    // Native restoration may occur after popstate. Never override another
+    // dialog, a trainer journey, a different URL or a newer account.
+    const restore=sessionTransientCallback(()=>{
+      if(!scroll||_modalActiveId||session!==importSession||navigation!==importNavigation||
+        location.hash||settingsRouteKey()!==scroll.routeKey||!returnFocus?.getClientRects().length)return;
+      preserveSettingsScrollSnapshot(scroll);
+    });
+    restore();requestAnimationFrame(restore);
+  }
+  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'?{preventScroll:true}:undefined);
   if(id==='settings-modal')restoreAndClearSettingsScrollSnapshot();
 }
 function announceFeedback(message){
@@ -16048,7 +16063,15 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
 let importPri='M';
 let importMatches=[],importOwner='',importUid='',importCategory='wishlist',importSaving=false,importSession=0;
 
-function openImport(){
+// Tools already owns a history entry. Let the browser traverse it normally.
+// Close before route restoration so the destination can take focus itself.
+let importNavigation=0,importReturnScroll=null;
+function leaveImportOnNavigation(){
+  importNavigation++;
+  if(_modalActiveId==='import-modal')closeModal('import-modal');
+}
+function openImport(launch=null){
+  importReturnScroll=launch?.scroll||{x:scrollX,y:scrollY,routeKey:settingsRouteKey()};
   importSession++;importPri='M';importMatches=[];importOwner=cur;importUid=auth?.currentUser?.uid;importSaving=false;
   document.getElementById('import-category').value=myListType;
   document.getElementById('import-str-input').value='';
@@ -16061,7 +16084,7 @@ function openImport(){
     b.classList.remove('sel','H','M','L');
     if(b.dataset.pri==='M')b.classList.add('sel','M');
   });
-  openModal('import-modal');
+  openModal('import-modal',{returnFocus:launch?.opener});
 }
 
 function setImportPri(p){
@@ -16442,6 +16465,7 @@ function bootPogoApp(){
   });
   window.addEventListener('pagehide',clearSettingsPinDraft);
   for(const id of ['np1','np2'])document.getElementById(id)?.addEventListener('input',()=>{pinDraftRevision++;});
+  window.addEventListener('popstate',leaveImportOnNavigation);
   window.addEventListener('popstate',syncSettingsRoute);
   window.addEventListener('popstate',restoreTrainerStep);
   window.addEventListener('hashchange',syncSettingsRoute);
