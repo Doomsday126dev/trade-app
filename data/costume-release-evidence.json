@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "lastReviewedDate": "2026-11-19",
-  "coverage": "Bounded manual review of the public News index, November Events shell and selected primary costume announcements on November 19, 2026. Events served an empty event array in the observed public response. No complete release-history or event-coverage claim; no release, trade, Shiny or artwork eligibility changed.",
+  "lastReviewedDate": "2026-12-13",
+  "coverage": "Bounded review of the official English and Korean news indexes, current season and 56 articles newly discovered by the monitor. Unverified, future, trade, gender and artwork claims stay separate. Supplemental source leads are not approved by this review.",
   "reviewSources": [
     "https://pokemongo.com/news",
     "https://pokemongo.com/events"
@@ -28,7 +28,7 @@
         "retrievedAt": "2026-09-22T21:21:22Z",
         "sha256": "9b01aa0df2d7d325464b161a3d1493741fc9064b76af91d46bba083a2764a191",
         "result": "unresolved-bot-challenge",
-        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pok\u00e9mon GO announcement was reviewed instead."
+        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pokémon GO announcement was reviewed instead."
       }
     },
     {
@@ -52,7 +52,7 @@
         "retrievedAt": "2026-09-22T21:21:22Z",
         "sha256": "9b01aa0df2d7d325464b161a3d1493741fc9064b76af91d46bba083a2764a191",
         "result": "unresolved-bot-challenge",
-        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pok\u00e9mon GO announcement was reviewed instead."
+        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pokémon GO announcement was reviewed instead."
       }
     },
     {
@@ -179,7 +179,7 @@
       "catalogName": "Charmander (Friede's Goggles)",
       "dex": 4,
       "releaseDate": "2026-09-16",
-      "dateMeaning": "Released during the official September 16\u201322, 2026 local-time event; primary announcement reverified September 22",
+      "dateMeaning": "Released during the official September 16–22, 2026 local-time event; primary announcement reverified September 22",
       "evidenceUrl": "https://pokemongo.com/news/pokemon-horizons-celebration-event-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "unavailable",
@@ -196,7 +196,7 @@
       "catalogName": "Charmeleon (Friede's Goggles)",
       "dex": 5,
       "releaseDate": "2026-09-16",
-      "dateMeaning": "Released during the official September 16\u201322, 2026 local-time event; primary announcement reverified September 22",
+      "dateMeaning": "Released during the official September 16–22, 2026 local-time event; primary announcement reverified September 22",
       "evidenceUrl": "https://pokemongo.com/news/pokemon-horizons-celebration-event-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "unavailable",
@@ -213,7 +213,7 @@
       "catalogName": "Charizard (Friede's Goggles)",
       "dex": 6,
       "releaseDate": "2026-09-16",
-      "dateMeaning": "Released during the official September 16\u201322, 2026 local-time event; primary announcement reverified September 22",
+      "dateMeaning": "Released during the official September 16–22, 2026 local-time event; primary announcement reverified September 22",
       "evidenceUrl": "https://pokemongo.com/news/pokemon-horizons-celebration-event-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "unavailable",
@@ -230,7 +230,7 @@
       "catalogName": "Pikachu (PokeXciting Turquoise)",
       "dex": 25,
       "releaseDate": "2026-09-12",
-      "dateMeaning": "Released during the official September 12\u201313, 2026 Kuala Lumpur event; primary announcement reverified September 22",
+      "dateMeaning": "Released during the official September 12–13, 2026 Kuala Lumpur event; primary announcement reverified September 22",
       "evidenceUrl": "https://pokemongo.com/news/event-kuala-lumpur-30th-anniversary-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "exact-reviewed",
@@ -264,7 +264,7 @@
       "catalogName": "Pikachu (Astronaut)",
       "dex": 25,
       "releaseDate": "2026-10-04",
-      "dateMeaning": "Announced debut for the official October 4\u201310, 2026 local-time event",
+      "dateMeaning": "Announced debut for the official October 4–10, 2026 local-time event",
       "evidenceUrl": "https://pokemongo.com/news/world-space-week-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "exact-reviewed",
@@ -388,7 +388,7 @@
       "catalogName": "Pikachu (Orange Hanbok)",
       "dex": 25,
       "releaseDate": "2026-09-18",
-      "dateMeaning": "Official debut September 18, 2026 at 10:00 Korea time; nationwide encounter September 24\u201326 is not first debut.",
+      "dateMeaning": "Official debut September 18, 2026 at 10:00 Korea time; nationwide encounter September 24–26 is not first debut.",
       "evidenceUrl": "https://pokemongo.com/ko/news/pikachu-autumn-picnic-korea-2026",
       "lifecycleStatus": "released",
       "artworkStatus": "exact-reviewed",
@@ -535,19 +535,44 @@
       "id": "pokemon:25:standard:legacy:Pikachu%20%28PokeXciting%20Philippines%29",
       "catalogName": "Pikachu (PokeXciting Philippines)",
       "dex": 25,
-      "releaseDate": "2027-01-23",
-      "evidenceUrl": "https://pokemongo.com/news/event-apac-30th-anniversary-2026",
-      "lifecycleStatus": "announced",
+      "releaseDate": "2026-09-12",
+      "evidenceUrl": "https://pokemongo.com/news/event-apac-stamp-rally-2026",
+      "lifecycleStatus": "released",
       "artworkStatus": "exact-reviewed",
-      "lastVerifiedAt": "2026-10-27T10:06:58.122544+00:00",
+      "lastVerifiedAt": "2026-12-13T01:37:22.309Z",
       "artReview": "data/dittobase-reviewed-costume-assets.json",
       "evidenceRetrieval": {
-        "url": "https://pokemongo.com/news/event-apac-30th-anniversary-2026",
-        "retrievedAt": "2026-10-27T09:41:55.893980+00:00",
-        "sha256": "f3dd7765c376f2fbda0721a4228f386a3a207dcd61ca107eefa428173b12c8bc",
-        "result": "official-regional-costume-and-shiny-announcement"
+        "url": "https://pokemongo.com/news/event-apac-stamp-rally-2026",
+        "retrievedAt": "2026-12-13T01:37:22.309Z",
+        "sha256": "4220c97d4c841b0f414c0c5a7559d74eb0a4df285c721768f1ddce4df2fc3702",
+        "result": "normal-regional-stamp-encounter-dated"
       },
-      "qualification": "Official region-exclusive variant announcement and exact region-labelled originals. Taiwan also independently listed in GO Shiny inventory; event is past. Philippines dedicated event is future; earlier cross-region obtainability is unverified. Wants remain allowed regardless of release evidence."
+      "qualification": "Normal regional encounter dated by the publisher. Existing art status is retained from its historical record; this review does not qualify Shiny availability, regional palette, background art, gender, trading, or worldwide availability. The January activation is separate.",
+      "supersededEvidence": {
+        "releaseDate": "2027-01-23",
+        "evidenceUrl": "https://pokemongo.com/news/event-apac-30th-anniversary-2026",
+        "lifecycleStatus": "announced",
+        "evidenceRetrieval": {
+          "url": "https://pokemongo.com/news/event-apac-30th-anniversary-2026",
+          "retrievedAt": "2026-10-27T09:41:55.893980+00:00",
+          "sha256": "f3dd7765c376f2fbda0721a4228f386a3a207dcd61ca107eefa428173b12c8bc",
+          "result": "official-regional-costume-and-shiny-announcement"
+        },
+        "qualification": "Official region-exclusive variant announcement and exact region-labelled originals. Taiwan also independently listed in GO Shiny inventory; event is past. Philippines dedicated event is future; earlier cross-region obtainability is unverified. Wants remain allowed regardless of release evidence."
+      },
+      "dateMeaning": "Start of the officially scheduled regional stamp encounter at SM Mall of Asia: MOA Sky, not a global or Shiny debut.",
+      "dedicatedEvent": {
+        "startDate": "2027-01-23",
+        "endDate": "2027-01-24",
+        "evidenceUrl": "https://ph.portal-pokemon.com/30th/topics/20260707_01/",
+        "retrievedAt": "2026-12-13T01:36:11.140Z",
+        "sha256": "06ae20ee1735b75a7fa1663d6496da7ff428fc1e8c46fa77f1b4f1cf1ebf567b"
+      },
+      "releaseScope": {
+        "normal": "Manila regional stamp encounter only",
+        "shiny": "not established by this review",
+        "trade": "not assessed"
+      }
     }
   ],
   "followUpEvidence": [
@@ -614,7 +639,7 @@
         "retrievedAt": "2026-09-22T21:21:22Z",
         "sha256": "9b01aa0df2d7d325464b161a3d1493741fc9064b76af91d46bba083a2764a191",
         "result": "unresolved-bot-challenge",
-        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pok\u00e9mon GO announcement was reviewed instead."
+        "gap": "The previously recorded pokemon.com URL returned only an Incapsula challenge shell. The accessible official Pokémon GO announcement was reviewed instead."
       },
       "fossil": {
         "url": "https://pokemongo.com/en/news/pgo-pokemon-fossil-musuem-chicago-2026",
@@ -832,6 +857,80 @@
         "Events redirected to a public November shell, but no public events were returned in the observed response; review used the actual News headlines and primary announcements."
       ],
       "ids": []
+    },
+    {
+      "reviewedAt": "2026-12-13T01:39:53.640Z",
+      "scope": "Bounded primary-source release discovery and regional Manila correction. Excludes supplemental leads and new art or trade approval.",
+      "newsSnapshot": "data/release-discovery-snapshot.json",
+      "announcementLedger": "docs/verification/costume-official-announcement-review-2026-12-12.tsv",
+      "articlesReviewed": 56,
+      "ids": [
+        "pokemon:25:standard:legacy:Pikachu%20%28PokeXciting%20Philippines%29"
+      ],
+      "sources": [
+        {
+          "url": "https://pokemongo.com/news/event-apac-stamp-rally-2026",
+          "finalUrl": "https://pokemongo.com/news/event-apac-stamp-rally-2026",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:37:22.309Z",
+          "sha256": "4220c97d4c841b0f414c0c5a7559d74eb0a4df285c721768f1ddce4df2fc3702",
+          "bytes": 40149
+        },
+        {
+          "url": "https://ph.portal-pokemon.com/30th/topics/20260707_01/",
+          "finalUrl": "https://ph.portal-pokemon.com/30th/topics/20260707_01/",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:11.140Z",
+          "sha256": "06ae20ee1735b75a7fa1663d6496da7ff428fc1e8c46fa77f1b4f1cf1ebf567b",
+          "bytes": 44152
+        },
+        {
+          "url": "https://pokemongo.com/news/winter-holiday-2026",
+          "finalUrl": "https://pokemongo.com/news/winter-holiday-2026",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:09.627Z",
+          "sha256": "4e833ddb8b824b3a83f468ec95134854a3ec5ac8c290bbc60fbedc03ec871416",
+          "bytes": 53832
+        },
+        {
+          "url": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+          "finalUrl": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:09.676Z",
+          "sha256": "132c0986bc1908f62570ca72b7a8cb4ee3c249499ad113736e2d4c51f48b547c",
+          "bytes": 47384
+        },
+        {
+          "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+          "finalUrl": "https://pokemongo.com/gowildarea/sendai/gameplay",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:11.273Z",
+          "sha256": "717ad52e40b51c368f64b4d0eed53dc253d055bac688357858b7a6dc9400d80b",
+          "bytes": 217242
+        },
+        {
+          "url": "https://pokemongo.com/gowildarea/global",
+          "finalUrl": "https://pokemongo.com/gowildarea/global",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:09.958Z",
+          "sha256": "34619818153fbf88d70533107e5780e908701911750752954c6ca2d88ccdd0dd",
+          "bytes": 248207
+        },
+        {
+          "url": "https://pokemongo.com/news/monthly-content-update-dec2026",
+          "finalUrl": "https://pokemongo.com/news/monthly-content-update-dec2026",
+          "status": 200,
+          "retrievedAt": "2026-12-13T01:36:09.991Z",
+          "sha256": "2b9e246edfd55f23bfa80ee211691f892bb24a1c74ae9b8898d0b00f37793c0f",
+          "bytes": 45926
+        }
+      ],
+      "findings": [
+        "Philippines regional normal stamp encounter and January venue activation are separate.",
+        "Holiday Tangela, Tangrowth, Paldean Wooper, Clodsire and Shiny Rolycoly are future until the official December 22 event.",
+        "The Dec 5 first Shiny Gigantamax Inteleon encounter window is official; independent art review remains open.",
+        "Keep Shiny Hisuian Zoroark and Alolan Raticate optional female unresolved."
+      ]
     }
   ]
 }

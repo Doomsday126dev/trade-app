@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-11-23",
+  "asOf": "2026-12-13",
   "scope": "Reviewed release expectations, including reported Max omissions and evolutions; not a global completeness claim.",
   "records": [
     {
@@ -364,6 +364,41 @@
         "https://www.reddit.com/r/TheSilphRoad/comments/1y31cq4/dmax_espurr_comes_with_a_bg/"
       ],
       "availabilityBasis": "November 23 local Max Monday. Dated event schedule and Shiny encounter listing corroborated by a first-person post-start New Zealand catch showing Shiny Espurr and the in-game Dynamax badge. No evolution or background asset qualification."
+    },
+    {
+      "id": "gmax:818:shiny",
+      "collection": "gmax",
+      "no": 818,
+      "name": "Inteleon (Gigantamax)",
+      "releasedOn": "2026-12-05",
+      "releasedShiny": true,
+      "sources": [
+        "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026"
+      ],
+      "availabilityBasis": "The official December 5 six-star Max Battle Day advertised the first Shiny Gigantamax Inteleon encounter, 14:00 to 17:00 in the player event timezone. No claim of current encounter, gender, trade, or raid eligibility.",
+      "officialEvidence": {
+        "url": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+        "retrievedAt": "2026-12-13T01:36:09.676Z",
+        "sha256": "132c0986bc1908f62570ca72b7a8cb4ee3c249499ad113736e2d4c51f48b547c",
+        "localEncounter": {
+          "date": "2026-12-05",
+          "start": "14:00",
+          "end": "17:00",
+          "timeZone": "event-local"
+        }
+      },
+      "exactHomeArtwork": {
+        "id": 10211,
+        "sourceCommit": "d8c2fb78563e28ad7b3abe938cf6e79998d04e90",
+        "normalSha256": "c0b569cb7a8dfc513bd00665f713a53892e6c2daa25dac1a8a8104be3b312ad3",
+        "shinySha256": "e8adce66454bd7c650c9cd742364dc4ee5c2cfae5fc9223069f638378789b917",
+        "registry": "data/catalogue-art-checks.json"
+      },
+      "verification": {
+        "reviewedAt": "2026-12-13T01:47:56.664Z",
+        "browser": "143.0.7499.0",
+        "method": "Existing picker and anonymous normal/Shiny cards plus classic and cards image exports qualified with hash-verified pinned PNGs fulfilled at current route URLs. Current PokeAPI master and pinned Git blob bytes match for both files. A direct mutable raw CDN request returned 403 in this environment; no live CDN uptime claim and no app/asset change."
+      }
     }
   ]
 }
