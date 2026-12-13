@@ -122,3 +122,33 @@ test('failed App Check never activates the protected database client',async({pag
   await page.waitForFunction(()=>window.__pogoStartup.firebaseStartupSettledAt!==null);
   expect(await page.evaluate(()=>({dbActive:db!==null,fbOn,ready:firebaseDataProtectionReady,appVisible:getComputedStyle(document.getElementById('app')).display!=='none'}))).toEqual({dbActive:false,fbOn:false,ready:false,appVisible:false});
 });
+
+test('a PIN entered before protected startup finishes is kept in the sign-in form',async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.route('**/sw.js*',route=>route.abort());
+  await installFirebaseMocks(page);
+  let release;
+  const blocked=new Promise(resolve=>{release=resolve;});
+  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-app-check.js',async route=>{
+    await blocked;
+    await route.fulfill({
+      contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
+      body:"export class ReCaptchaEnterpriseProvider{}export function initializeAppCheck(){return{}}export async function getToken(){return{token:'synthetic'}}"
+    });
+  });
+  try{
+    await page.goto('./',{waitUntil:'domcontentloaded'});
+    const user=page.locator('#login-user'),pin=page.locator('#login-pin');
+    await expect(pin).toBeEditable();
+    await page.evaluate(()=>__pogoEnsureFullApp('pin-startup-regression'));
+    await page.waitForFunction(()=>window.__pogoStartup.appCheckStartedAt>0);
+    await user.fill('LocalTrainer');
+    await pin.fill('123456');
+    await expect(pin).toHaveValue('123456');
+    release();
+    await page.waitForFunction(()=>window.__pogoStartup.firebaseStartupSettledAt>0&&window.__pogoStartup.protectedReadyAt>0);
+    await expect(user).toHaveValue('LocalTrainer');
+    await expect(pin).toHaveValue('123456');
+  }finally{release();}
+});

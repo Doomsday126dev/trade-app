@@ -684,3 +684,48 @@ test('anonymous costume aliases show one label while retaining separate normal a
  const section=page.locator('[data-want-section="SHINY"]');await expect(section.locator('.share-section-title')).toContainText('Special trades');
  await expect(section.locator('.share-pcard-name')).toHaveText(['Charmander','Kyogre','Groudon']);await expect(section.locator('.share-pcard-flag.shiny')).toHaveCount(1);await page.screenshot({path:info.outputPath('special-trades.png'),fullPage:true});
  });
+
+test('a copied Full list link opens the nonempty Dynamax category',async({page,browser,baseURL})=>{
+  const {installShareApplication}=require('./helpers/share-application.cjs');
+  await installShareApplication(page,{allowRemoteArtwork:false});
+  await page.evaluate(()=>{
+    allData=normalizeData({users:{LocalTrainer:{authUid:'synthetic-share-owner'}},dynamax:{LocalTrainer:{Bulbasaur:'H'}}});
+    openProductShare('link');
+  });
+  await page.locator('#share-link-action').click();
+  await expect(page.locator('#share-link-status')).toHaveAttribute('data-state','product.publishedCopied');
+  const {url,projection}=await page.evaluate(()=>({url:__shareTest.copies.at(-1),projection:__shareTest.stored}));
+  expect(new URL(url).origin).toBe(new URL(baseURL).origin);
+  expect(projection.declarations).toEqual([expect.objectContaining({category:'dynamax',name:expect.stringContaining('Bulbasaur')})]);
+  const guest=await browser.newPage({serviceWorkers:'block'});
+  try{
+    const origin=new URL(baseURL).origin;
+    await guest.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    await installPublicFirebase(guest,{projection});
+    await guest.goto(url);
+    await expect(guest.locator('[data-list-type=dynamax]')).toHaveAttribute('aria-pressed','true');
+    await expect(guest.locator('#share-list-out .share-pcard')).toHaveText(/Bulbasaur/);
+    await assertPublicPrivacy(guest,['publicShares/LocalTrainer']);
+  }finally{await guest.close();}
+});
+
+test('keyboard category selection retains focus and survives a reload',async({page,baseURL})=>{
+  const projection={...publicProjection,lists:{...publicProjection.lists,dynamax:{Bulbasaur:{p:'H'}}}};
+  const origin=new URL(baseURL).origin;
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await installPublicFirebase(page,{projection});
+  await page.goto('./?view=PublicTrainer&list=wishlist&test=kept#cards');
+  const dynamax=page.locator('[data-list-type=dynamax]');
+  await expect(page.locator('[data-list-type=wishlist]')).toHaveAttribute('aria-pressed','true');
+  await dynamax.focus();
+  await page.keyboard.press('Enter');
+  await expect(dynamax).toHaveAttribute('aria-pressed','true');
+  await expect(dynamax).toBeFocused();
+  expect(new URL(page.url()).searchParams.get('list')).toBe('dynamax');
+  expect(new URL(page.url()).searchParams.get('test')).toBe('kept');
+  expect(new URL(page.url()).hash).toBe('#cards');
+  await page.reload();
+  await expect(dynamax).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#share-list-out .share-pcard')).toHaveText(/Bulbasaur/);
+  await assertPublicPrivacy(page);
+});

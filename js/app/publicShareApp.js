@@ -228,12 +228,27 @@
     if(!header)return;
     header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(profile.lastUpdated||snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
   }
+  function categoryCount(snapshot,type){
+    return global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+
+      state.backgroundRows.filter(row=>row.category===type).length;
+  }
+  function setInitialCategory(snapshot,requested){
+    const preferred=LIST_TYPES.includes(requested)?requested:'wishlist';
+    // Older Full list links often point to Trades even when only Max or Others
+    // has entries. Use the requested category when it has something to show.
+    state.type=preferred==='wishlist'&&!categoryCount(snapshot,preferred)
+      ?LIST_TYPES.find(type=>categoryCount(snapshot,type))||preferred:preferred;
+  }
   function renderTabs(snapshot){
     if(snapshot.profile?.friendCode&&!document.querySelector('[data-public-share-action="copy-friend"]'))document.querySelector('#share-hdr .share-hdr-info')?.insertAdjacentHTML('beforeend',`<div class="share-profile-actions"><button type="button" class="btn btn-secondary" data-public-share-action="copy-friend" aria-live="polite">${esc(t('product.copyFriend'))}</button></div>`);
-    const counts=Object.fromEntries(LIST_TYPES.map(type=>[type,global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+state.backgroundRows.filter(row=>row.category===type).length]));
-    const visible=LIST_TYPES.filter(type=>counts[type]||type===state.type);
     const tabs=document.getElementById('share-list-tabs');
-    if(tabs)tabs.innerHTML=visible.map(type=>`<button type="button" class="ltab ${type===state.type?'active':''}" data-public-share-action="list" data-list-type="${type}" aria-pressed="${type===state.type}">${esc(t('share.listTab',{label:listLabel(type),count:core().formatNumber(counts[type])}))}</button>`).join('');
+    if(!tabs)return;
+    const focused=document.activeElement;
+    const focusedType=tabs.contains(focused)?focused.dataset.listType:null;
+    const counts=Object.fromEntries(LIST_TYPES.map(type=>[type,categoryCount(snapshot,type)]));
+    const visible=LIST_TYPES.filter(type=>counts[type]||type===state.type);
+    tabs.innerHTML=visible.map(type=>`<button type="button" class="ltab ${type===state.type?'active':''}" data-public-share-action="list" data-list-type="${type}" aria-pressed="${type===state.type}">${esc(t('share.listTab',{label:listLabel(type),count:core().formatNumber(counts[type])}))}</button>`).join('');
+    if(focusedType)(tabs.querySelector(`[data-list-type="${focusedType}"]`)||tabs.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
   function renderList(snapshot){
     const list=[...global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',state.type),...state.backgroundRows.filter(row=>row.category===state.type)].map(entry=>{
@@ -330,7 +345,7 @@
         if(generation!==publicReadGeneration)return;
         state.snapshot=provider.snapshot;
         state.backgroundRows=backgroundRows;
-        state.type=LIST_TYPES.includes(request.type)?request.type:'wishlist';
+        setInitialCategory(state.snapshot,request.type);
         state.status='ready';render();publicUpdatesStatus('share.refreshCopy');
         global.__pogoShellReady=true;global.__pogoBootComplete=true;
         global.__pogoStartup.protectedReadyAt=performance.now();
@@ -349,7 +364,7 @@
     const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database);
     if(generation!==publicReadGeneration)return;
     state.snapshot=projection.snapshot;state.backgroundRows=backgroundRows;
-    state.type=LIST_TYPES.includes(request.type)?request.type:'wishlist';
+    setInitialCategory(state.snapshot,request.type);
     state.status='ready';render();publicUpdatesStatus();
     // One exact public projection; no directory/root/private fallback or polling.
     if(typeof databaseSdk.onValue==='function'){
@@ -429,7 +444,14 @@
       const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
       (section?.querySelector(`[data-public-share-action="${action}"]`)||section?.querySelector('[data-public-share-action="toggle-section"]'))?.focus();
     }
-    if(control.dataset.publicShareAction==='list'){state.type=LIST_TYPES.includes(control.dataset.listType)?control.dataset.listType:'wishlist';renderTabs(state.snapshot);renderList(state.snapshot);}
+    if(control.dataset.publicShareAction==='list'&&LIST_TYPES.includes(control.dataset.listType)&&state.snapshot){
+      state.type=control.dataset.listType;
+      state.request={...state.request,type:state.type};
+      const url=new URL(location.href);
+      url.searchParams.set('list',state.type);
+      history.replaceState(history.state,'',url);
+      renderTabs(state.snapshot);renderList(state.snapshot);
+    }
   }
   function handleSpriteError(event){
     const image=event.target;
