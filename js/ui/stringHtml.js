@@ -414,7 +414,7 @@ html[data-theme="dark"] #share-view {
   flex:0 1 auto;
   min-width:0;
   padding:0;
-  gap:0;
+  gap:8px 12px;
   max-width:100%;
 }
 #share-view .share-want-section .contextual-search :is(button,summary) {

@@ -13,30 +13,37 @@ async function selectImportBases(page,names){
 
 test('More actual pointer and keyboard paths reach Share, import and Help with exact return focus and no mutations',async({page})=>{
   await install(page);const before=await snapshot(page),history=await page.evaluate(()=>history.length);
-  for(const keyboard of [false,true])for(const [trigger,modal]of [['more-share','product-share-modal'],['more-import','import-modal'],['more-help','shortcuts-modal']]){
-    const button=page.locator('#'+trigger);
+  for(const keyboard of [false,true])for(const [trigger,modal]of [['.wants-list-toolbar [onclick*="openProductShare"]','product-share-modal'],['#wants-list-tools [onclick*=openImport]','import-modal'],['#settings-shortcuts','shortcuts-modal']]){
+    const help=modal==='shortcuts-modal',importing=modal==='import-modal';
+    await page.locator(help?'#nav-more':'#nav-mylist').click();
+    if(help)await page.locator('.more-entry[onclick*=tools]').click();
+    if(importing)await page.locator('#wants-list-tools summary').click();
+    const button=page.locator(trigger);
     if(keyboard){await button.focus();await page.keyboard.press('Enter');}else await button.click();
     await expect(page.locator('#'+modal)).toBeVisible();await oneModal(page);
-    if(trigger==='more-share'){await expect(page.locator('#product-share-tab-link')).toHaveAttribute('aria-selected','true');expect(await page.evaluate(()=>productShareScope)).toBe('full');}
-    await page.keyboard.press('Escape');await expect(page.locator('#'+modal)).toBeHidden();await expect(button).toBeFocused();
+    if(modal==='product-share-modal'){await expect(page.locator('#product-share-format')).toHaveValue('link');expect(await page.evaluate(()=>productShareScope)).toBe('full');}
+    await page.keyboard.press('Escape');await expect(page.locator('#'+modal)).toBeHidden();
+    await expect(page.locator(help?'#account-trigger':importing?'#wants-list-tools summary':trigger)).toBeFocused();
     expect(await page.evaluate(()=>document.getElementById('app').inert)).toBe(false);
+    if(help)await page.goBack();
+    expect(page.url()).not.toContain('#settings');
   }
-  expect(await snapshot(page)).toEqual(before);expect(await page.evaluate(()=>history.length)).toBe(history);
+  expect(await snapshot(page)).toEqual(before);expect(await page.evaluate(()=>history.length)).toBe(history+1);
   expect(await page.evaluate(()=>__discovery.reads)).toEqual([]);expect(await page.evaluate(()=>__discovery.adminReads)).toEqual([]);
   await page.keyboard.press('n');await expect(page.locator('#wants-add-name')).toBeFocused();
-  await page.locator('#nav-more').click();await page.keyboard.press('s');await expect(page.locator('#combined-list [data-wants-copy]').first()).toBeFocused();
+  await page.locator('#nav-more').click();await page.keyboard.press('s');await expect(page.locator('#product-share-format')).toHaveValue('search');
 });
 
 test('Profile is deterministic after Language/Security; Settings keeps drafts, native Back and its actual invoker',async({page})=>{
   await install(page);const before=await snapshot(page);
   for(const section of ['language','security']){
-    await page.locator('#more-settings').click();await page.locator(`[data-settings-target="${section}"]`).click();await closeSettings(page);
-    await expect(page.locator('#more-settings')).toBeFocused();
-    await page.locator('#more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
+    const entry=page.locator(`.more-entry[onclick*="section:'${section}'"]`);
+    await entry.click();await closeSettings(page);await expect(entry).toBeFocused();
+    await page.locator('.more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();
     await expect(page).toHaveURL(/#settings\/profile$/);await page.locator('#prof-bio').fill('Unsaved synthetic draft');
-    await page.goBack();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('#more-profile')).toBeFocused();
+    await page.goBack();await expect(page.locator('#settings-modal')).toBeHidden();await expect(page.locator('.more-profile')).toBeFocused();
   }
-  await page.locator('#more-profile').click();await expect(page.locator('#prof-bio')).toHaveValue('Unsaved synthetic draft');await closeSettings(page);
+  await page.locator('.more-profile').click();await expect(page.locator('#prof-bio')).toHaveValue('Unsaved synthetic draft');await closeSettings(page);
   expect(await snapshot(page)).toEqual(before);
 });
 
@@ -63,26 +70,26 @@ test('Settings compatibility tools use one dialog and restore the originating to
 
 test('actual import preview/cancel is inert and bounded confirmed import uses the real journal',async({page})=>{
   await install(page);await page.locator('#nav-mylist').click();await page.locator('#wants-list-tools summary').click();
-  const before=await snapshot(page);await page.locator('#wants-import').click();await page.locator('#import-str-input').fill('1,7');
-  await page.locator('#import-step1 .bpri').click();await expect(page.locator('#import-step2')).toBeVisible();await expect(page.locator('.import-preview-row')).toHaveCount(16);
-  expect(await snapshot(page)).toEqual(before);await page.keyboard.press('Escape');await expect(page.locator('#wants-import')).toBeFocused();
-  await page.locator('#wants-import').click();await page.locator('#import-str-input').fill('1,7');await page.locator('#import-step1 .bpri').click();
+  const before=await snapshot(page);await page.locator('#wants-list-tools [onclick*=openImport]').click();await page.locator('#import-str-input').fill('1,7');
+  await page.locator('#import-step1 .bpri').click();await expect(page.locator('#import-step2')).toBeVisible();await expect(page.locator('.import-preview-row')).toHaveCount(11);
+  expect(await snapshot(page)).toEqual(before);await page.keyboard.press('Escape');await expect(page.locator('#wants-list-tools summary')).toBeFocused();
+  await page.locator('#wants-list-tools summary').click();await page.locator('#wants-list-tools [onclick*=openImport]').click();await page.locator('#import-str-input').fill('1,7');await page.locator('#import-step1 .bpri').click();
   await selectImportBases(page,['Bulbasaur','Squirtle']);
   await page.locator('#import-confirm-btn').click();await expect(page.locator('#import-modal')).toBeHidden();await settled(page);
   const added=await page.evaluate(()=>productDeclarations().entries.filter(e=>['Bulbasaur','Squirtle'].includes(e.name)).map(e=>({name:e.name,p:e.p})));
-  expect(added).toEqual([{name:'Bulbasaur',p:'M'},{name:'Squirtle',p:'M'}]);await expect(page.locator('#wants-import')).toBeFocused();
+  expect(added).toEqual([{name:'Bulbasaur',p:'M'},{name:'Squirtle',p:'M'}]);await expect(page.locator('#wants-list-tools summary')).toBeFocused();
 });
 
 test('empty import entry needs complete owned data, not an empty filter or pending hydration',async({page})=>{
-  await install(page,{empty:true});await page.locator('#nav-mylist').click();await expect(page.locator('#wants-empty-import')).toBeVisible();
-  await page.locator('#wants-empty-import button').click();await page.keyboard.press('Escape');await expect(page.locator('#wants-empty-import button')).toBeFocused();
+  await install(page,{empty:true});await page.locator('#nav-mylist').click();await expect(page.locator('#combined-list > .empty')).toBeVisible();await expect.poll(()=>page.evaluate(()=>accountSyncProjectionReady())).toBe(true);
+  await page.locator('#wants-list-tools summary').click();await page.locator('#wants-list-tools [onclick*=openImport]').click();await page.keyboard.press('Escape');await expect(page.locator('#wants-list-tools summary')).toBeFocused();
   await page.evaluate(async()=>{await stopAccountSyncRuntime();_firstSyncDone=false;__editorFixture.holdReads=true;window.__pendingDiscoveryHydration=ensureAccountSyncRuntime();renderMyList();});
-  await expect.poll(()=>page.evaluate(()=>__editorFixture.readWaiters.length)).toBeGreaterThan(0);await expect(page.locator('#wants-empty-import')).toBeHidden();
-  await page.evaluate(async()=>{__editorFixture.holdReads=false;__editorFixture.readWaiters.splice(0).forEach(resolve=>resolve());await __pendingDiscoveryHydration;renderMyList();});await settled(page);await expect(page.locator('#wants-empty-import')).toBeVisible();
-  await page.locator('#wants-empty-import button').click();await page.locator('#import-str-input').fill('1');await page.locator('#import-step1 .bpri').click();await selectImportBases(page,['Bulbasaur']);await page.locator('#import-confirm-btn').click();await settled(page);
-  await expect(page.locator('#wants-add-name')).toBeFocused();
+  await expect.poll(()=>page.evaluate(()=>__editorFixture.readWaiters.length)).toBeGreaterThan(0);await expect(page.locator('#wants-empty-import')).toHaveCount(0);expect(await page.evaluate(()=>accountSyncProjectionReady())).toBe(false);
+  await page.evaluate(async()=>{__editorFixture.holdReads=false;__editorFixture.readWaiters.splice(0).forEach(resolve=>resolve());await __pendingDiscoveryHydration;renderMyList();});await settled(page);await expect(page.locator('#combined-list > .empty')).toBeVisible();await expect.poll(()=>page.evaluate(()=>accountSyncProjectionReady())).toBe(true);
+  await page.locator('#wants-list-tools summary').click();await page.locator('#wants-list-tools [onclick*=openImport]').click();await page.locator('#import-str-input').fill('1');await page.locator('#import-step1 .bpri').click();await selectImportBases(page,['Bulbasaur']);await page.locator('#import-confirm-btn').click();await settled(page);
+  await expect(page.locator('#wants-list-tools summary')).toBeFocused();
   await page.evaluate(()=>{setWantsFindOpen(true);});await page.locator('#combined-filter').fill('NoMatchingSpecies');
-  await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);await expect(page.locator('#wants-empty-import')).toBeHidden();
+  await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);await expect(page.locator('#wants-result')).toContainText('No matches');await expect(page.locator('#combined-list > .empty')).toHaveCount(0);
 });
 
 test('More native Tab order, focus ring and repeated Help dismissal stay on the active surface',async({page})=>{
@@ -158,6 +165,6 @@ test('mobile Events remains reachable and More scope/destination labels localize
   for(const locale of ['de','ja','es','en']){
     await page.locator('#more-settings').click();await page.locator('[data-settings-target="language"]').click();await page.locator('#settings-language').selectOption(locale);await closeSettings(page);
     await expect(page.locator('#more-transfer strong')).toHaveText(await page.evaluate(()=>i18nCore.t('discovery.transfer')));
-    await page.locator('#more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();await closeSettings(page);
+    await page.locator('.more-profile').click();await expect(page.locator('[data-settings-section="profile"]')).toBeVisible();await closeSettings(page);
   }
 });

@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111316">
-<title>PoGo Trade List</title>
+<title>Apri · PoGo Trades</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/brand/apri-icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/brand/apri-icon-180.png" sizes="180x180">
@@ -167,7 +167,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- CONFIG -->
 <div id="config-pg" style="display:none">
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>PoGo Trades</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div style="margin-top:4px"></div>
     <h2 style="font-size:20px;font-weight:700;margin-bottom:5px" data-i18n="setup.title">Connect Firebase</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6" data-i18n="setup.subtitle">One-time setup. Takes about five minutes.</p>
@@ -187,7 +187,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div id="login-pg" data-bootstrap-pending="true" aria-busy="true">
   <button type="button" class="local-settings-trigger login-local-settings" id="login-language-trigger" onclick="openSettingsPanel('public',{returnFocus:this})" data-i18n-aria-label="account.languageSettings" aria-label="Language settings" disabled data-bootstrap-disabled="true"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span data-i18n="account.language">Language</span></button>
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>PoGo Trades</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <section id="preauth-pg" class="login-bootstrap-status" aria-labelledby="preauth-title" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
       <h1 class="preauth-title" id="preauth-title" data-i18n="app.preparing">Preparing your trade list</h1>
       <p class="preauth-detail sr-only" id="preauth-detail" data-i18n="app.preparingDetail">Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.</p>
@@ -245,7 +245,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- APP -->
 <div id="app" style="display:none">
   <div class="topbar">
-    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>PoGo Trades</span></div>
+    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-12.187" alt="" aria-hidden="true"> <span>Apri</span></div>
     <div class="topbar-r">
       <div class="topbar-sync-wrap">
         <div class="sync-row" id="sync-pill" data-i18n-title="status.details" title="Open save status details" onclick="openSyncDetail()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSyncDetail()}" role="button" tabindex="0"><div class="sync-dot" id="sdot" aria-hidden="true"></div><span class="sync-lbl" id="slbl">—</span></div>
@@ -453,7 +453,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <div class="wants-list-toolbar">
       <button type="button" class="btn btn-secondary" onclick="openProductShare()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-copy"></use></svg><span data-i18n="product.share">Share</span></button>
       <button type="button" id="wants-select-toggle" class="btn btn-secondary" onclick="startWantsSelection()" data-i18n="workflow.select">Select</button>
-      <details id="wants-list-tools" class="wants-list-tools" ontoggle="resetWantsToolsDisclosure(this)" onkeydown="if(event.key==='Escape'){event.stopPropagation();closeWantsListTools(true)}">
+      <details id="wants-list-tools" class="wants-list-tools" ontoggle="resetWantsToolsDisclosure(this)" onkeydown="if(this.open&amp;&amp;event.key==='Escape'){event.stopPropagation();closeWantsListTools(true)}">
         <summary class="btn btn-secondary"><span data-i18n="workflow.listTools">List tools</span><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-chevron-down"></use></svg></summary>
         <div class="wants-list-menu">
           <button type="button" class="btn btn-ghost" onclick="setWantsFindOpen(true)" data-i18n="workflow.findInList">Find in list</button>
@@ -473,6 +473,15 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <div id="wants-find" class="wants-find" hidden>
       <input type="search" class="field-control" id="combined-filter" data-i18n-placeholder="workflow.findInList" data-i18n-aria-label="workflow.findInList" aria-label="Find in list" oninput="scheduleMyListFilter(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();setWantsFindOpen(false)}">
       <button type="button" class="btn btn-secondary" onclick="setWantsFindOpen(false)" data-i18n="common.close" data-i18n-aria-label="workflow.closeFind" aria-label="Close find in list">Close</button>
+    </div>
+    <div class="wants-feedback" id="wants-result" hidden>
+      <span role="status"></span>
+      <button class="btn btn-secondary" type="button" data-i18n="workflow.showAll" onclick="setWantsPriorityFilter('ALL')">All priorities</button>
+      <button class="btn btn-secondary" type="button" data-i18n="workflow.clearSearch" onclick="clearWantsFilter()">Clear search</button>
+    </div>
+    <div class="wants-feedback" id="wants-reveal" hidden>
+      <span role="status"></span>
+      <button class="btn btn-secondary" type="button" data-i18n="workflow.reveal" onclick="revealSavedWant()">Show</button>
     </div>
     <div id="wants-selection-tools" class="wants-selection-context" hidden>
       <span id="combined-selected-count" aria-live="polite"></span><span id="wants-selection-filter-note" class="wants-selection-filter-note" role="status" hidden></span><div id="combined-search" hidden></div>
@@ -653,11 +662,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <div class="import-step" id="import-step2">
       <div class="import-summary" id="import-summary"></div>
       <div id="import-warn-box"></div>
-      <div class="import-preview" id="import-preview-list">
-        <div class="select-all-row" onclick="toggleSelectAll()">
-          <input type="checkbox" id="select-all-chk" checked class="import-check"> <span data-i18n="common.selectAll">Select all</span>
-        </div>
-      </div>
+      <div class="import-preview" id="import-preview-list"></div>
       <div class="mact">
         <button class="bghost" onclick="backToStep1()" data-i18n="common.back">← Back</button>
         <button class="bpri" id="import-confirm-btn" onclick="confirmImport()" data-i18n="import.action">Import</button>
@@ -1041,6 +1046,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     de:Object.freeze({'login.or':'oder','login.continueGoogle':'Mit Google fortfahren'})
   });
   const loadedScripts=new Set();
+  const failedPreloads=new Map();
   const loadingScripts=new Map();
   const preloadedScripts=new Set();
   let shellLocalePromise=null;
@@ -1096,15 +1102,22 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     if(loadedScripts.has(absolute))return Promise.resolve();
     if(loadingScripts.has(absolute))return loadingScripts.get(absolute);
     const script=document.createElement('script');
-    script.src=absolute;
+    // WebKit can consume a failed speculative preload again on the same page.
+    // Keep the original URL as the single-flight key, varying only a failed retry.
+    const attempt=failedPreloads.get(absolute);
+    const url=new URL(absolute);
+    if(attempt)url.searchParams.set('retry',String(attempt));
+    script.src=url.href;
     script.async=!ordered;
     const pending=new Promise((resolve,reject)=>{
       script.addEventListener('load',()=>{
+        failedPreloads.delete(absolute);
         loadedScripts.add(absolute);script.dataset.pogoLoaded=absolute;
         loadingScripts.delete(absolute);resolve();
       },{once:true});
       script.addEventListener('error',()=>{
         loadingScripts.delete(absolute);script.remove();
+        if(preloadedScripts.has(absolute))failedPreloads.set(absolute,(attempt||0)+1);
         reject(Object.assign(new Error(`Failed to load ${new URL(absolute).pathname}`),{code:'startup/script-load-failed'}));
       },{once:true});
     });
@@ -1156,7 +1169,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     console.warn('Signed-out shell initialization failed',String(error?.code||error?.message||'unknown'));
     revealSignedOutShell();
     const detail=document.getElementById('login-err');
-    if(detail)detail.textContent='The sign-in service is temporarily unavailable. Refresh and try again.';
+    if(detail)detail.textContent='The sign-in service is temporarily unavailable. Try signing in again.';
   }
   function featureAssetSources(){
     const template=document.getElementById('pogo-feature-assets');

@@ -75,7 +75,7 @@ test('hydrated empty My List stays concise, localized and distinct from a filter
   await localeThroughSettings(page,'en');
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
   await page.locator('#wants-add-name').fill('Bulbasaur');await page.locator('#wants-add-name').press('Escape');
-  await page.locator('[data-wants-add-priority="H"]').click();await page.locator('.wants-add-form [type="submit"]').click();await settled(page);
+  await page.locator('.wants-add-form [type=submit]').click();await require('./helpers/current-want-controls.cjs').priority(page,'H');await page.locator('#combined-save').click();await settled(page);
   await expect(empty).toHaveCount(0);await expect(page.locator('#combined-list .wants-row')).toHaveCount(1);
   await page.evaluate(()=>setWantsFindOpen(true));await page.locator('#combined-filter').fill('NoMatchingSpecies');
   await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);await expect(empty).toHaveCount(0);

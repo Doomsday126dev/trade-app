@@ -266,3 +266,15 @@ test('an existing public share catches up to newer backgrounds after an older pu
   expect(published.backgrounds).toEqual([groudonBackground,'lc-go-fest-2026-copenhagen','lc-go-fest-2026-tokyo']);
   expect(published.writes).toEqual(['r2','r3']);expect(published.pending).toBe(null);
 });
+
+test('filtered background save offers the exact saved form without keeping a stale draft',async({page})=>{
+  await setup(page);
+  await page.locator('#wants-list-tools summary').click();
+  await page.getByRole('button',{name:'Find in list'}).click();
+  await page.locator('#combined-filter').fill('pika');
+  await seedBackground(page);
+  await expect(page.locator('#wants-add-name')).toHaveValue('');
+  await expect(page.locator('#wants-reveal')).toContainText('Groudon');
+  await page.locator('#wants-reveal button').click();
+  await expect(page.locator('.wants-row[data-name=Groudon] .wants-name')).toBeFocused();
+});

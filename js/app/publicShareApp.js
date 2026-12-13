@@ -212,8 +212,8 @@
   }
   function updatedLabel(timestamp){
     const value=Number(timestamp);
-    if(!Number.isFinite(value)||value<=0)return t('share.updatedNever');
-    return t('share.updated',{time:core().relativeTimeFromTimestamp(value)});
+    if(!Number.isFinite(value)||value<=0||value>Date.now())return t('wantsView.unknown');
+    return t('wantsView.published',{time:core().relativeTimeFromTimestamp(value)});
   }
   function listLabel(type){return t(LIST_KEYS[type]||'list.others');}
   function pokemonGoSearchLocale(){
@@ -226,7 +226,7 @@
     const profile=snapshot.profile||{},username=snapshot.username;
     const header=document.getElementById('share-hdr');
     if(!header)return;
-    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(profile.lastUpdated||snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
+    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
   }
   function categoryCount(snapshot,type){
     return global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+

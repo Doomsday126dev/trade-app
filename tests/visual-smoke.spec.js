@@ -2309,8 +2309,7 @@ test.describe('visual smoke', () => {
       await page.locator('#wants-add-name').fill(name);
       await page.locator('#wants-add-name').press('Escape');
       await expect(page.locator('#wants-add-name-suggestions')).toBeHidden();
-      if(await page.locator('[data-wants-add-priority=H]').getAttribute('aria-pressed')!=='true')await page.locator('[data-wants-add-priority=H]').click();
-      await page.locator('.wants-add-form').getByRole('button',{name:'Add',exact:true}).click();
+      await page.locator('.wants-add-form [type=submit]').click();await require('./helpers/current-want-controls.cjs').priority(page,'H');await page.locator('#combined-save').click();
       await expect(page.locator('#combined-editor-modal')).toBeHidden();await expect(page.locator('#wants-add-name')).toHaveValue('');await editorFixture.settled(page);
     }
     // Add resolves these names to their actual catalog categories, including

@@ -456,6 +456,7 @@ test.describe('anonymous public share bootstrap',()=>{
   });
   test('direct signed-out link renders only the public projection after App Check',async({page})=>{
     const requests=await installPublicFirebase(page);
+    await page.goto('./?legal=privacy');
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
     await expect(page.locator('#share-hdr')).toContainText('PublicTrainer’s trade list');
     await expect(page.locator('#share-hdr')).toContainText('1234 5678 9012');
@@ -474,6 +475,8 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('#legal-dialog a')).toHaveCount(0);
     await expect(page.locator('#legal-dialog')).not.toContainText(/https?:\/\//);
     expect(requests.some(url=>/firebase-auth\.js/.test(url))).toBe(false);
+    await page.keyboard.press('Escape');
+    await page.goBack();await expect(page).toHaveURL(/legal=privacy/);
   });
 
   test('fresh visitor context and mobile viewport keep the public route independent of login',async({page})=>{

@@ -17,6 +17,9 @@ test('TEST-02 Events deduplicates ordinary loads and a forced newer response win
     setTimeout:()=>1,clearTimeout:()=>{},
     fetch:url=>{const item=deferred();requests.push({url,item});return item.promise;}
   });
+  context.window=context;
+  vm.runInContext(readFileSync(path.join(__dirname,'../js/domain/eventPresentation.js'),'utf8'),context);
+  context.eventPresentationDomain=context.PogoDomain.eventPresentation;
   vm.runInContext(between("const SCRAPEDDUCK_BASE='",'function currentEvents'),context);
   const first=vm.runInContext('fetchPogoEvents()',context),duplicate=vm.runInContext('fetchPogoEvents()',context);
   await new Promise(resolve=>setImmediate(resolve));assert.equal(requests.length,2);

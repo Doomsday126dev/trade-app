@@ -8,7 +8,7 @@ test.beforeEach(async({page})=>{
   await page.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
 });
 async function open(page,section){
-  await page.locator('#more-settings').click();await page.locator(`[data-settings-target="${section}"]`).click();
+  await page.locator(`.more-entry[onclick*="section:'${section}'"]`).click();
   // Section navigation focuses its heading on the next frame. Wait for that
   // actual keyboard destination before native WebKit text input can race it.
   await expect(page.locator(`[data-settings-section="${section}"] h2`)).toBeFocused();
@@ -19,15 +19,15 @@ async function capture(page,name){if(!process.env.SETTINGS_REVIEW_DIR)return;mkd
 
 test('language controls retain automatic and explicit equal choices across app changes and reload',async({page})=>{
   await install(page);await open(page,'language');
-  await expect(page.locator('#settings-search-language')).toHaveValue('follow-app');
+  await expect(page.locator('#settings-search-language-override')).not.toBeChecked();await expect(page.locator('#settings-search-language')).toBeDisabled();
   await page.locator('#settings-language').selectOption('de');await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe('de');
-  await page.locator('#settings-search-language').selectOption('de');
+  await page.locator('#settings-search-language-override').check();await page.locator('#settings-search-language').selectOption('de');
   expect(await prefs(page)).toEqual({preference:'de',resolved:'de',override:true,locale:'de'});
   const remote=await page.evaluate(()=>structuredClone(__editorFixture.remote));await installEditor(page,remote);await page.evaluate(seedDiscovery);const writes=await page.evaluate(()=>[...__editorFixture.writes]);await open(page,'language');
   await expect(page.locator('#settings-search-language')).toHaveValue('de');
   await page.locator('#settings-language').selectOption('ja');await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe('ja');
   expect((await prefs(page)).resolved).toBe('de');
-  await page.locator('#settings-search-language').selectOption('follow-app');
+  await page.locator('#settings-search-language-override').uncheck();
   expect(await prefs(page)).toEqual({preference:'follow-app',resolved:'ja',override:false,locale:null});
   await page.locator('#settings-language').selectOption('es');await expect.poll(()=>page.evaluate(()=>pokemonGoSearchLocale())).toBe('es');
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
@@ -66,7 +66,7 @@ test('sync status follows real runtime pending, offline and recovered saved stat
   await install(page);await open(page,'data');await expect(page.locator('#trainer-sync-local-status')).toContainText('Saved');
   await page.locator('.settings-modal-close').click();await page.locator('#nav-mylist').click();
   await page.evaluate(()=>{__editorFixture.offline=true;});
-  await page.locator('#wants-add-name').fill('Bulbasaur');await page.locator('[data-wants-add-priority="H"]').click();await page.locator('.wants-add-form [type="submit"]').click();
+  await page.locator('#wants-add-name').fill('Bulbasaur');await page.locator('.wants-add-form [type=submit]').click();await require('./helpers/current-want-controls.cjs').priority(page,'H');await page.locator('#combined-save').click();
   await page.locator('#nav-more').click();await open(page,'data');
   await expect.poll(()=>page.evaluate(()=>accountSyncUiState.state)).not.toBe('saved');
   await expect(page.locator('#trainer-sync-local-status')).not.toContainText('No changes waiting');
@@ -74,10 +74,16 @@ test('sync status follows real runtime pending, offline and recovered saved stat
   await page.evaluate(()=>{__editorFixture.offline=false;__editorFixture.failListeners();});
   await expect(page.locator('#trainer-sync-recovery')).toBeVisible();page.once('dialog',dialog=>dialog.accept());await page.locator('#trainer-sync-recovery').click();await settled(page);
   await expect(page.locator('#trainer-sync-local-status')).toContainText('Saved');
-  await expect(page.locator('[data-settings-target="tools"]')).toHaveCount(0);
+  await page.locator('.settings-modal-close').click();await open(page,'tools');
   await expect(page.locator('#settings-health')).toBeVisible();await page.locator('#settings-health').click();await expect(page.locator('#login-health-modal')).toBeVisible();
-  await page.keyboard.press('Escape');await expect(page.locator('#settings-health')).toBeFocused();
-  await expect(page.locator('#settings-backup')).toBeHidden();expect(await page.evaluate(()=>openSettingsTool('backup'))).toBe(false);
+  await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
+  await open(page,'tools');await expect(page.locator('.settings-tool[onclick*=backup]')).toBeHidden();
+  expect(await page.evaluate(()=>protectedOwnerSession())).toBe(false);
+  expect(await page.evaluate(async()=>{
+    let invoked=false;const original=exportData;
+    try{exportData=()=>{invoked=true;};openSettingsTool('backup');await new Promise(resolve=>setTimeout(resolve,0));return invoked;}
+    finally{exportData=original;}
+  })).toBe(false);
 });
 
 test('Help installation reflects unavailable, browser-offered and standalone capabilities; cancellation does not claim success',async({page})=>{

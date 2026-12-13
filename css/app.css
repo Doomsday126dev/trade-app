@@ -1808,7 +1808,14 @@ body:has(#settings-modal.open),body:has(#legal-dialog[open]){overflow:hidden}
 .feedback-stack{position:fixed;z-index:9999;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;align-items:center;gap:8px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none}
 .feedback-stack .toast,.feedback-stack .undo-toast{position:relative;inset:auto;bottom:auto;left:auto;right:auto;width:max-content;max-width:100%;margin:0;transform:none;opacity:0;transition:opacity .2s ease}
 .feedback-stack .toast.show,.feedback-stack .undo-toast.show{transform:none;opacity:1}
-.feedback-stack .update-banner{position:relative;inset:auto;bottom:auto;left:auto;width:100%;max-width:100%;margin:0;transform:none;animation:feedbackStackIn .2s ease;pointer-events:auto}
+#update-banner{position:relative;inset:auto;transform:none;margin:12px auto;width:min(520px,calc(100% - 24px));z-index:auto;animation:none;pointer-events:auto;background:var(--card);color:var(--text);border:1px solid var(--border)}
+#update-banner .update-banner-btn{background:var(--accent);color:#201905}
+#update-banner .update-banner-dismiss{color:var(--text)}
+@media(max-width:700px){
+  body:has(#app > .tabs):not(:has(.ov.open)) #feedback-stack{bottom:calc(var(--product-nav-height) + 10px + env(safe-area-inset-bottom))}
+}
+body:has(.ov.open) #feedback-stack{top:calc(8px + env(safe-area-inset-top));bottom:auto}
+#feedback-stack #toast{pointer-events:none}
 @keyframes feedbackStackIn{from{opacity:0}to{opacity:1}}
 @media(max-width:600px){#login-pg,#config-pg{padding:16px}.lcard{padding:24px 18px}.feedback-stack{bottom:calc(12px + env(safe-area-inset-bottom))}}
 @media(max-width:360px){#login-pg,#config-pg{align-items:flex-start;padding:calc(76px + env(safe-area-inset-top)) 10px 16px}.login-local-settings{top:calc(10px + env(safe-area-inset-top));right:10px}.lcard{padding:24px 14px 18px}.login-user-option{align-items:flex-start;flex-direction:column;gap:2px}.login-user-option-status{white-space:normal}}
@@ -2594,3 +2601,14 @@ outline:2px solid var(--field-focus-color,var(--ac2));outline-offset:-1px;box-sh
 .signin-guide dd{margin:.25rem 0 0;line-height:1.5}
 .signin-guide-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .signin-guide-actions button{min-height:44px}
+
+.wants-feedback:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;font-size:14px}
+.wants-feedback span{flex:1 1 160px;overflow-wrap:anywhere}
+.wants-feedback .btn{min-height:44px}
+
+#safe-transfer-modal .ov-x{float:inline-end;display:grid;place-items:center;min-width:44px;min-height:44px;margin:0 0 8px 8px;border:1px solid var(--border);border-radius:10px;font-size:1.4rem;color:var(--text)}
+#safe-transfer-modal .ov-x:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#safe-transfer-modal .stb-modal-body{clear:both}
+#safe-transfer-modal #stb-title{min-height:44px;overflow-wrap:anywhere}
+#event-detail-body .event-source-action{margin-block:12px;min-height:44px;max-width:100%;white-space:normal;text-align:center}
+#event-detail-body .event-unknown{margin-block:12px;line-height:1.45}
