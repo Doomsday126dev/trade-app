@@ -61,13 +61,37 @@ function actionable(report){
  }
  return actions;
 }
+function reviewDiagnosis(report){
+ const issues=report.sourceIssues||[],queue=report.queue||[];
+ if(issues.length){
+  const cachedKinds=new Set(['stale-or-failed-source','source-integrity-failed','missing-source','missing-or-invalid-secondary-watch']);
+  const live=issues.filter(row=>row.kind==='live-source-failed'),cached=issues.filter(row=>cachedKinds.has(row.kind)),other=issues.filter(row=>!live.includes(row)&&!cached.includes(row));
+  const detail=row=>row.source+': '+row.kind+(row.observedAt?' (observed '+row.observedAt+')':'')+(row.error?' — '+row.error:'');
+  const lines=[['Live source check failed (network, HTTP or schema)',live],['Cached source evidence stale, missing or invalid',cached],['Other source checks failed',other]].filter(([,rows])=>rows.length).map(([label,rows])=>label+': '+rows.map(detail).join('; ') );
+  const title=lines.length>1?'Catalogue source checks failed':live.length?'Catalogue live source check failed':cached.length?'Catalogue cached source evidence not current':'Catalogue source checks failed';
+  return{title,text:lines.join(' | ')+'. Coverage is unknown; see sourceIssues in the report.'};
+ }
+ if(report.status==='reconciled')return{title:'Catalogue source checks completed',text:'No source or evidence-review failures were reported.'};
+ const actions=report.actionSummary?.actions||actionable({queue});
+ const stale=queue.filter(row=>row.finding?.kind==='discovery-review-stale');
+ const announced=queue.filter(row=>['announced','future','upcoming'].includes(row.releaseState)).length;
+ const lines=[report.mode==='offline-integrity-only'?'Cached sources passed the source checks; there was no live source observation.':'No source-check failures were reported.'];
+ if(stale.length)lines.push('Announcement review not current'+(stale[0].finding.observedAt?' (last observation '+stale[0].finding.observedAt+')':'')+'.');
+ if(announced)lines.push(announced+' announced/upcoming candidate'+(announced===1?'':'s')+' retained separately; not release or artwork approval.');
+ lines.push((actions.length?'Review: '+actions.map(row=>row.name).join('; ')+'.':'Unresolved catalogue evidence remains.')+' Retained source leads are not a missing-Pokémon count.');
+ return{title:'Catalogue evidence review required',text:lines.join(' ')};
+}
 function annotation(report){
- const actions=report.actionSummary?.actions||actionable(report);
- const text=report.sourceIssues?.length?'Source coverage unknown: '+report.sourceIssues.map(row=>row.source+': '+row.kind).join('; '):'Catalogue review required: '+actions.map(row=>row.name).join('; ')+(actions.length?'': 'retained unresolved review leads')+'. Raw leads are not a missing-Pokémon count. See the job summary.';
- return '::error title=Catalogue source reconciliation::'+text.slice(0,1800).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
+ const {title,text}=reviewDiagnosis(report);
+ return '::error title='+title+'::'+text.slice(0,1800).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
+}
+function statusMarkdown(report){
+ const {title,text}=reviewDiagnosis(report);
+ const safe=value=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/[\r\n]/g,' ');
+ return '**'+title+'.** '+safe(text);
 }
 function markdown(summary){
  const safe=value=>String(value).replace(/[<>]/g,c=>c==='<'?'&lt;':'&gt;').replace(/[\r\n]/g,' ');
  return '\n\n### Actionable catalogue review\n\n'+(summary.actions?.length?summary.actions.map(r=>'- **'+safe(r.kind)+': '+safe(r.name)+'** — '+safe(r.state)+'. '+safe(r.action)+' Source: '+safe(r.source)+(r.compareUrl?' Compare: '+r.compareUrl:'')).join('\n')+'\n\n':'')+'Changed or previously unreviewed evidence: '+(summary.counts['changed-review']||0)+'. Known work below remains open; it is not newly discovered on every run.\n\n'+summary.knownIssues.map(r=>'- '+r.name+': '+r.kind+'; '+r.state+(r.currentlySelectable?' (already selectable)':' (not selectable)')+'. '+r.action).join('\n')+'\n\nRetained raw leads: '+summary.rawRows+'. Work buckets: '+JSON.stringify(summary.counts)+'. These are leads, not a count of missing Pokémon.\n\nSource classification never approves artwork or release. Exact source variants and current runtime proof remain separate. See actionSummary in catalogue-reconciliation.json for every retained row and pin state.\n';
 }
-module.exports={hash,observationHash,loadContext,summarize,actionable,annotation,markdown};
+module.exports={hash,observationHash,loadContext,summarize,actionable,annotation,statusMarkdown,markdown};

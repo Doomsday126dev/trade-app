@@ -18,12 +18,28 @@ function parseNews(html,url){
  return links;
 }
 function parseSeason(html){
- if(!html.includes('Max Pokémon Debuts'))throw Error('Season Max section missing; coverage is unknown');
- const cards=[...html.matchAll(/>\s*(Dynamax|Gigantamax) ([A-Za-zé’' -]{2,50})\s*</g)]
-  .map(m=>({type:m[1]==='Dynamax'?'dynamax':'gmax',name:m[2].trim()}));
- const entries=[...new Map(cards.map(row=>[row.type+':'+row.name,row])).values()];
- if(!entries.length||entries.length>100)throw Error('No bounded Max cards parsed; coverage is unknown');
- return entries;
+ const anchors=[...html.matchAll(/<div\b[^>]*\sid=["']max-pokemon-debuts["'][^>]*>/gi)];
+ if(anchors.length!==1)throw Error('Season Max section missing or ambiguous; coverage is unknown');
+ const start=anchors[0].index+anchors[0][0].length;
+ let depth=1,end=-1;
+ const bounded=html.slice(start,start+24000);
+ for(const match of bounded.matchAll(/<\/?div\b[^>]*>/gi)){
+  depth+=match[0].startsWith('</')?-1:1;
+  if(depth===0){end=match.index;break;}
+ }
+ if(end<0)throw Error('Season Max section incomplete; coverage is unknown');
+ const section=bounded.slice(0,end);
+ const headings=[...section.matchAll(/<div\b[^>]*\sclass=["'][^"']*_textBlock_[^"']*["'][^>]*>\s*(Max Pokémon Debuts|Max Battles)\s*<\/div>/g)];
+ if(headings.length!==1)throw Error('Season Max section heading changed; coverage is unknown');
+ const captions=[...section.matchAll(/<div\b[^>]*\sclass=["'][^"']*_pokemonImageGridBlockGridPokemonCaption_[^"']*["'][^>]*>\s*([^<]+?)\s*<\/div>/g)].map(m=>m[1].trim());
+ if(captions.length<1||captions.length>100)throw Error('No bounded Max cards parsed; coverage is unknown');
+ const cards=captions.map(caption=>{
+  if(caption==='Gigantamax Toxtricity (Amped Form and Low Key Form)')return {type:'gmax',name:'Toxtricity',sourceCaption:caption};
+  const m=/^(Dynamax|Gigantamax) ([A-Za-zé’' -]{2,50})$/.exec(caption);
+  if(!m)throw Error('Season Max caption schema changed; coverage is unknown');
+  return {type:m[1]==='Dynamax'?'dynamax':'gmax',name:m[2].trim()};
+ });
+ return [...new Map(cards.map(row=>[row.type+':'+row.name,row])).values()];
 }
 function compareDiscovery(snapshot,observed,database,now=new Date(),holds=[]){
  const findings=holds.map(row=>({kind:'known-release-review-hold',...row}));
@@ -94,7 +110,7 @@ async function main(){
  const actionReview=require('./catalogue-review-summary.cjs');
  if(fs.existsSync(actionRegister))report.actionSummary=actionReview.summarize(report,JSON.parse(fs.readFileSync(actionRegister,'utf8')),actionReview.loadContext(root));
  const ownerSummary=report.actionSummary?actionReview.markdown(report.actionSummary):report.reviewSummary?'\n\nLegacy review-register minimum (not a current catalogue completeness count): **'+report.reviewSummary.actionableMissing.length+'**. Known alias rows: '+report.reviewSummary.knownAliasRows+'. All '+report.reviewSummary.rawRows+' raw rows remain retained.\n\n'+report.reviewSummary.actionableMissing.map(r=>'- '+r.name+': '+r.releaseState+'; '+r.artState).join('\n')+'\n\n':'';
- const summary='## Catalogue and release reconciliation\n\nStatus: **'+report.status+'** ('+report.mode+'). **'+report.queue.length+' retained source/review leads; these are not a count of missing Pokémon or a complete-coverage result.**\n\n'+Object.entries(report.coverage).map(([id,row])=>'- '+id+': '+JSON.stringify(row)).join('\n')+'\n\n'+report.sourceLimits.map(s=>'- '+s).join('\n')+'\n\nSource observations (fetch time is not sprite publication time):\n'+report.sourceStatus.map(row=>'- '+row.id+': observed '+(row.observedAt||'not checked in this offline run')+'; source updated '+(row.sourceUpdatedAt||'not supplied')+(row.commit?'; commit '+row.commit:'')+(row.qualification?'; '+row.qualification:'')).join('\n')+ownerSummary+'\n\nSee catalogue-reconciliation.json for the deterministic queue, provenance, release/art states and explicit dispositions. Source failures: '+report.sourceIssues.length+'.\n';
+ const summary='## Catalogue and release reconciliation\n\nStatus: **'+report.status+'** ('+report.mode+'). **'+report.queue.length+' retained source/review leads; these are not a count of missing Pokémon or a complete-coverage result.**\n\n'+actionReview.statusMarkdown(report)+'\n\n'+Object.entries(report.coverage).map(([id,row])=>'- '+id+': '+JSON.stringify(row)).join('\n')+'\n\n'+report.sourceLimits.map(s=>'- '+s).join('\n')+'\n\nSource observations (fetch time is not sprite publication time):\n'+report.sourceStatus.map(row=>'- '+row.id+': observed '+(row.observedAt||'not checked in this offline run')+'; source updated '+(row.sourceUpdatedAt||'not supplied')+(row.commit?'; commit '+row.commit:'')+(row.qualification?'; '+row.qualification:'')).join('\n')+ownerSummary+'\n\nSee catalogue-reconciliation.json for the deterministic queue, provenance, release/art states and explicit dispositions. Source failures: '+report.sourceIssues.length+'.\n';
  fs.writeFileSync(path.join(root,'catalogue-reconciliation.json'),JSON.stringify(report,null,2)+'\n');
  fs.writeFileSync(path.join(root,'release-discovery.json'),JSON.stringify({status:report.status,findings:official.findings,sourceIssues:report.sourceIssues,observations:report.observations},null,2)+'\n');
  fs.writeFileSync(path.join(root,'release-discovery.md'),summary);console.log(summary);
