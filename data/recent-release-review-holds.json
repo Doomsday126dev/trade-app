@@ -54,7 +54,7 @@
       "artState": "art-available-identity-review-required",
       "releaseOnOrAfter": "2026-11-06",
       "source": "https://pokemongo.com/gowildarea/sendai/gameplay",
-      "action": "Official ticketed Sendai debut window passed; global Max Battle recurrence also passed November 14–15. Current Gigantamax Duraludon picker identity exists. Qualify exact Gigantamax normal and Shiny artwork and any Background separately; do not substitute Dynamax art or infer current trade eligibility.",
+      "action": "Official ticketed Sendai debut window passed; global Max Battle recurrence also passed November 14\u201315. Current Gigantamax Duraludon picker identity exists. Qualify exact Gigantamax normal and Shiny artwork and any Background separately; do not substitute Dynamax art or infer current trade eligibility.",
       "releaseEvidence": {
         "sourceSha256": "4d970dbc04635889f549ca97201c7488873777c99d5f963086130cbee4ac1d71",
         "retrievedAt": "2026-12-12T04:38:00Z",
@@ -72,7 +72,7 @@
           "retrievedAt": "2026-12-12T04:38:26Z",
           "firstDay": "2026-11-14",
           "lastDay": "2026-11-15",
-          "localHours": "10:00–18:00"
+          "localHours": "10:00\u201318:00"
         }
       }
     },
@@ -107,21 +107,29 @@
         "retrievedAt": "2026-12-13T01:36:09.627Z",
         "sha256": "4e833ddb8b824b3a83f468ec95134854a3ec5ac8c290bbc60fbedc03ec871416"
       }
-    },
+    }
+  ],
+  "resolvedReviews": [
     {
       "id": "gmax:818:shiny",
-      "name": "Inteleon (Gigantamax) (Shiny)",
-      "no": 818,
-      "releaseStatus": "historical-debut-verified",
-      "releaseOnOrAfter": "2026-12-05",
-      "acquisitionWindow": "Dec 5, 14:00–17:00 event-local; first Shiny Gigantamax encounter",
-      "artState": "exact-existing-public-route-observed; independent digest pin and qualification pending",
-      "action": "Review and pin this exact art identity and exercise real product paths. Do not substitute ordinary or Dynamax Inteleon or infer trade eligibility.",
-      "source": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
-      "evidenceRetrieval": {
-        "retrievedAt": "2026-12-13T01:36:09.676Z",
-        "sha256": "132c0986bc1908f62570ca72b7a8cb4ee3c249499ad113736e2d4c51f48b547c"
-      }
+      "resolvedAt": "2026-12-13T01:47:56.664Z",
+      "releasedEvidence": "data/recent-release-coverage.json",
+      "prior": {
+        "id": "gmax:818:shiny",
+        "name": "Inteleon (Gigantamax) (Shiny)",
+        "no": 818,
+        "releaseStatus": "historical-debut-verified",
+        "releaseOnOrAfter": "2026-12-05",
+        "acquisitionWindow": "Dec 5, 14:00\u201317:00 event-local; first Shiny Gigantamax encounter",
+        "artState": "exact-existing-public-route-observed; independent digest pin and qualification pending",
+        "action": "Review and pin this exact art identity and exercise real product paths. Do not substitute ordinary or Dynamax Inteleon or infer trade eligibility.",
+        "source": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+        "evidenceRetrieval": {
+          "retrievedAt": "2026-12-13T01:36:09.676Z",
+          "sha256": "132c0986bc1908f62570ca72b7a8cb4ee3c249499ad113736e2d4c51f48b547c"
+        }
+      },
+      "qualification": "Exact official debut and both existing form art paths are validated by the independent release checker. No output or asset changes."
     }
   ]
 }
