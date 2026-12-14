@@ -1,8 +1,18 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.es=Object.freeze({
+    ...root.en,
     "order.order":"Reordenar",
     "order.first":"Mover al inicio",
+    "tradeView.title":"Comparar Entrenadores",
+    "tradeView.subtitle":"Prioridad más alta por especie",
+    "tradeView.pick":"Elegir",
+    "tradeView.trainers":"Entrenadores",
+    "tradeView.who":"Quién lo busca",
+    "tradeView.standard":"Estándar",
+    "tradeView.variants":"{count} variantes",
+    "tradeView.search":"Buscar",
+    "tradeView.unchanged":"Sin cambios desde la última revisión",
     "tradeView.demand":"Más buscados",
     "tradeView.compare":"Comparar",
     "tradeView.open":"Abrir lista de entrenador",
@@ -61,7 +71,6 @@
     "accountSync.publishingDetail":"Tus cambios privados están guardados. Tu lista compartida se está actualizando automáticamente.",
     "accountSync.publicationPending":"Guardado; publicación pendiente",
     "accountSync.publicationPendingDetail":"Tus cambios privados están guardados. La lista compartida está pendiente de actualizar. Reintentaremos automáticamente. Toca para reintentar ahora.",
-...root.en,
     "prep.today":"Hoy",
     "prep.request":"solicitud",
     "prep.changes":"Desde la revisión · todas las prioridades",

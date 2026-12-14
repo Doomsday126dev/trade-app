@@ -1,8 +1,18 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.de=Object.freeze({
+    ...root.en,
     "order.order":"Sortieren",
     "order.first":"Ganz nach oben",
+    "tradeView.title":"Trainer vergleichen",
+    "tradeView.subtitle":"Höchste Priorität pro Art",
+    "tradeView.pick":"Auswählen",
+    "tradeView.trainers":"Trainer",
+    "tradeView.who":"Wer sucht es?",
+    "tradeView.standard":"Standard",
+    "tradeView.variants":"{count} Varianten",
+    "tradeView.search":"Suchen",
+    "tradeView.unchanged":"Seit der letzten Prüfung unverändert",
     "tradeView.demand":"Meistgesucht",
     "tradeView.compare":"Vergleichen",
     "tradeView.open":"Trainerliste öffnen",
@@ -61,7 +71,6 @@
     "accountSync.publishingDetail":"Deine privaten Änderungen sind gespeichert. Deine geteilte Liste wird automatisch aktualisiert.",
     "accountSync.publicationPending":"Gespeichert; Teilen ausstehend",
     "accountSync.publicationPendingDetail":"Deine privaten Änderungen sind gespeichert. Die geteilte Liste wartet auf die Aktualisierung. Wir versuchen es automatisch erneut. Tippe, um es jetzt zu versuchen.",
-...root.en,
     "prep.today":"Heute",
     "prep.request":"Wunsch",
     "prep.changes":"Seit Prüfung · alle Prioritäten",

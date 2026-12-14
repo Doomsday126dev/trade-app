@@ -93,6 +93,7 @@
       return Object.freeze({
         trainerKey:favorite.key,displayName:favorite.displayName,targetUid:favorite.targetUid||'',status:projection.status,
         fetchedAt:Number(now()),updatedAt:Number(snapshot.updatedAt||0)||null,
+        avatarPokemon:typeof snapshot.profile?.avatarPokemon==='string'?snapshot.profile.avatarPokemon.slice(0,80):'',
         entries:Object.freeze(projectSnapshot(snapshot)),
         listSnapshot:Object.freeze({lists:snapshot.lists,...(Array.isArray(snapshot.declarations)?{declarations:snapshot.declarations}:{}),updatedAt:Number(snapshot.updatedAt||0)||null}),
         retryable:false

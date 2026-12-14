@@ -1,8 +1,18 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.ja=Object.freeze({
+    ...root.en,
     "order.order":"並べ替え",
     "order.first":"先頭へ",
+    "tradeView.title":"トレーナーを比較",
+    "tradeView.subtitle":"種族ごとの最高優先度",
+    "tradeView.pick":"選択",
+    "tradeView.trainers":"トレーナー",
+    "tradeView.who":"希望者",
+    "tradeView.standard":"通常",
+    "tradeView.variants":"{count} 種類",
+    "tradeView.search":"検索",
+    "tradeView.unchanged":"前回の確認から変更なし",
     "tradeView.demand":"人気のポケモン",
     "tradeView.compare":"並べて比較",
     "tradeView.open":"トレーナーのリストを開く",
@@ -61,7 +71,6 @@
     "accountSync.publishingDetail":"非公開の変更は保存済みです。共有リストを自動更新しています。",
     "accountSync.publicationPending":"保存済み・共有待ち",
     "accountSync.publicationPendingDetail":"非公開の変更は保存済みです。共有リストの更新を待っています。自動で再試行します。今すぐ再試行するにはタップしてください。",
-...root.en,
     "prep.today":"今日",
     "prep.request":"件",
     "prep.changes":"前回確認以降 · 全優先度",

@@ -224,13 +224,16 @@ test('Today reports unique trainers, priority edits and newly wanted species, wi
   await fixture(page);
   await page.locator('#prep-today').click();
   const summary=page.locator('.prep-summary');
-  await expect(summary).toContainText('Pikachu · Total 3 · High 2');
-  await page.locator('.group-review > summary').click();
+  await expect(summary.locator('.demand-row summary').first()).toHaveAccessibleName(/Pikachu · .* · Total 3 · High 2/);
+  await expect(summary.locator('.compare-insights')).toBeHidden();
+  await summary.locator('.compare-count').click();
   await page.locator('[data-group-action="checked"]').click();
   await page.evaluate(async()=>{window.__extraWants={Snom:'H',Eevee:'L'};await openTrainerGroup('favorites');});
   const before=await page.evaluate(()=>__reads.length);
   await page.locator('#prep-today').click();
-  await expect(summary).toContainText('Added 1 · Removed 0 · Changed 1');
+  await summary.locator('.compare-today').click();
+  await expect(summary.locator('.compare-insights')).toBeVisible();
+  await expect(summary.locator('.compare-stats > span')).toHaveText(['Lists available3 / 4','Older or undated1','Added1','Removed0','Changed1']);
   expect(await page.evaluate(()=>__reads.length)).toBe(before);
 });
 test('Ten consecutive trainer copies need no new reads and a circle narrows the cleanup scope',async({page})=>{
@@ -382,11 +385,29 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   });
   await page.locator('#prep-today').click();
   const panel=page.locator('.prep-summary');
-  await expect(panel.locator('.demand-row').first()).toContainText('Total 29');
+  const first=panel.locator('.demand-row').first();
+  await expect(first.locator('summary')).toHaveAccessibleName(/Pikachu · .* · Total 29 · High 28/);
+  await expect(first.locator('.compare-amount')).toHaveText('29 / 29');
+  await expect(first.locator('.compare-high')).toHaveText('28');
+  await expect(first.locator('.compare-avatar')).toHaveCount(4);
+  await expect(first.locator('.compare-rest')).toHaveText('+25');
+  await expect(first.locator('.compare-rest-mobile')).toHaveText('+28');
+  await expect(panel.locator('.compare-segments button').first()).toHaveAttribute('aria-pressed','true');
+  await expect(panel.locator('.compare-bar span').first()).toHaveCSS('display','block');
+  await expect(page.locator('.group-wants')).toBeHidden();
+  await expect(page.locator('.prep-panel')).toBeHidden();
+  await panel.locator('.compare-copy').click();
+  await expect(page.locator('.prep-panel .prep-row')).toHaveCount(30);
+  await panel.locator('.compare-copy').click();
+  await panel.locator('.compare-priority').selectOption('M');
+  await expect(first.locator('.compare-amount')).toHaveText('1 / 29');
+  await first.locator('summary').click();
+  await expect(first.locator('.demand-detail button')).toHaveText('Bob');
+  await panel.locator('.compare-priority').selectOption('*');
   const reads=await page.evaluate(()=>__reads.length);
-  await panel.locator('.demand-tools button').click();
+  await panel.locator('.compare-segments button').last().click();
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(4);
-  await panel.locator('summary').filter({hasText:'Choose up to four'}).click();
+  await panel.getByRole('button',{name:'Choose',exact:true}).click();
   await panel.locator('.demand-roster input:not(:checked)').first().check();
   await expect(panel.locator('.demand-roster input:not(:checked)').first()).toBeDisabled();
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
@@ -396,6 +417,30 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.evaluate(()=>{openFavoriteTrainerByName=name=>{window.__opened=name;};});
-  await panel.locator('.demand-tools select').selectOption({label:'Bob'});
+  await panel.locator('.compare-open select').selectOption({label:'Bob'});
   expect(await page.evaluate(()=>__opened)).toBe('Bob');
+});
+
+test('Compare defaults to a compact summary and keeps localized controls in the viewport',async({page})=>{
+  await fixture(page);
+  for(const [locale,title,width] of [['de','Trainer vergleichen',320],['es','Comparar Entrenadores',390],['ja','トレーナーを比較',768],['en','Compare trainers',1280]]){
+    await page.setViewportSize({width,height:800});
+    await page.evaluate(locale=>changeInterfaceLocale(locale),locale);
+    await page.locator('#prep-today').click();
+    const view=page.locator('.prep-summary');
+    await expect(view.locator('h2')).toHaveText(title);
+    await expect(view.locator('.demand-row').first()).toBeVisible();
+    await expect(view.locator('.compare-insights')).toBeHidden();
+    const geometry=await view.evaluate(el=>{
+      const rect=s=>el.querySelector(s).getBoundingClientRect();
+      return [document.documentElement.scrollWidth<=innerWidth,rect('.compare-card').right<=innerWidth,
+        rect('.compare-faces svg').right-rect('.compare-faces .compare-avatar').right<120,
+        parseFloat(getComputedStyle(el.querySelector('.compare-find input')).paddingLeft)>=30,
+        rect('.compare-art').width>=32];
+    });
+    expect(geometry).toEqual([true,true,true,true,true]);
+    await view.locator('.compare-back').click();
+    await expect(view).toHaveCount(0);
+    await expect(page.locator('#prep-today')).toBeFocused();
+  }
 });
