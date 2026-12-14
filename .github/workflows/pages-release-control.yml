@@ -93,8 +93,8 @@ jobs:
       - name: Run mandatory frontend release suite
         run: |
           npm ci --ignore-scripts --prefix target
+          # The Pages control assertions run below with the pinned control and the selected runtime.
           node --test \
-            target/tests/pages-deployment-control.test.cjs \
             target/tests/service-worker-deployment-rollback.test.cjs \
             target/tests/service-worker-atomic-install.test.cjs \
             target/tests/service-worker-cache-lifecycle.test.cjs \
