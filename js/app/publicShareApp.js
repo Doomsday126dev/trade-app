@@ -226,7 +226,16 @@
     const profile=snapshot.profile||{},username=snapshot.username;
     const header=document.getElementById('share-hdr');
     if(!header)return;
-    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item"><code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">${esc(updatedLabel(snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
+    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div>
+      <div class="share-hdr-info">
+        <div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div>
+        <div class="share-hdr-meta">
+          <span class="meta-item">${esc(updatedLabel(snapshot.updatedAt))}</span>
+          ${profile.discord?`<span class="meta-item profile-discord" title="${attr(t('profile.discordHandle'))}">${esc(profile.discord)}</span>`:''}
+        </div>
+        ${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}
+        ${wants.friendCode(profile.friendCode)}
+      </div>`;
   }
   function categoryCount(snapshot,type){
     return global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+
@@ -240,7 +249,6 @@
       ?LIST_TYPES.find(type=>categoryCount(snapshot,type))||preferred:preferred;
   }
   function renderTabs(snapshot){
-    if(snapshot.profile?.friendCode&&!document.querySelector('[data-public-share-action="copy-friend"]'))document.querySelector('#share-hdr .share-hdr-info')?.insertAdjacentHTML('beforeend',`<div class="share-profile-actions"><button type="button" class="btn btn-secondary" data-public-share-action="copy-friend" aria-live="polite">${esc(t('product.copyFriend'))}</button></div>`);
     const tabs=document.getElementById('share-list-tabs');
     if(!tabs)return;
     const focused=document.activeElement;
@@ -298,8 +306,13 @@
   function stopPublicUpdates(){if(unsubscribePublic)unsubscribePublic();unsubscribePublic=null;}
   function publicUpdatesStatus(key='share.watching'){
     let node=document.getElementById('public-updates-status');
-    if(!node){node=document.createElement('p');node.id='public-updates-status';node.className='share-privacy-note';node.setAttribute('role','status');document.getElementById('share-hdr')?.after(node);}
-    node.textContent=t(global.navigator.onLine===false?'share.offlineCopy':key);
+    if(!node){node=document.createElement('p');node.id='public-updates-status';node.className='share-privacy-note';node.setAttribute('role','status');}
+    const status=global.navigator.onLine===false?'share.offlineCopy':key;
+    // Keep routine publication information in the footer and connectivity issues above the controls.
+    const anchor=document.querySelector(status==='share.watching'?'#share-view .share-body':'#share-hdr');
+    if(anchor?.nextElementSibling!==node)anchor?.after(node);
+    node.dataset.statusKey=key;
+    node.textContent=t(status);
   }
   function render(){
     if(!state.snapshot)return;
@@ -426,6 +439,8 @@
     const modal=document.getElementById('settings-modal'),focused=document.activeElement,restore=modal?.classList.contains('open')&&modal.contains(focused);
     core().setLocale(locale);translate(document);
     if(state.snapshot)render();
+    const status=document.getElementById('public-updates-status');
+    if(status)publicUpdatesStatus(status.dataset.statusKey);
     const select=document.getElementById('settings-language');if(select)select.value=core().getLocale();
     if(restore&&focused?.isConnected&&modal.classList.contains('open')&&!modal.contains(document.activeElement))focused.focus();
   }
@@ -433,7 +448,6 @@
     const control=event.target.closest('[data-public-share-action]');if(!control)return;
     if(control.dataset.publicShareAction==='retry')retry();
     if(control.dataset.publicShareAction==='copy-search')void copySearch(control);
-    if(control.dataset.publicShareAction==='copy-friend')void Promise.resolve().then(()=>global.navigator.clipboard.writeText(state.snapshot.profile.friendCode.replace(/\D/g,''))).then(()=>{control.textContent=t('share.copySuccess');},()=>{control.textContent=t('strings.copyFailed');});
     if(['toggle-section','more-section'].includes(control.dataset.publicShareAction)){
       const stateKey=`${state.type}:${control.dataset.sectionKey}`;
       if(control.dataset.publicShareAction==='toggle-section'){

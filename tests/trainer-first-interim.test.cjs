@@ -72,7 +72,9 @@ test('My List owns current-user strings and Trade Match is not in retained navig
   assert.doesNotMatch(tabs,/Trade Match|Offers/);
   const list=between('<!-- MY LIST -->','<!-- SCHEDULE -->');
   assert.match(list,/id="combined-list"/);assert.match(list,/id="combined-search"/);
-  assert.match(source,/updateWantsSearch\(search,entries,label\)/);
+  const sectionSearch=between('function renderCombinedList(','function toggleWantsSection(');
+  assert.match(sectionSearch,/const entries=copySections\.get\(section\.key\)\|\|\[\]/);
+  assert.match(sectionSearch,/updateWantsSearch\(search,entries,label,\{\},reuse\?entries\.map\(signatureFor\):null\)/);
 });
 
 test('Find Trainer autocomplete uses the public directory while selected and Favorite reads use exact public shares only',()=>{

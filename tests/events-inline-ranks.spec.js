@@ -2,7 +2,10 @@ const {test,expect}=require('@playwright/test');
 const {fixture}=require('./helpers/usability-fixture.cjs');
 const events=require('./fixtures/events-source/events-2026-10-25.json');
 for(const width of [390,1440])for(const locale of ['en','ja'])test(`GO Pass ranks share benefit rows at ${width}px (${locale})`,async({page})=>{
- await page.setViewportSize({width,height:900});await fixture(page);await page.clock.install({time:new Date('2026-10-25T12:00:00Z')});
+ await page.setViewportSize({width,height:900});
+ // The app initializes the calendar month during boot.
+ await page.clock.install({time:new Date('2026-10-25T12:00:00Z')});
+ await fixture(page);
  await page.evaluate(async({events,locale})=>{await changeInterfaceLocale(locale);_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';switchTab('schedule');renderEventsOnly();},{events,locale});
  const card=page.locator('.event-card[data-event-id="season-24-twilight-trails"]');
  await expect(card.locator('.event-benefit-list>li')).toHaveCount(3);

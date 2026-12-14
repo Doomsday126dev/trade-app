@@ -78,6 +78,10 @@ test('public-to-app handoff is one-shot, expiring and limited to navigation stat
   const saved=history.state.apriCompare;
   assert.deepEqual(Object.keys(saved).sort(),['created','priority','q','scroll','type','username']);
   assert.equal(ui.takeContinuation().scroll,421);assert.equal(ui.takeContinuation(),null);
+  for(const priority of ['EVERYDAY','SHINY','SPARKLE','BACKGROUND','unknown']){
+    ui.continueInApp('Other','wishlist',{priority,q:'Pika'});
+    assert.equal(ui.takeContinuation().priority,priority==='unknown'?'all':priority);
+  }
   for(const invalid of [{created:0},{type:'other'},{username:'not/a/name'}]){
     history.state={apriCompare:{...saved,...invalid}};
     assert.equal(ui.takeContinuation(),null);assert.equal(ui.takeContinuation(),null);

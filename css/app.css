@@ -2420,7 +2420,9 @@ html[data-theme="light"] .myrow-trait.lucky{color:#734d00}
 .ac-input,.field :is(input,select,textarea),.frow :is(input,select),.have-filter,.language-field select,.import-textarea,.sched-form-row :is(input,select,textarea){border-color:var(--control-border)}
 #combined-list .myrow-trait.shiny,#combined-list .myrow-trait.lucky{width:auto;min-width:0;max-width:none;font-size:11px;padding:1px 6px;min-height:20px}
 #combined-list .myrow-trait.shiny::before,#combined-list .myrow-trait.lucky::before{content:none}
-.event-filter-scroll::after{content:'›';display:grid;place-items:center;font-size:22px;font-weight:600;color:var(--ac2)}
+.event-filter-more{display:grid;place-items:center;grid-area:1/2;align-self:start;width:44px;height:44px;margin-top:2px;border:0;background:var(--card);color:var(--ac2);border-radius:var(--radius-md)}
+.event-filter-more:hover{background:var(--accent-soft)}
+.event-filter-scroll.is-at-end .event-filter-more{visibility:hidden}
 .event-card-time .event-time-basis{font-weight:400;color:var(--muted)}
 .event-card-time .event-time-basis:not(:first-child)::before{content:'·';margin-right:5px}
 @media(min-width:601px){
@@ -2522,8 +2524,10 @@ html[data-theme="light"] .share-pcard-flag.shiny{color:#a52f73}
 .wants-custom-toggles .btn[aria-pressed="false"]:is(:hover,:focus){background:var(--bg);border-color:var(--control-border);color:var(--text)}
 .wants-custom-toggles .btn[aria-pressed="true"]{background:var(--action-bg);border-color:var(--accent);color:var(--action-text);font-weight:800}
 .wants-custom-toggles .btn:focus-visible{outline:3px solid var(--ac2);outline-offset:3px}
-#tab-schedule .event-filter-scroll{margin-inline:0}
-#tab-schedule .event-filter-row{padding-inline:0;gap:6px}
+#tab-schedule .event-filter-scroll{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;margin-inline:0}
+#tab-schedule .event-filter-row{grid-area:1/1;min-width:0;padding-inline:0;gap:6px}
+#tab-schedule .event-filter-scroll::after{position:static;grid-area:1/1;justify-self:end;align-self:start;width:32px;height:48px;background:linear-gradient(90deg,transparent,var(--bg))}
+#tab-schedule .event-filter-scroll:has(.event-filter:focus-visible)::after{visibility:hidden}
 #tab-schedule .event-view-mode{gap:18px;margin:6px 0 8px}
 #tab-schedule .event-view-mode .btn{padding-inline:0}
 #events-out .event-group{margin-bottom:18px}
@@ -2543,7 +2547,7 @@ html[data-theme="light"] .share-pcard-flag.shiny{color:#a52f73}
 #events-out .event-card-time{font-size:12px;line-height:1.45;font-weight:400;color:var(--muted);gap:3px 7px}
 #events-out .event-card .event-time-basis{margin:0}
 @media(max-width:1080px){#events-out .event-agenda-card{grid-template-columns:100px minmax(0,1fr) 44px}}
-@media(max-width:600px){#events-out .event-agenda-card{grid-template-columns:minmax(0,1fr) 44px}#tab-schedule .event-filter-scroll{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:4px}#tab-schedule .event-filter-row{min-width:0;padding-right:0}#tab-schedule .event-filter-scroll::after{position:static;grid-column:2;grid-row:1;width:36px;height:44px;background:none}#events-out .event-group-title{font-size:17px}}
+@media(max-width:600px){#events-out .event-agenda-card{grid-template-columns:minmax(0,1fr) 44px}#events-out .event-group-title{font-size:17px}}
 @media(max-width:600px){.ptr-indicator{top:calc(var(--topbar-h) + 6px)}body:has(#ptr-indicator.visible) #app .page.active{padding-top:calc(var(--space-3) + 48px)}}
 .variant-clarification-notice{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border2);border-radius:10px;color:var(--muted);font-size:.85rem;margin:8px 0 12px}
 .variant-clarification-notice>span{flex:1 1 180px}

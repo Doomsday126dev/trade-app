@@ -17,8 +17,13 @@ test('event highlights use my current wants and disappear after removal',async({
    _eventLoadState='ready';eventCalendarDate='';eventCalendarAnchor=new Date(2026,9,1);switchTab('schedule');renderEventsOnly();
  });
  const card=page.locator('.event-agenda-card').first();
- await expect(card.locator('.event-collapse-toggle use')).toHaveAttribute('href','#ui-icon-chevron-down');
+ await expect(card.locator('button')).toHaveCount(1);
+ await expect(card.locator('.event-card-cue-label')).toHaveText('Details');
  await expect(card.locator('.event-card-cue use')).toHaveAttribute('href','#ui-icon-info');
+ await card.locator('.event-card-cue').click();
+ await expect(page.locator('#event-detail-modal')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(card.locator('.event-card-cue')).toBeFocused();
  await expect(page.locator('.event-wanted').first()).toHaveText('On my list · Eevee');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.evaluate(()=>{delete allData.wishlist[cur].Eevee;renderEventsOnly();});

@@ -1,7 +1,22 @@
 const{test,expect}=require('@playwright/test');const{fixture}=require('./helpers/usability-fixture.cjs');const events=require('./fixtures/events-source/events-2026-10-25.json');require('node:fs').mkdirSync('/tmp/trade-event-header-review',{recursive:true});
 for(const width of [390,820,1440])for(const theme of ['light','dark'])test(`daily headers align and remain usable at ${width}px in ${theme}`,async({page},info)=>{
  await page.setViewportSize({width,height:900});await fixture(page);await page.clock.install({time:new Date('2026-10-25T12:00:00Z')});await page.evaluate(({events,theme})=>{applyTheme(theme);_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventAllSchedule=false;eventCalendarDate='2026-10-25';switchTab('schedule');renderEventsOnly();},{events,theme});
- const cards=page.locator('.event-agenda-card'),timed=cards.first(),ongoing=page.locator('.event-agenda-card[data-event-id="season-24-twilight-trails"]');await expect(timed).toBeVisible();await expect(ongoing).toBeVisible();
+ const sparse=page.locator('.event-agenda-card').first();
+ await expect(sparse.locator('button')).toHaveCount(1);
+ await expect(sparse.locator('.event-card-cue')).toBeVisible();
+ // An expandable timed card needs actual inline content, just like the ongoing season.
+ await page.evaluate(()=>{
+  _eventData.events.unshift({
+   eventID:'timed-with-bonus',name:'Timed bonus',eventType:'community-day',
+   start:'2026-10-25T10:00:00',end:'2026-10-25T18:00:00',
+   extraData:{communityday:{bonuses:[{text:'Double experience'}]}}
+  });
+  renderEventsOnly();
+ });
+ const timed=page.locator('.event-agenda-card[data-event-id="timed-with-bonus"]');
+ const ongoing=page.locator('.event-agenda-card[data-event-id="season-24-twilight-trails"]');
+ await expect(timed.locator('.event-benefit-list')).toContainText('Double experience');
+ await expect(ongoing).toBeVisible();
  for(const card of [timed,ongoing]){
   const button=card.locator('.event-collapse-toggle'),metrics=await card.evaluate(el=>{const btn=el.querySelector('.event-collapse-toggle'),title=btn.querySelector('span'),icon=btn.querySelector('svg'),hours=el.querySelector('.event-agenda-hours');const textRect=node=>{const r=document.createRange();r.selectNodeContents(node);return r.getClientRects()[0];};const t=textRect(title),h=textRect(hours),i=icon.getBoundingClientRect(),b=btn.getBoundingClientRect(),detail=el.querySelector('.event-card-cue').getBoundingClientRect();return{titleTop:t.top,hoursTop:h.top,titleRight:title.getBoundingClientRect().right,iconLeft:i.left,iconRight:i.right,buttonHeight:b.height,detailLeft:detail.left};});expect(metrics.buttonHeight).toBeGreaterThanOrEqual(44);expect(metrics.iconRight).toBeLessThanOrEqual(metrics.detailLeft);expect(metrics.iconLeft-metrics.titleRight).toBeGreaterThanOrEqual(7);expect(metrics.iconLeft-metrics.titleRight).toBeLessThanOrEqual(9);if(width>=601)expect(Math.abs(metrics.titleTop-metrics.hoursTop)).toBeLessThan(4);
   await button.click();await expect(button).toHaveAttribute('aria-expanded','false');await expect(card.locator('.event-collapsible-body')).toBeHidden();await expect(card.locator('.event-agenda-hours')).toBeVisible();

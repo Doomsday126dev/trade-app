@@ -377,7 +377,7 @@ test('species search never reads directory-only trainers through the real share 
   expect(control).toEqual(['firebase/server-read-operation-invalid',true,['publicShares/Probe','publicShares/Probe'],['/publicShares/Probe.json']]);
 });
 
-test('30 favorites compare in bounded columns with no refetch and open a trainer directly',async({page})=>{
+test('30 favorites compare in bounded columns with no refetch and open a trainer directly',async({page,isMobile})=>{
   await fixture(page);
   await page.evaluate(()=>{
     const store=ensureTrainerHistoryStore();
@@ -414,10 +414,23 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   const reads=await page.evaluate(()=>__reads.length);
   await panel.locator('.compare-segments button').last().click();
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(4);
+  if(isMobile)await page.setViewportSize({width:320,height:740});
+  const matrix=panel.locator('.matrix-scroll');
+  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await matrix.locator('.compare-art').first().evaluate(el=>{
+    const art=el.firstElementChild;
+    return art.offsetWidth<=el.clientWidth&&art.offsetHeight<=el.clientHeight;
+  })).toBe(true);
   await panel.getByRole('button',{name:'Choose',exact:true}).click();
   await panel.locator('.demand-roster input:not(:checked)').first().check();
   await expect(panel.locator('.demand-roster input:not(:checked)').first()).toBeDisabled();
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
+  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await matrix.locator('thead th').first().evaluate(el=>{
+    const label=document.createRange();label.selectNodeContents(el);
+    return label.getClientRects().length;
+  })).toBe(1);
+  await expect(matrix.locator('thead .demand-trainer').first()).toHaveAccessibleName('Alice');
   await panel.locator('input[type=search]').fill('Pikachu');
   await expect(panel.locator('.demand-matrix tbody tr')).toHaveCount(1);
   await expect(panel.locator('.demand-matrix tbody td').first()).toHaveText('High');
@@ -469,6 +482,7 @@ test('variant selection and comparison align notes and missing wants without new
   const forms=view.locator('.demand-matrix tbody').first();
   await expect(forms.locator('tr')).toHaveCount(3);
   const noted=forms.locator('tr').filter({hasText:'Check details'});
+  await expect(noted.locator('.compare-species small')).not.toContainText('Pikachu');
   await expect(noted.locator('.compare-badge')).toHaveCount(1);
   await expect(noted.locator('td').nth(1)).toHaveText('—');
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);

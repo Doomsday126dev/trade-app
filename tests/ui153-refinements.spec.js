@@ -33,6 +33,7 @@ test('Combine second tap clears visual selection, duplicate notice is quiet and 
  await page.evaluate(()=>{window.__localRefreshCalls=0;syncFromLocal=()=>__localRefreshCalls++;fbOn=false;_ptrState={dy:90,active:true};ptrEnd();});await expect(page.locator('#feedback-status')).toHaveText('View updated.');await expect(page.locator('#toast')).not.toHaveClass(/show/);expect(await page.evaluate(()=>__localRefreshCalls)).toBe(1);await expect(page.locator('.tabs')).toBeVisible();
 });
 test('Upcoming controls share the content edge, compact rows retain details, bonuses and source access',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-10-27T12:00:00Z'));
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.evaluate(events=>{events[0].link='https://pokemongo.com/news';_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventAllSchedule=true;eventTypeFilter='all';switchTab('schedule');renderEventsOnly();},events);
  const card=page.locator('.event-card[data-event-id="season-review"]');await expect(card).toContainText('2× catch Candy');
  const positions=await page.evaluate(()=>['#tab-schedule .sched-hdr','.event-filter-row','.event-card'].map(s=>document.querySelector(s).getBoundingClientRect().x));expect(Math.max(...positions)-Math.min(...positions)).toBeLessThanOrEqual(1.5);expect((await card.boundingBox()).height).toBeLessThan(220);expect(await card.locator('.event-card-cue').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
@@ -43,9 +44,26 @@ test('phone category hint has a separate track and never covers scrolled or keyb
  for(const width of[375,390,430])for(const theme of['light','dark']){
   await page.setViewportSize({width,height:844});await page.evaluate(({events,theme})=>{applyTheme(theme);_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventAllSchedule=true;eventTypeFilter='all';switchTab('schedule');renderEventsOnly();}, {events,theme});
   const row=page.locator('.event-filter-row'),general=row.locator('[data-type="general"]');
-  const geometry=await row.evaluate(el=>{const box=el.getBoundingClientRect(),wrap=el.parentElement.getBoundingClientRect(),hint=getComputedStyle(el.parentElement,'::after');return{right:box.right,edge:wrap.right,width:parseFloat(hint.width),position:hint.position};});expect(geometry.position).toBe('static');expect(geometry.edge-geometry.width-geometry.right).toBeGreaterThanOrEqual(3);
+  const more=page.locator('.event-filter-more');
+  await expect(more).toBeVisible();
+  const {arrow,strip}=await row.evaluate(el=>({
+   arrow:el.parentElement.querySelector('.event-filter-more').getBoundingClientRect().toJSON(),
+   strip:el.getBoundingClientRect().toJSON()
+  }));
+  expect(arrow.width).toBeGreaterThanOrEqual(44);
+  expect(arrow.height).toBeGreaterThanOrEqual(44);
+  expect(arrow.x-strip.x-strip.width).toBeGreaterThanOrEqual(3);
   for(const button of await row.locator('button').all()){const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);}
   await page.screenshot({path:`${out}/arrow-${info.project.name}-${width}-${theme}.png`,animations:'disabled'});
+  const next=await row.evaluate(el=>[...el.children].find(btn=>btn.getBoundingClientRect().right>el.getBoundingClientRect().right+1).dataset.type);
+  await more.click();
+  await expect(row.locator(`[data-type="${next}"]`)).toBeFocused();
+  await expect.poll(()=>row.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await expect(row.locator('[data-type="all"]')).toHaveAttribute('aria-pressed','true');
+  const revealed=row.locator(`[data-type="${next}"]`);
+  await revealed.click();
+  await expect(revealed).toHaveAttribute('aria-pressed','true');
+  await expect(revealed).toBeInViewport({ratio:0.98});
   await general.focus();await expect(general).toBeFocused();await expect.poll(async()=>row.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);const bounds=await row.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right})),focused=await general.boundingBox();expect(focused.x).toBeGreaterThanOrEqual(bounds.left-1);expect(focused.x+focused.width).toBeLessThanOrEqual(bounds.right+1);
   await page.keyboard.press('Enter');await expect(page.locator('.event-filter[data-type="general"]')).toHaveAttribute('aria-pressed','true');await page.keyboard.press('ArrowLeft');await expect(page.locator('.event-filter[data-type="research"]')).toBeFocused();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }

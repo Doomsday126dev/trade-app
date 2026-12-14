@@ -358,6 +358,8 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('.share-section').filter({hasText:'Low'})).toContainText('Pikachu');
     await page.getByRole('button',{name:'Copy friend code'}).click();
     expect(await page.evaluate(()=>window.__friendCodeCopy)).toBe('123456789012');
+    await expect(page.locator('[data-public-share-action="copy-friend"]')).toHaveText('Copied!');
+    await expect(page.locator('#share-hdr code')).toHaveText('1234 5678 9012');
     await assertPublicPrivacy(page);
   });
   test('viewer locale, category and clipboard behavior use the canonical search on the anonymous route',async({page})=>{
@@ -558,8 +560,9 @@ test.describe('anonymous public share bootstrap',()=>{
     }));
     expect(geometry.cardHeight).toBeGreaterThanOrEqual(52);
     const viewport=page.viewportSize();
-    expect(geometry.column).toBeCloseTo(await snom.evaluate(card=>card.clientWidth),0);
-    for(const [width,columns] of [[320,3],[359,3],[360,3],[390,4],[1440,6]]){
+    // CSS grid tracks may be fractional. Compare both boxes in the same coordinate space.
+    expect(Math.round(geometry.column)).toBe(await snom.evaluate(card=>card.clientWidth));
+    for(const [width,columns] of [[320,3],[359,3],[360,3],[390,4],[768,6],[1440,8]]){
       await page.setViewportSize({width,height:viewport.height});
       const bounds=await snom.evaluate(card=>{
         const wrap=card.querySelector('.share-pcard-sprite-wrap').getBoundingClientRect();
@@ -567,7 +570,7 @@ test.describe('anonymous public share bootstrap',()=>{
         return {column:wrap.width,inner:card.clientWidth,height:wrap.height,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length};
       });
       expect(bounds.columns).toBe(columns);
-      expect(bounds.column).toBeCloseTo(bounds.inner,0);
+      expect(Math.round(bounds.column)).toBe(bounds.inner);
       expect(bounds.height).toBe(width<=700?54:64);
     }
     await page.setViewportSize(viewport);
