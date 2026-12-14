@@ -392,6 +392,7 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
   await panel.locator('input[type=search]').fill('Pikachu');
   await expect(panel.locator('.demand-matrix tbody tr')).toHaveCount(1);
+  await expect(panel.locator('.demand-matrix tbody td').first()).toHaveText('High');
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.evaluate(()=>{openFavoriteTrainerByName=name=>{window.__opened=name;};});

@@ -16895,7 +16895,8 @@ async function previewPreservedFavorites(candidateIds){
             for(const e of b.rows){
               const match=e.members.find(v=>v.key===m.key);if(!match)continue;
               const priority=(match.priorities||[match.p]).filter(Boolean).map(p=>priLabel(p)).join(' / ');
-              const detail=[favoriteVariantLabel(e),priority,e.note].filter(Boolean).join(' · ');
+              const variant=favoriteVariantLabel(e);
+              const detail=[variant===b.title?'':variant,priority,e.note].filter(Boolean).join(' · ');
               cell.append(element('div',detail||label('wants')));
             }
             if(!cell.childElementCount)cell.textContent='—';

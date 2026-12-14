@@ -96,16 +96,21 @@ for(const failure of ['none','offline','lost-ack'])test('mixed order reopens on 
    expect(await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().entries.map(e=>e.backgroundId).sort())).toEqual(['lc-go-fest-2026-chicago','lc-go-fest-2026-tokyo']);
    const writes=await page.evaluate(()=>{
      __localBackgroundTransport.failWrites=__localBackgroundTransport.loseAcknowledgement=false;
-     return __localBackgroundTransport.writes.length;
+     return __localBackgroundTransport.writes.filter(w=>w.method==='PATCH').map(w=>w.value.head);
    });
    await page.getByRole('button',{name:'Retry sync'}).click();
-   if(failure==='lost-ack')expect(await page.evaluate(()=>__localBackgroundTransport.writes.length)).toBe(writes);
+   expect(writes).toEqual(failure==='lost-ack'?[1,2]:[1]);
  }
  await expect(page.locator('#special-order')).toHaveCount(0);
  await page.locator('#combined-list .order-open').click();
  const expected=[names[2],names[0],names[1]];
  expect(await labels()).toEqual(expected);
  await require('./helpers/want-editor-application.cjs').settled(page);
+ // Only PATCH advances the order. Visibility markers can arrive asynchronously.
+ await expect.poll(()=>page.evaluate(()=>__localBackgroundTransport.writes.some(w=>
+   w.method==='PUT'&&w.path.endsWith('/published/r2')
+ ))).toBe(true);
+ expect(await page.evaluate(()=>__localBackgroundTransport.writes.filter(w=>w.method==='PATCH').map(w=>w.value.head))).toEqual([1,2]);
  const saved=await page.evaluate(()=>({account:__editorFixture.remote,background:__localBackgroundStore}));
  const other=await browser.newPage({baseURL:new URL(page.url()).origin});
  try{
