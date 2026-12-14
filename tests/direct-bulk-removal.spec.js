@@ -73,3 +73,14 @@ test('Done never commits after an account switch during the grace period',async(
  expect(await page.evaluate(()=>window.__attempts)).toBe(0);
  await expect(row(page,'Pikachu')).toHaveCount(1);
 });
+
+test('connection feedback cannot cover the pending removal or its undo action',async({page})=>{
+ await setup(page);
+ await row(page,'Pikachu').locator('.prep-done').click();
+ await page.evaluate(()=>toast('Back online.',5000));
+ await expect(page.locator('#toast')).toBeVisible();
+ const bar=await page.locator('#prep-pending').boundingBox(),notice=await page.locator('#toast').boundingBox();
+ expect(notice.y+notice.height).toBeLessThanOrEqual(bar.y);
+ await page.locator('#prep-pending button').click();
+ await expect(row(page,'Pikachu')).toHaveCount(1);
+});

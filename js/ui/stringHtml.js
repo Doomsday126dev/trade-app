@@ -949,7 +949,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 #combined-list .prep-done{padding:0;width:44px;border:0;font-size:19px;color:var(--muted)}
 #combined-list .prep-done:hover{color:var(--ac2)}
 #combined-list .prep-wait{opacity:.6}
-#prep-pending:not([hidden]){position:fixed;z-index:1200;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(440px,94vw);display:flex;align-items:center;gap:10px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border2);box-shadow:0 8px 26px #0003;padding:12px}
+#prep-pending:not([hidden]){pointer-events:auto;flex:none;width:min(440px,100%);display:flex;align-items:center;gap:10px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border2);box-shadow:0 8px 26px #0003;padding:12px}
 #prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
 #prep-pending .btn{background:var(--action-bg);color:var(--action-text)}
 .prep-panel>.type-meta{margin:10px 0;line-height:1.5}

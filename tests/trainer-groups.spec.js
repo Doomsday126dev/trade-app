@@ -347,3 +347,15 @@ test('Quick Copy rechecks expired shares once and drops revoked partners',async(
   });
   expect(await page.evaluate(()=>[__reads.length,trainerGroupModel().members.find(m=>m.displayName==='Alice').status])).toEqual([8,'unavailable']);
 });
+
+test('Quick Copy renders localized titles and actions after each language switch',async({page})=>{
+  await fixture(page);
+  for(const [locale,title,action] of [['de','Schnellkopie','Kopieren'],['es','Copia rápida','Copiar'],['ja','クイックコピー','コピー']]){
+    await page.evaluate(locale=>changeInterfaceLocale(locale),locale);
+    await page.locator('#quick-launch').click();
+    const panel=page.locator('.prep-panel');
+    await expect(panel.locator('summary').first()).toHaveText(title);
+    await expect(panel.locator('.prep-copy').first()).toHaveText(action);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});

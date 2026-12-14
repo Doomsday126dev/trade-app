@@ -496,7 +496,6 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <button type="button" id="wants-remove-selected" class="btn btn-secondary" onclick="removeSelectedWants(this)" data-i18n="removal.selected" hidden>Remove selected</button>
       <button type="button" class="btn btn-secondary" onclick="clearWantsSelection()" data-i18n="workflow.clear">Clear</button>
     </div>
-    <div id="prep-pending" role="status" hidden></div>
     <p id="wants-removal-status" class="share-privacy-note" role="status" aria-live="polite" hidden></p>
     <aside id="background-recovery" class="variant-clarification-notice" hidden></aside>
     <aside id="variant-clarification-notice" class="variant-clarification-notice" hidden></aside>
@@ -588,6 +587,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- TOASTS -->
 <div class="sr-only" id="feedback-status" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="feedback-stack" id="feedback-stack">
+    <div id="prep-pending" role="status" hidden></div>
   <div class="toast" id="toast" aria-hidden="true" hidden></div>
   <div class="undo-toast" id="undo-toast" aria-hidden="true" hidden><span id="undo-msg"></span><button type="button" class="undo-btn" onclick="doUndo()" data-i18n="common.undo">Undo</button></div>
 </div>
