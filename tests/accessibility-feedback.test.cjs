@@ -21,7 +21,7 @@ test('feedback uses one polite announcer without making visual toasts live regio
   assert.match(html,/class="toast" id="toast" aria-hidden="true" hidden/);
   assert.doesNotMatch(html,/class="toast" id="toast"[^>]*(?:role=|aria-live=)/);
   assert.match(html,/function announceFeedback\(message\)[\s\S]*_lastFeedbackAnnouncement[\s\S]*<800/);
-  assert.match(html,/function toast\(msg,dur=2500\)[\s\S]*announceFeedback\(msg\)/);
+  assert.match(html,/function toast\(msg,[^)]*\)\{[^}]*announceFeedback\(msg\)/);
   assert.match(html,/showFavoriteSavedPrompt\(username,\{canonical=false\}=\{\}\)[\s\S]*announceFeedback\(message\.textContent\)/);
 });
 

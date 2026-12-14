@@ -98,7 +98,7 @@
   }
 
   function wantsChanges(current=[],previous=null,options={}){
-    const key=entry=>wantedIntentKey({...entry,backgroundId:''},options);
+    const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
     const unique=(rows=[])=>{
       const exact=new Map();
@@ -141,7 +141,7 @@
       if(available)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;
-        const entry={...raw,backgroundId:''},key=wantedIntentKey(entry,options)+'|'+JSON.stringify(entry.note||'');
+        const entry={...raw,backgroundId:raw.isBackgroundV2===true?raw.backgroundId:''},key=wantedIntentKey(entry,options)+'|'+JSON.stringify(entry.note||'');
         if(!rows.has(key))rows.set(key,{...entry,key,members:[]});
         const row=rows.get(key);
         const previous=row.members.find(item=>item.key===member.key);
@@ -159,5 +159,54 @@
     for(const entry of candidates){const key=wantedIntentKey(entry,options);if(!variants.has(key))variants.set(key,entry);}
     return{variants:[...variants].map(([key,entry])=>({key,entry})),entries:variantKey?candidates.filter(entry=>wantedIntentKey(entry,options)===variantKey):candidates,exact:!!variantKey};
   }
-  root.tradeListComparison=Object.freeze({FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,groupWants,whoWants});
+  function demand(entries){
+    const species=new Map();
+    for(const entry of entries){
+      const id=Number(entry.no);
+      if(!Number.isSafeInteger(id)||id<=0)continue;
+      if(!species.has(id))species.set(id,{id,people:new Set(),high:new Set(),rows:[]});
+      const bucket=species.get(id);
+      bucket.rows.push(entry);
+      for(const m of entry.members){
+        bucket.people.add(m.key);
+        if(m.p==='H'||m.priorities?.includes('H'))bucket.high.add(m.key);
+      }
+    }
+    return [...species.values()].sort((a,b)=>b.people.size-a.people.size||b.high.size-a.high.size||a.id-b.id);
+  }
+  function differences(before,after,identity){
+    if(!before)return [];
+    const unique=rows=>new Map(rows.filter(e=>e.intent==='lf').map(e=>[JSON.stringify([identity(e),e.p,e.note||'']),e]));
+    const old=unique(before),next=unique(after);
+    for(const k of next.keys())if(old.delete(k))next.delete(k);
+    const changes=[];
+    for(const [k,e] of next){
+      const prior=[...old].filter(([,p])=>identity(p)===identity(e));
+      if(prior.length===1&&[...next.values()].filter(p=>identity(p)===identity(e)).length===1){
+        changes.push([prior[0][1],e]);old.delete(prior[0][0]);
+      }else changes.push([null,e]);
+    }
+    for(const e of old.values())changes.push([e,null]);
+    return changes;
+  }
+  const normalize=s=>s.normalize('NFKC').toLowerCase().trim();
+  function identify(text,catalog){
+    const dictionary=new Map();
+    for(const item of catalog){
+      const n=Number(item.no);
+      if(!Number.isSafeInteger(n)||n<=0)continue;
+      for(const label of item.labels.filter(Boolean)){
+        const key=normalize(label);
+        if(!dictionary.has(key))dictionary.set(key,new Set());
+        dictionary.get(key).add(n);
+      }
+    }
+    const ids=new Set(),unknown=[];
+    for(const line of text.split(/[\n,;|]+/).map(normalize).filter(Boolean)){
+      const match=dictionary.get(line);
+      if(match?.size===1)ids.add([...match][0]);else unknown.push(line);
+    }
+    return {ids:[...ids],unknown};
+  }
+  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,groupWants,whoWants});
 })(window);

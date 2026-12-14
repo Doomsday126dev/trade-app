@@ -44,7 +44,7 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
   await expect(page.locator('.favorite-card-shell')).toHaveCount(24);
   await expect(page.locator('.favorite-group-access')).toBeVisible();
   await expect(page.locator('.favorite-group-access .favorite-filter-chip')).toHaveCount(4);
-  await expect(page.getByRole('button',{name:'All Favorites',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'All Favorites 24',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('button',{name:'View all wants',exact:true})).toBeVisible();
   await expect(page.locator('.favorite-groups-disclosure')).not.toHaveAttribute('open','');
   await preview(page,'desktop-populated-favorites');
@@ -55,11 +55,11 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
   await page.locator('[data-group-action="back"]').click();
   await expect(page.getByRole('button',{name:'View all wants',exact:true})).toBeFocused();
 
-  const regional=page.getByRole('button',{name:'Regional swaps and distance trades',exact:true});
+  const regional=page.getByRole('button',{name:'Regional swaps and distance trades 8',exact:true});
   await regional.click();
   await expect(regional).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.favorite-card-shell')).toHaveCount(8);
-  const weekend=page.getByRole('button',{name:'Weekend trades',exact:true});
+  const weekend=page.getByRole('button',{name:'Weekend trades 8',exact:true});
   await weekend.click();
   await expect(weekend).toHaveAttribute('aria-pressed','true');
   await expect(regional).toHaveAttribute('aria-pressed','false');
@@ -90,7 +90,7 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
   await expect(page.locator('.favorite-card-shell')).toHaveCount(8);
 
   await page.evaluate(async()=>{trainerOrganizerState.tagIds=[window.__reviewGroupIds.regional,window.__reviewGroupIds.raid];await renderTrainerQuickLists();});
-  await expect(page.getByRole('button',{name:'All Favorites',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'All Favorites 24',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('button',{name:'View all wants',exact:true})).toBeEnabled();
   await expect(page.locator('.favorite-card-shell')).toHaveCount(24);
   await regional.click();
@@ -105,7 +105,7 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
   await first.locator('.favorite-card-more').click();
   await expect(first.locator('.favorite-card-menu')).toBeVisible();
 
-  await page.getByRole('button',{name:'All Favorites',exact:true}).click();
+  await page.getByRole('button',{name:'All Favorites 24',exact:true}).click();
   await expect(page.locator('.favorite-card-shell')).toHaveCount(24);
   await page.locator('.favorite-groups-disclosure > summary').click();
   await page.locator(`[data-group-open-id="${await page.evaluate(()=>window.__reviewGroupIds.weekend)}"]`).click();
@@ -115,7 +115,7 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
   await expect(page.locator('.favorite-group-access')).toBeVisible();
 
   for(const width of [390,320]){
-    await page.getByRole('button',{name:'All Favorites',exact:true}).click();
+    await page.getByRole('button',{name:'All Favorites 24',exact:true}).click();
     await page.setViewportSize({width,height:844});
     await page.evaluate(()=>scrollTo(0,0));
     await expect(page.locator('.favorite-card-primary').first()).toBeVisible();
@@ -131,7 +131,7 @@ test('populated Favorites keeps groups direct and trainer actions distinct at de
     expect(geometry.more).toBeGreaterThanOrEqual(44);expect(geometry.chips).toBeGreaterThan(0);expect(geometry.action).toBeGreaterThanOrEqual(44);
     const lastChip=page.locator('.favorite-group-access-list [data-favorite-tag-id]').last();
     await lastChip.focus();
-    await expect.poll(()=>page.evaluate(()=>document.querySelector('.favorite-group-access-list').scrollLeft)).toBeGreaterThan(0);
+    await expect(lastChip).toBeInViewport();
     await lastChip.press('Enter');
     await expect(lastChip).toBeFocused();
     const chipPosition=await lastChip.evaluate((chip)=>{const item=chip.getBoundingClientRect(),strip=chip.parentElement.getBoundingClientRect();return{left:item.left-strip.left,right:item.right-strip.right};});
@@ -199,5 +199,5 @@ test('pending and unsuccessful Favorite additions remain visible',async({page})=
     await openFavoritePicker(document.body);
   });
   await expect(page.locator('.favorite-picker-row[data-state="pending"]')).toContainText('Pending');
-  await expect(page.locator('.favorite-picker-row[data-state="unsuccessful"]')).toContainText('Not saved · add again');
+  await expect(page.locator('.favorite-picker-row[data-state="unsuccessful"]')).toContainText('Needs a linked sign-in');
 });

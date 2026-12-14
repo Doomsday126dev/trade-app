@@ -46,3 +46,41 @@ test('list change during authority check aborts deletion rather than deleting ch
  await setup(page);await page.evaluate(()=>{const original=accountSyncMutationAuthority;accountSyncMutationAuthority=async(...args)=>{accountSyncMutationAuthority=original;const authority=await original(...args);const entry=combinedSourceEntity(combinedGroups().find(g=>g[0].name==='Pikachu')[0]);window.__staleOutcome=await authority.controller.patchEntity({entityType:'tradeEntry',entityId:entry.entityId,patch:{note:'Changed on another device'}});await authority.controller.drain();return authority;};});
  page.once('dialog',dialog=>dialog.accept());await row(page,'Pikachu').locator('.wants-remove-direct').click();await expect(page.locator('#wants-removal-status')).toContainText(/Your list changed|could not finish/);await expect(row(page,'Pikachu')).toHaveCount(1);expect(await page.evaluate(()=>window.__staleOutcome)).toMatchObject({ok:true,value:{values:{note:'Changed on another device'}}});
 });
+
+test('Done can be cancelled before committing a single exact want',async({page})=>{
+ await setup(page);
+ const pika=row(page,'Pikachu');
+ await pika.locator('.prep-done').click();
+ await page.locator('#prep-pending button').click();
+ await expect(pika).toHaveCount(1);
+ await page.screenshot({path:'/tmp/done-'+page.viewportSize().width+'.png'});
+ await pika.locator('.prep-done').click();
+ await expect(pika).toHaveCount(0,{timeout:11000});
+ await expect(row(page,'Rotom')).toHaveCount(1);
+});
+
+test('Done never commits after an account switch during the grace period',async({page})=>{
+ await setup(page);
+ const now=Date.now();
+ await page.clock.install({time:new Date(now)});
+ await page.clock.pauseAt(new Date(now+60000));
+ await row(page,'Pikachu').locator('.prep-done').click();
+ await page.clock.fastForward(7900);
+ await expect(page.locator('#prep-pending')).toBeVisible();
+ await page.evaluate(()=>{window.__attempts=0;removeWantsGroups=()=>{window.__attempts++;};_sessionTransientGeneration++;});
+ await page.clock.fastForward(200);
+ await expect(page.locator('#prep-pending')).toBeHidden();
+ expect(await page.evaluate(()=>window.__attempts)).toBe(0);
+ await expect(row(page,'Pikachu')).toHaveCount(1);
+});
+
+test('connection feedback cannot cover the pending removal or its undo action',async({page})=>{
+ await setup(page);
+ await row(page,'Pikachu').locator('.prep-done').click();
+ await page.evaluate(()=>toast('Back online.',5000));
+ await expect(page.locator('#toast')).toBeVisible();
+ const bar=await page.locator('#prep-pending').boundingBox(),notice=await page.locator('#toast').boundingBox();
+ expect(notice.y+notice.height).toBeLessThanOrEqual(bar.y);
+ await page.locator('#prep-pending button').click();
+ await expect(row(page,'Pikachu')).toHaveCount(1);
+});

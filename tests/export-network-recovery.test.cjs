@@ -35,7 +35,7 @@ test('artwork concurrency is bounded and stalled requests release slots and can 
   const retry=ctx.loadCanvasImage('i0');assert.equal(images.length,9);images[8].onload();await retry;assert.equal(timers.size,0);
 });
 function scriptHarness(){const scripts=[];const doc={baseURI:'https://example.test/',head:{appendChild:s=>scripts.push(s)},createElement(){return {dataset:{},events:{},addEventListener(k,v){this.events[k]=v;},remove(){scripts.splice(scripts.indexOf(this),1);}};}};
-  const ctx=vm.createContext({document:doc,URL});vm.runInContext('const loadedScripts=new Set();const loadingScripts=new Map();'+section(html,'  function absoluteScriptUrl(','  async function ensureLocale'),ctx);return {ctx,scripts};}
+  const ctx=vm.createContext({document:doc,URL});vm.runInContext(section(html,'  const loadedScripts=new Set();','  let shellLocalePromise=')+section(html,'  function absoluteScriptUrl(','  async function ensureLocale'),ctx);return {ctx,scripts};}
 test('script concurrent callers await actual execution and failed loads retry',async()=>{
   const {ctx,scripts}=scriptHarness();const first=ctx.loadScript('a.js',{ordered:true});let completed=false;first.then(()=>completed=true,()=>{});
   assert.equal(ctx.loadScript('a.js'),first);await Promise.resolve();assert.equal(completed,false);assert.equal(scripts.length,1);assert.equal(scripts[0].async,false);
@@ -44,14 +44,14 @@ test('script concurrent callers await actual execution and failed loads retry',a
 });
 test('feature loader stops before dependants after failed prerequisite, then recovers in-page',async()=>{
   const {ctx,scripts}=scriptHarness();ctx.featureAssetSources=()=>['firebaseClient.js','application.js'];
-  vm.runInContext('const preloadedScripts=new Set();'+section(html,'  async function loadFeatureScripts(){','  async function loadPublicShareScripts()'),ctx);
+  vm.runInContext(section(html,'  async function loadFeatureScripts(){','  async function loadPublicShareScripts()'),ctx);
   const first=ctx.loadFeatureScripts();
   const scriptNodes=()=>scripts.filter(s=>s.src);
   assert.equal(scriptNodes().length,1);assert.match(scriptNodes()[0].src,/firebaseClient/);
   scriptNodes()[0].events.error();await assert.rejects(first,/Failed to load/);assert.equal(scriptNodes().length,0);
-  const retry=ctx.loadFeatureScripts();assert.equal(scriptNodes().length,1);scriptNodes()[0].events.load();await Promise.resolve();
+  const retry=ctx.loadFeatureScripts();assert.equal(scriptNodes().length,1);assert.equal(new URL(scriptNodes()[0].src).searchParams.get('retry'),'1');scriptNodes()[0].events.load();await Promise.resolve();
   assert.equal(scriptNodes().length,2);assert.match(scriptNodes()[1].src,/application/);scriptNodes()[1].events.load();await retry;
-  const {loaded}=ctx;assert.ok(scriptNodes().every(s=>s.async===false));
+  assert.ok(scriptNodes().every(s=>s.async===false));
 });
 test('full app readiness rejects missing initialization and failed boot sentinels',async()=>{
   const ctx=vm.createContext({window:{}});vm.runInContext(section(html,'  async function confirmFullAppReady(){','  async function loadPublicShareScripts()'),ctx);

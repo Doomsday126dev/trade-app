@@ -247,6 +247,7 @@
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
     // .189 changes backgrounds only; .188 read sites, owner gates and handlers are identical.
+    '99b0db3387b8eb8aab7c8b743d20aa45b4c3940f':APRI188_SOURCE_CALL_CONTRACT,
     'e1581707df94989db895d1f333fde545c4f51e77':APRI188_SOURCE_CALL_CONTRACT,
     // .188 changes sign-in dependency retry. No additional read sites.
     '8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1':APRI188_SOURCE_CALL_CONTRACT,

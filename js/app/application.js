@@ -291,7 +291,7 @@ let accountSyncRecoveryCoordinatorRuntimeGeneration=-1;
 let accountSyncRecoveryStateBinding='';
 let accountSyncRecoveryState=Object.freeze({status:'idle',attempt:0,code:'account-sync/none'});
 const managedPublicSharePublication=publicSharePublicationDomain.createPublicSharePublicationGate();
-const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState();
+const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState(()=>window.ApriPrep?.directoryChanged());
 let activePublicShareHydrationToken=null;
 let _lastPublicShareBlockedNotice='';
 let ownerPublicShareReview={generation:0,status:'idle',republishRequired:false,busy:false};
@@ -500,10 +500,25 @@ function renderCombinedList(model=productDeclarations()){
   const query=normalizeAcText(document.getElementById('combined-filter')?.value||'');
   // The model is fresh for every render; cache only within this synchronous pass.
   const renderKeys=new WeakMap(),keyFor=entry=>{if(!renderKeys.has(entry))renderKeys.set(entry,combinedKey(entry));return renderKeys.get(entry);};
-  const groups=combinedGroups(model,keyFor),valid=new Set(groups.flat().map(productSelectionKey));
+  const groups=combinedGroups(model,keyFor);
   renderVariantClarificationNotice(model,groups);
-  for(const key of combinedSelection)if(!valid.has(key))combinedSelection.delete(key);
+  if(combinedSelection.size){
+    const valid=new Set(model.entries.map(productSelectionKey));
+    for(const key of combinedSelection)if(!valid.has(key))combinedSelection.delete(key);
+  }
   const byEntry=new Map(groups.map(entries=>[entries[0],entries]));
+  // Reuse the exact localized description already produced for the Done control.
+  // Validate against fresh declarations even for a previously hidden row.
+  const locale=i18nCore.getLocale(),signatures=new WeakMap();
+  function signatureFor(e){
+    if(!signatures.has(e))signatures.set(e,JSON.stringify([locale,byEntry.get(e)]));
+    return signatures.get(e);
+  }
+  function matchesQuery(e){
+    const cached=combinedRowCache.get(keyFor(e));
+    if(!e.isBackgroundV2&&cached?.signature===signatureFor(e))return cached.searchText.includes(query);
+    return normalizeAcText(e.name+' '+productShareDescription(e)).includes(query);
+  }
   const allSections=window.PogoDomain.priorityValues.wantSections([...byEntry.keys()]);
   const counts={ALL:groups.length,H:0,M:0,L:0};
   for(const entry of byEntry.keys())if(Object.hasOwn(counts,entry.p))counts[entry.p]++;
@@ -520,7 +535,7 @@ function renderCombinedList(model=productDeclarations()){
   let remaining=combinedLimit-limits.reduce((sum,limit)=>sum+limit,0);
   while(remaining>0){let assigned=false;for(let index=0;index<sections.length&&remaining>0;index++)if(limits[index]<sections[index].entries.length){limits[index]++;remaining--;assigned=true;}if(!assigned)break;}
   for(const [sectionIndex,section] of sections.entries()){
-    const label=wantSectionLabel(section),filtered=section.entries.filter(e=>!query||normalizeAcText(e.name+' '+productShareDescription(e)).includes(query));
+    const label=wantSectionLabel(section),filtered=query?section.entries.filter(matchesQuery):section.entries;
     total+=filtered.length;
     const limit=Math.max(wantsSectionLimits.get(section.key)||0,limits[sectionIndex]);
     const collapsed=wantsCollapsedSections.has(section.key);
@@ -536,8 +551,8 @@ function renderCombinedList(model=productDeclarations()){
     count.textContent=query?filtered.length+' / '+section.entries.length:i18nCore.t('myList.priorityPokemonCount',{count:i18nCore.formatNumber(section.entries.length)});
     body.hidden=collapsed;
     const rows=(collapsed?[]:filtered.slice(0,limit)).map(e=>{
-      const entries=byEntry.get(e),selected=entries.every(x=>combinedSelection.has(productSelectionKey(x))),priority=section.priority;
-      const key=keyFor(e),signature=JSON.stringify([i18nCore.getLocale(),entries]);
+      const entries=byEntry.get(e),selected=combinedSelection.size>0&&entries.every(x=>combinedSelection.has(productSelectionKey(x))),priority=section.priority;
+      const key=keyFor(e),signature=signatureFor(e);
       const cached=combinedRowCache.get(key);let row=cached?.row;
       if(cached?.signature===signature){row.querySelector('input').checked=selected;row.classList.toggle('wants-selected',selected);return row;}
     const source=myListSourceMap(e.category||'wishlist').get(pokemonCatalogDomain.normalizeCatalogKey(e.name));
@@ -549,13 +564,14 @@ function renderCombinedList(model=productDeclarations()){
     const detailMod=/^[FM]$/i.test(e.mod||'')?(e.mod.toUpperCase()==='F'?'♀':'♂'):e.mod;
     const backgroundLabel=e.isBackgroundV2?(productShareBackgroundChoices(e).find(item=>item.id===e.backgroundId)?.label||i18nCore.t('background.unavailable')):'';
     const traits=[['shiny',e.shiny,i18nCore.t('share.flagShiny')],['detail',backgroundLabel,backgroundLabel],['lucky',e.lucky,i18nCore.t('myList.lucky')],['xxl',e.xxl,'XXL'],['xxs',e.xxs,'XXS'],['detail',detailMod,detailMod],['detail',catalogueVariantReleaseLabel(e),catalogueVariantReleaseLabel(e)],['detail',e.gender&&!/^[FM]$/i.test(e.mod||''),e.gender==='f'?'♀':'♂']].filter(([kind,active])=>active&&(kind==='shiny'||!section.flags.includes(kind))).map(([kind,,label])=>`<span class="myrow-trait ${kind}" title="${escAttr(label)}">${escHtml(label)}</span>`).join('');
+    const attrKey=escAttr(key),description=productShareDescription(e);
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
-      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${escAttr(key)}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
+      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId,shiny:e.shiny===true}):''}${maxPresentationMarkup(e)}</span>
-      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" data-group="${escAttr(key)}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      <div class="mctrl"><button type="button" class="myrow-edit" data-group="${escAttr(key)}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${escAttr(key)}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:productShareDescription(e)}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
+      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
+      <div class="mctrl"><button type="button" class="prep-done" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}">✓</button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
 </div></article>`;
-    row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature});return row;
+    row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature,searchText:normalizeAcText(e.name+' '+description)});return row;
 
     });
     const grid=[...body.children].find(child=>child.classList.contains('mygrid'));
@@ -628,13 +644,15 @@ function selectAllMatchingWants(){
   }
   wantsSelectionMode=true;renderMyList();
 }
-async function removeWantsGroups(keys,opener){
+async function removeWantsGroups(keys,opener,completion=null){
   if(wantsRemovalBusy||!keys.length)return;
   const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
-  if(!confirm(message))return;
+  if(completion){
+    if(groups.length!==1||!completion.matches(groups[0]))return;
+  }else if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
   const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
@@ -682,7 +700,7 @@ async function removeWantsGroups(keys,opener){
   }
 }
 function refreshCombinedSearch(model=productDeclarations()){
-  const selected=model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry)));
+  const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
   document.getElementById('wants-select-toggle').hidden=wantsSelectionMode||selected.length>0;
@@ -1381,6 +1399,7 @@ async function saveCombinedEditor(remove=false){
     if(!remove)wantsCollapsedSections.delete(targetSection);
     if(!draft.entries.length&&document.getElementById('wants-add-name').value===name)document.getElementById('wants-add-name').value='';
     closeModal('combined-editor-modal');renderMyList();
+    if(!remove&&!draft.entries.length)toast(i18nCore.t('myList.added',{name}),2500,true);
   }catch(error){if(['target-collision','duplicate'].includes(error?.message))fail('clarify.collision');else if(['source-changed','background-changed','transition-pending','target-changed'].includes(error?.message))fail('phase2.changed');else fail(accountSyncEditFailureKey(error?.code));}
   finally{
     editorWrites--;
@@ -2824,6 +2843,7 @@ function resetSessionTransientUi(reason='session_boundary'){
   for(const id of ['combined-list','combined-search','wants-custom-search','product-share-preview'])document.getElementById(id)?.replaceChildren();
   for(const id of ['mylist-contextual-search','selected-contextual-search','board-contextual-search'])document.getElementById(id)?.replaceChildren();
   _sessionTransientGeneration++;
+  window.ApriPrep?.reset();
   if(typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.(reason);
   if(typeof managedFavoriteAdditions!=='undefined'){managedFavoriteAdditions?.close();managedFavoriteAdditions=null;favoriteAdditionUiState=null;if(typeof managedFavoriteRecoveryPreview!=='undefined')managedFavoriteRecoveryPreview=null;}
   if(typeof closeFavoritePicker==='function')closeFavoritePicker({sessionChanged:true});
@@ -4338,7 +4358,10 @@ function buildAccountSyncCatalogIndex(){
   };
   for(const lane of OWNED_MY_LIST_TYPES){
     const laneIds=new Map(),laneAliases=new Map();
-    for(const raw of listSource(lane)){
+    // Reuse the canonical list built here on the first My List render.
+    const source=listSource(lane);
+    if(lane==='wishlist'&&!myListSourceMapCache.has(lane))myListSourceMapCache.set(lane,pokemonCatalogDomain.entryMap(source));
+    for(const raw of source){
       const entry=pokemonCatalogDomain.decorateCatalogEntry(raw),catalogId=String(entry?.catalogId||'');
       if(!entry?.name||!catalogId)continue;
       laneIds.set(catalogId,entry);if(!byId.has(catalogId))byId.set(catalogId,entry);
@@ -6349,6 +6372,7 @@ let trainerOrganizerState={query:'',tagIds:[],username:''};
 let trainerGroupState={id:'',scope:'all',records:[],generation:0,busy:false,limit:120};
 let trainerGroupExpiry=null;
 function resetTrainerGroups(){
+  window.ApriPrep?.closeGroup();
   clearTimeout(trainerGroupExpiry);
   trainerGroupState={id:'',scope:'all',records:[],generation:trainerGroupState.generation+1,busy:false,limit:120};
   document.getElementById('trainer-groups')?.replaceChildren();
@@ -6441,6 +6465,7 @@ function renderTrainerGroupResults(){
     <p class="type-meta">${escHtml(groupText('freshness'))}</p></details>`:''}
     <div class="group-wants">${model.entries.slice(0,trainerGroupState.limit).map(entry=>`<article class="group-want"><div>${entry.no&&entrySpriteUrl(entry)?spriteImg(entry.no,44,'group-sprite',entry.name,entry.gender||'',entry.dn,{shiny:entry.shiny===true}):''}</div><div><strong>${escHtml([favoriteVariantLabel(entry),entry.note].filter(Boolean).join(' · '))}</strong><div class="type-meta">${entry.members.map(member=>`${escHtml(member.displayName)}${member.priorities.filter(Boolean).map(priority=>` · ${escHtml(priority==='H'?i18nCore.t('phase2.topWant'):priority)}`).join('')}`).join('; ')}</div></div></article>`).join('')}</div>
     ${model.entries.length>trainerGroupState.limit?`<button class="btn btn-secondary" data-group-action="more">${escHtml(groupText('more'))}</button>`:''}`;
+  window.ApriPrep?.group(host,model);
   if(searchOpen&&host.querySelector('.contextual-details'))host.querySelector('.contextual-details').open=true;
 }
 async function openTrainerGroup(id,{force=true}={}){
@@ -6456,17 +6481,22 @@ async function openTrainerGroup(id,{force=true}={}){
       cache.syncFavorites(state.favorites);
       await Promise.all(members.map(async member=>{
         let record;
-        try{record=await cache.readFavorite(member,{force});}catch{record={status:'unavailable'};}
+        const cached=force?null:cache.peek(member),now=Date.now();
+        const expired=cached&&(!(cached.fetchedAt>0)||cached.fetchedAt>now||now-cached.fetchedAt>300000);
+        try{record=await cache.readFavorite(member,{force:force||!!expired});}catch{record={status:'unavailable'};}
         if(!current())return;
         const snapshot=record.listSnapshot;
         trainerGroupState.records.push({...record,key:member.key,targetUid:member.targetUid||'',displayName:member.displayName,entries:snapshot?groupSnapshotEntries(member.displayName,snapshot):[]});
-        renderTrainerGroupResults();
+        // Keep the full aggregate and its copy controls atomic while reads settle.
+        const progress=document.getElementById('trainer-group-status');
+        if(progress)progress.textContent=i18nCore.t('prep.loading')+' '+trainerGroupState.records.length+' / '+members.length;
       }));
     }
   }finally{
     if(current()){
       trainerGroupState.busy=false;renderTrainerGroups();
-      trainerGroupExpiry=setTimeout(()=>{if(current()){trainerGroupState.records=[];renderTrainerGroupResults();}},300001);
+      const expires=trainerGroupState.records.map(record=>record.fetchedAt+300001-Date.now()).filter(ms=>ms>0);
+      if(expires.length)trainerGroupExpiry=setTimeout(()=>{if(current()){trainerGroupState.records=[];renderTrainerGroupResults();}},Math.min(...expires));
     }
   }
 }
@@ -6589,6 +6619,7 @@ function ensureFavoriteShareSessionCache(){
   return favoriteShareSessionCache;
 }
 function resetFavoriteBrowseSession(){
+  window.ApriPrep?.community(null);
   clearTimeout(favoriteLookupExpiry);favoriteLookupScope='';favoriteLookupVariant='';favoriteLookupLimit=60;
   favoritePublicationObserver?.disconnect();favoritePublicationObserver=null;
   clearTimeout(favoritePublicationSortTimer);favoritePublicationSortTimer=0;favoritePublicationSortPending=false;
@@ -6933,6 +6964,7 @@ function selectFavoriteBrowsePokemon(index){
   const item=favoriteBrowseState.suggestions[index];if(!item)return;
   favoriteBrowseState.selected={name:item.name,dn:item.dn,no:item.no};favoriteBrowseState.error=false;favoriteBrowseState.expanded=true;
   const input=document.getElementById('favorite-browse-input');if(input)input.value=item.dn;
+  window.ApriPrep?.community(favoriteBrowseState.selected);
   syncFavoriteBrowseClear();closeFavoriteBrowseSuggestions();syncFavoriteBrowseDisclosure();hydrateFavoriteBrowse();
 }
 function favoriteBrowseEmpty(titleKey,bodyKey,params={}){return emptyHtml(i18nCore.t(titleKey,params),i18nCore.t(bodyKey,params),'search');}
@@ -6968,6 +7000,7 @@ function renderFavoriteBrowseResults(){
   clearTimeout(favoriteLookupExpiry);favoriteLookupControls();
   syncFavoriteBrowseDisclosure();
   const state=store.read(),favorites=state.favorites||[],selected=favoriteBrowseState.selected;
+  window.ApriPrep?.community(selected);
   if(!favorites.length){output.removeAttribute('aria-busy');output.innerHTML=favoriteBrowseEmpty('favoriteBrowse.noFavoritesTitle','favoriteBrowse.noFavoritesBody');return;}
   if(!selected){output.removeAttribute('aria-busy');output.innerHTML='';return;}
   if(favoriteBrowseState.busy)return;
@@ -7192,6 +7225,10 @@ function observeFavoritePublications(){
     favoritePublicationObserver=observer;cards.forEach(card=>observer.observe(card));
   }else cards.filter(card=>{const r=card.getBoundingClientRect();return r.bottom>=0&&r.top<=innerHeight;}).forEach(card=>void load(card));
 }
+function trainerInitial(name){
+  const initial=Array.from(String(name).trim())[0]||'?';
+  return `<span class="trainer-initial" aria-hidden="true" data-tone="${initial.codePointAt(0)%4}">${escHtml(initial.toUpperCase())}</span>`;
+}
 async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId=''}={}){
   const store=ensureTrainerHistoryStore(),favoritesEl=document.getElementById('favorite-trainers'),favoritesControlsEl=document.getElementById('favorite-trainers-controls'),favoritesListEl=document.getElementById('favorite-trainers-list'),previewEl=document.getElementById('trainer-favorites-preview'),recentEl=document.getElementById('recent-trainers'),noteEl=document.getElementById('trainer-history-note');
   if(!favoritesEl||!favoritesControlsEl||!favoritesListEl||!previewEl||!recentEl)return;
@@ -7224,7 +7261,7 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   }
   favoritesListEl.innerHTML=items.length?`<div class="trainer-quick-grid">${items.map(item=>{
     const trainer=escAttr(item.displayName),hasTags=!!item.tagIds?.length,editLabel=i18nCore.t(hasTags?'organizer.editTagsFor':'organizer.addTagsFor',{trainer:item.displayName});
-    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><button type="button" class="favorite-card-open btn btn-ghost" data-trainer-action="open">${escHtml(i18nCore.t('trainer.openAction'))}</button><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
+    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><button type="button" class="favorite-card-open btn btn-ghost" data-trainer-action="open">${escHtml(i18nCore.t('trainer.openAction'))}</button><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
   }).join('')}</div>`:emptyHtml(i18nCore.t(state.favorites.length?'organizer.noMatches':'organizer.noFavorites'),i18nCore.t(state.favorites.length?'organizer.noMatchesHelp':'organizer.noFavoritesHelp'),state.favorites.length?'search':'users');
   renderPreservedFavoriteEvidence(favoritesListEl);
   if(typeof installFavoritePickerButton==='function')installFavoritePickerButton();
@@ -7232,9 +7269,9 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   if(favoritesOnly)return;
   const previewItems=orderFavoritesByPublication(state.favorites).slice(0,4);
   previewEl.hidden=!previewItems.length;
-  previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="trainer-quick-main"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
+  previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
   const recentHeading=`<div class="trainer-section-heading"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t('trainer.recentTitle'))}</h2>${state.recent.length?`<span class="trainer-section-count">${state.recent.length}</span>`:''}</div>`;
-  recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${escHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
+  recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${escHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
   renderFavoriteBrowseResults();
 }
 async function accountSyncFavoriteIdentity(username){
@@ -8329,7 +8366,7 @@ async function confirmAddTray(){
   closeAddAutocomplete();
   buildAcItems();
   renderMyList();
-  toast(i18nCore.t('myList.queueAdded',{count:i18nCore.formatNumber(added)}));
+  toast(i18nCore.t('myList.queueAdded',{count:i18nCore.formatNumber(added)}),2500,true);
 }
 const _recentBackgroundIds=[];
 
@@ -8563,8 +8600,10 @@ function productDeclarations(username=cur,providedSource){
     entries.push({...raw,intent:side,type:['dynamax','gmax'].includes(type)?type:'wishlist',category:['dynamax','gmax'].includes(type)?type:'wishlist',p:raw.p||raw.priority||'',mod:raw.mod||raw.variant||'',gender:raw.gender||entryGender(raw.mod||raw.variant||''),
       dn:pokemonDisplayName({...source,name:raw.name}),no:raw.no||source.no,key:`board:${side}:${index}`,ref:{surface:'special-board',side,index,name:raw.name}});
   }
+  const priorityValues=new Map();
   for(const type of OWNED_MY_LIST_TYPES)for(const [name,value] of Object.entries(data[type]?.[username]||{})){
-    const parsed=parsePri(value),source=accountSyncCatalogEntryForName(type,name)||{name,no:null};
+    if(!priorityValues.has(value))priorityValues.set(value,parsePri(value));
+    const parsed=priorityValues.get(value),source=accountSyncCatalogEntryForName(type,name)||{name,no:null};
     entries.push({...parsed,intent:'lf',name,type:type==='costumes'?'wishlist':type,category:type,gender:entryGender(parsed.mod),dn:pokemonDisplayName({...source,name}),no:source.no,key:`list:${type}:${name}`,ref:{surface:'my-list',type,name}});
   }
   if(username===cur&&backgroundCatalogueReady()&&backgroundV2PrototypeAdapter?.testOnly===true){
@@ -8740,7 +8779,7 @@ async function addEntry(){
     board[side].push(entry);
     if(!await addManagedIntentEntries(side,[entry]))return;
     document.getElementById('ac-input').value='';document.getElementById('add-pmon-sel').value='';
-    renderMyList();toast(i18nCore.t('myList.added',{name:dn}));return;
+    renderMyList();toast(i18nCore.t('myList.added',{name:dn}),2500,true);return;
   }
   const list={...(allData[myListType]?.[cur]||{})};
   list[name]=priValue(pri,notes,lucky,xxl,xxs,shiny,backgroundId);
@@ -8759,7 +8798,7 @@ async function addEntry(){
   }
   closeAddAutocomplete();
   buildAcItems();
-  toast(i18nCore.t('myList.added',{name:dn}));
+  toast(i18nCore.t('myList.added',{name:dn}),2500,true);
   const input=document.getElementById('ac-input');
   if(input)input.focus();
 }
@@ -11950,13 +11989,14 @@ function announceFeedback(message){
   },20);
   return true;
 }
-function toast(msg,dur=2500){
+function toast(msg,dur=2500,celebrate=false){
   const t=document.getElementById('toast');
   if(!t)return;
   clearTimeout(_toastTimer);
   t.hidden=false;
   t.setAttribute('aria-hidden','false');
   t.textContent=msg;
+  t.classList.toggle('list-success',celebrate);
   t.classList.add('show');
   announceFeedback(msg);
   _toastTimer=setTimeout(()=>{
@@ -12463,8 +12503,9 @@ function _safeTransferSelectedMembers(model=_safeTransferScopeModel()){
   return model.members.filter(item=>selected.has(_safeTransferMemberKey(item)));
 }
 function _safeTransferAllTrainers(){return _safeTransferScopeModel().members.map(item=>item.displayName);}
-function openSafeTransferModal(){
+function openSafeTransferModal({selectCircle=false}={}){
   const model=_safeTransferScopeModel(),active=new Set(model.members.map(_safeTransferMemberKey));
+  if(selectCircle)_safeTransferSelected=new Set(active);
   if(!_safeTransferSelected){
     const saved=_loadSafeTransferDefault();
     _safeTransferSelected=saved&&saved.size?new Set([...saved].map(value=>String(value).toLocaleLowerCase('en-US'))):new Set(active);
@@ -14515,7 +14556,7 @@ function eventTypeLabel(type){
 function localizedEventTypeLabel(event){
   const source=String(event?.eventType||'');
   const localized=eventLabelsI18n.typeLabel(source,i18nCore.getLocale());
-  return localized&&localized!==source?localized:eventTypeLabel(event?.uiType);
+  return localized&&localized!==source?localized:eventTypeLabel(event?.uiType||eventPresentationDomain.eventType(event));
 }
 function localizedEventBonuses(event){
   if(!Array.isArray(event?.bonuses))return[];
@@ -14765,7 +14806,7 @@ function renderEventsOnly(){
     const localized=eventLabelsI18n.localizeEvent(event,locale),title=localized.localizedTitle||i18nCore.t('events.title'),link=eventPresentationDomain.safeHttpsUrl(event.link);
     const bonuses=localizedEventBonuses(event),summary=localized.localizedSummary||bonuses[0]||'';
     const tag='article',linkAttrs='',isDay=section.group==='day',collapsed=isDay&&collapsedEventCards.has(localized.stableId);
-    return`<${tag} class="event-card card-row ${section.group==='day'?'event-agenda-card ':''}${eventPresentationDomain.eventGroup(event)==='now'?'is-active':''}" data-event-id="${escAttr(localized.stableId)}"${linkAttrs}>${section.group==='day'?`<div class="event-agenda-hours">${escHtml(eventSelectedDayHours(event,timing))}</div>`:''}<div class="event-card-main"><div class="event-card-kicker">${eventPresentationDomain.eventGroup(event)==='now'&&!timing.zoneUncertain?`<span class="event-current-badge">${escHtml(i18nCore.t('events.nowBadge'))}</span>`:''}<span class="event-type-tag chip chip-status">${escHtml(localizedEventTypeLabel(event))}</span></div><h3 class="event-card-title type-card">${isDay?`<button type="button" class="event-collapse-toggle" data-event-action="toggle-card" data-event-id="${escAttr(localized.stableId)}" aria-expanded="${!collapsed}"><span>${escHtml(title)}</span>${uiIconMarkup('chevron-down','ui-icon event-collapse-chevron')}</button>`:escHtml(title)}</h3><div class="event-card-time type-meta">${section.group!=='day'||timing.multiDay?`<span class="event-card-date">${escHtml(timing.dateLabel)}</span>`:''}${timing.timeLabel&&section.group!=='day'?`<span>${escHtml(eventHoursLabel(timing))}</span>`:''}${relative&&section.group!=='day'?`<span class="event-card-relative">${escHtml(relative)}</span>`:''}<span class="event-time-basis">${escHtml(eventTimeBasisLabel(event,{compact:true}))}</span></div>${isDay?`<div class="event-collapsed-highlights" ${collapsed?'':'hidden'}>${eventCardHighlightsHtml(event)}</div><div class="event-collapsible-body" ${collapsed?'hidden':''}>${eventBonusesHtml(event)}</div>`:eventBonusesHtml(event)}</div><button type="button" class="event-card-cue" data-event-action="details" data-event-id="${escAttr(localized.stableId)}" aria-label="${escAttr(i18nCore.t('events.openDetailsFor',{event:title}))}"><span class="event-card-cue-label">${escHtml(i18nCore.t('events.details'))}</span>${uiIconMarkup('chevron-right','ui-icon event-card-cue-icon')}</button></${tag}>`;
+    return`<${tag} class="event-card card-row ${section.group==='day'?'event-agenda-card ':''}${eventPresentationDomain.eventGroup(event)==='now'?'is-active':''}" data-event-id="${escAttr(localized.stableId)}"${linkAttrs}>${section.group==='day'?`<div class="event-agenda-hours">${escHtml(eventSelectedDayHours(event,timing))}</div>`:''}<div class="event-card-main"><div class="event-card-kicker">${eventPresentationDomain.eventGroup(event)==='now'&&!timing.zoneUncertain?`<span class="event-current-badge">${escHtml(i18nCore.t('events.nowBadge'))}</span>`:''}<span class="event-type-tag chip chip-status" data-kind="${escAttr(event.uiType||eventPresentationDomain.eventType(event))}">${escHtml(localizedEventTypeLabel(event))}</span></div><h3 class="event-card-title type-card">${isDay?`<button type="button" class="event-collapse-toggle" data-event-action="toggle-card" data-event-id="${escAttr(localized.stableId)}" aria-expanded="${!collapsed}"><span>${escHtml(title)}</span>${uiIconMarkup('chevron-down','ui-icon event-collapse-chevron')}</button>`:escHtml(title)}</h3><div class="event-card-time type-meta">${section.group!=='day'||timing.multiDay?`<span class="event-card-date">${escHtml(timing.dateLabel)}</span>`:''}${timing.timeLabel&&section.group!=='day'?`<span>${escHtml(eventHoursLabel(timing))}</span>`:''}${relative&&section.group!=='day'?`<span class="event-card-relative">${escHtml(relative)}</span>`:''}<span class="event-time-basis">${escHtml(eventTimeBasisLabel(event,{compact:true}))}</span></div>${isDay?`<div class="event-collapsed-highlights" ${collapsed?'':'hidden'}>${eventCardHighlightsHtml(event)}</div><div class="event-collapsible-body" ${collapsed?'hidden':''}>${eventBonusesHtml(event)}</div>`:eventBonusesHtml(event)}</div><button type="button" class="event-card-cue" data-event-action="details" data-event-id="${escAttr(localized.stableId)}" aria-label="${escAttr(i18nCore.t('events.openDetailsFor',{event:title}))}"><span class="event-card-cue-label">${escHtml(i18nCore.t('events.details'))}</span>${uiIconMarkup('chevron-right','ui-icon event-card-cue-icon')}</button></${tag}>`;
   }).join('')}</div></section>`).join('')}`;
   out.innerHTML=renderEventsLayout(timeline,allEvents);
   syncEventFilterScrollState(out.querySelector('.event-filter-row'));
@@ -16506,3 +16547,323 @@ async function previewPreservedFavorites(candidateIds){
   if(!managedFavoriteRecoveryPreview)throw new Error('Favorite recovery resolver is not available');
   return managedFavoriteRecoveryPreview.preview(candidateIds);
 }
+
+// Trading preparation. Group comparisons use the local checked baseline.
+// The optional directory search reads published lists separately.
+(function(){
+  const element=(tag,label,cls='')=>{
+    const node=document.createElement(tag);
+    node.textContent=label;node.className=cls;
+    return node;
+  };
+  function disclosure(label){
+    const node=element('details','','contextual-details');
+    node.append(element('summary',label));return node;
+  }
+  const {demand,differences,identify}=tradeListComparisonDomain;
+  function mount(host){
+    if(!host||host.querySelector('[data-insights]')||!host.querySelector('.group-review'))return;
+    const panel=disclosure(t('insights'));panel.className='prep-summary';
+    panel.dataset.insights='1';
+    host.querySelector('.prep-panel').after(panel);
+    panel.addEventListener('toggle',()=>{
+      panel.replaceChildren(panel.firstChild);
+      if(!panel.open||!panel.isConnected)return;
+      const model=trainerGroupModel(),members=model.members.filter(m=>m.status==='available');
+      const buckets=demand(model.entries);
+      const info=s=>element('p',s,'type-meta');
+      panel.append(info(t('coverage')+' '+members.length+' / '+model.members.length+' · '+t('aged')+' '+members.filter(m=>m.aged).length));
+      const events=new Map();let live=false;
+      for(const event of currentEvents(_eventData?.stale?null:_eventData)){
+        for(const id of eventLabelsI18n.recurringParts(event)?.speciesIds||[]){
+          events.set(Number(id),event.name||event.heading||i18nCore.t('shortcuts.events'));
+        }
+      }
+      const own=new Set(productDeclarations().entries.filter(e=>e.intent==='lf').map(e=>Number(e.no)));
+      const name=id=>pokemonNamesI18n.speciesName({no:id},i18nCore.getLocale())||'#'+id;
+      for(const [id,title] of events){
+        const count=buckets.find(b=>b.id===id)?.people.size||0;
+        if(own.has(id)||count){live=true;panel.append(element('p',title+' · '+name(id)+(own.has(id)?' · '+t('mine'):'')+' · '+count));}
+      }
+      if(!live)panel.append(info(t('live')));
+      const changes=disclosure(t('changes'));let added=0,removed=0;
+      let count=0;
+      const format=e=>[favoriteVariantLabel(e),e.p?priLabel(e.p):'',e.note].filter(Boolean).join(' · ');
+      for(const member of members){
+        if(!member.previous||!member.listSnapshot)continue;
+        const current=groupSnapshotEntries(member.displayName,member.listSnapshot);
+        const key=e=>JSON.stringify([combinedKey({...e,p:'',note:''}),e.backgroundId||'']);
+        for(const [a,b] of differences(member.previous,current,key)){
+          count++;if(!a)added++;if(!b)removed++;
+          changes.append(info(member.displayName+' · '+(a&&b?format(a)+' → '+format(b):a?t('removed')+' '+format(a):t('added')+' '+format(b))));
+        }
+      }
+      if(!members.some(m=>m.previous))changes.append(info(t('first')));
+      changes.firstChild.textContent+=' ('+count+')';
+      panel.append(info(t('added')+' '+added+' · '+t('removed')+' '+removed+' · '+t('changedCount')+' '+(count-added-removed)));
+      panel.append(changes);
+      for(const b of buckets){
+        const row=disclosure(name(b.id)+' · '+t('total')+' '+b.people.size+' · '+t('high')+' '+b.high.size);
+        for(const entry of b.rows)row.append(info(favoriteVariantLabel(entry)+' — '+entry.members.map(m=>m.displayName).join(', ')));
+        panel.append(row);
+      }
+    });
+  }
+
+  const byId=id=>document.getElementById(id);
+  const t=key=>i18nCore.t(`prep.${key}`);
+  const button=(label,handler,cls='btn btn-secondary')=>{
+    const b=element('button',label,cls);b.type='button';b.onclick=handler;return b;
+  };
+  let expanded=false,filter='*',marks=new Map(),pending=null,communityPage=null;
+  function owner(){
+    return JSON.stringify([cur,auth?.currentUser?.uid,_sessionTransientGeneration]);
+  }
+  function cancelDone(){
+    clearTimeout(pending?.timer);pending=null;
+    const bar=byId('prep-pending');bar.hidden=true;bar.replaceChildren();
+    document.querySelectorAll('.prep-wait').forEach(row=>row.classList.remove('prep-wait'));
+  }
+  function complete(target){
+    if(wantsRemovalBusy||pending){byId('prep-pending').querySelector('button')?.focus();return;}
+    const key=target.closest('.wants-row')?.dataset.key;
+    const rows=combinedGroups().find(g=>combinedKey(g[0])===key);
+    if(!rows||!cur||!auth?.currentUser?.uid)return;
+    const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');
+    const matches=group=>session===owner()&&JSON.stringify(group)===signature;
+    const undo=button(t('undo'),()=>{cancelDone();target.focus();});
+    bar.replaceChildren(element('span',t('pending')+' · '+productShareDescription(rows[0])),undo);
+    bar.hidden=false;target.closest('.myrow').classList.add('prep-wait');
+    pending={timer:setTimeout(()=>{
+      cancelDone();
+      if(session!==owner())return;
+      const group=combinedGroups().find(g=>combinedKey(g[0])===key);
+      if(wantsRemovalBusy||!group||!matches(group)){toast(i18nCore.t('removal.changed'));return;}
+      void removeWantsGroups([key],target,{matches});
+    },8000)};
+  }
+  byId('combined-list').addEventListener('click',event=>{
+    const target=event.target.closest('.prep-done');
+    if(target)complete(target);
+  });
+  function reset(){
+    cancelDone();community(null);expanded=false;filter='*';marks.clear();resetScan();
+  }
+  function planFor(member,scope){
+    if(member?.status!=='available'||!member.listSnapshot)return null;
+    const rows=groupSnapshotEntries(member.displayName,member.listSnapshot)
+      .filter(e=>e.intent==='lf'&&(scope==='*'||(e.p&&scope.includes(e.p))));
+    if(!rows.length)return null;
+    return searchStringDomain.contextualSearchPlan(rows,{locale:pokemonGoSearchLocale()});
+  }
+  function quickGroup(host,model){
+    if(!trainerGroupState.id||trainerGroupState.busy)return;
+    const panel=disclosure(t('quick'));panel.className='prep-panel';panel.open=expanded;
+    panel.ontoggle=()=>{if(panel.isConnected)expanded=panel.open;};
+    host.prepend(panel);mount(host);
+    const groupId=trainerGroupState.id,session=owner(),generation=trainerGroupState.generation;
+    const current=()=>panel.isConnected&&session===owner()&&groupId===trainerGroupState.id&&generation===trainerGroupState.generation;
+    const actions=element('div','','prep-actions'),choose=element('select','','field-control');
+    choose.setAttribute('aria-label',t('circle'));
+    choose.add(new Option(groupText('favorites'),'favorites'));
+    for(const tag of Object.values(ensureTrainerHistoryStore()?.read().tags||{}))choose.add(new Option(tag.label,tag.id));
+    choose.value=groupId;choose.onchange=()=>{expanded=true;void launch(choose.value);};
+    actions.append(choose,button(t('clear'),()=>openSafeTransferModal({selectCircle:true})));
+    const controls=element('div','','prep-filters'),list=element('div'),message=element('p','','type-meta');
+    message.setAttribute('role','status');
+    function feedback(text,success=false){
+      message.classList.toggle('sr-only',success);
+      message.textContent=text;
+    }
+    panel.append(actions,element('p',t('hint'),'type-meta'),element('strong',t('priority')),controls,message,list);
+    const priorities=['H','M','L'];
+    controls.setAttribute('role','group');
+    controls.setAttribute('aria-label',t('priority'));
+    list.className='prep-list';
+    const label=s=>s==='*'?t('all'):s.split('').map(publicSharePriorityLabel).join(' + ');
+    const active=p=>filter==='*'||filter.includes(p);
+    function draw(){
+      controls.replaceChildren();list.replaceChildren();message.textContent='';
+      for(const [index,p] of priorities.entries()){
+        const b=button(publicSharePriorityLabel(p),()=>{
+          const next=priorities.filter(value=>value===p?!active(value):active(value));
+          // All also includes legacy requests without a priority.
+          filter=next.length===3?'*':next.join('');
+          draw();controls.children[index].focus({preventScroll:true});
+        },'prep-chip');
+        b.setAttribute("aria-label",publicSharePriorityLabel(p));
+        b.setAttribute('aria-pressed',String(active(p)));
+        if(filter===p){b.setAttribute('aria-disabled','true');b.onclick=null;}
+        controls.append(b);
+      }
+      if(!model.members.length)list.append(element('p',groupText('empty')));
+      for(const m of model.members){
+        const row=element('div','','prep-row'),caption=element('div');
+        caption.append(element('strong',m.displayName));row.append(caption);list.append(row);
+        const plan=planFor(m,filter);
+        const status=m.status!=='available'?groupText(m.status):!plan?t('none'):
+          [plan.total+' '+t(plan.total===1?'request':'wants'),m.aged?groupAgeLabel(m):m.updatedAt?i18nCore.formatDate(new Date(m.updatedAt),{dateStyle:'medium'}):'',plan.unresolved?t('manual')+' '+plan.unresolved:''].filter(Boolean).join(' · ');
+        caption.append(element('div',status,'type-meta'));
+        if(!plan||plan.unresolved)continue;
+        const signature=JSON.stringify([m.targetUid,m.listSnapshot,plan.locale]);
+        plan.parts.forEach((part,index)=>{
+          const slot=JSON.stringify([m.key,filter,index]),remembered=marks.get(slot);
+          const title=m.displayName+' · '+label(filter)+(plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'');
+          const suffix=plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'';
+          function paintCopy(copied){
+            const action=t(copied?'copied':'copy');
+            b.replaceChildren(uiIconNode(copied?'check':'copy','ui-icon ui-icon-sm'));
+            b.append(action+suffix);
+            b.setAttribute('aria-label',action+' · '+title);
+            b.classList.toggle('prep-copied',copied);
+          }
+          const b=button('',async()=>{
+            if(!current()||!b.isConnected)return;
+            const latest=trainerGroupModel().members.find(item=>item.key===m.key);
+            const live=ensureFavoriteShareSessionCache()?.peek(m);
+            if(!latest||live?.fetchedAt!==m.fetchedAt||!['published','published_empty'].includes(live?.status)||
+              latest.targetUid!==m.targetUid||JSON.stringify(latest.listSnapshot)!==JSON.stringify(m.listSnapshot)||
+              planFor(latest,filter)?.parts[index]!==part){feedback(t('refresh'));return;}
+            try{
+              await copyText(part,{isCurrent:()=>current()&&b.isConnected});
+              if(!current()||!b.isConnected)return;
+              marks.set(slot,signature);paintCopy(true);
+              feedback(t('copied')+' · '+title,true);
+            }catch{if(current()&&b.isConnected)feedback(t('failed'));}
+          },'btn btn-secondary prep-copy');
+          paintCopy(remembered===signature);
+          if(remembered&&remembered!==signature)caption.append(element('small',t('changed')));
+          row.append(b);
+        });
+      }
+    }
+    let ready=false;
+    const init=()=>{if(panel.open&&!ready){ready=true;draw();}};
+    panel.addEventListener('toggle',init);init();
+  }
+  async function launch(id,today=false){
+    const session=owner();expanded=!today;
+    setTrainerDiscoveryMode('favorites',{renderFavorites:true});
+    await openTrainerGroup(id,{force:false});
+    if(session!==owner()||trainerGroupState.id!==id||trainerDiscoveryMode!=='favorites')return;
+    const panel=document.querySelector(today?'#trainer-group-results .prep-summary':'#trainer-group-results .prep-panel');
+    if(panel){panel.open=true;panel.querySelector('summary').focus({preventScroll:true});panel.scrollIntoView({block:'start'});}
+  }
+  byId('prep-today').onclick=()=>launch(trainerGroupState.id||'favorites',true);
+  byId('quick-launch').onclick=()=>launch(trainerGroupState.id||'favorites');
+  byId('prep-clean').onclick=()=>openSafeTransferModal({selectCircle:true});
+
+  // Explicit, bounded reads from public lists. Never use community results for cleanup.
+  function community(selected){
+    const host=byId('prep-community');
+    const token=selected&&JSON.stringify([owner(),selected.name,selected.no,i18nCore.getLocale()]);
+    if(token&&communityPage?.token===token)return;
+    clearTimeout(communityPage?.expiry);communityPage=null;host.hidden=true;host.replaceChildren();
+    if(!selected||!cur||!auth?.currentUser?.uid)return;
+    const directory=managedLoginDirectory.snapshot();
+    if(directory.status!==loginDirectoryDomain.STATES.LOADED)return;
+    const names=loginDirectoryDomain.usernames(directory.directory).filter(name=>name!==cur).sort();
+    const visible=name=>Object.hasOwn(allData.loginDirectory||{},name)&&loginDirectoryDomain.discoverableRecord(allData.loginDirectory[name]);
+    if(!names.length)return;
+    const page={token,start:0,missing:0,hits:0,expiry:null};communityPage=page;
+    const current=()=>communityPage===page&&token===JSON.stringify([owner(),favoriteBrowseState.selected?.name,favoriteBrowseState.selected?.no,i18nCore.getLocale()]);
+    const status=element('p',t('publicHint'),'type-meta'),results=element('div');
+    status.setAttribute('role','status');
+    const more=button(t('public'),async()=>{
+      if(!current()||more.disabled)return;
+      more.disabled=true;status.textContent=t('loading');
+      const batch=names.slice(page.start,page.start+8);
+      if(!page.expiry)page.expiry=setTimeout(()=>{if(current()){community(null);community(favoriteBrowseState.selected);}},300000);
+      for(let i=0;i<batch.length;i+=2){
+        if(!current())return;
+        const chunk=await Promise.all(batch.slice(i,i+2).map(async name=>{
+          try{
+            if(!visible(name))return null;
+            const result=await _safeTransferReadPublicShare({displayName:name});
+            if(!current()||!result?.ok)return null;
+            const projection=publicSharePublicationDomain.publicShareProjectionStatus(result.value,{username:name});
+            if(!projection.ok||!['published','published_empty'].includes(projection.status))return null;
+            const entries=groupSnapshotEntries(name,projection.snapshot);
+            const matches=tradeListComparisonDomain.whoWants(entries,{selected},{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier}).entries;
+            return {name,matches,date:projection.snapshot.updatedAt};
+          }catch{return null;}
+        }));
+        if(!current())return;
+        for(const item of chunk){
+          page.start++;
+          if(!item||!visible(item.name)){page.missing++;continue;}
+          if(!item.matches.length)continue;
+          page.hits++;
+          const row=element('div','','prep-row');
+          const trainer=button(item.name,()=>{if(current()&&visible(item.name))openTrainerByName(item.name);},'btn btn-ghost');
+          const details=element('div',item.matches.map(productShareDescription).join(' / '));
+          if(item.date&&Number.isFinite(new Date(item.date).getTime()))details.append(element('div',i18nCore.formatDate(new Date(item.date),{dateStyle:'medium'}),'type-meta'));
+          row.append(trainer,details);results.append(row);
+        }
+        status.textContent=page.start+' / '+names.length+' · '+page.hits+' '+t('matches')+' · '+page.missing+' '+t('unavailable')+' · '+t('directory');
+      }
+      more.hidden=page.start>=names.length;more.disabled=false;more.textContent=t('next');
+    });
+    host.hidden=false;host.append(more,status,results);
+  }
+  function directoryChanged(){
+    community(null);
+    community(favoriteBrowseState.selected);
+  }
+  window.ApriPrep={group:quickGroup,community,directoryChanged,reset,closeGroup:()=>{expanded=false;}};
+
+  const input=document.getElementById('import-str-input');
+  if(!input)return;
+  const panel=disclosure('Screenshot or pasted names · beta');
+  input.before(panel);
+  const image=element('input',''),text=element('textarea','','import-textarea'),status=element('p','','type-meta');
+  image.type='file';image.accept='image/png,image/jpeg,image/webp';image.setAttribute('aria-label','Choose a screenshot');
+  text.placeholder='One species name per line';text.setAttribute('aria-label','Review recognized names');text.maxLength=16000;
+  const review=element('button','Find species','btn btn-secondary');review.type='button';
+  panel.append(element('p','Reads English text locally. Icons, nicknames and variants need manual review. Paste names if scanning is unavailable.','type-meta'),image,text,review,status);
+  let generation=0,worker;
+  function resetScan(){generation++;worker?.terminate();worker=null;text.value=image.value=status.textContent='';panel.open=false;}
+  const modal=document.getElementById('import-modal');
+  new MutationObserver(resetScan).observe(modal,{attributes:true,attributeFilter:['class','hidden','aria-hidden']});
+  document.getElementById('import-category').addEventListener('change',resetScan);
+  let engine;
+  function load(){
+    if(!engine)engine=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');script.src='assets/apri-ocr/tesseract.min.js';
+      script.onload=resolve;script.onerror=()=>{engine=null;reject(new Error('OCR unavailable'));};
+      document.head.append(script);
+    });
+    return engine;
+  }
+  image.onchange=async()=>{
+    const file=image.files[0];if(!file)return;
+    const token=++generation,session=importSession,original=text.value;
+    const valid=()=>token===generation&&session===importSession&&_modalActiveId==='import-modal';
+    worker?.terminate();worker=null;
+    if(file.size>10000000||!/^image\/(png|jpeg|webp)$/.test(file.type)){status.textContent='Use a PNG, JPEG or WebP under 10 MB.';return;}
+    status.textContent='Reading on this device…';
+    let local;
+    try{
+      const bitmap=await createImageBitmap(file);
+      const large=bitmap.width*bitmap.height>16000000;bitmap.close();
+      if(large)throw Error('Image too large');
+      await load();if(!valid())return;
+      const base=new URL('assets/apri-ocr/',document.baseURI).href;
+      local=await window.Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base+'tesseract-core-lstm.wasm.js',langPath:base.slice(0,-1),workerBlobURL:false,cacheMethod:'none'});
+      if(!valid())return;
+      worker=local;
+      const result=await local.recognize(file);
+      if(!valid())return;
+      if(text.value!==original){status.textContent='Your edits were preserved. Select the image again to retry.';return;}
+      text.value=result.data.text.slice(0,16000);status.textContent='Check the text before finding species.';
+    }catch{if(valid())status.textContent='Scan unavailable. Paste names from your device’s text recognition.';}
+    finally{local?.terminate();if(worker===local)worker=null;}
+  };
+  review.onclick=()=>{
+    const catalog=listSource(myListType).map(e=>({no:e.no,labels:[e.name,pokemonDisplayName(e)]}));
+    const {ids,unknown}=identify(text.value,catalog);
+    status.textContent=ids.length+' species. '+(unknown.length?'Unmatched: '+unknown.slice(0,10).join(', '):'')+' Review forms and priorities in Preview.';
+    if(ids.length&&!input.value.trim())input.value=ids.join(',');
+    else if(ids.length)status.textContent+=' Existing search preserved. Clear it to use '+ids.join(',');
+  };
+})();

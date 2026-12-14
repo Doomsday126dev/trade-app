@@ -76,3 +76,15 @@ test('empty scopes and source data remain unchanged',()=>{
   const data=[member('A',{entries:[entry({p:'L'})]})],before=JSON.stringify(data);
   assert.equal(groupWants(data,{now,scope:'top'}).entries.length,0);assert.equal(JSON.stringify(data),before);
 });
+
+test('active published backgrounds remain separate in groups and exact lookup',()=>{
+  const a=entry({isBackgroundV2:true,no:25,backgroundId:'chicago'});
+  const b={...a,backgroundId:'tokyo'};
+  const result=groupWants([member('A',{entries:[a]}),member('B',{entries:[b]})],{now});
+  const {whoWants,wantedIntentKey,wantsChanges}=window.PogoDomain.tradeListComparison;
+  assert.equal(result.entries.length,2);
+  const exact=whoWants(result.entries,{selected:{no:25},variantKey:wantedIntentKey(a)});
+  assert.equal(exact.entries.length,1);
+  assert.equal(exact.entries[0].members[0].key,'A');
+  assert.equal(wantsChanges([a],[b]).added.length,1);
+});

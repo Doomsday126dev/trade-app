@@ -190,25 +190,25 @@ test('production main failure emits no token, diagnostic URL, report, or stdout 
   const token=syntheticIdToken({exp:Math.floor(executionNow/1000)+3600});
   const reportPath=path.join(root,inventory.REPORT_PATH);
   const reportBefore=fs.existsSync(reportPath)?fs.readFileSync(reportPath):null;
-  const originalFetch=globalThis.fetch;
-  const originalWrite=process.stdout.write;
-  let stdout='';
-  globalThis.fetch=async()=>({ok:false,status:401,body:{getReader(){throw new Error(token);}}});
-  process.stdout.write=(chunk)=>{stdout+=String(chunk);return true;};
-  try{
-    await assert.rejects(cli.main(
+  // A child isolates CLI stdout from the Node test runner's own binary events.
+  const result=spawnSync(process.execPath,['-e',`
+    const cli=require('./scripts/sec02/inventory-request-access.cjs');
+    const inventory=require('./scripts/sec02/request-inventory.cjs');
+    const token=require('node:fs').readFileSync(0,'utf8');
+    globalThis.fetch=async()=>({ok:false,status:401,body:{getReader(){throw new Error(token);}}});
+    cli.main(
       ['--production-aggregate-inventory','--confirmation',inventory.PRODUCTION_CONFIRMATION],
       {SEC02_RTDB_ORIGIN:inventory.PRODUCTION_ORIGIN,SEC02_RTDB_ID_TOKEN:token,SEC02_TOOL_COMMIT_SHA:'a'.repeat(40)}
-    ),error=>{
-      assert.equal(error.message,'SEC02_AUTH_OR_RULES_REJECTED');
-      assert.doesNotMatch(JSON.stringify(error),new RegExp(token,'u'));
-      assert.doesNotMatch(JSON.stringify(error),/auth=/u);
-      return true;
+    ).catch(error=>{
+      process.stderr.write(JSON.stringify({message:error.message,error}));
+      process.exitCode=1;
     });
-  }finally{
-    globalThis.fetch=originalFetch;
-    process.stdout.write=originalWrite;
-  }
+  `],{cwd:root,encoding:'utf8',input:token});
+  assert.equal(result.status,1);
+  assert.equal(JSON.parse(result.stderr).message,'SEC02_AUTH_OR_RULES_REJECTED');
+  assert.ok(!result.stderr.includes(token));
+  assert.doesNotMatch(result.stderr,/auth=/u);
+  const stdout=result.stdout;
   const reportAfter=fs.existsSync(reportPath)?fs.readFileSync(reportPath):null;
   assert.equal(stdout,'');
   assert.deepEqual(reportAfter,reportBefore);

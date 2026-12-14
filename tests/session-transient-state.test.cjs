@@ -41,7 +41,7 @@ function transientHarness(){
   const checked={checked:true};
   const cleared=[];
   const context=vm.createContext({
-    taskToolOrigin:null,closeModal(id){elements[id]?.classList.remove('open');},
+    window:{ApriPrep:{resets:0,reset(){this.resets++;}}},taskToolOrigin:null,closeModal(id){elements[id]?.classList.remove('open');},
     _sessionTransientGeneration:0,undoTimer:11,undoStack:{name:'Pidgey'},undoReturnFocus:{},_toastTimer:12,
     _feedbackAnnouncementTimer:13,_lastFeedbackAnnouncement:{message:'Removed Pidgey Undo',at:1},
     trainerSuggestionTimer:14,favoriteSavedPromptTimer:15,_modalFocusTimer:16,
@@ -157,6 +157,7 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   const h=transientHarness();
   const result=vm.runInContext("resetSessionTransientUi('logout')",h.context);
   assert.equal(result.ok,true);
+  assert.equal(h.context.window.ApriPrep.resets,1);
   assert.deepEqual(h.cleared,[14,15,16,11,12,13]);
   assert.equal(h.elements['undo-msg'].textContent,'');
   assert.equal(h.elements['undo-toast'].hidden,true);
