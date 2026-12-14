@@ -2284,8 +2284,11 @@ function providerOnlyLegacyWritePath(path,username=cur,uid=auth?.currentUser?.ui
   return providerOnlyIdentityActive(owner)&&((name&&(target===`users/${name}`||target.startsWith(`users/${name}/`)||target===`loginDirectory/${name}`||target.startsWith(`loginDirectory/${name}/`)))||(owner&&(target===`authIndex/${owner}`||target.startsWith(`authIndex/${owner}/`))));
 }
 function queueSync(path,data){
-  if(canonicalActivityQueuePath(path))return false;
-  if(/^users\/[^/]+$/.test(String(path))&&data&&typeof data==='object'&&!Array.isArray(data))data=ordinaryProfileFields(data);
+  if(isDerivedProfileQueuePath(path))return false;
+  if(/^users\/[^/]+$/.test(String(path))&&data&&typeof data==='object'&&!Array.isArray(data)){
+    data=ordinaryProfileFields(data);
+    if(!Object.keys(data).length)return false;
+  }
   if(providerOnlyLegacyWritePath(path))return false;
   const item={kind:'set',path,data,ts:Date.now()};
   if(unsafeWholeListQueueEntry(path,item)){
@@ -2369,7 +2372,7 @@ async function flushSyncQueue(){
   const entries=Object.entries(syncQueue);
   let permanentDrops=0;
   for(const[path,item] of entries){
-    if(canonicalActivityQueuePath(item?.path||path)){if(queueItemIsCurrent(path,item))delete syncQueue[path];continue;}
+    if(isDerivedProfileQueuePath(item?.path||path)){if(queueItemIsCurrent(path,item))delete syncQueue[path];continue;}
     if(providerOnlyLegacyWritePath(item?.path||path)){
       if(queueItemIsCurrent(path,item))delete syncQueue[path];
       continue;
@@ -2406,7 +2409,10 @@ async function flushSyncQueue(){
         if(runtime!==managedAccountSyncRuntime||cur!==username||auth?.currentUser?.uid!==uid||!published?.ok||published.status!=='published')continue;
       }
       else if(classification.kind===sessionCacheBoundaryData.MY_LIST_UPDATE_KIND)await update(ref(db,item.path),item.data);
-      else if(/^users\/[^/]+$/.test(String(item.path))&&item.data&&typeof item.data==='object'&&!Array.isArray(item.data))await update(ref(db,item.path),ordinaryProfileFields(item.data));
+      else if(/^users\/[^/]+$/.test(String(item.path))&&item.data&&typeof item.data==='object'&&!Array.isArray(item.data)){
+        const fields=ordinaryProfileFields(item.data);
+        if(Object.keys(fields).length)await update(ref(db,item.path),fields);
+      }
       else await set(ref(db,item.path),item.data??null);
       if(queueItemIsCurrent(path,item))delete syncQueue[path];
       saveSyncQueue();
@@ -4372,10 +4378,16 @@ function accountSyncMigratedLegacyQueueItem(item,username=cur){
 function accountSyncQueuedProfileBoardItem(item,username=cur){
   return String(item?.path||'')===`users/${String(username||'')}`&&Object.prototype.hasOwnProperty.call(item?.data||{},'specialTradeBoard');
 }
-function canonicalActivityQueuePath(path){return /^users\/[^/]+\/canonicalListActivity(?:\/|$)/.test(String(path||''));}
+// Activity has its own transaction. Special trade order is stored on canonical
+// entries and its local lookup uses JSON tuple keys that RTDB cannot accept.
+function isDerivedProfileQueuePath(path){
+  const match=/^users\/[^/]+\/(.+)$/.exec(String(path||''));
+  return !!match&&isDerivedProfileField(match[1]);
+}
+function isDerivedProfileField(key){return /^(?:canonicalListActivity|specialOrders)(?:\/|$)/.test(key);}
 function ordinaryProfileFields(profile={}){
   const fields={...profile};
-  for(const key of Object.keys(fields))if(key==='canonicalListActivity'||key.startsWith('canonicalListActivity/'))delete fields[key];
+  for(const key of Object.keys(fields))if(isDerivedProfileField(key))delete fields[key];
   return fields;
 }
 function accountSyncProfileFields(profile={}){
@@ -4392,7 +4404,7 @@ async function accountSyncPreserveLegacyBoard(username){
 function queueAccountSyncProfileFields(username,profile){
   const name=String(username||''),fields=accountSyncProfileFields(profile),previousQueue=syncQueue,nextQueue={...syncQueue},timestamp=Date.now();
   if(!name||!Object.keys(fields).length)return false;
-  for(const[key,item]of Object.entries(nextQueue))if(canonicalActivityQueuePath(item?.path||key))delete nextQueue[key];
+  for(const[key,item]of Object.entries(nextQueue))if(isDerivedProfileQueuePath(item?.path||key))delete nextQueue[key];
   const rootPath=`users/${name}`,rootItem=nextQueue[rootPath];
   if(accountSyncQueuedProfileBoardItem(rootItem,name))nextQueue[rootPath]={...rootItem,data:{specialTradeBoard:accountSyncClone(rootItem.data.specialTradeBoard)}};
   else delete nextQueue[rootPath];
@@ -4414,7 +4426,7 @@ function acknowledgeAccountSyncProfileFields(username,fields){
   }
 }
 function accountSyncRetainedLegacyQueueEntries(key,item,username=cur){
-  if(canonicalActivityQueuePath(item?.path||key))return Object.freeze([]);
+  if(isDerivedProfileQueuePath(item?.path||key))return Object.freeze([]);
   if(accountSyncMigratedLegacyQueueItem(item,username))return Object.freeze([]);
   if(!accountSyncQueuedProfileBoardItem(item,username))return Object.freeze([[key,item]]);
   const data=accountSyncProfileFields(item.data),rootPath=String(item.path),timestamp=Number(item.ts)||0;
@@ -5381,7 +5393,7 @@ function applyDataPath(root,path,data){
   else node[last]=data;
 }
 function applyQueuedData(root,item){
-  if(canonicalActivityQueuePath(item?.path))return;
+  if(isDerivedProfileQueuePath(item?.path))return;
   if(/^users\/[^/]+$/.test(String(item?.path))&&item.data&&typeof item.data==='object'&&!Array.isArray(item.data)){
     Object.entries(ordinaryProfileFields(item.data)).forEach(([field,value])=>applyDataPath(root,`${item.path}/${field}`,value));return;
   }
@@ -5638,10 +5650,11 @@ function _onOwnedDataSnapshot({surface,path,value}){
   const canonicalActive=accountSyncProjectionReady();
   let s=getLocal();
   const canonicalBoard=canonicalActive?accountSyncClone(s.users?.[cur]?.specialTradeBoard||{lf:[],ft:[]}):null;
+  const specialOrders=canonicalActive&&surface==='profile'?s.users?.[cur]?.specialOrders||{}:null;
   if(!(canonicalActive&&OWNED_MY_LIST_TYPES.includes(surface)))s=cacheAdapterDomain.applyExactRecord(s,path,value);
   s=normalizeData(s);
   if(canonicalActive&&surface==='profile'){
-    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:canonicalBoard};
+    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:canonicalBoard,specialOrders};
   }
   saveLocal(s);
   allData=runtimeDataWithSelectedTrainer(s);
