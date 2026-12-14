@@ -114,3 +114,22 @@ test('PERF-02 same canonical sprite reuses one unresolved optical probe',async()
   await tick();assert.equal(harness.instances.length,1);assert.ok(pending.every(promise=>promise===pending[0]));
   harness.instances[0].fail();await Promise.all(pending);
 });
+
+test('a burst of failed sprites preserves declared sizes without reading layout',()=>{
+  const context=vm.createContext({document:{createElement:()=>({style:{},setAttribute(name,value){this[name]=value;}})}});
+  vm.runInContext(between('function trySpriteFallback(img)','// ── SESSION PERSISTENCE'),context);
+  for(let index=0;index<120;index++){
+    const size=index%2?34:24;
+    let replacement;
+    context.trySpriteFallback({
+      dataset:{fallbackLabel:'Artwork unavailable'},className:'myrow-sprite',
+      get width(){throw Error('forced width measurement');},
+      get height(){throw Error('forced height measurement');},
+      getAttribute:key=>String(key==='width'?size:size+1),
+      replaceWith:node=>{replacement=node;}
+    });
+    assert.equal(replacement.style.width,`${size}px`);
+    assert.equal(replacement.style.height,`${size+1}px`);
+    assert.equal(replacement['aria-label'],'Artwork unavailable');
+  }
+});

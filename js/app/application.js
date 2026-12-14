@@ -2186,7 +2186,9 @@ function trySpriteFallback(img){
   if(!fbs.length){
     const placeholder=document.createElement('span'),label=img.dataset.fallbackLabel||i18nCore.t('sprite.artUnavailable',{name:img.title||'Pokémon'});
     placeholder.className=`pc-sprite-placeholder load-failed ${img.className||''}`;
-    placeholder.style.width=`${img.width||40}px`;placeholder.style.height=`${img.height||40}px`;
+    // Read the declared size. Measuring each failed image flushes layout after the previous replacement.
+    placeholder.style.width=`${Number(img.getAttribute('width'))||40}px`;
+    placeholder.style.height=`${Number(img.getAttribute('height'))||40}px`;
     placeholder.setAttribute('role','img');placeholder.setAttribute('aria-label',label);placeholder.title=label;placeholder.textContent='?';
     img.replaceWith(placeholder);return;
   }
