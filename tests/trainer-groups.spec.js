@@ -195,13 +195,28 @@ test('Quick Copy changes priorities locally, marks copies and blocks revoked lis
   await alice.locator('button').click();
   expect(await page.evaluate(()=>__copy)).toMatch(/25,872$/);
   await expect(alice.locator('button')).toHaveClass(/prep-copied/);
-  await panel.getByRole('button',{name:'H+M',exact:true}).click();
+  const chips=panel.locator('.prep-chip');
+  await expect(chips).toHaveCount(3);
+  await expect(panel.locator('.prep-chip[aria-pressed=true]')).toHaveCount(3);
+  await panel.getByRole('button',{name:'Low',exact:true}).click();
+  await expect(chips.last()).toBeFocused();
+  await expect(alice.locator('button')).toHaveText('Copy');
   await alice.locator('button').click();
   expect(await page.evaluate(()=>__copy)).toMatch(/&25$/);
   await expect(panel.locator('.prep-row').filter({hasText:'Private'}).locator('button')).toHaveCount(0);
   expect(await page.evaluate(()=>__reads.length)).toBe(4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'/tmp/quick-'+page.viewportSize().width+'.png'});
+  // Traverse all seven scopes. Returning to a scope preserves its copy mark.
+  for(const [index,selected] of [[1,'H'],[2,'HL'],[0,'L'],[1,'ML'],[2,'M'],[0,'HM'],[2,'HML']]){
+    await chips.nth(index).click();
+    const pressed=panel.locator('.prep-chip[aria-pressed=true]');
+    expect((await pressed.allTextContents()).map(label=>label[0]).join('')).toBe(selected);
+    if(selected.length===1)await expect(pressed).toBeDisabled();
+    await expect(alice.locator('button')).toHaveCount(selected==='M'?0:1);
+  }
+  await expect(alice.locator('button')).toHaveText('Copied');
+  expect(await page.evaluate(()=>__reads.length)).toBe(4);
   await page.evaluate(async()=>{window.__revokedAlice=true;await openTrainerGroup('favorites');});
   await expect(alice.locator('button')).toHaveCount(0);
 });

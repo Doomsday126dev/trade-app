@@ -88,13 +88,11 @@ test('structured form supplements localize official terminology without changing
   assert.equal(pokemon.structuredFormSource.kind,'curated-official-form-supplement');
 });
 
-test('all 1519 canonical entries have measurable full partial and fallback coverage',()=>{
-  const baseline={full:620,partial:0,fallback:346};
-  const expected={ja:{full:1248,partial:271,fallback:0},es:{full:1207,partial:312,fallback:0},de:{full:1244,partial:275,fallback:0}};
+test('all 1522 canonical entries have measurable full partial and fallback coverage',()=>{
+  const expected={ja:{full:1251,partial:271,fallback:0},es:{full:1210,partial:312,fallback:0},de:{full:1247,partial:275,fallback:0}};
   for(const locale of ['ja','es','de']){
     const report=JSON.parse(JSON.stringify(pokemon.variantCoverage(appEntries,locale)));
-    assert.equal(report.total,1519);assert.deepEqual({full:report.full,partial:report.partial,fallback:report.fallback},expected[locale]);
-    assert.deepEqual(baseline,{full:620,partial:0,fallback:346});
+    assert.equal(report.total,1522);assert.deepEqual({full:report.full,partial:report.partial,fallback:report.fallback},expected[locale]);
     assert.equal(report.categories['app-specific-costume'].partial,269);
     assert.equal(report.categories['vivillon-pattern'].total,20);
     assert.equal(report.categories['gigantamax'].total,31);
@@ -154,15 +152,15 @@ test('coverage reports are explicit and do not claim a complete catalog',()=>{
 });
 
 test('generated catalogs completely cover every stable species ID in data.js',()=>{
-  assert.equal(appEntries.length,1519);
-  assert.equal(appSpeciesIds.length,941);
+  assert.equal(appEntries.length,1522);
+  assert.equal(appSpeciesIds.length,943);
   assert.equal(appEntries.filter(entry=>!Number.isInteger(Number(entry.no))||Number(entry.no)<=0).length,0);
   for(const locale of ['en','ja','es','de']){
     const catalog=window.PogoPokemonNameCatalogs[locale],keys=Object.keys(catalog);
     assert.equal(keys.length,1025,`${locale} source catalog`);
     assert.equal(new Set(keys).size,keys.length,`${locale} duplicate mapping`);
     assert.equal(appSpeciesIds.filter(id=>!String(catalog[id]||'').trim()).length,0,`${locale} missing app species`);
-    assert.deepEqual(JSON.parse(JSON.stringify(pokemon.coverage(appEntries,locale))),{locale,translatedSpecies:941,totalSpecies:941,fallbackSpecies:0,complete:true});
+    assert.deepEqual(JSON.parse(JSON.stringify(pokemon.coverage(appEntries,locale))),{locale,translatedSpecies:943,totalSpecies:943,fallbackSpecies:0,complete:true});
   }
   assert.deepEqual(JSON.parse(JSON.stringify(window.PogoPokemonNameCatalogSource)),{
     repository:'PokeAPI/pokeapi',path:'data/v2/csv/pokemon_species_names.csv',gitBlobSha:'44954a1248493d8cc336f121ce5cce394cee9ac0',retrievedAt:'2026-08-06',sourceSpecies:1025,languageIds:{ja:1,de:6,es:7,en:9}
@@ -248,7 +246,7 @@ test('locale switching rerenders active shares and never publishes or mutates st
 test('event cache stays source-faithful and locale changes neither refetch nor rewrite it',()=>{
   const fetchBlock=html.slice(html.indexOf('async function fetchPogoEvents'),html.indexOf('function currentEvents'));
   const change=html.slice(html.indexOf('function changeInterfaceLocale'),html.indexOf('let trainerSuggestionTimer'));
-  assert.match(fetchBlock,/localStorage\.setItem\(EVENT_CACHE_KEY,JSON\.stringify\(\{t:Date\.now\(\),data:_eventData\}\)\)/);
+  assert.match(fetchBlock,/localStorage\.setItem\(EVENT_CACHE_KEY,JSON\.stringify\(\{t:Date\.now\(\),data:next\}\)\)/);
   assert.doesNotMatch(fetchBlock,/eventLabelsI18n|localizedTitle|pokemonDisplayName/);
   assert.doesNotMatch(change,/fetchPogoEvents|EVENT_CACHE_KEY|localStorage\.setItem/);
   assert.match(html,/eventAllSchedule\?eventPresentationDomain\.prepareEvents\(allEvents,\{filter:eventTypeFilter\}\):eventSelectedDaySections\(allEvents\)/);

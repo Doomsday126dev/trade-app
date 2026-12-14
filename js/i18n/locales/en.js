@@ -16,6 +16,7 @@
     "prep.coverage":"Lists available",
     "prep.aged":"Older or undated",
     "prep.directory":"Community results include all priorities and variants.",
+    "prep.priority":"Priority",
     "prep.quick":"Quick Copy",
     "prep.clear":"Clear space",
     "prep.done":"Mark done",

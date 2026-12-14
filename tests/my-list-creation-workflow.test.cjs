@@ -19,11 +19,11 @@ function loadPriorityValues(){
   return window.PogoDomain.priorityValues;
 }
 
-test('normal add hierarchy keeps lookup, priority, Add, and per-entry details together',()=>{
-  assert.match(add,/class="[^"]*ac-wrap[^"]*search-lookup[^"]*"/);
-  assert.match(add,/class="add-pri-group"/);
-  assert.match(add,/class="bsave"[^>]+myList\.addAction/);
-  assert.match(add,/wantEditor\.options/);
+test('Options submits the lookup form and opens priority selection in the shared editor',()=>{
+  assert.match(add,/onsubmit="event.preventDefault\(\);submitWantsAdd\(\)"/);
+  assert.match(add,/type="submit"[^>]*data-i18n="wantEditor\.options"/);
+  assert.match(html,/if\(!button.disabled\)openWantsAddEditor\(button\)/);
+  assert.match(editor,/id="combined-priorities"/);
   assert.doesNotMatch(add,/aria-controls="export-menu"/);
 });
 
@@ -43,7 +43,6 @@ test('canonical catalog lookup is named and does not advertise the removed voice
 });
 
 test('flags and exact variant details live in the shared wants editor and optional verified backgrounds',()=>{
-  assert.match(add,/onclick="openWantsAddEditor\(this\)"/);
   for(const id of ['combined-lucky','combined-shiny','combined-xxl','combined-xxs','combined-mod','combined-gender','combined-note'])assert.match(editor,new RegExp(`id="${id}"`));
   assert.match(editor,/maxlength="160"/);assert.match(editor,/id="combined-background"/);
   const save=html.slice(html.indexOf('async function saveCombinedEditor('),html.indexOf('let boardHiddenKeys='));

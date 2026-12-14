@@ -218,7 +218,7 @@ test('a declaration edit during publication prevents copying an out-of-date URL 
 
 test('application Compare uses exact wanted overlap without manufacturing offers and retains V1 fallback',()=>{
   const {context:c}=harness();c.allData=source();
-  Object.assign(c,{ownTradeListsAvailable:()=>true,trainerTradeListsAvailable:()=>true});
+  Object.assign(c,{publicSharePublicationDomain:c.window.PogoDomain.publicSharePublication,ownTradeListsAvailable:()=>true,trainerTradeListsAvailable:()=>true});
   c.selectedTrainerRuntime={username:'Other',publicData:{users:{Other:{publicDeclarations:[
     {intent:'ft',category:'wishlist',name:'Pikachu',p:'H',shiny:true},
     {intent:'lf',category:'wishlist',name:'Mew',p:'L',shiny:true},
@@ -226,17 +226,16 @@ test('application Compare uses exact wanted overlap without manufacturing offers
     {intent:'lf',category:'wishlist',name:'Eevee',mod:'form',gender:'m',lucky:true,xxl:true},
     {intent:'lf',category:'wishlist',name:'Pikachu',p:'H',shiny:false}
   ]}}}};
-  vm.runInContext(app.slice(app.indexOf('function computeTradeMatchSummary('),app.indexOf('function tradeIntentFreeform(')),c);
+  vm.runInContext(app.slice(app.indexOf('function computeTradeMatchSummary('),app.indexOf('function tradeIntentQualifierTokens(')),c);
   const wanted=c.computeTradeMatchSummary('Other');
-  assert.equal(wanted.offersAvailable,true,'V2 availability metadata is not an offer match');
+  assert.equal(wanted.availability.wants,true);
   assert.equal(wanted.both.length,1);assert.equal(wanted.both[0].name,'Pikachu');assert.equal(wanted.both[0].shiny,true);
   assert.equal(wanted.onlyMine.length,1);assert.equal(wanted.onlyMine[0].name,'Eevee');
   assert.equal(wanted.onlyTheirs.length,3,'gender and shiny qualifiers must not collapse');
-  assert.equal(wanted.theyOffer.length,0);assert.equal(wanted.iOffer.length,0);
+  assert.deepEqual(Object.keys(wanted).sort(),['availability','both','onlyMine','onlyTheirs']);
   c.selectedTrainerRuntime.publicData={users:{Other:{}},wishlist:{Other:{Pikachu:{p:'H',shiny:true}}}};
   const legacy=c.computeTradeMatchSummary('Other');
-  assert.equal(legacy.offersAvailable,false);assert.equal(legacy.both.length,1);
-  assert.equal(legacy.theyOffer.length,0);assert.equal(legacy.iOffer.length,0);
+  assert.equal(legacy.availability.wants,true);assert.equal(legacy.both.length,1);
 });
 
 test('categorized canonical source wins an exact managed alias without a second editable row',()=>{

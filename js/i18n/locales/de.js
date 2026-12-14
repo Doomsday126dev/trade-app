@@ -16,6 +16,7 @@
     "prep.coverage":"Verfügbare Listen",
     "prep.aged":"Alt oder undatiert",
     "prep.directory":"Alle Prioritäten und Varianten.",
+    "prep.priority":"Priorität",
     "prep.quick":"Schnellkopie",
     "prep.clear":"Platz schaffen",
     "prep.done":"Als erledigt markieren",

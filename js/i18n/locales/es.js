@@ -16,6 +16,7 @@
     "prep.coverage":"Listas disponibles",
     "prep.aged":"Antiguas o sin fecha",
     "prep.directory":"Todas las prioridades y variantes.",
+    "prep.priority":"Prioridad",
     "prep.quick":"Copia rápida",
     "prep.clear":"Liberar espacio",
     "prep.done":"Marcar como completado",

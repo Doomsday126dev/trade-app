@@ -500,9 +500,12 @@ function renderCombinedList(model=productDeclarations()){
   const query=normalizeAcText(document.getElementById('combined-filter')?.value||'');
   // The model is fresh for every render; cache only within this synchronous pass.
   const renderKeys=new WeakMap(),keyFor=entry=>{if(!renderKeys.has(entry))renderKeys.set(entry,combinedKey(entry));return renderKeys.get(entry);};
-  const groups=combinedGroups(model,keyFor),valid=new Set(groups.flat().map(productSelectionKey));
+  const groups=combinedGroups(model,keyFor);
   renderVariantClarificationNotice(model,groups);
-  for(const key of combinedSelection)if(!valid.has(key))combinedSelection.delete(key);
+  if(combinedSelection.size){
+    const valid=new Set(model.entries.map(productSelectionKey));
+    for(const key of combinedSelection)if(!valid.has(key))combinedSelection.delete(key);
+  }
   const byEntry=new Map(groups.map(entries=>[entries[0],entries]));
   const allSections=window.PogoDomain.priorityValues.wantSections([...byEntry.keys()]);
   const counts={ALL:groups.length,H:0,M:0,L:0};
@@ -536,7 +539,7 @@ function renderCombinedList(model=productDeclarations()){
     count.textContent=query?filtered.length+' / '+section.entries.length:i18nCore.t('myList.priorityPokemonCount',{count:i18nCore.formatNumber(section.entries.length)});
     body.hidden=collapsed;
     const rows=(collapsed?[]:filtered.slice(0,limit)).map(e=>{
-      const entries=byEntry.get(e),selected=entries.every(x=>combinedSelection.has(productSelectionKey(x))),priority=section.priority;
+      const entries=byEntry.get(e),selected=combinedSelection.size>0&&entries.every(x=>combinedSelection.has(productSelectionKey(x))),priority=section.priority;
       const key=keyFor(e),signature=JSON.stringify([i18nCore.getLocale(),entries]);
       const cached=combinedRowCache.get(key);let row=cached?.row;
       if(cached?.signature===signature){row.querySelector('input').checked=selected;row.classList.toggle('wants-selected',selected);return row;}
@@ -685,7 +688,7 @@ async function removeWantsGroups(keys,opener,completion=null){
   }
 }
 function refreshCombinedSearch(model=productDeclarations()){
-  const selected=model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry)));
+  const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
   document.getElementById('wants-select-toggle').hidden=wantsSelectionMode||selected.length>0;
@@ -1384,6 +1387,7 @@ async function saveCombinedEditor(remove=false){
     if(!remove)wantsCollapsedSections.delete(targetSection);
     if(!draft.entries.length&&document.getElementById('wants-add-name').value===name)document.getElementById('wants-add-name').value='';
     closeModal('combined-editor-modal');renderMyList();
+    if(!remove&&!draft.entries.length)toast(i18nCore.t('myList.added',{name}),2500,true);
   }catch(error){if(['target-collision','duplicate'].includes(error?.message))fail('clarify.collision');else if(['source-changed','background-changed','transition-pending','target-changed'].includes(error?.message))fail('phase2.changed');else fail(accountSyncEditFailureKey(error?.code));}
   finally{
     editorWrites--;
@@ -4342,7 +4346,10 @@ function buildAccountSyncCatalogIndex(){
   };
   for(const lane of OWNED_MY_LIST_TYPES){
     const laneIds=new Map(),laneAliases=new Map();
-    for(const raw of listSource(lane)){
+    // Reuse the canonical list built here on the first My List render.
+    const source=listSource(lane);
+    if(lane==='wishlist'&&!myListSourceMapCache.has(lane))myListSourceMapCache.set(lane,pokemonCatalogDomain.entryMap(source));
+    for(const raw of source){
       const entry=pokemonCatalogDomain.decorateCatalogEntry(raw),catalogId=String(entry?.catalogId||'');
       if(!entry?.name||!catalogId)continue;
       laneIds.set(catalogId,entry);if(!byId.has(catalogId))byId.set(catalogId,entry);
@@ -7201,6 +7208,10 @@ function observeFavoritePublications(){
     favoritePublicationObserver=observer;cards.forEach(card=>observer.observe(card));
   }else cards.filter(card=>{const r=card.getBoundingClientRect();return r.bottom>=0&&r.top<=innerHeight;}).forEach(card=>void load(card));
 }
+function trainerInitial(name){
+  const initial=Array.from(String(name).trim())[0]||'?';
+  return `<span class="trainer-initial" aria-hidden="true" data-tone="${initial.codePointAt(0)%4}">${escHtml(initial.toUpperCase())}</span>`;
+}
 async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId=''}={}){
   const store=ensureTrainerHistoryStore(),favoritesEl=document.getElementById('favorite-trainers'),favoritesControlsEl=document.getElementById('favorite-trainers-controls'),favoritesListEl=document.getElementById('favorite-trainers-list'),previewEl=document.getElementById('trainer-favorites-preview'),recentEl=document.getElementById('recent-trainers'),noteEl=document.getElementById('trainer-history-note');
   if(!favoritesEl||!favoritesControlsEl||!favoritesListEl||!previewEl||!recentEl)return;
@@ -7233,7 +7244,7 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   }
   favoritesListEl.innerHTML=items.length?`<div class="trainer-quick-grid">${items.map(item=>{
     const trainer=escAttr(item.displayName),hasTags=!!item.tagIds?.length,editLabel=i18nCore.t(hasTags?'organizer.editTagsFor':'organizer.addTagsFor',{trainer:item.displayName});
-    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><button type="button" class="favorite-card-open btn btn-ghost" data-trainer-action="open">${escHtml(i18nCore.t('trainer.openAction'))}</button><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
+    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><button type="button" class="favorite-card-open btn btn-ghost" data-trainer-action="open">${escHtml(i18nCore.t('trainer.openAction'))}</button><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
   }).join('')}</div>`:emptyHtml(i18nCore.t(state.favorites.length?'organizer.noMatches':'organizer.noFavorites'),i18nCore.t(state.favorites.length?'organizer.noMatchesHelp':'organizer.noFavoritesHelp'),state.favorites.length?'search':'users');
   renderPreservedFavoriteEvidence(favoritesListEl);
   if(typeof installFavoritePickerButton==='function')installFavoritePickerButton();
@@ -7241,9 +7252,9 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   if(favoritesOnly)return;
   const previewItems=orderFavoritesByPublication(state.favorites).slice(0,4);
   previewEl.hidden=!previewItems.length;
-  previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="trainer-quick-main"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
+  previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name type-card">${escHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
   const recentHeading=`<div class="trainer-section-heading"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t('trainer.recentTitle'))}</h2>${state.recent.length?`<span class="trainer-section-count">${state.recent.length}</span>`:''}</div>`;
-  recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}"><span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${escHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
+  recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${escHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
   renderFavoriteBrowseResults();
 }
 async function accountSyncFavoriteIdentity(username){
@@ -8338,7 +8349,7 @@ async function confirmAddTray(){
   closeAddAutocomplete();
   buildAcItems();
   renderMyList();
-  toast(i18nCore.t('myList.queueAdded',{count:i18nCore.formatNumber(added)}));
+  toast(i18nCore.t('myList.queueAdded',{count:i18nCore.formatNumber(added)}),2500,true);
 }
 const _recentBackgroundIds=[];
 
@@ -8749,7 +8760,7 @@ async function addEntry(){
     board[side].push(entry);
     if(!await addManagedIntentEntries(side,[entry]))return;
     document.getElementById('ac-input').value='';document.getElementById('add-pmon-sel').value='';
-    renderMyList();toast(i18nCore.t('myList.added',{name:dn}));return;
+    renderMyList();toast(i18nCore.t('myList.added',{name:dn}),2500,true);return;
   }
   const list={...(allData[myListType]?.[cur]||{})};
   list[name]=priValue(pri,notes,lucky,xxl,xxs,shiny,backgroundId);
@@ -8768,7 +8779,7 @@ async function addEntry(){
   }
   closeAddAutocomplete();
   buildAcItems();
-  toast(i18nCore.t('myList.added',{name:dn}));
+  toast(i18nCore.t('myList.added',{name:dn}),2500,true);
   const input=document.getElementById('ac-input');
   if(input)input.focus();
 }
@@ -11959,13 +11970,14 @@ function announceFeedback(message){
   },20);
   return true;
 }
-function toast(msg,dur=2500){
+function toast(msg,dur=2500,celebrate=false){
   const t=document.getElementById('toast');
   if(!t)return;
   clearTimeout(_toastTimer);
   t.hidden=false;
   t.setAttribute('aria-hidden','false');
   t.textContent=msg;
+  t.classList.toggle('list-success',celebrate);
   t.classList.add('show');
   announceFeedback(msg);
   _toastTimer=setTimeout(()=>{
@@ -14525,7 +14537,7 @@ function eventTypeLabel(type){
 function localizedEventTypeLabel(event){
   const source=String(event?.eventType||'');
   const localized=eventLabelsI18n.typeLabel(source,i18nCore.getLocale());
-  return localized&&localized!==source?localized:eventTypeLabel(event?.uiType);
+  return localized&&localized!==source?localized:eventTypeLabel(event?.uiType||eventPresentationDomain.eventType(event));
 }
 function localizedEventBonuses(event){
   if(!Array.isArray(event?.bonuses))return[];
@@ -14775,7 +14787,7 @@ function renderEventsOnly(){
     const localized=eventLabelsI18n.localizeEvent(event,locale),title=localized.localizedTitle||i18nCore.t('events.title'),link=eventPresentationDomain.safeHttpsUrl(event.link);
     const bonuses=localizedEventBonuses(event),summary=localized.localizedSummary||bonuses[0]||'';
     const tag='article',linkAttrs='',isDay=section.group==='day',collapsed=isDay&&collapsedEventCards.has(localized.stableId);
-    return`<${tag} class="event-card card-row ${section.group==='day'?'event-agenda-card ':''}${eventPresentationDomain.eventGroup(event)==='now'?'is-active':''}" data-event-id="${escAttr(localized.stableId)}"${linkAttrs}>${section.group==='day'?`<div class="event-agenda-hours">${escHtml(eventSelectedDayHours(event,timing))}</div>`:''}<div class="event-card-main"><div class="event-card-kicker">${eventPresentationDomain.eventGroup(event)==='now'&&!timing.zoneUncertain?`<span class="event-current-badge">${escHtml(i18nCore.t('events.nowBadge'))}</span>`:''}<span class="event-type-tag chip chip-status">${escHtml(localizedEventTypeLabel(event))}</span></div><h3 class="event-card-title type-card">${isDay?`<button type="button" class="event-collapse-toggle" data-event-action="toggle-card" data-event-id="${escAttr(localized.stableId)}" aria-expanded="${!collapsed}"><span>${escHtml(title)}</span>${uiIconMarkup('chevron-down','ui-icon event-collapse-chevron')}</button>`:escHtml(title)}</h3><div class="event-card-time type-meta">${section.group!=='day'||timing.multiDay?`<span class="event-card-date">${escHtml(timing.dateLabel)}</span>`:''}${timing.timeLabel&&section.group!=='day'?`<span>${escHtml(eventHoursLabel(timing))}</span>`:''}${relative&&section.group!=='day'?`<span class="event-card-relative">${escHtml(relative)}</span>`:''}<span class="event-time-basis">${escHtml(eventTimeBasisLabel(event,{compact:true}))}</span></div>${isDay?`<div class="event-collapsed-highlights" ${collapsed?'':'hidden'}>${eventCardHighlightsHtml(event)}</div><div class="event-collapsible-body" ${collapsed?'hidden':''}>${eventBonusesHtml(event)}</div>`:eventBonusesHtml(event)}</div><button type="button" class="event-card-cue" data-event-action="details" data-event-id="${escAttr(localized.stableId)}" aria-label="${escAttr(i18nCore.t('events.openDetailsFor',{event:title}))}"><span class="event-card-cue-label">${escHtml(i18nCore.t('events.details'))}</span>${uiIconMarkup('chevron-right','ui-icon event-card-cue-icon')}</button></${tag}>`;
+    return`<${tag} class="event-card card-row ${section.group==='day'?'event-agenda-card ':''}${eventPresentationDomain.eventGroup(event)==='now'?'is-active':''}" data-event-id="${escAttr(localized.stableId)}"${linkAttrs}>${section.group==='day'?`<div class="event-agenda-hours">${escHtml(eventSelectedDayHours(event,timing))}</div>`:''}<div class="event-card-main"><div class="event-card-kicker">${eventPresentationDomain.eventGroup(event)==='now'&&!timing.zoneUncertain?`<span class="event-current-badge">${escHtml(i18nCore.t('events.nowBadge'))}</span>`:''}<span class="event-type-tag chip chip-status" data-kind="${escAttr(event.uiType||eventPresentationDomain.eventType(event))}">${escHtml(localizedEventTypeLabel(event))}</span></div><h3 class="event-card-title type-card">${isDay?`<button type="button" class="event-collapse-toggle" data-event-action="toggle-card" data-event-id="${escAttr(localized.stableId)}" aria-expanded="${!collapsed}"><span>${escHtml(title)}</span>${uiIconMarkup('chevron-down','ui-icon event-collapse-chevron')}</button>`:escHtml(title)}</h3><div class="event-card-time type-meta">${section.group!=='day'||timing.multiDay?`<span class="event-card-date">${escHtml(timing.dateLabel)}</span>`:''}${timing.timeLabel&&section.group!=='day'?`<span>${escHtml(eventHoursLabel(timing))}</span>`:''}${relative&&section.group!=='day'?`<span class="event-card-relative">${escHtml(relative)}</span>`:''}<span class="event-time-basis">${escHtml(eventTimeBasisLabel(event,{compact:true}))}</span></div>${isDay?`<div class="event-collapsed-highlights" ${collapsed?'':'hidden'}>${eventCardHighlightsHtml(event)}</div><div class="event-collapsible-body" ${collapsed?'hidden':''}>${eventBonusesHtml(event)}</div>`:eventBonusesHtml(event)}</div><button type="button" class="event-card-cue" data-event-action="details" data-event-id="${escAttr(localized.stableId)}" aria-label="${escAttr(i18nCore.t('events.openDetailsFor',{event:title}))}"><span class="event-card-cue-label">${escHtml(i18nCore.t('events.details'))}</span>${uiIconMarkup('chevron-right','ui-icon event-card-cue-icon')}</button></${tag}>`;
   }).join('')}</div></section>`).join('')}`;
   out.innerHTML=renderEventsLayout(timeline,allEvents);
   syncEventFilterScrollState(out.querySelector('.event-filter-row'));
@@ -16529,35 +16541,6 @@ async function previewPreservedFavorites(candidateIds){
     const node=element('details','','contextual-details');
     node.append(element('summary',label));return node;
   }
-  // This panel is available only in the signed-in app. Keep it off the sign-in path.
-  const prepStyles=document.createElement('style');
-  prepStyles.textContent=`
-#prep-actions,.prep-actions,.prep-filters,.prep-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-#prep-actions{margin:8px 0 14px}
-.prep-panel,#prep-community{border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;scroll-margin-top:90px;overflow-wrap:anywhere}
-.prep-panel>summary{font-size:16px;font-weight:700;cursor:pointer;padding:10px 0}
-.prep-actions select{flex:1;min-width:115px;max-width:100%}
-.prep-row{padding:10px 0;border-top:1px solid var(--border);justify-content:space-between}
-.prep-row>div{flex:1;min-width:95px;overflow-wrap:anywhere}
-.prep-row .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.prep-filters{gap:4px}
-.prep-chip,.prep-done{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
-.prep-chip{flex:1;min-width:40px;padding:0 3px;white-space:nowrap}
-.prep-chip[aria-pressed=true],.prep-copy.prep-copied{background:var(--accent);color:#171717}
-.prep-copy{min-width:72px;min-height:44px}
-#combined-list .prep-done{padding:0;width:40px;border:0;font-size:19px;color:var(--muted)}
-#combined-list .prep-done:hover{color:var(--accent)}
-#combined-list .prep-wait{opacity:.6}
-#prep-pending:not([hidden]){position:fixed;z-index:1200;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(440px,94vw);display:flex;align-items:center;gap:10px;border-radius:16px;background:#1f2937;color:white;box-shadow:0 8px 26px #0003;padding:12px}
-#prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
-#prep-pending .btn{background:#f7c745;color:#171717}
-.prep-panel>.type-meta{margin:10px 0;line-height:1.5}
-.prep-panel .prep-filters+p{min-height:20px}
-.prep-summary>summary{cursor:pointer;padding:12px 0;font-weight:700}
-.prep-summary .contextual-details{border-top:1px solid var(--border)}
-#prep-actions .btn{flex:1 1 auto;min-height:44px;padding:6px 10px;white-space:normal}
-`;
-  document.head.append(prepStyles);
   const {demand,differences,identify}=tradeListComparisonDomain;
   function mount(host){
     if(!host||host.querySelector('[data-insights]')||!host.querySelector('.group-review'))return;
@@ -16609,7 +16592,7 @@ async function previewPreservedFavorites(candidateIds){
   }
 
   const byId=id=>document.getElementById(id);
-  const t=key=>i18nCore.t('prep.'+key);
+  const t=key=>i18nCore.t(`prep.${key}`);
   const button=(label,handler,cls='btn btn-secondary')=>{
     const b=element('button',label,cls);b.type='button';b.onclick=handler;return b;
   };
@@ -16669,14 +16652,30 @@ async function previewPreservedFavorites(candidateIds){
     actions.append(choose,button(t('clear'),()=>openSafeTransferModal({selectCircle:true})));
     const controls=element('div','','prep-filters'),list=element('div'),message=element('p','','type-meta');
     message.setAttribute('role','status');
-    panel.append(actions,element('p',t('hint'),'type-meta'),controls,message,list);
-    const all=['*','H','M','L','HM','HL','ML'];
-    const label=s=>s==='*'?t('all'):s.split('').join('+');
+    function feedback(text,success=false){
+      message.classList.toggle('sr-only',success);
+      message.textContent=text;
+    }
+    panel.append(actions,element('p',t('hint'),'type-meta'),element('strong',t('priority')),controls,message,list);
+    const priorities=['H','M','L'];
+    controls.setAttribute('role','group');
+    controls.setAttribute('aria-label',t('priority'));
+    list.className='prep-list';
+    const label=s=>s==='*'?t('all'):s.split('').map(publicSharePriorityLabel).join(' + ');
+    const active=p=>filter==='*'||filter.includes(p);
     function draw(){
       controls.replaceChildren();list.replaceChildren();message.textContent='';
-      for(const scope of all){
-        const b=button(label(scope),()=>{filter=scope;draw();controls.querySelector('[aria-pressed=true]').focus();},'prep-chip');
-        b.setAttribute('aria-pressed',String(filter===scope));controls.append(b);
+      for(const [index,p] of priorities.entries()){
+        const b=button(publicSharePriorityLabel(p),()=>{
+          const next=priorities.filter(value=>value===p?!active(value):active(value));
+          // All also includes legacy requests without a priority.
+          filter=next.length===3?'*':next.join('');
+          draw();controls.children[index].focus({preventScroll:true});
+        },'prep-chip');
+        b.setAttribute("aria-label",publicSharePriorityLabel(p));
+        b.setAttribute('aria-pressed',String(active(p)));
+        if(filter===p){b.setAttribute('aria-disabled','true');b.onclick=null;}
+        controls.append(b);
       }
       if(!model.members.length)list.append(element('p',groupText('empty')));
       for(const m of model.members){
@@ -16691,23 +16690,30 @@ async function previewPreservedFavorites(candidateIds){
         plan.parts.forEach((part,index)=>{
           const slot=JSON.stringify([m.key,filter,index]),remembered=marks.get(slot);
           const title=m.displayName+' · '+label(filter)+(plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'');
-          const b=button((remembered===signature?'✓ ':'')+label(filter)+(plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:''),async()=>{
+          const suffix=plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'';
+          function paintCopy(copied){
+            const action=t(copied?'copied':'copy');
+            b.replaceChildren(uiIconNode(copied?'check':'copy','ui-icon ui-icon-sm'));
+            b.append(action+suffix);
+            b.setAttribute('aria-label',action+' · '+title);
+            b.classList.toggle('prep-copied',copied);
+          }
+          const b=button('',async()=>{
             if(!current()||!b.isConnected)return;
             const latest=trainerGroupModel().members.find(item=>item.key===m.key);
             const live=ensureFavoriteShareSessionCache()?.peek(m);
             if(!latest||live?.fetchedAt!==m.fetchedAt||!['published','published_empty'].includes(live?.status)||
               latest.targetUid!==m.targetUid||JSON.stringify(latest.listSnapshot)!==JSON.stringify(m.listSnapshot)||
-              planFor(latest,filter)?.parts[index]!==part){message.textContent=t('refresh');return;}
+              planFor(latest,filter)?.parts[index]!==part){feedback(t('refresh'));return;}
             try{
               await copyText(part,{isCurrent:()=>current()&&b.isConnected});
               if(!current()||!b.isConnected)return;
-              marks.set(slot,signature);b.textContent='✓ '+b.textContent.replace(/^✓ /,'');
-              b.classList.add('prep-copied');message.textContent=t('copied')+' · '+title;
-            }catch{if(current())message.textContent=t('failed');}
+              marks.set(slot,signature);paintCopy(true);
+              feedback(t('copied')+' · '+title,true);
+            }catch{if(current()&&b.isConnected)feedback(t('failed'));}
           },'btn btn-secondary prep-copy');
-          b.setAttribute('aria-label',t('copy')+' · '+title);
-          if(remembered===signature)b.classList.add('prep-copied');
-          else if(remembered)caption.append(element('small',t('changed')));
+          paintCopy(remembered===signature);
+          if(remembered&&remembered!==signature)caption.append(element('small',t('changed')));
           row.append(b);
         });
       }

@@ -16,6 +16,7 @@
     "prep.coverage":"利用可能なリスト",
     "prep.aged":"古い・日付不明",
     "prep.directory":"全優先度・全種類が対象です。",
+    "prep.priority":"優先度",
     "prep.quick":"クイックコピー",
     "prep.clear":"ボックス整理",
     "prep.done":"完了にする",
