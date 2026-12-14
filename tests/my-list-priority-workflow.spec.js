@@ -255,7 +255,10 @@ test('type accents and the editor fit compact cards without splitting the remova
   const cards=page.locator('#combined-list.compact-wants');
   const border=name=>cards.locator('[data-name="'+name+'"]').first().evaluate(el=>getComputedStyle(el).borderTopColor);
   expect(await border('Bulbasaur')).not.toBe(await border('Snorlax'));
-  await cards.locator('[data-name="Pikachu (Worlds 2025)"] .wants-name').click();
+  const worlds=cards.locator('[data-name="Pikachu (Worlds 2025)"] .wants-name');
+  await expect(worlds.locator('.wants-form')).toHaveCSS('display','block');
+  await expect(worlds).toHaveAccessibleName('Pikachu Worlds 2025');
+  await worlds.click();
   const editor=page.locator('#combined-editor-modal');
   for(const width of [320,390,1280]){
     await page.setViewportSize({width,height:720});

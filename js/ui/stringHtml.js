@@ -1341,6 +1341,8 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
 .compare-high{color:var(--danger)}
 .compare-faces{justify-content:flex-end;gap:6px}
 .compare-avatar{display:grid;place-items:center;width:28px;height:28px;background:var(--card);color:var(--text);font-size:12px;font-weight:600;border-radius:50%;overflow:hidden;border:1px solid var(--bg2)}
+.compare-avatar>*{pointer-events:none}
+.compare-chooser[hidden],.demand-tools>button[hidden]{display:none!important}
 .compare-avatar+.compare-avatar{margin-left:-8px}
 .compare-faces svg{color:var(--muted)}
 .demand-row[open] .compare-faces svg{transform:rotate(90deg)}
@@ -1382,14 +1384,14 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
 .prep-summary .prep-list{max-height:46vh;overflow:auto;overscroll-behavior:contain}
 .prep-summary .prep-chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--ac2);color:var(--ac2)}
 @media(max-width:760px){
- #trainer-group-results .prep-summary .compare-actions .compare-open select.field-control,#trainer-group-results .prep-summary .demand-tools .compare-find input.field-control{padding-inline:32px 6px}
+ #trainer-group-results .prep-summary .group-review .compare-open select.field-control,#trainer-group-results .prep-summary .demand-tools .compare-find input.field-control{padding-inline:32px 6px}
  #trainer-group-results .prep-summary .compare-actions{display:grid;grid-template-columns:1fr auto auto;gap:6px}
  .compare-actions .compare-back{grid-column:1;justify-self:start}
  .compare-actions .compare-count{grid-row:1;grid-column:3}
  .compare-actions .compare-today{grid-row:1;grid-column:2}
- .compare-actions .compare-open{grid-column:1/3}
- #trainer-group-results .prep-summary .compare-actions .compare-open select.field-control{width:100%;max-width:none;font-size:14px}
- #trainer-group-results .prep-summary .compare-actions .compare-open+button{font-size:14px}
+ .group-review .compare-open{display:flex}
+ #trainer-group-results .prep-summary .group-review .compare-open select.field-control{width:100%;max-width:none;font-size:14px}
+ .demand-tools>button:not([hidden]){width:100%}
  .compare-faces .compare-rest,.compare-faces .compare-avatar:nth-child(n+2){display:none}
  .compare-rest-mobile{display:inline}
  .compare-labels span:last-child{text-align:right}
@@ -1470,9 +1472,23 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
 }
 /* Primary type is decorative. Priority and selection retain their own indicators. */
 #combined-list.compact-wants .myrow:not(.wants-selected):not(:hover):not(:focus-within){
- --tint:var(--card-type,var(--type-color,var(--border)));
- border-color:color-mix(in srgb,var(--tint) 46%,var(--border));
- background:linear-gradient(to bottom,color-mix(in srgb,var(--tint) 10%,transparent),transparent 75%),var(--bg2);
+ border-color:color-mix(in srgb,var(--tint) 12%,var(--border));
+ background:var(--bg2);
+}
+#combined-list.compact-wants .myrow{--tint:var(--card-type,var(--type-color,var(--border)));border-radius:12px;gap:2px;padding-bottom:9px}
+#combined-list.compact-wants .myrow-sprite-wrap{
+ background:radial-gradient(ellipse 46% 70% at 50% 55%,color-mix(in srgb,var(--tint) 20%,transparent),transparent);
+}
+#combined-list.compact-wants .myrow-sprite-wrap:before{
+ content:"";position:absolute;top:0;left:34%;right:34%;height:3px;border-radius:0 0 4px 4px;background:var(--tint);opacity:.85;
+}
+#combined-list.compact-wants .wants-form{display:block;color:var(--muted);font-size:clamp(11px,2.9vw,12px);font-weight:500;line-height:1.22;letter-spacing:0;margin-top:2px}
+#combined-list.compact-wants .wants-form>span{display:none}
+#combined-list.compact-wants .myrow-copy{min-height:32px}
+@media(min-width:961px){
+ #combined-list.compact-wants .mygrid{gap:10px}
+ #combined-list.compact-wants .myrow .myrow-copy .wants-name{font-size:14px;font-weight:650}
+ #combined-list.compact-wants .myrow-sprite-wrap img.myrow-sprite{max-width:50px;max-height:50px}
 }
 /* Public list controls stay together, including when the label is translated. */
 #share-view #aw-browse{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,30%) auto;gap:8px;align-items:center;padding-block:8px}
@@ -1565,6 +1581,7 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
  .demand-matrix .compare-species small{margin:0}
 }
 #combined-list.compact-wants .myrow .myrow-copy .myrow-active-traits .myrow-trait:is([title="♀"],[title="♂"]){font-family:system-ui,sans-serif;font-size:16px;background:none;border:none;padding:0}
+#tab-mylist:not(.wants-selecting) #combined-list.compact-wants .myrow-trait:is([title="♀"],[title="♂"]){position:absolute;top:5px;inset-inline-start:5px;line-height:1;pointer-events:none;z-index:2}
 #combined-list.compact-wants .myrow-trait[title="♀"]{color:var(--H)}
 #combined-list.compact-wants .myrow-trait[title="♂"]{color:var(--L)}
 `;
