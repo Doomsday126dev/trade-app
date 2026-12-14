@@ -1329,7 +1329,7 @@ function ensureAddFlowStyles(){
 #combined-editor-modal #combined-shiny:checked::after{transform:translateX(18px);background:var(--action-text)}
 #combined-editor-modal #combined-shiny:focus-visible{outline:3px solid var(--ac2);outline-offset:3px}
 #combined-editor-modal #combined-shiny:disabled{opacity:.5;cursor:default}
-#combined-editor-modal .editing-existing .wants-special-fields legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#combined-editor-modal .editing-existing .wants-special-fields legend{position:absolute;clip-path:inset(50%);width:max-content;max-width:100%;white-space:nowrap}
 #combined-editor-modal .editing-existing .wants-special-fields{border-bottom:1px solid var(--border);padding-bottom:4px}
 #combined-editor-modal .editing-existing .mact{display:flex;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:12px 0 0;gap:8px}
 #combined-editor-modal .editing-existing .mact button{flex:0 1 auto;min-width:0;min-height:44px;padding:8px 10px;word-break:normal;overflow-wrap:normal;white-space:normal;font-size:13px}

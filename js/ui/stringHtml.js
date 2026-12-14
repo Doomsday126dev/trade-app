@@ -1232,7 +1232,7 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
 #combined-list.compact-wants .myrow .myrow-copy .wants-name{display:block;text-align:center}
 #combined-list.compact-wants .myrow-copy{align-content:start}
 #combined-list.compact-wants .myrow .myrow-active-traits{flex-wrap:wrap}
-#share-view #share-list-out .share-want-section .share-pgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));border:0;gap:7px;background:transparent}
+#share-view #share-list-out .share-want-section .share-pgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));border:0;gap:8px;background:transparent}
 #share-view #share-list-out .share-pcard.card-row{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;padding:0 0 8px;border-radius:10px;background:var(--aw-panel);border:1px solid var(--aw-line)}
 #share-view #share-list-out .share-pcard.card-row>.share-pcard-sprite-wrap{width:100%;height:62px}
 #share-view #share-list-out .share-pcard-sprite-wrap>.public-share-pokemon-mark{position:relative;z-index:1;width:32px;height:32px;align-self:center;justify-self:center;border-radius:50%}
