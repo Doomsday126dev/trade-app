@@ -247,6 +247,7 @@
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
     // .189 changes backgrounds only; .188 read sites, owner gates and handlers are identical.
+    '4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce':APRI188_SOURCE_CALL_CONTRACT,
     'a0555616417f92dc80fe41046b24d7d7b4a2d58b':APRI188_SOURCE_CALL_CONTRACT,
     '3d7668a87de252afe2709d9ff563dc636c42e47a':APRI188_SOURCE_CALL_CONTRACT,
     '99b0db3387b8eb8aab7c8b743d20aa45b4c3940f':APRI188_SOURCE_CALL_CONTRACT,
