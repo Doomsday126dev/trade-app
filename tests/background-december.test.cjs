@@ -7,7 +7,7 @@ const {outputs} = require('../scripts/backgrounds/december-2026-supplement.cjs')
 const review = require('../data/background-december-2026-qualifications.json');
 const {records} = require('../data/background-runtime-catalog.json');
 const pair = r => r.id + '|' + r.catalogId;
-const delta = records.slice(review.baseRecords);
+const delta = records.slice(review.baseRecords,review.baseRecords+318);
 
 test('December catalogue and artwork replay byte-for-byte on the immutable previous prefix', () => {
   for (const [file, bytes] of outputs()) assert.equal(fs.readFileSync(path.resolve(__dirname,'..',file),'utf8'),bytes);
@@ -21,7 +21,7 @@ test('December catalogue and artwork replay byte-for-byte on the immutable previ
   const additions = delta.filter(r=>previous.has(pair(r)));
   assert.equal(additions.length,26);
   assert.ok(additions.every(r=>r.shiny));
-  assert.equal(new Set(records.map(pair)).size,1928);
+  assert.equal(new Set(records.slice(0,3656).map(pair)).size,1928);
   assert.equal(new Set(records.map(r=>pair(r)+'|'+r.shiny)).size,records.length);
 });
 
@@ -46,5 +46,36 @@ test('Gunma Poké Lid rewards Pikachu, with only standard Raichu inherited', () 
   for (const shiny of [false,true]) {
     assert.deepEqual(rows.filter(r=>r.shiny===shiny).map(r=>r.catalogId).sort(),
       ['pokemon:25:standard:legacy:Pikachu','pokemon:26:standard:legacy:Raichu']);
+  }
+});
+
+test('raid cross-check adds only six individual Ancients, two Hero shiny lanes and exact Road to Kalos raids', () => {
+  const raid = records.slice(3656);
+  assert.equal(raid.length,42);
+  assert.equal(new Set(raid.map(pair)).size,25);
+  assert.equal(new Set(records.map(pair)).size,1945);
+  const history = new Set(records.slice(0,3656).map(pair));
+  const shinyOnly = raid.filter(r=>history.has(pair(r)));
+  assert.equal(shinyOnly.length,8);
+  for (const r of shinyOnly) {
+    assert.equal(r.shiny,true);
+    const species=decodeURIComponent(r.catalogId.split(':').pop()).toLowerCase();
+    if (species.startsWith('regi')) assert.equal(r.id,'serebii:ancientsrecovered'+species);
+    else {
+      assert.ok(['zacian (hero)','zamazenta (hero)'].includes(species));
+      assert.equal(r.id,'sb-'+species.split(' ')[0]+'-go-fest-2025');
+    }
+  }
+  const expected = {
+    'sb-team-leader-blue':['Articuno','Pikachu (Leaf)','Pikachu (Red)'],
+    'sb-team-leader-red':['Moltres','Pikachu (Leaf)','Pikachu (Red)'],
+    'sb-team-leader-yellow':['Zapdos','Pikachu (Leaf)','Pikachu (Red)']
+  };
+  for (const version of ['black','white']) expected['sb-go-tour-2025-'+version]=[
+    'Pikachu (Hilbert)','Pikachu (Hilda)','PIKACHU_GOTOUR_2025_B','PIKACHU_GOTOUR_2025_B_02'
+  ];
+  for (const [id,forms] of Object.entries(expected)) for (const shiny of [false,true]) {
+    const names = raid.filter(r=>r.id===id && r.shiny===shiny).map(r=>decodeURIComponent(r.catalogId.split(':').pop()));
+    assert.deepEqual(names.sort(),[...forms].sort());
   }
 });

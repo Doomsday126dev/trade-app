@@ -2403,6 +2403,435 @@
           "shiny": true
         }
       ]
+    },
+    {
+      "id": "serebii:ancientsrecoveredregirock",
+      "label": "Ancients Recovered Regirock",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regirock",
+          "event": 2342,
+          "catalogId": "pokemon:377:standard:legacy:Regirock",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregice",
+      "label": "Ancients Recovered Regice",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regice",
+          "event": 2342,
+          "catalogId": "pokemon:378:standard:legacy:Regice",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregisteel",
+      "label": "Ancients Recovered Registeel",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "registeel",
+          "event": 2342,
+          "catalogId": "pokemon:379:standard:legacy:Registeel",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregigigas",
+      "label": "Ancients Recovered Regigigas",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regigigas",
+          "event": 2342,
+          "catalogId": "pokemon:486:standard:legacy:Regigigas",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregieleki",
+      "label": "Ancients Recovered Regieleki",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regieleki",
+          "event": 2342,
+          "catalogId": "pokemon:894:standard:legacy:Regieleki",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregidrago",
+      "label": "Ancients Recovered Regidrago",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regidrago",
+          "event": 2342,
+          "catalogId": "pokemon:895:standard:legacy:Regidrago",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "sb-zacian-go-fest-2025",
+      "label": "Zacian GO Fest 2025",
+      "scope": "Global • June 29, 2025",
+      "eligibility": "GO Fest Global raid catch in Hero of Many Battles form; not the Crowned raid boss form.",
+      "sources": [
+        "https://pokemongo.com/news/go-fest-2025-ultra-unlock-challenges",
+        "https://pokemongo.com/news/crowned-energy-resource-zacian-zamazenta",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-zacian-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "zacian",
+          "event": 4255,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-zamazenta-go-fest-2025",
+      "label": "Zamazenta GO Fest 2025",
+      "scope": "Global • June 28, 2025",
+      "eligibility": "GO Fest Global raid catch in Hero of Many Battles form; not the Crowned raid boss form.",
+      "sources": [
+        "https://pokemongo.com/news/go-fest-2025-ultra-unlock-challenges",
+        "https://pokemongo.com/news/crowned-energy-resource-zacian-zamazenta",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-zamazenta-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "zamazenta",
+          "event": 4256,
+          "catalogId": "pokemon:889:standard:legacy:Zamazenta%20(Hero)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-blue",
+      "label": "Team Leader Blue",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-blue"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "articuno",
+          "event": 2402,
+          "catalogId": "pokemon:144:standard:legacy:Articuno",
+          "shiny": false
+        },
+        {
+          "slug": "articuno",
+          "event": 2402,
+          "catalogId": "pokemon:144:standard:legacy:Articuno",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-red",
+      "label": "Team Leader Red",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-red"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "moltres",
+          "event": 2404,
+          "catalogId": "pokemon:146:standard:legacy:Moltres",
+          "shiny": false
+        },
+        {
+          "slug": "moltres",
+          "event": 2404,
+          "catalogId": "pokemon:146:standard:legacy:Moltres",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-yellow",
+      "label": "Team Leader Yellow",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-yellow"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "zapdos",
+          "event": 2406,
+          "catalogId": "pokemon:145:standard:legacy:Zapdos",
+          "shiny": false
+        },
+        {
+          "slug": "zapdos",
+          "event": 2406,
+          "catalogId": "pokemon:145:standard:legacy:Zapdos",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2025-black",
+      "label": "GO Tour 2025 Black",
+      "scope": "Global • February 27, 2026",
+      "eligibility": "Road to Kalos Unova day. Each of the four one-star raid hats/visors could carry either version artwork. Excludes research, generic Pikachu and all fused form substitutions.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2025-black"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2025-white",
+      "label": "GO Tour 2025 White",
+      "scope": "Global • February 27, 2026",
+      "eligibility": "Road to Kalos Unova day. Each of the four one-star raid hats/visors could carry either version artwork. Excludes research, generic Pikachu and all fused form substitutions.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2025-white"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": true
+        }
+      ]
     }
-  ]
+  ],
+  "previousSupplement": {
+    "sha256": "3d7500220d35dcc532897315b5fffe19cba464fac868d6d3ae6870d8235b3ab6",
+    "recordCount": 318,
+    "recordsSha256": "bbc042654760003f480f9c52dcbdc1a5b05c0011dce828928a216eecdac04490"
+  }
 }

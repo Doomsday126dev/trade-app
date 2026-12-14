@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewSha256": "80e5fa7d7cd796a46d41e9bccc73aed320cfb11653fe39772dd51b0c4a6c2817",
   "coverageComplete": false,
-  "recordCount": 3656,
+  "recordCount": 3698,
   "assetCount": 274,
   "assets": [
     {
@@ -1926,8 +1926,8 @@
   ],
   "reviewSupplement": {
     "path": "data/background-december-2026-qualifications.json",
-    "sha256": "3d7500220d35dcc532897315b5fffe19cba464fac868d6d3ae6870d8235b3ab6",
-    "recordCount": 318,
+    "sha256": "b6e72400e573dbe406a0e4e6a8830870e17619e8c06773fad5c9a0a4a7d3bfc6",
+    "recordCount": 360,
     "reviewedAsOf": "2026-12-13"
   }
 }

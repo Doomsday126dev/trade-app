@@ -27,7 +27,11 @@ function outputs() {
   const isBase = records.length === review.baseRecords && manifest.assets.length === review.baseAssets;
   if (!isBase) {
     assert.strictEqual(manifest.reviewSupplement?.path,source);
-    assert.strictEqual(manifest.reviewSupplement.sha256,digest(input));
+    const prior = review.previousSupplement;
+    const previousDigest = manifest.reviewSupplement.sha256 === prior.sha256;
+    if (previousDigest) assert.strictEqual(manifest.reviewSupplement.recordCount,prior.recordCount);
+    else assert.strictEqual(manifest.reviewSupplement.sha256,digest(input));
+    assert.strictEqual(digest(JSON.stringify(records.slice(0,review.baseRecords + prior.recordCount))),prior.recordsSha256);
     assert.strictEqual(records.length,review.baseRecords + manifest.reviewSupplement.recordCount);
     assert.strictEqual(manifest.assets.length,review.baseAssets + review.assets.length);
   }
@@ -46,25 +50,36 @@ function outputs() {
   }
   const sourceEvents = new Map();
   const delta = [];
-  for (const {id,label,sources,entries} of review.groups) {
-    assert(sources.includes('https://www.dittobase.com/pokemon-go/backgrounds/'+id));
+  for (const {id,label,sources,entries,sourceArtGroup} of review.groups) {
+    if (sourceArtGroup) {
+      assert.strictEqual(sourceArtGroup,'sb-go-fest-2025');
+      assert.strictEqual(entries.length,1);
+      assert.strictEqual(entries[0].event,2342);
+      assert.strictEqual(id,'serebii:ancientsrecovered'+entries[0].slug);
+      assert(approved.has(key(id,entries[0].catalogId,false)));
+    }
+    assert(sources.includes('https://www.dittobase.com/pokemon-go/backgrounds/'+(sourceArtGroup||id)));
     assert(sources.length >= 2);
     const a = artwork.get(id);
     assert(a && (!a.label || a.label === label));
     const {url,sha256} = a;
-    for (const {catalogId,shiny,parent,event} of entries) {
+    for (const {catalogId,shiny,parent,event,slug} of entries) {
       const k = key(id,catalogId,shiny);
       assert(Number.isInteger(event) && typeof shiny === 'boolean');
       assert(!approved.has(k) && !withdrawn.has(k),k);
       const lane = catalogId.split(':')[2];
-      assert(['standard','gmax','dynamax'].includes(lane));
+      if (lane==='costume') {
+        const costume = { 'pikachu-nate':'PIKACHU_GOTOUR_2025_B','pikachu-rosa':'PIKACHU_GOTOUR_2025_B_02' };
+        assert(Object.hasOwn(costume,slug) && /^sb-go-tour-2025-(black|white)$/.test(id));
+        assert.strictEqual(catalogId,'pokemon:25:costume:'+costume[slug]);
+      } else assert(['standard','gmax','dynamax'].includes(lane));
       if (parent) {
         assert.strictEqual(parent.split(':')[2],lane);
         const parentKey = key(id,parent,shiny);
         assert(approved.has(parentKey),k);
         if (sourceEvents.has(parentKey)) assert.strictEqual(sourceEvents.get(parentKey),event);
       }
-      const category = lane === 'standard' ? 'wishlist' : lane;
+      const category = lane === 'standard' || lane === 'costume' ? 'wishlist' : lane;
       const evidenceTier = parent ? 'reviewed-same-event-evolution' : 'reviewed-exact-event-variant';
       delta.push({id,label,category,catalogId,shiny,url,sha256,evidenceTier});
       approved.add(k);
@@ -73,6 +88,7 @@ function outputs() {
   }
   assert(review.assets.every(a => delta.some(r => r.url===a.url)));
   const result = [...base,...delta];
+  assert.strictEqual(digest(JSON.stringify(result.slice(0,review.baseRecords + review.previousSupplement.recordCount))),review.previousSupplement.recordsSha256);
   const reviewSupplement = {path:source,sha256:digest(input),recordCount:delta.length,reviewedAsOf:review.reviewedAsOf};
   const compiled = {...manifest,recordCount:result.length,assetCount:assets.length,assets,reviewSupplement};
   return new Map([[runtime,JSON.stringify({...meta,records:result})+'\n'],[art,JSON.stringify(compiled,null,2)+'\n']]);
