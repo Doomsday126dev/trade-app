@@ -370,3 +370,13 @@ When you ship scaling work, append a one-line entry here. Newest first.
   in `_writePendingDecrement` and `flushSyncQueue`, local-only banner
   debounce. (Claude)
 - **2026-05-24** — Initial scaling notes drafted (no code change). (Claude)
+
+## Apri .190 trading preparation
+
+- Quick Copy and Today use the active Favorites group and its existing short-lived, identity-bound public snapshots. The first visit can load a list per trainer. Switching priorities and copying use the loaded snapshots. Refresh invalidates old copy buttons. Clipboard progress stays in memory for the session.
+- Who wants this? offers separate, explicit community lookup for discoverable names in the loaded login directory. Each tap checks up to eight public lists, two at a time. No background directory sweep, new Firebase listener, or cross-user index. A new search can incur new reads. Results are partial until all pages are checked and exclude unavailable publications. Provider-only names outside this directory are not included.
+- Cleanup is limited to selected trading partners. Community discovery never supplies a transfer exclusion set. The quick shortcut selects the current circle, and review includes all priorities even if Quick Copy is filtered.
+- Completion offers eight seconds to cancel before submitting the existing exact removal. An identity change cancels pending work. There is no completion ledger.
+- Today compares against explicit local checked baselines. Live event overlap is limited to known species IDs in loaded recurring events. The summary does not infer availability from free-form titles.
+- OCR is an optional local experiment. The Pages inventory does not include OCR binaries. For local verification use sh scripts/stage-ocr.sh before serving the repo. Production staging requires a separate asset, license and size review. Pasted names work independently.
+- Prior to promotion, review actual read costs with a representative directory, the current public sharing consent text, and how access changes affect loaded directory results. Consider an opt-in species index only if usage justifies its maintenance and storage.

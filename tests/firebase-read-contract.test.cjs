@@ -230,6 +230,24 @@ test('Image export .181 must match the exact .180 read contract and rejects unkn
   assert.equal(sites.length,35);assert.deepEqual(JSON.parse(local.stdout).directReads,sites);
   assert.notEqual(check(dir,'b'.repeat(40)).status,0);
 });
+const release190='4c2ab476e914450b1786c1b3e18bc4bf75cbe870';
+test('Apri .190 adds only an exact binding to the unchanged .188 read contract',t=>{
+  const contracts=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS;
+  assert.ok(contracts[release190]);
+  assert.equal(contracts[release190],contracts[release188]);
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri190-read-contract-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const archive=execFileSync('git',['archive',release190,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+  execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+  const exact=check(dir,release190),local=checkWithoutRuntimeSha(dir);
+  assert.equal(exact.status,0,exact.stderr);assert.equal(local.status,0,local.stderr);
+  const sites=JSON.parse(exact.stdout).directReads;
+  assert.equal(sites.length,35);assert.deepEqual(JSON.parse(local.stdout).directReads,sites);
+  assert.notEqual(check(dir,release187).status,0);
+  assert.notEqual(check(dir,'b'.repeat(40)).status,0);
+  change(dir,'js/domain/clientRelease.js','2026-12-14.190','2099-12-31.999');
+  assert.notEqual(checkWithoutRuntimeSha(dir).status,0);
+});
 test('Apri .189 adds only an exact binding to the unchanged .188 read contract',t=>{
   const contracts=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS;
   assert.ok(contracts[release189]);
