@@ -31,7 +31,11 @@ for(const width of [390,820,1440])test(`Apri themes preserve 36-row list and tab
 
   await page.screenshot({path:`${out}/${info.project.name}-mylist-${width}-${theme}.png`,fullPage:true,animations:'disabled'});await page.screenshot({path:`${out}/${info.project.name}-mylist-${width}-${theme}-viewport.png`,animations:'disabled'});
   await expect(page.locator('[data-wants-priority-filter="ALL"] .wants-filter-count')).toHaveText('36');
-  await page.locator('[data-wants-priority-filter="M"]').click();await expect(page.locator('.wants-row')).toHaveCount(10);
+  // Four of the ten Medium seeds are Shiny and belong to Special trades.
+  await expect(page.locator('.wants-row[data-wants-section="SHINY"]')).toHaveCount(12);
+  await page.locator('[data-wants-priority-filter="M"]').click();
+  await expect(page.locator('.wants-row')).toHaveCount(6);
+  await expect(page.locator('.wants-row[data-wants-section="M"]')).toHaveCount(6);
   await page.screenshot({path:`${out}/${info.project.name}-priority-medium-${width}-${theme}-viewport.png`,animations:'disabled'});
   await page.locator('[data-wants-priority-filter="ALL"]').click();
 

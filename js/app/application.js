@@ -750,11 +750,14 @@ function renderCombinedList(model=productDeclarations()){
     const art=e.isBackgroundV2?productShareBackgroundChoices(e).find(item=>item.id===e.backgroundId):null;
     const backgroundLabel=e.isBackgroundV2?(art?.label||i18nCore.t('background.unavailable')):'';
     const traits=[['shiny',e.shiny,i18nCore.t('share.flagShiny')],['detail',backgroundLabel,backgroundLabel],['lucky',e.lucky,i18nCore.t('myList.lucky')],['xxl',e.xxl,'XXL'],['xxs',e.xxs,'XXS'],['detail',detailMod,detailMod],['detail',catalogueVariantReleaseLabel(e),catalogueVariantReleaseLabel(e)],['detail',e.gender&&!/^[FM]$/i.test(e.mod||''),e.gender==='f'?'♀':'♂']].filter(([kind,active])=>active&&(kind==='shiny'||!section.flags.includes(kind))).map(([kind,,label])=>`<span class="myrow-trait ${kind}" title="${escAttr(label)}">${escHtml(label)}</span>`).join('');
+    const display=maxPresentationName(e.dn);
+    const form=display.match(/^(.+?) \(([^()]+)\)$/);
+    const label=form?escHtml(form[1])+' <span class="wants-form"><span>(</span>'+escHtml(form[2])+'<span>)</span></span>':escHtml(display);
     const attrKey=escAttr(key),description=productShareDescription(e);
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId,shiny:e.shiny===true}):''}${maxPresentationMarkup(e)}</span>
-      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
+      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
       <div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
 </div></article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature,searchText:normalizeAcText(e.name+' '+description)});return row;
@@ -16884,13 +16887,14 @@ async function previewPreservedFavorites(candidateIds){
     const h=element('h2',label('title'));h.id='compare-title';h.tabIndex=-1;
     const total=groupText('memberCount',{count:model.members.length});
     const group=ensureTrainerHistoryStore()?.read()?.tags?.[trainerGroupState.id]?.label;
-    title.append(h,element('p',[group,total,label('subtitle')].filter(Boolean).join(' · ')));
+    title.append(h,element('p',[group,label('subtitle')].filter(Boolean).join(' · ')));
     const copy=button(t('quick'),()=>{quick.open=!quick.open;},'btn compare-copy');
     copy.insertAdjacentHTML('afterbegin',uiIconMarkup('copy','ui-icon ui-icon-sm'));
     const sync=()=>copy.setAttribute('aria-expanded',String(quick.open));
     quick.addEventListener('toggle',sync);sync();
     heading.append(title,copy);
     const back=button(i18nCore.t('common.back'),()=>{
+      review.querySelector('.compare-open')?.remove();
       host.classList.remove('comparing');host.prepend(quick);panel.after(review);review.open=false;panel.remove();
       expanded=quick.open=false;byId('prep-today').focus();
     },'btn btn-ghost compare-back');
@@ -16958,11 +16962,10 @@ async function previewPreservedFavorites(candidateIds){
     insights.addEventListener('toggle',()=>{
       if(insights.open&&insights.isConnected&&insights.childElementCount===1)populateInsights(insights);
     });
-    if(members.length)renderDemand(panel,buckets,members,name,tools,reviewButton);
-    else panel.append(element('p',groupText('noWants')));
-    panel.append(quick,review);
     heading.after(quick);
     tools.after(review);
+    if(members.length)renderDemand(panel,buckets,members,name,tools,reviewButton);
+    else panel.append(element('p',groupText('noWants')));
     return h;
   }
 
@@ -16994,7 +16997,7 @@ async function previewPreservedFavorites(candidateIds){
     let compare=false,limit=24;
     const segments=element('div','','compare-segments');
     function change(value){
-      compare=value;limit=24;
+      compare=value;limit=24;choose.hidden=!compare;
       if(!compare){roster.hidden=true;choose.setAttribute('aria-expanded','false');}
       mode.setAttribute('aria-pressed',String(compare));summary.setAttribute('aria-pressed',String(!compare));draw();
     }
@@ -17002,19 +17005,20 @@ async function previewPreservedFavorites(candidateIds){
     mode.disabled=members.length<2;
     const choose=button(label('pick'),()=>{
       roster.hidden=!roster.hidden;choose.setAttribute('aria-expanded',String(!roster.hidden));
-      if(!roster.hidden&&!mode.disabled)change(true);
+      if(!roster.hidden)roster.scrollIntoView({block:'nearest'});
     });
     choose.setAttribute('aria-expanded','false');
     choose.insertAdjacentHTML('afterbegin',uiIconMarkup('users','ui-icon ui-icon-sm'));
     const launch=element('label','','compare-open');
     launch.innerHTML=uiIconMarkup('search','ui-icon ui-icon-sm');launch.append(picker);
-    actions.insertBefore(launch,countButton);actions.insertBefore(choose,countButton);
+    panel.querySelector('.group-review summary').after(launch);
+    choose.hidden=true;
     const today=button(t('today'),()=>{insights.open=!insights.open;},'btn btn-ghost compare-today');
     const insights=panel.querySelector('.compare-insights');
     insights.addEventListener('toggle',()=>today.setAttribute('aria-expanded',String(insights.open)));
     today.setAttribute('aria-expanded','false');actions.insertBefore(today,countButton);
-    segments.append(summary,mode);tools.append(segments,find,priority);
-    card.append(tools,list);panel.append(roster,card);
+    segments.append(summary,mode);tools.append(segments,choose,find,priority);
+    card.append(tools,roster,list);panel.append(card);
     const people=new Map(members.map(m=>[m.key,m])),avatars=new Map();
     const avatar=m=>{
       if(!avatars.has(m.key)){
@@ -17024,6 +17028,8 @@ async function previewPreservedFavorites(candidateIds){
         const entry=m.avatarPokemon&&avatarEntryForName(m.avatarPokemon);
         if(entry?.no){
           av.innerHTML=_avatarImgHtml(entry.no,entry.name,entry.catalogId);
+          // Let the trainer tooltip apply across the entire avatar.
+          av.firstElementChild?.removeAttribute('title');
           av.dataset.initial=Array.from(m.displayName)[0].toUpperCase();
         }
         avatars.set(m.key,av);

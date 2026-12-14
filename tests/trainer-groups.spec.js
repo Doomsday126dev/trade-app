@@ -65,7 +65,7 @@ async function fixture(page){
         const declarations=publicSharePublicationDomain.publicDeclarations([{intent:'lf',category:'wishlist',name:'Pikachu',p:'H',shiny:true,gender:'f',note:'Check details'},{intent:'lf',category:'gmax',name:'Pikachu',p:'L'}]);
         return{ok:true,value:{version:2,username:name,profile:{friendCode:'',lastUpdated:updatedAt},lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],declarations,declarationCount:declarations.length,updatedAt}};
       }
-      return{ok:true,value:{version:1,username:name,profile:{friendCode:'',lastUpdated:updatedAt},lists:{wishlist:{Pikachu:name==='Bob'?'M':'H',...(name==='Alice'?{Snom:'L',...window.__extraWants}:{})},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt}};
+      return{ok:true,value:{version:1,username:name,profile:{avatarPokemon:name==='Alice'&&window.__testAvatar?'Pikachu':'',friendCode:'',lastUpdated:updatedAt},lists:{wishlist:{Pikachu:name==='Bob'?'M':'H',...(name==='Alice'?{Snom:'L',...window.__extraWants}:{})},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt}};
     }},validateProjection:publicSharePublicationDomain.publicShareProjectionStatus,projectSnapshot:favoritePokemonBrowseDomain.projectSnapshot});
     cache.activate({uid:'synthetic-group',username:cur});ensureFavoriteShareSessionCache=()=>cache;
     document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';switchTab('find',{render:false});setTrainerDiscoveryMode('favorites');document.querySelector('.favorite-groups-disclosure').open=true;renderTrainerQuickLists();
@@ -381,8 +381,11 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   await fixture(page);
   await page.evaluate(()=>{
     const store=ensureTrainerHistoryStore();
+    window.__testAvatar=true;
     for(let i=0;i<26;i++)store.saveFavoriteOrganization('Partner'+i);
   });
+  // Supply a local sprite because the fixture blocks external image requests.
+  await page.route(/\/25\.png(\?|$)/,r=>r.fulfill({path:'assets/sprites/go/pikachu-detective.png'}));
   await page.locator('#prep-today').click();
   const panel=page.locator('.prep-summary');
   const first=panel.locator('.demand-row').first();
@@ -390,6 +393,19 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   await expect(first.locator('.compare-amount')).toHaveText('29 / 29');
   await expect(first.locator('.compare-high')).toHaveText('28');
   await expect(first.locator('.compare-avatar')).toHaveCount(4);
+  await expect(panel.locator('.compare-open select')).toBeHidden();
+  await expect(panel.locator('.demand-tools > button')).toBeHidden();
+  const avatar=first.locator('.compare-avatar[title="Alice"]');
+  await expect(avatar.locator('img')).toHaveJSProperty('complete',true);
+  expect(await avatar.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  await expect(avatar.locator('[title]')).toHaveCount(0);
+  if(!isMobile){
+    await avatar.hover();
+    expect(await avatar.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('[title]').title;
+    })).toBe('Alice');
+  }
   await expect(first.locator('.compare-rest')).toHaveText('+25');
   await expect(first.locator('.compare-rest-mobile')).toHaveText('+28');
   await expect(panel.locator('.compare-segments button').first()).toHaveAttribute('aria-pressed','true');
@@ -437,6 +453,7 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.evaluate(()=>{openFavoriteTrainerByName=name=>{window.__opened=name;};});
+  await panel.locator('.compare-count').click();
   await panel.locator('.compare-open select').selectOption({label:'Bob'});
   expect(await page.evaluate(()=>__opened)).toBe('Bob');
 });
