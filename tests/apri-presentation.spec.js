@@ -66,7 +66,7 @@ test('Trainers distinguish direct lookup, saved demand, and publication time wit
  await page.locator('#trainer-mode-trainers').click();await expect(page.locator('#find-trainer-description')).toContainText('No Favorite required');
  for(const width of [1440,390])for(const theme of ['light','dark']){await page.setViewportSize({width,height:width===390?844:1000});await page.evaluate(t=>applyTheme(t),theme);await noOverflow(page);await page.screenshot({path:`${out}/${info.project.name}-trainers-lookup-${width}-${theme}-viewport.png`,animations:'disabled'});}
 
- await page.locator('#trainer-mode-pokemon').click();await expect(page.locator('#find-trainer-description')).toContainText('Wants do not indicate what they have available');
+ await page.locator('#trainer-mode-pokemon').click();await page.locator('.compare-back').click();await expect(page.locator('#find-trainer-description')).toContainText('Wants do not indicate what they have available');
 });
 test('populated trainer lookup opens the selected published list with keyboard and no owner writes',async({page},info)=>{
  await fixture(page);

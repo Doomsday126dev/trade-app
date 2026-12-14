@@ -181,7 +181,8 @@ test('Who wants this stays simple with real populated variants and priorities on
   await showReviewSurface(page,'who-wants');
   await expect(page.locator('.favorite-browse-row')).toHaveCount(6);
   await expect(page.locator('.favorite-browse-row').first()).toContainText(/Pikachu/);
-  await expect(page.locator('.favorite-browse-row').first()).toContainText(/High|Medium|Low/);
+  await expect(page.locator('.favorite-browse-row').first()).toContainText('Special trades');
+  await expect(page.locator('.favorite-browse-row').filter({hasText:/High|Medium|Low/}).first()).toBeVisible();
   await expect(page.locator('.favorite-browse-row button[data-trainer-action="open"]').first()).toBeVisible();
   await expect(page.locator('[data-contextual-copy]').first()).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

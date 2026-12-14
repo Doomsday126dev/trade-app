@@ -1412,7 +1412,8 @@ test.describe('visual smoke', () => {
     });
 
     await page.evaluate(()=>applyTheme('dark'));
-    await page.locator('[data-discovery-mode="pokemon"]').click();
+    // Isolate lookup reads from the default comparison's group load.
+    await page.evaluate(()=>focusTrainerDiscoveryMode('pokemon',{lookup:true}));
     await expect(page.locator('#favorite-pokemon-browse')).toBeVisible();
     expect(await page.evaluate(()=>document.getElementById('favorite-trainers').contains(document.getElementById('favorite-pokemon-browse')))).toBe(false);
     await expect(page.locator('.trainer-discovery-modes')).toBeVisible();
@@ -1437,7 +1438,7 @@ test.describe('visual smoke', () => {
     await expect(page.locator('#favorite-browse-results')).toHaveAttribute('aria-busy','true');
     await expect(page.locator('.favorite-browse-progress')).toContainText(/3/);
     await expect(page.locator('.favorite-browse-row')).toHaveCount(3); // Alpha has two distinct variants.
-    const maxRow=page.locator('.favorite-browse-row').filter({hasText:'Dynamax'});await expect(maxRow).toContainText('TrainerAlpha');await expect(maxRow).toContainText('High');
+    const maxRow=page.locator('.favorite-browse-row').filter({hasText:'Dynamax'});await expect(maxRow).toContainText('TrainerAlpha');await expect(maxRow).toContainText('Special trades');
     await expect(page.locator('.favorite-browse-row').first()).toContainText('NYC');
     await expect(page.locator('.favorite-browse-row').first().locator('[data-trainer-action="open"]')).toHaveText('TrainerAlpha');
     await expect(page.locator('.group-availability')).toContainText('TrainerGamma');
@@ -1486,7 +1487,7 @@ test.describe('visual smoke', () => {
 
     await page.evaluate(()=>{favoriteBrowseState.selected=null;favoriteBrowseState.expanded=false;document.getElementById('favorite-browse-input').value='';const trainerInput=document.getElementById('find-trainer-input');if(trainerInput)trainerInput.value='';resetSessionTransientUi('fixture_capture');renderFavoriteBrowseResults();});
     await page.setViewportSize({width:390,height:844});
-    await page.locator('[data-discovery-mode="pokemon"]').click();
+    await page.evaluate(()=>focusTrainerDiscoveryMode('pokemon',{lookup:true}));
     await captureFavoriteBrowse(page,'02-mobile-idle');
     await captureFavoriteBrowse(page,'03-mobile-before-selection');
     await page.evaluate(()=>{favoriteBrowseState.selected={name:'Palkia',dn:'Palkia',no:484};favoriteBrowseState.expanded=true;document.getElementById('favorite-browse-input').value='Palkia';renderFavoriteBrowseResults();});

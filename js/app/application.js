@@ -6805,7 +6805,7 @@ document.getElementById('trainer-groups')?.addEventListener('click',async event=
   const trainer=event.target.closest('[data-group-open-trainer]')?.dataset.groupOpenTrainer;
   if(trainer){openFavoriteTrainerByName(trainer);return;}
   const action=event.target.closest('[data-group-action]')?.dataset.groupAction;
-  if(action==='who'){favoriteLookupScope=trainerGroupState.id==='favorites'?'':trainerGroupState.id;focusTrainerDiscoveryMode('pokemon');renderFavoriteBrowseResults();}
+  if(action==='who'){favoriteLookupScope=trainerGroupState.id==='favorites'?'':trainerGroupState.id;focusTrainerDiscoveryMode('pokemon',{lookup:true});renderFavoriteBrowseResults();}
   if(action==='back'){
     const id=trainerGroupState.id,disclosure=document.querySelector('.favorite-groups-disclosure'),direct=disclosure?.dataset.directGroupView==='true';
     await openTrainerGroup('');
@@ -6970,9 +6970,13 @@ function setTrainerDiscoveryMode(mode,{renderFavorites=false}={}){
   else observeFavoritePublications();
   if(trainerDiscoveryMode==='pokemon'){favoriteLookupControls();if(!favoriteBrowseState.expanded){favoriteBrowseState.expanded=true;syncFavoriteBrowseDisclosure();}}
 }
-function focusTrainerDiscoveryMode(mode){
+function focusTrainerDiscoveryMode(mode,{lookup=false}={}){
   const modeButton=document.querySelector(`.trainer-discovery-modes [data-discovery-mode="${mode}"]`);
   if(!modeButton)return;
+  if(mode==='pokemon'&&!lookup&&ensureTrainerHistoryStore()?.read()?.favorites?.length){
+    favoriteLookupScope='';
+    return window.ApriPrep.compareFavorites();
+  }
   setTrainerDiscoveryMode(mode,{renderFavorites:true});
   if(mode==='trainers'){
     const input=document.getElementById('find-trainer-input');
@@ -16870,7 +16874,7 @@ async function previewPreservedFavorites(candidateIds){
     node.append(element('summary',label));return node;
   }
   const {demand,differences,identify}=tradeListComparisonDomain;
-  function mount(host,model){
+  function mount(host,model,fromPokemon){
     if(!host||!host.querySelector('.group-review'))return;
     const panel=element('section','','prep-summary');
     panel.setAttribute('aria-labelledby','compare-title');
@@ -16893,10 +16897,12 @@ async function previewPreservedFavorites(candidateIds){
     const sync=()=>copy.setAttribute('aria-expanded',String(quick.open));
     quick.addEventListener('toggle',sync);sync();
     heading.append(title,copy);
-    const back=button(i18nCore.t('common.back'),()=>{
+    const back=button(fromPokemon?'← '+i18nCore.t('favoriteBrowse.placeholder').replace(/(?:…|\.\.\.)$/,''):i18nCore.t('common.back'),()=>{
       review.querySelector('.compare-open')?.remove();
       host.classList.remove('comparing');host.prepend(quick);panel.after(review);review.open=false;panel.remove();
-      expanded=quick.open=false;byId('prep-today').focus();
+      expanded=quick.open=false;
+      if(fromPokemon)focusTrainerDiscoveryMode('pokemon',{lookup:true});
+      else byId('prep-today').focus();
     },'btn btn-ghost compare-back');
     panel.append(heading);
     const tools=element('div','','compare-actions');
@@ -16990,11 +16996,17 @@ async function previewPreservedFavorites(candidateIds){
       const trainer=members[Number(picker.value)];picker.value='';
       if(trainer&&panel.isConnected)void openFavoriteTrainerByName(trainer.displayName);
     };
-    const selected=new Set(members.slice(0,Math.min(3,members.length)).map(m=>m.key));
+    const selected=new Set(members.map(m=>m.key));
     const list=element('div','','demand-list'),roster=element('div','','compare-chooser');
     roster.hidden=true;
     const checks=element('div','','demand-roster');roster.append(element('strong',label('choose')),checks);
-    let compare=false,limit=24;
+    const all=button(i18nCore.t('common.selectAll'),()=>{
+      for(const member of members)selected.add(member.key);
+      checks.querySelectorAll('input').forEach(box=>box.checked=true);
+      limit=24;draw();
+    },'btn btn-ghost');
+    checks.before(all);
+    let compare=false,limit=24,matrixObserver;
     const segments=element('div','','compare-segments');
     function change(value){
       compare=value;limit=24;choose.hidden=!compare;
@@ -17115,7 +17127,9 @@ async function previewPreservedFavorites(candidateIds){
     }
     function draw(){
       const q=normalizeAcText(search.value),columns=members.filter(m=>selected.has(m.key));
-      checks.querySelectorAll('input').forEach(box=>box.disabled=box.checked?selected.size===1:selected.size>=4);
+      matrixObserver?.disconnect();
+      all.disabled=selected.size===members.length;
+      checks.querySelectorAll('input').forEach(box=>box.disabled=box.checked&&selected.size===1);
       const filtered=priority.value==='*'?choices:choices.map(b=>{
         const keys=new Set([...b.people].filter(k=>b.best.get(k)===priority.value));
         return {...b,people:keys,high:priority.value==='H'?keys:new Set(),rows:b.rows.map(e=>({...e,members:e.members.filter(m=>keys.has(m.key))})).filter(e=>e.members.length)};
@@ -17145,7 +17159,44 @@ async function previewPreservedFavorites(candidateIds){
             }
           }
         }
-        scroll.append(table);list.append(scroll);
+        scroll.append(table);
+        const nav=element('div','','matrix-nav'),range=element('span','','matrix-range');
+        const arrow=(direction,key,icon)=>{
+          const control=button('',()=>{
+            const step=header.cells[1].getBoundingClientRect().width;
+            const start=direction>0?Math.floor((scroll.scrollLeft+1)/step):Math.ceil((scroll.scrollLeft-1)/step);
+            scroll.scrollLeft=(start+direction)*step;
+          },'btn btn-secondary');
+          control.setAttribute('aria-label',label(key));
+          control.innerHTML=uiIconMarkup(icon,'ui-icon ui-icon-sm');
+          return control;
+        };
+        const prev=arrow(-1,'previous','chevron-left'),next=arrow(1,'next','chevron-right');
+        nav.append(prev,range,next);list.append(nav,scroll);
+        function updateRange(){
+          const width=header.cells[1].getBoundingClientRect().width;
+          const room=scroll.clientWidth-header.cells[0].getBoundingClientRect().width;
+          const max=scroll.scrollWidth-scroll.clientWidth;
+          nav.hidden=max<=1;
+          if(nav.hidden||!width)return;
+          prev.disabled=scroll.scrollLeft<1;next.disabled=scroll.scrollLeft>=max-1;
+          const start=Math.round(scroll.scrollLeft/width)+1;
+          const end=Math.min(columns.length,start+Math.round(room/width)-1);
+          range.textContent=label('trainers')+' '+start+'–'+end+' / '+columns.length;
+        }
+        scroll.addEventListener('scroll',updateRange,{passive:true});
+        // Fit whole trainer columns beside the sticky species column at every width.
+        function fitColumns(){
+          const species=header.cells[0].getBoundingClientRect().width;
+          const room=scroll.clientWidth-species;
+          if(room<=0)return;
+          const min=parseFloat(getComputedStyle(table).getPropertyValue('--trainer-width'));
+          const count=Math.max(1,Math.min(columns.length,Math.floor(room/min)));
+          table.style.width=(species+columns.length*room/count)+'px';
+          updateRange();
+        }
+        matrixObserver=new ResizeObserver(fitColumns);matrixObserver.observe(scroll);
+        fitColumns();
       }else{
         const head=element('div','','compare-columns compare-labels');
         for(const text of [i18nCore.t('wantEditor.pokemon'),label('trainers'),t('high'),label('who')])head.append(element('span',text));
@@ -17318,14 +17369,14 @@ async function previewPreservedFavorites(candidateIds){
     const init=()=>{if(panel.open&&!ready){ready=true;draw();}};
     panel.addEventListener('toggle',init);init();
   }
-  async function launch(id,today=false){
+  async function launch(id,today=false,fromPokemon=false){
     const session=owner();expanded=!today;
     setTrainerDiscoveryMode('favorites',{renderFavorites:true});
     await openTrainerGroup(id,{force:false});
     if(session!==owner()||trainerGroupState.id!==id||trainerDiscoveryMode!=='favorites')return;
     const host=byId('trainer-group-results');
     if(today&&host&&!host.classList.contains('comparing')){
-      const heading=mount(host,trainerGroupModel('all'));
+      const heading=mount(host,trainerGroupModel('all'),fromPokemon);
       if(heading){heading.focus({preventScroll:true});window.scrollTo(0,0);}
       else host.querySelector('.group-empty')?.scrollIntoView({block:'center'});
       return;
@@ -17338,7 +17389,7 @@ async function previewPreservedFavorites(candidateIds){
   byId('quick-launch').onclick=()=>launch(trainerGroupState.id||'favorites');
   byId('prep-clean').onclick=()=>openSafeTransferModal({selectCircle:true});
 
-  window.ApriPrep={group:quickGroup,reset,closeGroup:()=>{expanded=false;}};
+  window.ApriPrep={compareFavorites:()=>launch('favorites',true,true),group:quickGroup,reset,closeGroup:()=>{expanded=false;}};
 
   const input=document.getElementById('import-str-input');
   if(!input)return;

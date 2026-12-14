@@ -11,6 +11,7 @@ test('Who wants this uses current exact public variants, groups and fenced copy 
   await fixture(page);
   await page.evaluate(()=>{window.__whoVariants=true;const s=ensureTrainerHistoryStore(),tag=s.createTag('NYC trades');s.setFavoriteTags('Alice',[tag.id]);});
   await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  await page.locator('.compare-back').click();
   const input=page.locator('#favorite-browse-input');await input.fill('Pikachu');await input.press('Enter');
   const output=page.locator('#favorite-browse-results');
   await expect(output.locator('.favorite-browse-row')).toHaveCount(4);
@@ -377,7 +378,7 @@ test('species search never reads directory-only trainers through the real share 
   expect(control).toEqual(['firebase/server-read-operation-invalid',true,['publicShares/Probe','publicShares/Probe'],['/publicShares/Probe.json']]);
 });
 
-test('30 favorites compare in bounded columns with no refetch and open a trainer directly',async({page,isMobile})=>{
+test('30 favorites compare in scrollable columns with no refetch and open a trainer directly',async({page,isMobile})=>{
   await fixture(page);
   await page.evaluate(()=>{
     const store=ensureTrainerHistoryStore();
@@ -429,19 +430,30 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   await panel.locator('.compare-priority').selectOption('*');
   const reads=await page.evaluate(()=>__reads.length);
   await panel.locator('.compare-segments button').last().click();
-  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(4);
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(30);
   if(isMobile)await page.setViewportSize({width:320,height:740});
   const matrix=panel.locator('.matrix-scroll');
-  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const prev=panel.getByRole('button',{name:'Previous trainer'}),next=panel.getByRole('button',{name:'Next trainer'});
+  await expect(prev).toBeDisabled();await expect(next).toBeEnabled();
+  const pinned=matrix.locator('thead th').first(),x=(await pinned.boundingBox()).x;
+  await next.click();
+  await expect.poll(()=>matrix.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  expect((await pinned.boundingBox()).x).toBeCloseTo(x,0);
+  await prev.click();
+  await expect.poll(()=>matrix.evaluate(el=>el.scrollLeft)).toBe(0);
+  await matrix.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  await expect(next).toBeDisabled();
+  await expect(panel.locator('.matrix-range')).toContainText('29 / 29');
+  await expect(matrix.locator('thead th').last()).toBeInViewport();
   expect(await matrix.locator('.compare-art').first().evaluate(el=>{
     const art=el.firstElementChild;
     return art.offsetWidth<=el.clientWidth&&art.offsetHeight<=el.clientHeight;
   })).toBe(true);
   await panel.getByRole('button',{name:'Choose',exact:true}).click();
-  await panel.locator('.demand-roster input:not(:checked)').first().check();
-  await expect(panel.locator('.demand-roster input:not(:checked)').first()).toBeDisabled();
-  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
-  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await panel.locator('.demand-roster input').last().uncheck();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(29);
+  await panel.locator('.compare-chooser button').click();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(30);
   expect(await matrix.locator('thead th').first().evaluate(el=>{
     const label=document.createRange();label.selectNodeContents(el);
     return label.getClientRects().length;
@@ -471,7 +483,7 @@ test('Compare defaults to a compact summary and keeps localized controls in the 
     const geometry=await view.evaluate(el=>{
       const rect=s=>el.querySelector(s).getBoundingClientRect();
       return [document.documentElement.scrollWidth<=innerWidth,rect('.compare-card').right<=innerWidth,
-        rect('.compare-faces svg').right-rect('.compare-faces .compare-avatar').right<120,
+        rect('.compare-faces svg').left>=rect('.compare-faces .compare-avatar').right,
         parseFloat(getComputedStyle(el.querySelector('.compare-find input')).paddingLeft)>=30,
         rect('.compare-art').width>=32];
     });
@@ -503,4 +515,25 @@ test('variant selection and comparison align notes and missing wants without new
   await expect(noted.locator('.compare-badge')).toHaveCount(1);
   await expect(noted.locator('td').nth(1)).toHaveText('—');
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);
+});
+
+test('Who wants this opens Summary and keeps direct species lookup available',async({page})=>{
+  await fixture(page);
+  await page.locator('#trainer-mode-pokemon').click();
+  await expect(page.locator('#compare-title')).toBeFocused();
+  await expect(page.locator('.compare-segments button').first()).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.demand-row')).toHaveCount(2);
+  const offsets=await page.locator('.prep-summary').evaluate(panel=>{
+    const heading=panel.querySelector('.compare-labels').children;
+    const cells=panel.querySelector('.demand-row summary').children;
+    const center=el=>{
+      const rect=el.getBoundingClientRect();
+      return rect.left+(rect.width-parseFloat(getComputedStyle(el).paddingRight))/2;
+    };
+    return [2,3].map(i=>Math.abs(center(heading[i])-center(cells[i])));
+  });
+  expect(Math.max(...offsets)).toBeLessThan(1);
+  await page.locator('.compare-back').click();
+  await expect(page.locator('#favorite-browse-input')).toBeFocused();
+  await expect(page.locator('#trainer-mode-pokemon')).toHaveAttribute('aria-selected','true');
 });
