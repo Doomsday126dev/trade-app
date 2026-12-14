@@ -45,7 +45,7 @@ function walk(root,relative=''){
 }
 function buildArtifact(options){
   const source=path.resolve(options.source),output=path.resolve(options.output);
-  const release=validateReleaseCoherence(source,{expectedReleaseId:options.runtimeReleaseId});
+  const release=validateReleaseCoherence(source,{expectedReleaseId:options.runtimeReleaseId,runtimeSourceSha:options.runtimeSourceSha});
   for(const[label,value]of [['runtime_source_sha',options.runtimeSourceSha],['dispatcher_sha',options.dispatcherSha],['control_workflow_sha',options.controlWorkflowSha]])if(!SHA_RE.test(value||''))fail(`${label} must be a full lowercase SHA`);
   if(options.runtimeReleaseTag!==runtimeReleaseTag(release.releaseId))fail('runtime_release_tag does not match runtime_release_id');
   if(options.controlSelectorTag!==controlSelectorTag(options.dispatcherSha))fail('deployment selector does not match dispatcher SHA');

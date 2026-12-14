@@ -24,10 +24,29 @@ function normalizeReleaseId(value){
 }
 function runtimeReleaseTag(releaseId){return`release-${normalizeReleaseId(releaseId)}`;}
 function controlSelectorTag(dispatcherSha){return`${CONTROL_SELECTOR_PREFIX}${normalizeSha(dispatcherSha,'dispatcher_sha')}`;}
-function loadFrontendManifest(root,{manifestRoot=CONTROL_ROOT}={}){
-  const file=path.join(manifestRoot,'scripts/pages/frontend-files.json');
-  let manifest=JSON.parse(fs.readFileSync(file,'utf8'));
-  const scripts=htmlScripts(readText(root,'index.html')).map(src=>new URL(src,'https://example.test/').pathname.replace(/^\//,''));
+// These immutable releases all used the same pre-December-catalog inventory.
+// Select only a trusted control snapshot, never a path or manifest from the target.
+const PRE_CATALOG_SOURCES=Object.freeze({
+  '2026-11-29.184':'df81c5be29930bf2c278d4a2e7ee3cca0630abfb',
+  '2026-11-29.185':'ced6be69ea5adc969a67eddba9181e4a7a67a732',
+  '2026-12-12.186':'94f90d5767d543288ebc3c5ce36be8731d768267',
+  '2026-12-12.187':'81f9be5ce3018540f77bc6e9c921ebf2853a7cef',
+  '2026-12-12.188':'8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1'
+});
+function loadFrontendManifest(root,{manifestRoot=CONTROL_ROOT,runtimeSourceSha}={}){
+  const html=readText(root,'index.html'),release=releaseFromIndex(html);
+  const historical=PRE_CATALOG_SOURCES[release];
+  if(runtimeSourceSha!==undefined){
+    normalizeSha(runtimeSourceSha,'runtime_source_sha');
+    if((historical||Object.values(PRE_CATALOG_SOURCES).includes(runtimeSourceSha))&&historical!==runtimeSourceSha)
+      fail('Historical frontend inventory requires the exact reviewed runtime SHA and release');
+  }
+  const filename=historical?'frontend-files.184-188.json':'frontend-files.json';
+  const bytes=fs.readFileSync(path.join(manifestRoot,'scripts/pages',filename));
+  if(historical&&require('node:crypto').createHash('sha256').update(bytes).digest('hex')!=='5c31a453028218f57fc0303180bc1336ee78c507dd29ea295d1007af649d0326')
+    fail('Historical frontend inventory differs from the reviewed control snapshot');
+  let manifest=JSON.parse(bytes.toString('utf8'));
+  const scripts=htmlScripts(html).map(src=>new URL(src,'https://example.test/').pathname.replace(/^\//,''));
   const selected=Object.entries(manifest.featureOverrides||{}).filter(([script])=>scripts.includes(script));
   if(selected.length>1)fail('Ambiguous scoped frontend manifest');
   const override=selected[0]?.[1];
@@ -112,8 +131,8 @@ function releaseFromWorker(source){
   const value=source.match(/const RELEASE='([^']+)'/)?.[1];
   return normalizeReleaseId(value);
 }
-function validateReleaseCoherence(root,{expectedReleaseId}={}){
-  const allowlist=loadFrontendManifest(root);
+function validateReleaseCoherence(root,{expectedReleaseId,runtimeSourceSha}={}){
+  const allowlist=loadFrontendManifest(root,{runtimeSourceSha});
   const html=readText(root,'index.html');
   const worker=readText(root,'sw.js');
   const client=readText(root,'js/domain/clientRelease.js');
@@ -209,7 +228,7 @@ function main(){
     return;
   }
   const context=validateDispatchContext(envInput());
-  const release=validateReleaseCoherence(root,{expectedReleaseId:context.runtimeReleaseId});
+  const release=validateReleaseCoherence(root,{expectedReleaseId:context.runtimeReleaseId,runtimeSourceSha:context.runtimeSourceSha});
   if(process.env.VALIDATE_GIT_HISTORY==='true')validateGitHistory(root,context.runtimeSourceSha,context.runtimeReleaseTag);
   process.stdout.write(`${JSON.stringify({...context,scriptCount:release.scriptCount,fileCount:release.files.length})}\n`);
 }
