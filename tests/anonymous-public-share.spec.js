@@ -134,7 +134,7 @@ test.describe('anonymous public share bootstrap',()=>{
     const seen=[];
     for(const [category,count,query] of [
       ['wishlist',1,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&744'],
-      ['dynamax',5,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&4,849,892'],
+      ['dynamax',5,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&4,849'],
       ['gmax',1,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&892']
     ]){
       await page.locator(`[data-list-type="${category}"]`).click();
@@ -146,9 +146,16 @@ test.describe('anonymous public share bootstrap',()=>{
         expect(row.src,row.name).toBe(expected[row.name]);seen.push(row.name);
       }
       await expect(cards.locator('.public-share-pokemon-mark')).toHaveCount(category==='gmax'?1:0);
-      const copy=page.locator('[data-want-section="H"] [data-contextual-copy]');
+      const key=category==='gmax'?'SHINY':'H';
+      const copy=page.locator(`[data-want-section="${key}"] [data-contextual-copy]`);
       await expect(copy).toHaveCount(1);await copy.click();
       expect(await page.evaluate(()=>__maxSearch)).toBe(query);
+      if(category==='dynamax'){
+        const special=page.locator('[data-want-section="SHINY"]');
+        await expect(special.locator('.share-pcard')).toHaveCount(2);
+        await special.locator('[data-contextual-copy]').click();
+        expect(await page.evaluate(()=>__maxSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&892');
+      }
     }
     expect(new Set(seen)).toEqual(new Set(names));
     await assertPublicPrivacy(page);
@@ -282,18 +289,18 @@ test.describe('anonymous public share bootstrap',()=>{
 
   test('one thousand public wants stay bounded and section copy includes entries beyond the visible page',async({page})=>{
     const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
-    wishlist.Mewtwo='H';
+    wishlist.Snorlax='H';
     await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__largeSectionCopy=text;}}}));
     await page.goto('./?view=PublicTrainer&list=wishlist');
     const high=page.locator('[data-want-section="H"]');
     await expect(high.locator('.share-pcard')).toHaveCount(80);
     await expect(high.locator('.share-section-toggle')).toContainText('1,000 entries');
-    await expect(high.locator('.share-pgrid')).toContainText('Mewtwo');
+    await expect(high.locator('.share-pgrid')).toContainText('Snorlax');
     expect(await high.locator('*').count()).toBeLessThan(1300);
     const copy=high.locator('[data-contextual-copy]');
     await copy.click();
-    const expected='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&150';
+    const expected='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&143';
     expect(await page.evaluate(()=>window.__largeSectionCopy)).toBe(expected);
     await high.locator('[data-public-share-action="toggle-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(0);
@@ -304,7 +311,7 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(high.locator('.share-pcard')).toHaveCount(160);
     while(await high.locator('[data-public-share-action="more-section"]').count())await high.locator('[data-public-share-action="more-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(1000);
-    await expect(high.locator('.share-pgrid')).toContainText('Mewtwo');
+    await expect(high.locator('.share-pgrid')).toContainText('Snorlax');
     await assertPublicPrivacy(page);
   });
 
@@ -365,7 +372,7 @@ test.describe('anonymous public share bootstrap',()=>{
       dynamax:{Charmander:{p:'H'}},costumes:{'Pikachu (Worlds 2025)':{p:'H'}}}};
     await installPublicFirebase(page,{projection});
     await page.goto('./?view=PublicTrainer&list=wishlist');
-    const section=page.locator('[data-want-section="H"]'),copy=section.locator('[data-contextual-copy]');
+    let section=page.locator('[data-want-section="SHINY"]'),copy=section.locator('[data-contextual-copy]');
     for(const locale of ['ja','en','es','de']){
       await page.locator('#share-language-trigger').click();
       await page.locator('#settings-language').selectOption(locale);
@@ -382,6 +389,7 @@ test.describe('anonymous public share bootstrap',()=>{
       await expect(section.locator('.contextual-copy-status')).not.toBeEmpty();
       expect(await copy.innerText()).not.toContain('share.');
     }
+    section=page.locator('[data-want-section="H"]');copy=section.locator('[data-contextual-copy]');
     await page.locator('[data-list-type="dynamax"]').click();
     await expect(copy).toHaveAttribute('data-contextual-copy','!4*&!getauscht&!Schillernd&WP-2500&!Crypto&!Erlöst&!hintergrund&4');
     await page.locator('[data-list-type="costumes"]').click();
@@ -465,7 +473,7 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('.background-badge-kind')).toHaveCount(0);
     await expect(page.locator('#share-list-out')).toContainText('Create your trade list');
     await expect(page.locator('.public-share-pokemon-sprite')).toHaveCount(2);
-    await expect(page.locator('.public-share-pokemon-sprite').first()).toHaveAttribute('src',/raw\.githubusercontent\.com\/PokeAPI\/sprites\/master\/sprites\/pokemon\/other\/home\/shiny\/female\/25\.png/);
+    await expect(page.locator('[data-want-section="SHINY"] .public-share-pokemon-sprite')).toHaveAttribute('src',/raw\.githubusercontent\.com\/PokeAPI\/sprites\/master\/sprites\/pokemon\/other\/home\/shiny\/female\/25\.png/);
     await expect(page.locator('.public-share-pokemon-mark')).toHaveCount(0);
     await assertPublicPrivacy(page);
     await page.locator('#app-legal-footer button').click();
@@ -487,7 +495,9 @@ test.describe('anonymous public share bootstrap',()=>{
     await installPublicFirebase(page);
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
     await expect(page.locator('#share-view')).toBeVisible();
-    await expect(page.locator('.share-pcard-name')).toContainText(['Pikachu','Eevee']);
+    await expect(page.locator('.share-pcard-name')).toHaveText(['Eevee','Pikachu']);
+    await expect(page.locator('[data-want-section="M"] .share-pcard-name')).toHaveText('Eevee');
+    await expect(page.locator('[data-want-section="SHINY"] .share-pcard-name')).toHaveText('Pikachu');
     await expect(page.locator('.public-share-cta')).toBeVisible();
     await assertPublicPrivacy(page);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -548,12 +558,17 @@ test.describe('anonymous public share bootstrap',()=>{
     }));
     expect(geometry.cardHeight).toBeGreaterThanOrEqual(52);
     const viewport=page.viewportSize();
-    expect(geometry.column).toBe(viewport.width<360?36:44);
-    for(const [width,expectedColumn] of [[320,36],[359,36],[360,44],[390,44],[1440,44]]){
+    expect(geometry.column).toBeCloseTo(await snom.evaluate(card=>card.clientWidth),0);
+    for(const [width,columns] of [[320,3],[359,3],[360,3],[390,4],[1440,6]]){
       await page.setViewportSize({width,height:viewport.height});
-      const sprite=snom.locator('.share-pcard-sprite-wrap');
-      await expect(sprite).toHaveCSS('width',expectedColumn+'px');
-      await expect(sprite).toHaveCSS('height',expectedColumn+'px');
+      const bounds=await snom.evaluate(card=>{
+        const wrap=card.querySelector('.share-pcard-sprite-wrap').getBoundingClientRect();
+        const grid=card.closest('.share-pgrid');
+        return {column:wrap.width,inner:card.clientWidth,height:wrap.height,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length};
+      });
+      expect(bounds.columns).toBe(columns);
+      expect(bounds.column).toBeCloseTo(bounds.inner,0);
+      expect(bounds.height).toBe(width<=700?54:64);
     }
     await page.setViewportSize(viewport);
     expect(geometry.scale).toBeGreaterThanOrEqual(1);
@@ -631,10 +646,16 @@ test('same species with two exact backgrounds and a plain request remain three d
   await expect(cards.locator('img.share-pcard-background').first()).toHaveCSS('object-fit','cover');
   await expect(cards.filter({hasText:'Bulbasaur'}).filter({has:page.locator('img.share-pcard-background')})).toHaveCount(2);
   await expect(cards.locator('img.share-pcard-background')).toHaveCount(2);
-  for(const priority of ['H','M']){
-    await page.locator(`[data-want-section="${priority}"] [data-contextual-copy]`).click();
-    expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&1');
-  }
+  const special=page.locator('[data-want-section="SHINY"]');
+  await expect(special.locator('img.share-pcard-background')).toHaveCount(2);
+  await special.locator('img.public-share-pokemon-sprite').evaluateAll(images=>images.forEach(img=>{
+    img.dataset.publicSpriteFallbacks='';
+    img.dispatchEvent(new Event('error'));
+  }));
+  await expect(special.locator('.share-pcard-sprite-wrap .public-share-pokemon-mark')).toHaveCount(2);
+  for(const record of records)await expect(special.locator('img.share-pcard-background[src="'+record.url+'"]')).toBeVisible();
+  await special.locator('[data-contextual-copy]').click();
+  expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&1');
   await page.locator('[data-want-section="L"] [data-contextual-copy]').click();
   expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1');
   await assertPublicPrivacy(page,['publicShares/PublicTrainer',`backgroundStores/${projection.backgroundRef}/snapshots/${projection.backgroundRevision}`]);

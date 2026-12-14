@@ -459,7 +459,7 @@
     const fallbacks=(image.dataset.publicSpriteFallbacks||'').split('|').filter(Boolean),next=fallbacks.shift();
     if(next){image.dataset.publicSpriteFallbacks=fallbacks.join('|');image.dataset.srcKey=next;image.dataset.opticalReady='';image.style.transform='';image.src=next;return;}
     const fallback=document.createElement('span');fallback.className='public-share-pokemon-mark';fallback.setAttribute('aria-hidden','true');fallback.textContent='?';
-    image.closest('.share-pcard-sprite-wrap')?.replaceWith(fallback);
+    image.replaceWith(fallback);
   }
   async function start(request){
     if(state.status!=='idle')return;
