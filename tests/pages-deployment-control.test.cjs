@@ -180,7 +180,9 @@ test('workflow checks out runtime_source_sha, never github.sha, and preserves im
   assert.equal(regression.env.PAGES_RUNTIME_SOURCE_SHA,'${{ inputs.runtime_source_sha }}');
   assert.equal(regression.env.PAGES_RUNTIME_RELEASE_ID,'${{ inputs.runtime_release_id }}');
   assert.equal(regression.env.PAGES_RUNTIME_RELEASE_TAG,'${{ inputs.runtime_release_tag }}');
+  assert.match(regression.run,/(?:^|\s)control\/tests\/pages-deployment-control\.test\.cjs(?=\s|$)/);
   const validateTarget=job.steps.find(step=>step.name==='Run mandatory frontend release suite');
+  assert.doesNotMatch(validateTarget.run,/(?:^|\s)target\/tests\/pages-deployment-control\.test\.cjs(?=\s|$)/);
   assert.match(validateTarget.run,/PAGES_RUNTIME_SOURCE_SHA="\$\{\{ inputs\.runtime_source_sha \}\}" FIREBASE_READ_SOURCE_DIR=target node control\/scripts\/check-firebase-reads\.js/);
   const uses=[...reusableText.matchAll(/^\s*uses:\s*([^\s]+)$/gm)].map(match=>match[1]);
   for(const value of uses)assert.match(value,/@[0-9a-f]{40}$/);
