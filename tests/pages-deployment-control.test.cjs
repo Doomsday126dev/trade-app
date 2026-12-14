@@ -205,7 +205,7 @@ const DECEMBER_2026_BACKGROUND_FILES=[
   'assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg',
 ];
 const includesDecemberCatalog=RELEASE_ID==='2026-12-13.189';
-const includesWildArea=includesDecemberCatalog||['2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
+const includesWildArea=includesDecemberCatalog||['2026-11-29.184','2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
 const expectedFrontendFileCount=(includesWildArea?1614:1613)+(includesDecemberCatalog?5:0);
 
 test('reviewed frontend allowlist stays exact and excludes control/private trees',()=>{
@@ -233,6 +233,28 @@ test('runtime identity and digest come from the selected runtime rather than the
   if(process.env.PAGES_EXPECTED_RUNTIME_DIGEST)assert.equal(ARTIFACT_DIGEST,process.env.PAGES_EXPECTED_RUNTIME_DIGEST);
 });
 
+test('the exact .184 rollback retains the same reviewed inventory as .185 through .188',t=>{
+  const fixture=tempDir();t.after(()=>fs.rmSync(fixture,{recursive:true,force:true}));
+  const earliest='df81c5be29930bf2c278d4a2e7ee3cca0630abfb';
+  fs.writeFileSync(path.join(fixture,'index.html'),"window.__POGO_RELEASE_ID='2026-11-29.184'");
+  assert.throws(()=>validator.loadFrontendManifest(fixture,{runtimeSourceSha:'8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1'}),/exact reviewed runtime SHA/);
+  const data=git(root,['show',earliest+':scripts/pages/frontend-files.json']);
+  assert.equal(data,fs.readFileSync(path.join(controlRoot,'scripts/pages/frontend-files.184-188.json'),'utf8').trim());
+});
+test('historical inventory is byte-pinned and requires matching release and SHA',t=>{
+  const snapshot='scripts/pages/frontend-files.184-188.json';
+  const trusted=fs.readFileSync(path.join(controlRoot,snapshot));
+  const historical='8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1';
+  assert.equal(require('node:crypto').createHash('sha256').update(trusted).digest('hex'),'5c31a453028218f57fc0303180bc1336ee78c507dd29ea295d1007af649d0326');
+  const fixture=tempDir();t.after(()=>fs.rmSync(fixture,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(fixture,'index.html'),"window.__POGO_RELEASE_ID='2026-12-12.188'");
+  assert.throws(()=>validator.loadFrontendManifest(fixture,{runtimeSourceSha:'9'.repeat(40)}),/exact reviewed runtime SHA/);
+  fs.mkdirSync(path.join(fixture,'scripts/pages'),{recursive:true});
+  fs.writeFileSync(path.join(fixture,snapshot),Buffer.concat([trusted,Buffer.from(' ')]));
+  assert.throws(()=>validator.loadFrontendManifest(fixture,{manifestRoot:fixture,runtimeSourceSha:historical}),/differs from the reviewed/);
+  fs.writeFileSync(path.join(fixture,'index.html'),"window.__POGO_RELEASE_ID='2026-12-13.189'");
+  assert.throws(()=>validator.loadFrontendManifest(fixture,{runtimeSourceSha:historical}),/exact reviewed runtime SHA/);
+});
 test('synthetic future runtime release validates and builds without changing trusted control',()=>{
   const fixture=tempDir(),output=tempDir(),futureId='2099-12-31.999',futureTag=`release-${futureId}`,futureSha='9'.repeat(40);
   const reviewed=copyRuntime(root,fixture);
@@ -240,7 +262,13 @@ test('synthetic future runtime release validates and builds without changing tru
     const target=path.join(fixture,file),content=fs.readFileSync(target);
     if(content.includes(Buffer.from(RELEASE_ID)))fs.writeFileSync(target,content.toString('utf8').replaceAll(RELEASE_ID,futureId));
   }
+  // A future-version fixture must use the current full asset set even when
+  // its base is a rollback. Do not add files to the actual historical runtime.
+  if(includesWildArea&&!includesDecemberCatalog)for(const file of DECEMBER_2026_BACKGROUND_FILES){
+    fs.copyFileSync(path.join(controlRoot,file),path.join(fixture,file),fs.constants.COPYFILE_EXCL);
+  }
   const future=validator.validateReleaseCoherence(fixture,{expectedReleaseId:futureId});
+  if(includesWildArea)assert.equal(future.files.length,1619);
   const first=builder.buildArtifact({source:fixture,output,runtimeSourceSha:futureSha,runtimeReleaseId:futureId,runtimeReleaseTag:futureTag,controlSelectorTag:SELECTOR,dispatcherSha:DISPATCHER_SHA,githubRunId:RUN_ID,controlWorkflowSha:CONTROL_SHA});
   const secondOutput=tempDir(),second=builder.buildArtifact({source:fixture,output:secondOutput,runtimeSourceSha:futureSha,runtimeReleaseId:futureId,runtimeReleaseTag:futureTag,controlSelectorTag:SELECTOR,dispatcherSha:DISPATCHER_SHA,githubRunId:RUN_ID,controlWorkflowSha:CONTROL_SHA});
   assert.equal(future.releaseId,futureId);assert.equal(first.release_id,futureId);assert.equal(first.artifact_digest,second.artifact_digest);
