@@ -29,26 +29,23 @@
       .sort((a,b)=>a.score-b.score||compare(a.name,b.name))
       .slice(0,limit);
   }
-  function createLoginDirectoryState(onChange){
+  function createLoginDirectoryState(){
     let generation=0;
     let state={status:STATES.IDLE,directory:{},errorCode:null,generation};
     function snapshot(){return Object.freeze({...state,directory:cloneDirectory(state.directory)})}
     function begin(){
       generation++;
       state={status:STATES.LOADING,directory:{},errorCode:null,generation};
-      onChange?.();
       return Object.freeze({generation});
     }
     function succeed(token,value){
       if(token?.generation!==generation)return{ok:false,status:'stale'};
       state={status:STATES.LOADED,directory:cloneDirectory(value),errorCode:null,generation};
-      onChange?.();
       return{ok:true,status:STATES.LOADED,count:usernames(state.directory).length};
     }
     function fail(token,error){
       if(token?.generation!==generation)return{ok:false,status:'stale'};
       state={status:STATES.ERROR,directory:{},errorCode:String(error?.code||'login-directory/read-failed'),generation};
-      onChange?.();
       return{ok:true,status:STATES.ERROR,errorCode:state.errorCode};
     }
     return Object.freeze({begin,succeed,fail,snapshot,suggestions:(query,options)=>rankSuggestions(state.directory,query,options)});

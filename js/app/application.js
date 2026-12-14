@@ -291,7 +291,7 @@ let accountSyncRecoveryCoordinatorRuntimeGeneration=-1;
 let accountSyncRecoveryStateBinding='';
 let accountSyncRecoveryState=Object.freeze({status:'idle',attempt:0,code:'account-sync/none'});
 const managedPublicSharePublication=publicSharePublicationDomain.createPublicSharePublicationGate();
-const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState(()=>window.ApriPrep?.directoryChanged());
+const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState();
 let activePublicShareHydrationToken=null;
 let _lastPublicShareBlockedNotice='';
 let ownerPublicShareReview={generation:0,status:'idle',republishRequired:false,busy:false};
@@ -6619,7 +6619,6 @@ function ensureFavoriteShareSessionCache(){
   return favoriteShareSessionCache;
 }
 function resetFavoriteBrowseSession(){
-  window.ApriPrep?.community(null);
   clearTimeout(favoriteLookupExpiry);favoriteLookupScope='';favoriteLookupVariant='';favoriteLookupLimit=60;
   favoritePublicationObserver?.disconnect();favoritePublicationObserver=null;
   clearTimeout(favoritePublicationSortTimer);favoritePublicationSortTimer=0;favoritePublicationSortPending=false;
@@ -6964,7 +6963,6 @@ function selectFavoriteBrowsePokemon(index){
   const item=favoriteBrowseState.suggestions[index];if(!item)return;
   favoriteBrowseState.selected={name:item.name,dn:item.dn,no:item.no};favoriteBrowseState.error=false;favoriteBrowseState.expanded=true;
   const input=document.getElementById('favorite-browse-input');if(input)input.value=item.dn;
-  window.ApriPrep?.community(favoriteBrowseState.selected);
   syncFavoriteBrowseClear();closeFavoriteBrowseSuggestions();syncFavoriteBrowseDisclosure();hydrateFavoriteBrowse();
 }
 function favoriteBrowseEmpty(titleKey,bodyKey,params={}){return emptyHtml(i18nCore.t(titleKey,params),i18nCore.t(bodyKey,params),'search');}
@@ -7000,7 +6998,6 @@ function renderFavoriteBrowseResults(){
   clearTimeout(favoriteLookupExpiry);favoriteLookupControls();
   syncFavoriteBrowseDisclosure();
   const state=store.read(),favorites=state.favorites||[],selected=favoriteBrowseState.selected;
-  window.ApriPrep?.community(selected);
   if(!favorites.length){output.removeAttribute('aria-busy');output.innerHTML=favoriteBrowseEmpty('favoriteBrowse.noFavoritesTitle','favoriteBrowse.noFavoritesBody');return;}
   if(!selected){output.removeAttribute('aria-busy');output.innerHTML='';return;}
   if(favoriteBrowseState.busy)return;
@@ -16549,7 +16546,7 @@ async function previewPreservedFavorites(candidateIds){
 }
 
 // Trading preparation. Group comparisons use the local checked baseline.
-// The optional directory search reads published lists separately.
+// Species lookup stays scoped to Favorites and saved groups.
 (function(){
   const element=(tag,label,cls='')=>{
     const node=document.createElement(tag);
@@ -16615,7 +16612,7 @@ async function previewPreservedFavorites(candidateIds){
   const button=(label,handler,cls='btn btn-secondary')=>{
     const b=element('button',label,cls);b.type='button';b.onclick=handler;return b;
   };
-  let expanded=false,filter='*',marks=new Map(),pending=null,communityPage=null;
+  let expanded=false,filter='*',marks=new Map(),pending=null;
   function owner(){
     return JSON.stringify([cur,auth?.currentUser?.uid,_sessionTransientGeneration]);
   }
@@ -16647,7 +16644,7 @@ async function previewPreservedFavorites(candidateIds){
     if(target)complete(target);
   });
   function reset(){
-    cancelDone();community(null);expanded=false;filter='*';marks.clear();resetScan();
+    cancelDone();expanded=false;filter='*';marks.clear();resetScan();
   }
   function planFor(member,scope){
     if(member?.status!=='available'||!member.listSnapshot)return null;
@@ -16753,64 +16750,7 @@ async function previewPreservedFavorites(candidateIds){
   byId('quick-launch').onclick=()=>launch(trainerGroupState.id||'favorites');
   byId('prep-clean').onclick=()=>openSafeTransferModal({selectCircle:true});
 
-  // Explicit, bounded reads from public lists. Never use community results for cleanup.
-  function community(selected){
-    const host=byId('prep-community');
-    const token=selected&&JSON.stringify([owner(),selected.name,selected.no,i18nCore.getLocale()]);
-    if(token&&communityPage?.token===token)return;
-    clearTimeout(communityPage?.expiry);communityPage=null;host.hidden=true;host.replaceChildren();
-    if(!selected||!cur||!auth?.currentUser?.uid)return;
-    const directory=managedLoginDirectory.snapshot();
-    if(directory.status!==loginDirectoryDomain.STATES.LOADED)return;
-    const names=loginDirectoryDomain.usernames(directory.directory).filter(name=>name!==cur).sort();
-    const visible=name=>Object.hasOwn(allData.loginDirectory||{},name)&&loginDirectoryDomain.discoverableRecord(allData.loginDirectory[name]);
-    if(!names.length)return;
-    const page={token,start:0,missing:0,hits:0,expiry:null};communityPage=page;
-    const current=()=>communityPage===page&&token===JSON.stringify([owner(),favoriteBrowseState.selected?.name,favoriteBrowseState.selected?.no,i18nCore.getLocale()]);
-    const status=element('p',t('publicHint'),'type-meta'),results=element('div');
-    status.setAttribute('role','status');
-    const more=button(t('public'),async()=>{
-      if(!current()||more.disabled)return;
-      more.disabled=true;status.textContent=t('loading');
-      const batch=names.slice(page.start,page.start+8);
-      if(!page.expiry)page.expiry=setTimeout(()=>{if(current()){community(null);community(favoriteBrowseState.selected);}},300000);
-      for(let i=0;i<batch.length;i+=2){
-        if(!current())return;
-        const chunk=await Promise.all(batch.slice(i,i+2).map(async name=>{
-          try{
-            if(!visible(name))return null;
-            const result=await _safeTransferReadPublicShare({displayName:name});
-            if(!current()||!result?.ok)return null;
-            const projection=publicSharePublicationDomain.publicShareProjectionStatus(result.value,{username:name});
-            if(!projection.ok||!['published','published_empty'].includes(projection.status))return null;
-            const entries=groupSnapshotEntries(name,projection.snapshot);
-            const matches=tradeListComparisonDomain.whoWants(entries,{selected},{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier}).entries;
-            return {name,matches,date:projection.snapshot.updatedAt};
-          }catch{return null;}
-        }));
-        if(!current())return;
-        for(const item of chunk){
-          page.start++;
-          if(!item||!visible(item.name)){page.missing++;continue;}
-          if(!item.matches.length)continue;
-          page.hits++;
-          const row=element('div','','prep-row');
-          const trainer=button(item.name,()=>{if(current()&&visible(item.name))openTrainerByName(item.name);},'btn btn-ghost');
-          const details=element('div',item.matches.map(productShareDescription).join(' / '));
-          if(item.date&&Number.isFinite(new Date(item.date).getTime()))details.append(element('div',i18nCore.formatDate(new Date(item.date),{dateStyle:'medium'}),'type-meta'));
-          row.append(trainer,details);results.append(row);
-        }
-        status.textContent=page.start+' / '+names.length+' · '+page.hits+' '+t('matches')+' · '+page.missing+' '+t('unavailable')+' · '+t('directory');
-      }
-      more.hidden=page.start>=names.length;more.disabled=false;more.textContent=t('next');
-    });
-    host.hidden=false;host.append(more,status,results);
-  }
-  function directoryChanged(){
-    community(null);
-    community(favoriteBrowseState.selected);
-  }
-  window.ApriPrep={group:quickGroup,community,directoryChanged,reset,closeGroup:()=>{expanded=false;}};
+  window.ApriPrep={group:quickGroup,reset,closeGroup:()=>{expanded=false;}};
 
   const input=document.getElementById('import-str-input');
   if(!input)return;
