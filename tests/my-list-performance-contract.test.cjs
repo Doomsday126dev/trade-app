@@ -20,7 +20,7 @@ test('bounded pagination replaces the obsolete background renderer',()=>{
 
 test('unchanged variant rows survive filters without serialized model metadata',()=>{
   assert.match(source,/cached\?\.signature===signature/);
-  assert.match(source,/combinedRowCache\.set\(key,\{row,signature\}\)/);
+  assert.match(source,/combinedRowCache\.set\(key,\{row,signature,searchText:normalizeAcText\(e\.name\+' '\+description\)\}\)/);
   assert.match(source,/grid\.insertBefore\(row,grid\.children\[index\]\|\|null\)/);
   assert.match(source,/if\(!groupKeys\.has\(key\)\)combinedRowCache\.delete\(key\)/);
   assert.doesNotMatch(source,/row\.dataset\.signature=signature/);

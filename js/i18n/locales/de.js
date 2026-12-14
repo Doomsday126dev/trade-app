@@ -1,6 +1,20 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.de=Object.freeze({
+    "order.order":"Sortieren",
+    "order.first":"Ganz nach oben",
+    "order.hint":"Wähle eine Karte aus.",
+    "order.target":"Wähle die neue Position.",
+    "order.undo":"Rückgängig",
+    "order.save":"Reihenfolge speichern",
+    "order.collapse":"Alle zuklappen",
+    "order.expand":"Alle aufklappen",
+    "order.everyday":"Normale Tausche",
+    "order.cards":"Karten",
+    "order.rows":"Zeilen",
+    "order.special":"Spezial-Tausche",
+    "order.failed":"Reihenfolge nicht bestätigt. Prüfe Liste und Synchronisierung vor einem neuen Versuch.",
+
     "favoritePicker.notVerified":"Verknüpfte Anmeldung erforderlich",
     "favoritePicker.checkFailed":"Prüfung fehlgeschlagen · später erneut versuchen",
     "favoritePicker.saveFailed":"Speichern fehlgeschlagen · App & Daten prüfen",

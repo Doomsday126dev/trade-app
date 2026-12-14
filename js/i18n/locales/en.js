@@ -1,6 +1,20 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.en=Object.freeze({
+    "order.order":"Reorder",
+    "order.first":"Move to top",
+    "order.hint":"Select a card to move.",
+    "order.target":"Choose a new position.",
+    "order.undo":"Undo",
+    "order.save":"Save order",
+    "order.collapse":"Collapse all",
+    "order.expand":"Expand all",
+    "order.everyday":"Everyday trades",
+    "order.cards":"Cards",
+    "order.rows":"Rows",
+    "order.special":"Special trades",
+    "order.failed":"Order not confirmed. Check the list and sync status before retrying.",
+
     "prep.today":"Today",
     "prep.request":"request",
     "prep.changes":"Since checked · all priorities",

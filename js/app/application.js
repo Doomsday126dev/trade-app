@@ -439,6 +439,115 @@ let browseFlagFilters={lucky:false,xxl:false,xxs:false,shiny:false};
 let myListType='wishlist',strListType='wishlist';
 let myListIntent='lf';
 let combinedSelection=new Set(),combinedOwner='',combinedEditor=null,combinedLimit=120;
+let wantsCards=true;
+function editorSpecial(entry){
+  return priorityValueDomain.isSpecialTradeWant({...entry,
+    category:entry?.category||maxTypeForEntry(entry||{},'wishlist'),
+    shiny:document.getElementById('combined-shiny').checked,
+    isBackgroundV2:!!(combinedEditor?.backgroundBatch||document.getElementById('combined-background')?.value),
+    backgroundId:''});
+}
+function foldWants(){
+  const sections=[...document.querySelectorAll('#combined-list > [data-wants-section]')];
+  const collapse=sections.some(s=>!wantsCollapsedSections.has(s.dataset.wantsSection));
+  for(const s of sections)wantsCollapsedSections[collapse?'add':'delete'](s.dataset.wantsSection);
+  renderMyList();
+}
+function specialOrderSnapshot(){
+  const entries=productDeclarations().entries.filter(priorityValueDomain.isSpecialTradeWant);
+  return JSON.stringify(entries.map(e=>[e,e.isBackgroundV2?e.revision:combinedSourceEntity(e)?.revision]));
+}
+function openSpecialOrder(){
+  const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
+  document.getElementById('special-order')?.remove();
+  const initial=specialOrderSnapshot(),groups=combinedGroups().filter(g=>priorityValueDomain.isSpecialTradeWant(g[0]));
+  const byItem=new Map(groups.map(g=>[g[0],g]));
+  let items=priorityValueDomain.orderSpecial([...byItem.keys()]),selected=-1,busy=false;
+  const undo=[],dialog=document.createElement('dialog'),t=k=>escHtml(i18nCore.t(k));
+  dialog.id='special-order';dialog.setAttribute('aria-labelledby','order-heading');
+  dialog.innerHTML=`<h2 id="order-heading">${t('order.special')}</h2>
+    <div class="rank-tools"><span role="status"></span><button type="button">${t('order.first')}</button></div>
+    <div class="rank-grid"></div><div class="rank-tools"><button type="button">${t('order.undo')}</button>
+    <button type="button">${t('common.cancel')}</button><button type="button" class="bsave">${t('order.save')}</button></div>`;
+  const [first,back,cancel,save]=dialog.querySelectorAll('button'),grid=dialog.querySelector('.rank-grid'),status=dialog.querySelector('[role=status]');
+  const session=()=>owner===cur&&!!uid&&uid===auth?.currentUser?.uid&&generation===_sessionTransientGeneration;
+  const fresh=()=>session()&&initial===specialOrderSnapshot();
+  function draw(){
+    grid.replaceChildren(...items.map((e,i)=>{
+      const button=document.createElement('button'),art=e.isBackgroundV2?productShareBackgroundChoices(e).find(a=>a.id===e.backgroundId):null;
+      button.type='button';button.draggable=true;
+      button.setAttribute('aria-label',(i+1)+' · '+productShareDescription(e));
+      button.innerHTML=`<span class="rank-picture">${art?.url?`<img class="order-wall" alt="" src="${escAttr(art.url)}">`:''}${spriteImg(e.no,44,'rank-sprite',e.name,e.gender,e.dn,{shiny:e.shiny===true})}<b>${i+1}</b></span>
+        <span>${e.shiny?'✦ ':''}${escHtml(e.dn)}${e.gender==='f'?' ♀':e.gender==='m'?' ♂':''}</span><small>${escHtml([art?.label,e.mod,e.note].filter(Boolean).join(' · '))}</small>`;
+      button.onclick=()=>{if(selected>=0&&selected!==i)move(i);else{selected=selected===i?-1:i;sync();}};
+      button.ondragstart=event=>{selected=i;sync();event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(i));};
+      button.ondragover=event=>event.preventDefault();
+      button.ondrop=event=>{event.preventDefault();move(i);};
+      return button;
+    }));
+    sync();
+  }
+  function sync(){
+    first.disabled=selected<1;back.disabled=save.disabled=!undo.length;
+    status.textContent=i18nCore.t(selected<0?'order.hint':'order.target');
+    Array.from(grid.children).forEach((node,i)=>node.setAttribute('aria-pressed',String(selected===i)));
+  }
+  function move(to){
+    if(busy||selected<0||selected===to)return;
+    undo.push([selected,to]);items.splice(to,0,items.splice(selected,1)[0]);selected=-1;
+    draw();grid.children[to].focus();
+  }
+  first.onclick=()=>move(0);
+  back.onclick=()=>{const [from,to]=undo.pop();items.splice(from,0,items.splice(to,1)[0]);selected=-1;draw();grid.children[from].focus();};
+  dialog.oncancel=e=>{if(busy)e.preventDefault();};
+  dialog.onclose=()=>dialog.remove();cancel.onclick=()=>dialog.close();
+  save.onclick=async()=>{
+    if(busy||!fresh()){status.textContent=i18nCore.t('phase2.changed');return;}
+    busy=true;grid.inert=true;save.disabled=cancel.disabled=back.disabled=first.disabled=true;
+    try{
+      const authority=await accountSyncMutationAuthority();
+      if(!dialog.open||!fresh()||authority.mode!=='canonical'||!accountSyncAuthorityCurrent(authority))throw Error('stale-order');
+      const mutations=new Map(),backgrounds=new Map();
+      for(const [i,item] of items.entries()){
+        const sortOrder=priorityValueDomain.SPECIAL_BASE+i;
+        for(const e of byItem.get(item))for(const row of [e,...(e.aliases||[])]){
+          if(row.isBackgroundV2){backgrounds.set(row.key,sortOrder);continue;}
+          const entity=combinedSourceEntity(row);
+          if(!entity||entity.deleted)throw Error('missing-source');
+          if(entity.values.sortOrder!==sortOrder)mutations.set(entity.entityId,{kind:'patch',entityType:'tradeEntry',entityId:entity.entityId,expectedGeneration:entity.generation,patch:{sortOrder}});
+        }
+      }
+      const runtime=backgroundOwnerRuntime;
+      let background=null;
+      if(backgrounds.size){
+        if(!runtime||runtime.uid!==uid||runtime.generation!==generation||runtime.paused||runtime.remoteUnavailable||runtime.hydrating||localStorage.getItem('background-transition-v1:'+uid))throw Error('background-unavailable');
+        const state=runtime.repository.snapshot();
+        if(state.pending||state.head!==items.find(e=>e.isBackgroundV2)?.revision)throw Error('background-changed');
+        const entries=state.entries.map(e=>{
+          const key=BackgroundTransitions.recordKey(e),sortOrder=backgrounds.get(key);
+          backgrounds.delete(key);return sortOrder===undefined?e:{...e,sortOrder};
+        });
+        if(backgrounds.size)throw Error('background-missing');
+        runtime.repository.validate(entries);
+        if(JSON.stringify(entries)!==JSON.stringify(state.entries))background={head:state.head,entries};
+      }
+      if(mutations.size&&!(await applyAccountSyncTradeMutations([...mutations.values()],authority.controller))?.ok)throw Error('order-not-accepted');
+      if(!session()||!accountSyncAuthorityCurrent(authority))throw Error('session-changed');
+      if(background){
+        if(runtime!==backgroundOwnerRuntime||runtime.paused||runtime.remoteUnavailable||runtime.repository.snapshot().head!==background.head||localStorage.getItem('background-transition-v1:'+uid))throw Error('background-changed');
+        const result=await runtime.repository.replace(background.entries);
+        if(!result.ok||!session()||runtime!==backgroundOwnerRuntime)throw Error('background-not-accepted');
+        void publishSavedBackgroundChange(runtime,authority.controller).catch(()=>{});
+      }
+      dialog.close();renderMyList();
+    }catch{
+      if(!session()){dialog.close();return;}
+      status.textContent=i18nCore.t('order.failed');cancel.disabled=false;busy=false;
+    }
+  };
+  document.body.append(dialog);draw();dialog.showModal();
+}
+
 let wantsSelectionMode=false,wantsPriorityFilter='ALL';
 const wantsSectionLimits=new Map(),wantsCollapsedSections=new Set(),wantsCustomScopes=new Set();
 function wantSectionLabel(section,options){return window.PogoDomain.priorityValues.wantSectionLabel(section,i18nCore.t,options);}
@@ -463,7 +572,7 @@ function clearWantsFilter(){
   document.getElementById('combined-filter').focus();
 }
 function revealSavedWant(){
-  const sections=window.PogoDomain.priorityValues.wantSections(productDeclarations().entries);
+  const sections=window.PogoDomain.priorityValues.tradeSections(productDeclarations().entries);
   const section=sections.find(group=>group.entries.some(entry=>entry.key===savedWantKey));
   if(!section)return;
   const index=section.entries.findIndex(entry=>entry.key===savedWantKey);
@@ -489,7 +598,7 @@ function renderWantsFeedback(sections,groups,query,total,nodes){
   if(!group||nodes.includes(combinedRowCache.get(combinedKey(group[0]))?.row)){
     savedWantKey='';reveal.hidden=true;return;
   }
-  const entry=group[0],section=window.PogoDomain.priorityValues.wantSections([entry])[0];
+  const entry=group[0],section=window.PogoDomain.priorityValues.tradeSections([entry])[0];
   reveal.firstElementChild.textContent=i18nCore.t('workflow.savedOutside',{name:entry.dn||entry.name,section:wantSectionLabel(section)});
   reveal.hidden=false;
 }
@@ -519,15 +628,22 @@ function renderCombinedList(model=productDeclarations()){
     if(!e.isBackgroundV2&&cached?.signature===signatureFor(e))return cached.searchText.includes(query);
     return normalizeAcText(e.name+' '+productShareDescription(e)).includes(query);
   }
-  const allSections=window.PogoDomain.priorityValues.wantSections([...byEntry.keys()]);
+  const allSections=window.PogoDomain.priorityValues.tradeSections([...byEntry.keys()]);
   const counts={ALL:groups.length,H:0,M:0,L:0};
-  for(const entry of byEntry.keys())if(Object.hasOwn(counts,entry.p))counts[entry.p]++;
+  for(const section of allSections)if(section.priority)counts[section.priority]=section.entries.length;
+  const scope=document.getElementById('trade-scope');
+  if(scope.value!==wantsPriorityFilter)scope.value=wantsPriorityFilter;
+  host.classList.toggle('compact-wants',wantsCards&&!wantsSelectionMode);
+  const layoutButton=document.getElementById('wants-layout');
+  layoutButton.textContent=i18nCore.t(wantsCards?'order.rows':'order.cards');
+  layoutButton.disabled=wantsSelectionMode;
   document.querySelectorAll('[data-wants-priority-filter]').forEach(button=>{
     const key=button.dataset.wantsPriorityFilter;
     button.setAttribute('aria-pressed',String(wantsPriorityFilter===key));
     button.querySelector('.wants-filter-count').textContent=i18nCore.formatNumber(counts[key]);
   });
-  const sections=allSections.filter(section=>wantsPriorityFilter==='ALL'||section.priority===wantsPriorityFilter);
+  const sections=allSections.map(section=>wantsPriorityFilter==='ALL'?section:{...section,entries:section.entries.filter(e=>priorityValueDomain.tradeFilter(e,wantsPriorityFilter))}).filter(section=>section.entries.length);
+  document.getElementById('fold-wants').textContent=i18nCore.t(sections.some(section=>!wantsCollapsedSections.has(section.key))?'order.collapse':'order.expand');
   const current=new Map([...host.querySelectorAll(':scope > section')].map(section=>[section.dataset.wantsSection,section]));
   const active=[],nodes=[];let total=0,hasMore=false;
   const baseLimit=Math.floor(combinedLimit/Math.max(1,sections.length));
@@ -543,6 +659,15 @@ function renderCombinedList(model=productDeclarations()){
     if(!element){
       element=document.createElement('section');element.className=`mylist-priority-section wants-section ${section.priority||'mylist-dex-section'}`;element.dataset.wantsSection=section.key;element.dataset.wantsPriority=section.priority;
       element.innerHTML=`<div class="wants-section-header"><h3 class="mylist-priority-heading"><button type="button" class="mylist-priority-toggle" data-section="${escAttr(section.key)}" onclick="toggleWantsSection(this.dataset.section)"><span class="wants-section-title"></span><span class="priority-count"></span>${uiIconMarkup('chevron-down','ui-icon ui-icon-sm')}</button></h3><div class="wants-section-search"></div></div><div class="mylist-priority-body"><div class="mygrid"></div></div>`;
+    }
+    if(section.key==='SHINY'){
+      let action=element.querySelector('.order-open');
+      if(!action){
+        action=document.createElement('button');action.type='button';action.className='order-open';
+        action.onclick=openSpecialOrder;
+        element.firstElementChild.lastElementChild.before(action);
+      }
+      action.textContent=i18nCore.t('order.order');
     }
     const header=element.firstElementChild,heading=header.firstElementChild,toggle=heading.firstElementChild;
     const title=toggle.firstElementChild,count=title.nextElementSibling,search=header.lastElementChild,body=header.nextElementSibling;
@@ -562,14 +687,15 @@ function renderCombinedList(model=productDeclarations()){
     const hasSprite=Boolean(dex||isApprovedRuntimeSpriteUrl(spriteUrlForEntry)||COSTUME_FORM_SPRITE_IDS[e.name]);
     const template=document.createElement('template');
     const detailMod=/^[FM]$/i.test(e.mod||'')?(e.mod.toUpperCase()==='F'?'♀':'♂'):e.mod;
-    const backgroundLabel=e.isBackgroundV2?(productShareBackgroundChoices(e).find(item=>item.id===e.backgroundId)?.label||i18nCore.t('background.unavailable')):'';
+    const art=e.isBackgroundV2?productShareBackgroundChoices(e).find(item=>item.id===e.backgroundId):null;
+    const backgroundLabel=e.isBackgroundV2?(art?.label||i18nCore.t('background.unavailable')):'';
     const traits=[['shiny',e.shiny,i18nCore.t('share.flagShiny')],['detail',backgroundLabel,backgroundLabel],['lucky',e.lucky,i18nCore.t('myList.lucky')],['xxl',e.xxl,'XXL'],['xxs',e.xxs,'XXS'],['detail',detailMod,detailMod],['detail',catalogueVariantReleaseLabel(e),catalogueVariantReleaseLabel(e)],['detail',e.gender&&!/^[FM]$/i.test(e.mod||''),e.gender==='f'?'♀':'♂']].filter(([kind,active])=>active&&(kind==='shiny'||!section.flags.includes(kind))).map(([kind,,label])=>`<span class="myrow-trait ${kind}" title="${escAttr(label)}">${escHtml(label)}</span>`).join('');
     const attrKey=escAttr(key),description=productShareDescription(e);
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
-      <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId,shiny:e.shiny===true}):''}${maxPresentationMarkup(e)}</span>
+      <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId,shiny:e.shiny===true}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"><button class="myrow-name wants-name" type="button" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      <div class="mctrl"><button type="button" class="prep-done" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}">✓</button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
+      <div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
 </div></article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature,searchText:normalizeAcText(e.name+' '+description)});return row;
 
@@ -588,7 +714,7 @@ function renderCombinedList(model=productDeclarations()){
       if(!body.firstElementChild?.classList.contains('wants-priority-help'))body.insertAdjacentHTML('afterbegin','<p class="wants-priority-help"></p>');
       body.firstElementChild.textContent=i18nCore.t('workflow.needsPriorityHelp');
     }
-    const entries=model.entries.filter(entry=>window.PogoDomain.priorityValues.wantSectionKey(entry)===section.key);
+    const entries=model.entries.filter(entry=>window.PogoDomain.priorityValues.tradeSectionKey(entry)===section.key&&priorityValueDomain.tradeFilter(entry,wantsPriorityFilter));
     updateWantsSearch(search,entries,label);
     search.title=i18nCore.t('workflow.fullSection',{section:label});
     let scopeNote=search.querySelector('.wants-search-scope');if(!scopeNote){scopeNote=document.createElement('p');scopeNote.className='wants-search-scope';search.append(scopeNote);}scopeNote.textContent=query?i18nCore.t('workflow.fullSection',{section:label}):'';
@@ -607,10 +733,10 @@ function renderCombinedList(model=productDeclarations()){
   refreshCombinedSearch(model);
 }
 function setWantsPriorityFilter(value){
-  if(!['ALL','H','M','L'].includes(value))return;
+  if(!['ALL','H','M','L','SHINY','EVERYDAY','SPARKLE','BACKGROUND'].includes(value))return;
   wantsPriorityFilter=value;
   // Choosing a priority reveals its rows; selections and copy/export scopes stay intact.
-  if(value!=='ALL')wantsCollapsedSections.delete(value);
+  wantsCollapsedSections.clear();
   renderMyList();
 }
 function toggleWantsSection(key){
@@ -638,7 +764,7 @@ function selectAllMatchingWants(){
   const query=normalizeAcText(document.getElementById('combined-filter')?.value||'');
   for(const group of combinedGroups()){
     const entry=group[0];
-    if(wantsPriorityFilter!=='ALL'&&entry.p!==wantsPriorityFilter)continue;
+    if(!priorityValueDomain.tradeFilter(entry,wantsPriorityFilter))continue;
     if(query&&!normalizeAcText(entry.name+' '+productShareDescription(entry)).includes(query))continue;
     for(const item of group)combinedSelection.add(productSelectionKey(item));
   }
@@ -705,7 +831,7 @@ function refreshCombinedSearch(model=productDeclarations()){
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
   document.getElementById('wants-select-toggle').hidden=wantsSelectionMode||selected.length>0;
   document.getElementById('combined-selected-count').textContent=selected.length?i18nCore.t('workflow.selected',{count:selected.length}):i18nCore.t('workflow.select');
-  const outside=selected.filter(entry=>wantsPriorityFilter!=='ALL'&&entry.p!==wantsPriorityFilter).length;
+  const outside=selected.filter(entry=>!priorityValueDomain.tradeFilter(entry,wantsPriorityFilter)).length;
   const scopeNote=document.getElementById('wants-selection-filter-note');
   scopeNote.hidden=!outside;scopeNote.textContent=outside?i18nCore.t('workflow.selectedOtherPriorities',{count:outside}):'';
   document.getElementById('wants-selection-share').hidden=!selected.length;
@@ -715,7 +841,7 @@ function refreshCombinedSearch(model=productDeclarations()){
   if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'));else selectedHost.replaceChildren();
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
-  const allSections=window.PogoDomain.priorityValues.wantSections(model.entries);
+  const allSections=window.PogoDomain.priorityValues.tradeSections(model.entries);
   const scopes=['H','M','L','LUCKY','SHINY','XXL','XXS'].filter(key=>allSections.some(section=>section.key===key||(!section.priority&&section.flags.includes(key.toLowerCase()))));
   for(const key of wantsCustomScopes)if(!scopes.includes(key))wantsCustomScopes.delete(key);
   const signature=JSON.stringify([i18nCore.getLocale(),scopes]);
@@ -724,7 +850,7 @@ function refreshCombinedSearch(model=productDeclarations()){
     advanced.innerHTML=`<div class="wants-custom-toggles" role="group" aria-label="${escAttr(i18nCore.t('workflow.combineSearches'))}">${scopes.map(key=>{const section={key,priority:['H','M','L'].includes(key)?key:'',flags:[key.toLowerCase()]};return`<button type="button" class="btn btn-secondary" data-wants-scope="${key}" aria-pressed="${wantsCustomScopes.has(key)}" onclick="toggleWantsCustomScope(this.dataset.wantsScope)">${escHtml(wantSectionLabel(section))}</button>`;}).join('')}</div><div class="wants-custom-result"></div>`;
   }
   advanced.querySelectorAll('[data-wants-scope]').forEach(button=>button.setAttribute('aria-pressed',String(wantsCustomScopes.has(button.dataset.wantsScope))));
-  const entries=model.entries.filter(entry=>['H','M','L'].includes(entry.p)?wantsCustomScopes.has(entry.p):['lucky','shiny','xxl','xxs'].some(flag=>(flag==='shiny'?window.PogoDomain.priorityValues.isSpecialTradeWant(entry):entry[flag])&&wantsCustomScopes.has(flag.toUpperCase())));
+  const entries=model.entries.filter(entry=>priorityValueDomain.isSpecialTradeWant(entry)?wantsCustomScopes.has('SHINY'):['H','M','L'].includes(entry.p)?wantsCustomScopes.has(entry.p):['lucky','shiny','xxl','xxs'].some(flag=>(flag==='shiny'?window.PogoDomain.priorityValues.isSpecialTradeWant(entry):entry[flag])&&wantsCustomScopes.has(flag.toUpperCase())));
   const result=advanced.querySelector('.wants-custom-result');
   if(entries.length)updateWantsSearch(result,entries,i18nCore.t('workflow.combineSearches'));
   else result.innerHTML=`<p class="type-meta">${escHtml(i18nCore.t('workflow.chooseScopes'))}</p>`;
@@ -755,7 +881,7 @@ document.addEventListener('click',event=>{
   if(tools?.open&&!tools.contains(event.target))closeWantsListTools();
 });
 function toggleWantsCustomScope(key){if(wantsCustomScopes.has(key))wantsCustomScopes.delete(key);else wantsCustomScopes.add(key);refreshCombinedSearch();}
-function startWantsSelection(){wantsSelectionMode=true;refreshCombinedSearch();}
+function startWantsSelection(){wantsSelectionMode=true;renderMyList();}
 function clearWantsSelection(){combinedSelection.clear();wantsSelectionMode=false;renderMyList();}
 function shareWantsSelection(){openProductShare('image');document.getElementById('product-share-scope').value='selected';refreshProductShare();}
 function selectCombinedGroup(index,selected){
@@ -998,6 +1124,7 @@ function renderCombinedPokemonSummary(){
   let entry=_specialAllItems().find(entry=>entry.name===input.value)||combinedEditor?.entries?.[0];
   const choice=backgroundExportCatalog.records.find(r=>backgroundChoiceValue(r)===document.getElementById('combined-background')?.value);if(choice&&BackgroundEditorAdapter.intrinsicBinding(choice.catalogId))entry=accountSyncCatalogEntryForId(choice.catalogId)||entry;
   const show=!!entry&&!field.dataset.editing;
+  document.querySelector('.combined-priority-field').hidden=editorSpecial(entry);
   const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
   if(none){
     none.hidden=!!entry&&!combinedEditor?.entries?.length&&!window.PogoDomain.priorityValues.isSpecialTradeWant({...entry,shiny:document.getElementById('combined-shiny').checked})&&!['lucky','xxl','xxs'].some(flag=>document.getElementById('combined-'+flag).checked);
@@ -1156,7 +1283,7 @@ function openCombinedEditor(index,options={}){
   if(entry.isBackgroundV2)document.getElementById('combined-background').value=backgroundChoiceValue({id:entry.backgroundId,catalogId:entry.catalogId});
   const priorities=new Set((entries||[]).filter(e=>e.intent==='lf').map(e=>e.p||''));
   setCombinedPriority([...priorities][0]||'');
-  document.querySelector('#combined-priority option[value=""]').textContent=i18nCore.t(entry.name&&window.PogoDomain.priorityValues.wantSectionKey(entry)==='NEEDS_PRIORITY'?'workflow.needsPriority':'workflow.noPriority');
+  document.querySelector('#combined-priority option[value=""]').textContent=i18nCore.t(entry.name&&window.PogoDomain.priorityValues.tradeSectionKey(entry)==='NEEDS_PRIORITY'?'workflow.needsPriority':'workflow.noPriority');
   document.getElementById('combined-error').textContent=accountSyncProjectionReady()?'':i18nCore.t(accountSyncEditFailureKey(accountSyncUiState?.lastError));
   const save=document.getElementById('combined-save');save.disabled=false;save.dataset.i18n=entries?.length?'wantEditor.saveChanges':'wantEditor.addAction';save.textContent=i18nCore.t(save.dataset.i18n);
   renderCombinedBackgroundHelp();
@@ -1302,10 +1429,13 @@ async function saveCombinedEditor(remove=false){
   const unchangedSavedGender=draft.entries.length&&draft.entries.every(entry=>(entry.gender||'')===changes.gender);
   if(!remove&&changes.gender&&allowedGenders&&!allowedGenders.includes(changes.gender)&&!unchangedSavedGender)return fail('costume.genderConflict');
   if(changes.xxl&&changes.xxs)return fail('addFlow.sizeConflict');
-  const priority=document.getElementById('combined-priority').value;
-  const targetSection=window.PogoDomain.priorityValues.wantSectionKey({..._nameToSpriteEntry(name),...changes,p:priority});
+  const special=editorSpecial(_nameToSpriteEntry(name));
+  const priority=special?(draft.entries[0]?.p||''):document.getElementById('combined-priority').value;
+  const newRank=special&&!draft.entries.some(priorityValueDomain.isSpecialTradeWant)
+    ?priorityValueDomain.appendRank(productDeclarations().entries):null;
+  const targetSection=special?'SHINY':window.PogoDomain.priorityValues.tradeSectionKey({..._nameToSpriteEntry(name),...changes,p:priority});
   const unclassified=targetSection==='NEEDS_PRIORITY';
-  const preservesLegacy=draft.entries.length&&draft.entries.every(entry=>window.PogoDomain.priorityValues.wantSectionKey(entry)==='NEEDS_PRIORITY');
+  const preservesLegacy=draft.entries.length&&draft.entries.every(entry=>window.PogoDomain.priorityValues.tradeSectionKey(entry)==='NEEDS_PRIORITY');
   if(!remove&&unclassified&&!preservesLegacy)return fail('workflow.choosePriority');
   const batch=!remove&&!draft.entries.length&&draft.backgroundBatch,selectedBackgrounds=batch?[...draft.backgroundSelection]:[];
   if(batch&&!selectedBackgrounds.length)return fail('backgroundBatch.choose');
@@ -1343,7 +1473,7 @@ async function saveCombinedEditor(remove=false){
         const choices=productShareBackgroundChoices({name,catalogId:catalog.catalogId,category,shiny:changes.shiny,gender:changes.gender});
         const values=(batch?selectedBackgrounds:[selected]).map(value=>choices.find(item=>backgroundChoiceValue(item)===value));
         if(values.some(choice=>!choice))return fail('phase2.changed');
-        const records=values.map(choice=>({name,catalogId:choice.catalogId,category,backgroundId:choice.id,p:priority,...changes,qty:draft.entries[0]?.qty||draft.entries[0]?.quantity||1,...(prototypeEntry?{mirror:!!draft.entries[0].mirror,sortOrder:draft.entries[0].sortOrder||0,plainIdentity:draft.entries[0].plainIdentity?{...draft.entries[0].plainIdentity,catalogId:choice.catalogId}:undefined}:{} )}));
+        const records=values.map((choice,index)=>({name,catalogId:choice.catalogId,category,backgroundId:choice.id,p:priority,...changes,...(newRank!==null?{sortOrder:Math.min(100000,newRank+index)}:{}),qty:draft.entries[0]?.qty||draft.entries[0]?.quantity||1,...(prototypeEntry?{mirror:!!draft.entries[0].mirror,sortOrder:draft.entries[0].sortOrder||0,plainIdentity:draft.entries[0].plainIdentity?{...draft.entries[0].plainIdentity,catalogId:choice.catalogId}:undefined}:{} )}));
         savedBackground=records[0];
         if(batch)await backgroundV2PrototypeAdapter.addMany(draft.uid,records);
         else await backgroundV2PrototypeAdapter.save(draft.uid,records[0],{expectedKey:prototypeEntry?draft.entries[0].key:'',expectedRevision:prototypeEntry?draft.entries[0].revision:0});
@@ -1377,7 +1507,9 @@ async function saveCombinedEditor(remove=false){
             // A priority-only edit must not overwrite differing saved notes or flags.
             if(value!==draft.initialValues[field])patch[field==='mod'?'variant':field]=value;
           }
-          if(side==='lf'&&priority!=='mixed'&&priority!==entry.p)patch.priority=priority;
+          if(newRank!==null)patch.sortOrder=newRank;
+          if(!special&&entity.values?.sortOrder>=priorityValueDomain.SPECIAL_BASE)patch.sortOrder=0;
+          if(side==='lf'&&targetSection!=='SHINY'&&priority!=='mixed'&&priority!==entry.p)patch.priority=priority;
           // Keep the existing list encoder's gender representation coherent.
           if('gender' in patch&&accountSyncProduct.MY_LIST_LANES.includes(entity.identity.lane)){
             const variant=normalizeTradeQualifier(changes.mod).replace(/(^|[^\p{L}\p{N}])[FM](?=$|[^\p{L}\p{N}])/gu,'$1');
@@ -1388,7 +1520,7 @@ async function saveCombinedEditor(remove=false){
       }else if(sides.includes(side)){
         const identity={surface:'my-list',lane:side==='lf'?'looking-for':'for-trade',catalogId:catalog.catalogId},entityId=accountSyncModel.tradeEntryId(identity);
         if(accountSyncCanonicalEntities.some(e=>e.entityId===entityId&&!e.deleted))return fail('addFlow.duplicate');
-        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values:accountSyncProduct.tradeValues({...changes,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''})});
+        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values:accountSyncProduct.tradeValues({...changes,sortOrder:newRank??0,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''})});
       }
     }
     if(!mutations.length){closeModal('combined-editor-modal');return;}
@@ -2837,6 +2969,7 @@ function resetSessionTransientUi(reason='session_boundary'){
   _modalActiveId='';
   _pinSaveOperation=null;
   savedWantKey='';document.getElementById('wants-reveal').hidden=true;
+  document.getElementById('special-order')?.close();
   combinedSelection.clear();combinedOwner='';combinedEditor=null;wantsSelectionMode=false;wantsPriorityFilter='ALL';wantsSectionLimits.clear();wantsCollapsedSections.clear();wantsCustomScopes.clear();productShareSnapshot=[];productShareOwner='';productShareScope='full';
   document.getElementById('wants-removal-status').hidden=true;document.getElementById('wants-removal-status').textContent='';document.getElementById('wants-selection-tools').hidden=true;document.getElementById('wants-select-toggle').hidden=false;document.getElementById('combined-selected-count').textContent='';document.getElementById('tab-mylist').classList.remove('wants-selecting');
   document.getElementById('wants-find').hidden=true;document.getElementById('wants-combine').open=false;closeWantsListTools();
@@ -4496,7 +4629,7 @@ function applyAccountSyncCanonicalEntities(entities){
       s[type][cur]=accountSyncClone(projected.lists[type]);
       persistMyListOrder({version:MY_LIST_ORDER_VERSION,owner:{uid:auth.currentUser.uid,username:cur},priorities:projected.orders[type].priorities},type,cur);
     }
-    s.users[cur]={...s.users[cur],specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
+    s.users[cur]={...s.users[cur],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
     const latest=accountSyncCanonicalEntities.reduce((value,entity)=>Math.max(value,Number(entity.updatedAt)||0),0);
     if(latest)s.users[cur]={...s.users[cur],lastUpdated:Math.max(Number(s.users[cur]?.lastUpdated)||0,latest)};
     saveLocal(s);allData=runtimeDataWithSelectedTrainer(s);
@@ -4517,7 +4650,7 @@ function providerAccountSyncPublicSnapshot(acceptedRows,session){
     lists:Object.fromEntries(OWNED_MY_LIST_TYPES.map(type=>[type,accountSyncClone(projected.lists[type])])),
     publishedListTypes:[...OWNED_MY_LIST_TYPES],updatedAt:Math.max(1,Number(validProfile.value.lastUpdated)||Date.now())
   };
-  const source={users:{[session.username]:{specialTradeBoard:projected.board,intentDeclarations:projected.intentDeclarations}},...Object.fromEntries(OWNED_MY_LIST_TYPES.map(type=>[type,{[session.username]:projected.lists[type]}]))};
+  const source={users:{[session.username]:{specialOrders:projected.specialOrders,specialTradeBoard:projected.board,intentDeclarations:projected.intentDeclarations}},...Object.fromEntries(OWNED_MY_LIST_TYPES.map(type=>[type,{[session.username]:projected.lists[type]}]))};
   snapshot.version=2;snapshot.declarations=publicSharePublicationDomain.publicDeclarations(productDeclarations(session.username,source).entries.filter(entry=>!entry.isBackgroundV2));snapshot.declarationCount=snapshot.declarations.length;
   const strict=providerPublicProjectionDomain.publicSnapshotStatus(snapshot,{trainerName:session.username});
   if(!strict.ok)throw providerFailure('provider-public/projection-invalid');
@@ -4541,7 +4674,7 @@ async function publishAccountSyncProjection(acceptedRows,operation,activity){
     if(!source[type])source[type]={};
     source[type][username]=accountSyncClone(projected.lists[type]);
   }
-  source.users[username]={...source.users[username],specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
+  source.users[username]={...source.users[username],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
   const built=publicShareSnapshotForUser(username,source,'owned_list_edit',true);
   if(built.ok&&activity&&Number(activity.updatedAt)>=0)try{
     built.snapshot.profile.lastUpdated=Number(activity.updatedAt);
@@ -6429,7 +6562,7 @@ function trainerGroupModel(){
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
   for(const type of PUBLIC_SHARE_TYPES)source[type]={[username]:snapshot?.lists?.[type]||{}};
-  return productDeclarations(username,source).entries;
+  return productDeclarations(username,source).entries.map(e=>priorityValueDomain.isSpecialTradeWant(e)?{...e,p:''}:e);
 }
 function groupChangeLabel(member){
   const changes=member.changes;if(!changes)return groupText(member.status);
@@ -7010,7 +7143,7 @@ function renderFavoriteBrowseResults(){
     ${model.entries.length?'':`<p>${escHtml(i18nCore.t('who.noMatch'))}</p>`}
     <div class="favorite-browse-results who-results">${rows.slice(0,favoriteLookupLimit).map(({entry,match})=>{
       const member=model.members.find(item=>item.key===match.key);
-      return`<article class="favorite-browse-row"><span class="who-sprite">${entry.no&&entrySpriteUrl(entry)?spriteImg(entry.no,34,'',entry.name,entry.gender||'',entry.dn,{shiny:entry.shiny===true}):''}</span><div class="favorite-browse-main"><button type="button" class="btn btn-ghost" data-trainer="${escAttr(match.displayName)}" data-trainer-action="open">${escHtml(match.displayName)}</button><strong>${escHtml(favoriteVariantLabel(entry))}</strong><span>${escHtml(match.priorities.map(p=>p==='H'?i18nCore.t('phase2.topWant'):p?priLabel(p):favoriteBrowsePriorityText('')).join(' · '))}</span>${entry.note?`<span>${escHtml(entry.note)}</span>`:''}<span class="type-meta">${escHtml([member.aged?groupAgeLabel(member):'',member.updatedAt?i18nCore.formatDate(new Date(member.updatedAt),{dateStyle:'medium'}):'',...member.groups].filter(Boolean).join(' · '))}</span></div></article>`;
+      return`<article class="favorite-browse-row"><span class="who-sprite">${entry.no&&entrySpriteUrl(entry)?spriteImg(entry.no,34,'',entry.name,entry.gender||'',entry.dn,{shiny:entry.shiny===true}):''}</span><div class="favorite-browse-main"><button type="button" class="btn btn-ghost" data-trainer="${escAttr(match.displayName)}" data-trainer-action="open">${escHtml(match.displayName)}</button><strong>${escHtml(favoriteVariantLabel(entry))}</strong><span>${escHtml(priorityValueDomain.isSpecialTradeWant(entry)?i18nCore.t('order.special'):match.priorities.map(p=>p==='H'?i18nCore.t('phase2.topWant'):p?priLabel(p):favoriteBrowsePriorityText('')).join(' · '))}</span>${entry.note?`<span>${escHtml(entry.note)}</span>`:''}<span class="type-meta">${escHtml([member.aged?groupAgeLabel(member):'',member.updatedAt?i18nCore.formatDate(new Date(member.updatedAt),{dateStyle:'medium'}):'',...member.groups].filter(Boolean).join(' · '))}</span></div></article>`;
     }).join('')}</div>
     ${rows.length>favoriteLookupLimit?`<button type="button" class="btn btn-secondary" data-lookup-more>${escHtml(groupText('more'))}</button>`:''}
     ${model.entries.length?contextualIntentSearchHtml(model.entries,i18nCore.t('who.search')):''}
@@ -7917,7 +8050,7 @@ function renderProductShareBackgroundChoices(){
 function productSelectionKey(entry){return JSON.stringify([entry.key,entry.name,entry.ref?.surface,entry.ref?.type,entry.ref?.side,entry.ref?.index]);}
 function productScopeEntries(scope=productShareScope){
   const entries=productDeclarations().entries;
-  return scope==='top'?entries.filter(e=>e.intent==='lf'&&e.p==='H'):scope==='selected'?entries.filter(e=>combinedSelection.has(productSelectionKey(e))):entries;
+  return scope==='top'?entries.filter(e=>e.intent==='lf'&&priorityValueDomain.tradeFilter(e,'H')):scope==='selected'?entries.filter(e=>combinedSelection.has(productSelectionKey(e))):entries;
 }
 function openProductShare(mode='link'){
   const returnFocus=mode==='link'&&activeTabName()==='mylist'?document.querySelector('.wants-list-toolbar [onclick*="openProductShare"]'):null;
@@ -8051,7 +8184,7 @@ function drawProductShareMissingArt(ctx,x,y,width,height,hasBackground=false){
 }
 async function renderProductShareImage(entries,owner,selections=new Map()){
   const columns=8,width=900,padding=24,cellWidth=(width-padding*2)/columns;
-  const sections=PogoDomain.priorityValues.wantSections(entries.filter(entry=>entry.intent==='lf'));
+  const sections=PogoDomain.priorityValues.tradeSections(entries.filter(entry=>entry.intent==='lf'));
   const canvas=document.createElement('canvas'),measure=canvas.getContext('2d');measure.font='12px sans-serif';
   const wrap=text=>{
     const lines=[];
@@ -8581,10 +8714,10 @@ function setMyList(t){
 function productDeclarations(username=cur,providedSource){
   const data=providedSource||(username!==cur&&selectedTrainerRuntime.username===username&&selectedTrainerRuntime.publicData?selectedTrainerRuntime.publicData:allData);
   const entries=[],profile=data.users?.[username]||{},board=profile.specialTradeBoard||{};
-  if(Array.isArray(profile.publicDeclarations))return{entries:profile.publicDeclarations.filter(raw=>raw.intent==='lf').map((raw,index)=>{
+  if(Array.isArray(profile.publicDeclarations))return{entries:priorityValueDomain.mergePublished(profile.publicDeclarations.filter(raw=>raw.intent==='lf').map((raw,index)=>{
     const source=accountSyncCatalogEntryForName(raw.category,raw.name)||{name:raw.name,no:null};
     return{...raw,backgroundId:raw.isBackgroundV2===true?raw.backgroundId:'',type:raw.category==='costumes'?'wishlist':raw.category,dn:pokemonDisplayName({...source,name:raw.name}),no:source.no,key:`public:${index}`,aliases:[]};
-  }),duplicates:[],reviews:[]};
+  })),duplicates:[],reviews:[]};
   const managed=Array.isArray(profile.intentDeclarations)?profile.intentDeclarations:[];
   for(const raw of managed){
     if(raw.deleted||raw.side!=='lf')continue;
@@ -8601,7 +8734,7 @@ function productDeclarations(username=cur,providedSource){
   for(const type of OWNED_MY_LIST_TYPES)for(const [name,value] of Object.entries(data[type]?.[username]||{})){
     if(!priorityValues.has(value))priorityValues.set(value,parsePri(value));
     const parsed=priorityValues.get(value),source=accountSyncCatalogEntryForName(type,name)||{name,no:null};
-    entries.push({...parsed,intent:'lf',name,type:type==='costumes'?'wishlist':type,category:type,gender:entryGender(parsed.mod),dn:pokemonDisplayName({...source,name}),no:source.no,key:`list:${type}:${name}`,ref:{surface:'my-list',type,name}});
+    entries.push({...parsed,sortOrder:profile.specialOrders?.[JSON.stringify([type,name])]||0,intent:'lf',name,type:type==='costumes'?'wishlist':type,category:type,gender:entryGender(parsed.mod),dn:pokemonDisplayName({...source,name}),no:source.no,key:`list:${type}:${name}`,ref:{surface:'my-list',type,name}});
   }
   if(username===cur&&backgroundCatalogueReady()&&backgroundV2PrototypeAdapter?.testOnly===true){
     for(const row of backgroundV2PrototypeAdapter.list(auth?.currentUser?.uid||'')){
@@ -8612,7 +8745,13 @@ function productDeclarations(username=cur,providedSource){
       entries.push({...row,intent:'lf',type:category,category,dn:pokemonDisplayName(source),no:source.no,key:row.key,isBackgroundV2:true,ref:{surface:'background-prototype',entityId:row.key,catalogId:row.catalogId}});
     }
   }
-  return tradeListComparisonDomain.unifyDeclarations(entries.map(entry=>entry.isBackgroundV2?entry:{...entry,backgroundId:''}),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  const result=tradeListComparisonDomain.unifyDeclarations(entries.map(entry=>entry.isBackgroundV2?entry:{...entry,backgroundId:''}),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  if(providedSource&&username===cur){
+    const ordered=priorityValueDomain.orderSpecial(result.entries.filter(priorityValueDomain.isSpecialTradeWant));
+    let index=0;
+    result.entries=result.entries.map(e=>priorityValueDomain.isSpecialTradeWant(e)?ordered[index++]:e);
+  }
+  return result;
 }
 function setMyListIntent(intent){
   myListIntent='lf';
@@ -14233,12 +14372,12 @@ function renderSignedShareSections(username,type,list){
   if(out._recipientWants?.key!==viewKey)out._recipientWants={key:viewKey,collapsed:new Set(),limits:new Map()};
   const sectionState=out._recipientWants;
   let html='';
-  window.PogoDomain.priorityValues.wantSections(list).forEach(section=>{
+  window.PogoDomain.priorityValues.tradeSections(list).forEach(section=>{
     const {key,priority,entries}=section,label=wantSectionLabel(section,{recipient:true});
     const collapsed=sectionState.collapsed.has(key),limit=sectionState.limits.get(key)||80;
     const id=`recipient-wants-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
     // Cluster by family (Vivillon, Unown, Furfrou variants stay together)
-    const sorted=[...entries].sort(_familySort);
+    const sorted=key==='SHINY'?entries:[...entries].sort(_familySort);
     html+=`<section class="share-section share-want-section" data-want-section="${escAttr(key)}" aria-labelledby="${id}-title">
       <div class="share-section-hdr">
         <h2 class="share-section-title"><button type="button" id="${id}-title" class="share-section-toggle" data-recipient-section-action="toggle" data-section="${escAttr(key)}" aria-expanded="${!collapsed}" aria-controls="${id}-entries"><span class="share-section-chevron" aria-hidden="true">${collapsed?'›':'⌄'}</span><span class="badge ${priority||'special'}">${escHtml(label)}</span><span class="share-section-count">${escHtml(i18nCore.formatPlural('share.entryCount',entries.length))}</span></button></h2>
@@ -16649,7 +16788,7 @@ async function previewPreservedFavorites(candidateIds){
   function planFor(member,scope){
     if(member?.status!=='available'||!member.listSnapshot)return null;
     const rows=groupSnapshotEntries(member.displayName,member.listSnapshot)
-      .filter(e=>e.intent==='lf'&&(scope==='*'||(e.p&&scope.includes(e.p))));
+      .filter(e=>e.intent==='lf'&&(scope==='*'||(scope==='EVERYDAY'||scope==='SHINY'?priorityValueDomain.tradeFilter(e,scope):e.p&&scope.includes(e.p))));
     if(!rows.length)return null;
     return searchStringDomain.contextualSearchPlan(rows,{locale:pokemonGoSearchLocale()});
   }
@@ -16677,8 +16816,8 @@ async function previewPreservedFavorites(candidateIds){
     controls.setAttribute('role','group');
     controls.setAttribute('aria-label',t('priority'));
     list.className='prep-list';
-    const label=s=>s==='*'?t('all'):s.split('').map(publicSharePriorityLabel).join(' + ');
-    const active=p=>filter==='*'||filter.includes(p);
+    const label=s=>s==='*'?t('all'):s==='SHINY'?i18nCore.t('order.special'):s==='EVERYDAY'?i18nCore.t('order.everyday'):s.split('').map(publicSharePriorityLabel).join(' + ');
+    const active=p=>filter==='*'||(filter!=='SHINY'&&filter!=='EVERYDAY'&&filter.includes(p));
     function draw(){
       controls.replaceChildren();list.replaceChildren();message.textContent='';
       for(const [index,p] of priorities.entries()){
@@ -16692,6 +16831,12 @@ async function previewPreservedFavorites(candidateIds){
         b.setAttribute('aria-pressed',String(active(p)));
         if(filter===p){b.setAttribute('aria-disabled','true');b.onclick=null;}
         controls.append(b);
+      }
+      for(const key of ['EVERYDAY','SHINY']){
+        const chip=button(label(key),()=>{
+          filter=filter===key?'*':key;draw();controls.querySelector('[data-trade-scope="'+key+'"]').focus({preventScroll:true});
+        },'btn btn-secondary');
+        chip.dataset.tradeScope=key;chip.setAttribute('aria-pressed',String(filter===key));controls.append(chip);
       }
       if(!model.members.length)list.append(element('p',groupText('empty')));
       for(const m of model.members){

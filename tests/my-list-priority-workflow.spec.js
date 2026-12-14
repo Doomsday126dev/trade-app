@@ -6,12 +6,13 @@ const section=(page,key)=>page.locator(`#combined-list > [data-wants-section="${
 async function fixture(page){
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await installPriorityReviewFixture(page);
+  await page.locator('#wants-layout').click(); // Exercise the original row controls.
   expect(errors).toEqual([]);
 }
 
 test('priority and special sections preserve all semantic rows, qualifiers and compact actions',async({page})=>{
   await fixture(page);
-  expect(await page.locator('#combined-list > section').evaluateAll(nodes=>nodes.map(node=>node.dataset.wantsSection))).toEqual(['H','M','L','LUCKY','LUCKY+XXL','SHINY','XXL','XXS','NEEDS_PRIORITY']);
+  expect(await page.locator('#combined-list > section').evaluateAll(nodes=>nodes.map(node=>node.dataset.wantsSection))).toEqual(['H','M','L','LUCKY','LUCKY+XXL','XXL','XXS','NEEDS_PRIORITY','SHINY']);
   await expect(section(page,'H').locator('[data-name="Pikachu"]')).toHaveCount(1);
   await expect(section(page,'LUCKY').locator('[data-name="Pikachu"]')).toHaveCount(1);
   await expect(section(page,'M')).toContainText('Antique');
@@ -34,7 +35,7 @@ test('per-section Copy Search stays full-section across filtering, collapse and 
   for(const locale of ['en','ja','es','de']){
     await page.evaluate(locale=>{i18nCore.setLocale(locale);renderMyList();},locale);
     const high=section(page,'H');
-    const query=await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>entry.p==='H'),{locale:pokemonGoSearchLocale()}).parts[0]);
+    const query=await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>entry.p==='H'&&!entry.shiny),{locale:pokemonGoSearchLocale()}).parts[0]);
     await page.evaluate(()=>setWantsFindOpen(true));
   await page.locator('#combined-filter').fill('Pikachu');
     await expect(high.locator('.myrow')).toHaveCount(2);
@@ -42,7 +43,7 @@ test('per-section Copy Search stays full-section across filtering, collapse and 
     await expect(medium.locator('.myrow')).toHaveCount(0);
     await expect(medium.locator('[data-contextual-copy]')).toBeVisible();
     await medium.locator('[data-contextual-copy]').click();
-    expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>entry.p==='M'),{locale:pokemonGoSearchLocale()}).parts[0]));
+    expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>entry.p==='M'&&!entry.shiny),{locale:pokemonGoSearchLocale()}).parts[0]));
     await high.locator('[data-contextual-copy]').click();
     expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(query);
     if(locale==='en')await page.screenshot({path:`/tmp/trade-apri-qa/priority-filter-copy-${test.info().project.name}.png`,animations:'disabled'});
@@ -65,13 +66,14 @@ test('Combine searches combinations are explicit independent scopes, without rep
   await page.locator('[data-wants-scope="M"]').click();
   const result=page.locator('.wants-custom-result');
   const assertScope=async keys=>{
-    const expected=await page.evaluate(keys=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>keys.includes(entry.p)||(!entry.p&&keys.includes('LUCKY')&&entry.lucky)),{locale:pokemonGoSearchLocale()}).parts[0],keys);
+    const expected=await page.evaluate(keys=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>!entry.shiny&&keys.includes(entry.p)||(!entry.p&&keys.includes('LUCKY')&&entry.lucky)),{locale:pokemonGoSearchLocale()}).parts[0],keys);
     await result.locator('[data-contextual-copy]').click();
     expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(expected);
   };
   await assertScope(['H','M']);
   await page.locator('[data-wants-scope="LUCKY"]').click();
   await assertScope(['H','M','LUCKY']);
+  await page.evaluate(()=>{allData.wishlist[cur]['Unresolved fixture']='H';renderMyList();});
   await expect(result.locator('.contextual-details')).toBeVisible();
   await expect(result.locator('.contextual-details')).toContainText('not included');
   await expect(page.locator('#wants-search-scope')).toHaveCount(0);
@@ -150,6 +152,9 @@ test('new special wants save without priority; new normal wants require classifi
   });
   await page.locator('#combined-name').fill('Charmander');
   await page.locator('#combined-name-suggestions [role=option]').filter({hasText:/^Charmander$/}).click();
+  // The current picker defaults ordinary additions to High. Exercise the
+  // invalid draft guard explicitly, including restored legacy drafts.
+  await page.evaluate(()=>setCombinedPriority(''));
   await page.locator('#combined-save').click();
   await expect(page.locator('#combined-error')).toHaveText('Choose a priority or a special requirement.');
   expect(await page.evaluate(()=>__mutations)).toEqual([]);
@@ -157,7 +162,10 @@ test('new special wants save without priority; new normal wants require classifi
     await page.evaluate(()=>openCombinedEditor());
     await page.locator('#combined-name').fill('Charmander');
   await page.locator('#combined-name-suggestions [role=option]').filter({hasText:/^Charmander$/}).click();
-    await page.locator('#combined-'+flag).check();
+    if(flag==='lucky')await require('./helpers/current-want-controls.cjs').genderDetails(page);
+    if(flag==='xxl'||flag==='xxs')await page.locator('input[name=combined-size][value='+flag+']').press('Space');
+    else await page.locator('#combined-'+flag).check();
+    await page.evaluate(()=>setCombinedPriority(''));
     await page.locator('#combined-save').click();
     const mutation=await page.evaluate(()=>__mutations[0]);
     expect(mutation.values.priority).toBe('');expect(mutation.values[flag]).toBe(true);
@@ -220,6 +228,7 @@ test('classified wants cannot become legacy; genuine legacy edits persist and cl
   await expect(page.locator('#combined-error')).toContainText('Choose a priority');
   expect(await page.evaluate(()=>__writes.length)).toBe(0);await page.keyboard.press('Escape');
   await section(page,'LUCKY').locator('[data-name="Bulbasaur"] .myrow-edit').click();
+  await require('./helpers/current-want-controls.cjs').genderDetails(page);
   await page.locator('#combined-lucky').uncheck();await page.locator('#combined-save').click();
   await expect(page.locator('#combined-error')).toContainText('Choose a priority');
   expect(await page.evaluate(()=>__writes.length)).toBe(0);await page.keyboard.press('Escape');

@@ -180,7 +180,7 @@
       const choices=matches(row),art=choices.find(record=>record.gender===row.gender)||choices.find(record=>!record.gender),name=backgroundName(row.catalogId);
       if(!art||!name)throw Error('background-identity-unavailable');
       const declaration=global.PogoDomain.publicSharePublication.publicDeclarations([{intent:'lf',category:art.category,name,p:row.priority,mod:row.variant,gender:row.gender,backgroundId:row.backgroundId,note:row.note,lucky:row.lucky,shiny:row.shiny,xxl:row.xxl,xxs:row.xxs}])[0];
-      return{...declaration,isBackgroundV2:true,backgroundArt:{label:art.label,url:art.url}};
+      return{...declaration,sortOrder:row.sortOrder,isBackgroundV2:true,backgroundArt:{label:art.label,url:art.url}};
     });
   }
 
@@ -251,10 +251,10 @@
     if(focusedType)(tabs.querySelector(`[data-list-type="${focusedType}"]`)||tabs.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
   function renderList(snapshot){
-    const list=[...global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',state.type),...state.backgroundRows.filter(row=>row.category===state.type)].map(entry=>{
+    const list=global.PogoDomain.priorityValues.mergePublished([...global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf'),...state.backgroundRows].map(entry=>{
       const value=entry.value??entry,model=entryModel(value);
       return{...entry,...model,gender:entry.gender||value?.gender||global.PogoDomain.priorityValues.entryGender(model.mod),note:entry.note||value?.note||'',no:global.PogoDomain.spriteSlugs.publicSpriteDex(entry.name)};
-    });
+    })).filter(row=>row.category===state.type);
     wants.sharedHeader();
     wants.attachBrowse({state:state.browse,rows:list,anonymous:true,
       compare:()=>wants.continueInApp(snapshot.username,state.type,state.browse),
@@ -266,7 +266,7 @@
       out.innerHTML=`<div class="empty public-share-empty"><div class="empty-icon" aria-hidden="true">📋</div><h3>${esc(t('share.emptyTitle'))}</h3><p>${esc(t('share.emptyHelp'))}</p></div>${ctaHtml()}`;
       return;
     }
-    const sections=global.PogoDomain.priorityValues.wantSections(list).map(section=>{
+    const sections=global.PogoDomain.priorityValues.tradeSections(list).map(section=>{
       const {entries,key,priority}=section,label=global.PogoDomain.priorityValues.wantSectionLabel(section,t,{recipient:true});
       const stateKey=`${state.type}:${key}`,collapsed=state.collapsedSections.has(stateKey),limit=state.sectionLimits[stateKey]||SECTION_PAGE_SIZE;
       const id=`public-wants-${state.type}-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;

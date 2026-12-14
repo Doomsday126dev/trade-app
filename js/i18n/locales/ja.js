@@ -1,6 +1,20 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.ja=Object.freeze({
+    "order.order":"並べ替え",
+    "order.first":"先頭へ",
+    "order.hint":"移動するカードを選択してください。",
+    "order.target":"移動先を選択してください。",
+    "order.undo":"元に戻す",
+    "order.save":"順番を保存",
+    "order.collapse":"すべて閉じる",
+    "order.expand":"すべて開く",
+    "order.everyday":"通常交換",
+    "order.cards":"カード",
+    "order.rows":"リスト",
+    "order.special":"特別な交換",
+    "order.failed":"順番を確認できません。リストと同期状態を確認してください。",
+
     "favoritePicker.notVerified":"ログイン連携が必要",
     "favoritePicker.checkFailed":"確認エラー・時間をおいて再試行",
     "favoritePicker.saveFailed":"保存エラー・アプリとデータを確認",

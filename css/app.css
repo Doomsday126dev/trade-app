@@ -2642,3 +2642,91 @@ body :is(.empty-state,.ui-state-empty,.ui-state-offline,.ui-state-unavailable) :
 }
 #toast.list-success::before,#wants-reveal::before{content:'';display:inline-block;width:24px;height:24px;flex:none;vertical-align:middle;margin-inline-end:8px;background:center/contain no-repeat url(../assets/brand/apri-icon-32.png)}
 #combined-list>p.empty::before{content:'';display:block;width:52px;height:52px;margin-bottom:12px;background:center/contain no-repeat url(../assets/brand/apri.webp)}
+
+/* Apri .192 — compact wants and owner-controlled special trade order */
+.order-tools,.rank-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order-tools{background:var(--bg);padding:6px 0}
+.order-tools select,.order-tools button,.order-open,#special-order button{font:inherit;font-size:13px;color:var(--text);background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px 10px;min-height:44px}
+.order-tools select{min-width:0;max-width:100%;flex:1}
+.order-tools .wants-find{width:100%}
+#combined-list .wants-section-header:has(.order-open){grid-template-columns:minmax(0,1fr) auto auto}
+.order-open{color:var(--ac);background:transparent;border-color:transparent}
+#combined-list.compact-wants .mygrid,.share-want-section .share-pgrid,.rank-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:4px 0;border:0}
+#combined-list.compact-wants .myrow,.share-want-section .share-pcard,#special-order .rank-grid button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;text-align:center;background:var(--bg2);border-radius:10px;border:1px solid var(--border);padding:0 0 8px;overflow:hidden;overflow-wrap:anywhere}
+#combined-list.compact-wants .myrow:focus-within,#combined-list.compact-wants .myrow:hover{border-color:var(--ac)}
+#combined-list.compact-wants .mctrl{position:absolute;top:0;right:0;opacity:0;pointer-events:none;z-index:4;max-width:100%}
+#combined-list.compact-wants .mctrl:focus-within{opacity:1;background:var(--bg2);pointer-events:auto}
+#combined-list.compact-wants .mctrl :is(.prep-done,.myrow-remove){display:none}
+.prep-done:before{content:'✓'}
+#combined-list.compact-wants .myrow-copy{flex:none;display:block;align-self:center}
+#combined-list.compact-wants .myrow .myrow-copy .wants-name{font-size:clamp(11px,2.8vw,13px);letter-spacing:-.2px;line-height:1.2}
+#combined-list.compact-wants .myrow{min-height:0;contain-intrinsic-block-size:auto 100px}
+#combined-list.compact-wants .myrow-copy,.share-want-section .share-pcard-info{width:100%;padding:0 4px;position:static}
+#combined-list.compact-wants .wants-name,.share-want-section .share-pcard-name{display:block;position:static;text-align:center;white-space:normal;font-size:13px;font-weight:600;line-height:1.22;padding:0;width:100%;min-height:0;overflow-wrap:anywhere}
+#combined-list.compact-wants .wants-name:after{content:'';position:absolute;inset:0;z-index:3}
+#combined-list.compact-wants .myrow-active-traits,.share-want-section .share-pcard-meta{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+#combined-list.compact-wants .myrow-trait,.share-want-section .share-pcard-flag{font-size:11px;padding:1px 3px;white-space:normal;overflow-wrap:anywhere}
+#combined-list.compact-wants .myrow-sprite-wrap,.share-want-section .share-pcard-sprite-wrap,.rank-picture{display:grid;place-items:center;position:relative;isolation:isolate;width:100%;height:64px;flex:0 0 64px;background:radial-gradient(ellipse,#a8b6de23,transparent 70%)}
+#combined-list.compact-wants .myrow-sprite-wrap>.myrow-sprite,.share-want-section .share-pcard-sprite-wrap>.share-pcard-sprite,.rank-picture .rank-sprite{width:52px;height:52px;object-fit:contain;position:relative}
+.order-wall,.share-want-section .share-pcard-sprite-wrap>.share-pcard-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.17) saturate(1.12);z-index:-1;mask-image:linear-gradient(#000 55%,transparent)}
+#combined-list:not(.compact-wants) .order-wall{display:none}
+.combined-priority-field[hidden]{display:none!important}
+#special-order{width:min(95vw,620px);margin:auto;padding:16px;border-radius:18px;background:var(--bg);color:var(--text);border:1px solid var(--border);max-height:90dvh;overflow:hidden}
+#special-order[open]{display:flex;flex-direction:column}
+#special-order::backdrop{background:#000a;backdrop-filter:blur(4px)}
+#special-order h2{font-size:18px;margin:0}
+#special-order .rank-grid{grid-template-columns:repeat(5,minmax(0,1fr));overflow:auto;overscroll-behavior:contain;padding:4px}
+#special-order .rank-grid button{min-height:max-content;cursor:grab;font-size:12px}
+#special-order .rank-grid button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ac)}
+#special-order img{pointer-events:none}
+.rank-picture b{position:absolute;top:3px;right:3px;padding:2px 5px;color:white;background:#16161ccc;border-radius:6px}
+.rank-tools{padding:10px 0;flex-wrap:wrap;font-size:13px}
+.rank-tools>:first-child{margin-right:auto}
+.rank-tools span{flex:1}
+#special-order .bsave{background:var(--action-bg);color:var(--action-text)}
+#special-order button:disabled{opacity:.5}
+#aw-browse .aw-select{overflow-x:auto}
+@media(max-width:960px){
+ #combined-list.compact-wants .mygrid,.share-want-section .share-pgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .order-tools,#aw-browse{position:sticky;top:0;z-index:12;background:var(--bg)}
+ .order-tools{gap:4px}
+ .order-tools select,.order-tools button{font-size:12px;padding:5px}
+ #combined-list.compact-wants .mygrid,.share-want-section .share-pgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #combined-list.compact-wants .wants-name,.share-want-section .share-pcard-name{font-size:12px}
+ #combined-list.compact-wants .myrow-sprite-wrap,.share-want-section .share-pcard-sprite-wrap{height:54px;flex-basis:54px}
+ #special-order .rank-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #combined-list .wants-section-header:has(.order-open){grid-template-columns:minmax(0,1fr) auto}
+ #combined-list .order-open{grid-row:2;grid-column:1;justify-self:start}
+ #special-order .rank-tools button{padding:5px 8px}
+}
+@media(max-width:365px){
+ #combined-list.compact-wants .mygrid,.share-want-section .share-pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#combined-list.compact-wants .mctrl .myrow-edit{pointer-events:auto}
+#combined-list.compact-wants .myrow .myrow-copy .wants-name{display:block;text-align:center}
+#combined-list.compact-wants .myrow-copy{align-content:start}
+#combined-list.compact-wants .myrow .myrow-active-traits{flex-wrap:wrap}
+#share-view #share-list-out .share-want-section .share-pgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,112px),1fr));border:0;gap:7px;background:transparent}
+#share-view #share-list-out .share-pcard.card-row{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;padding:0 0 8px;border-radius:10px;background:var(--aw-panel);border:1px solid var(--aw-line)}
+#share-view #share-list-out .share-pcard.card-row>.share-pcard-sprite-wrap{width:100%;height:62px}
+#share-view #share-list-out .share-pcard-name{font-size:13px;line-height:1.2}
+#share-view #share-list-out .share-pcard-meta{justify-content:center}
+#share-view #share-list-out .share-pcard-info :is(.share-pcard-flag,.share-pcard-mod,.share-pcard-background-label){font-size:11px}
+#share-view #aw-browse .order-open{color:var(--aw-ink)}
+@media(max-width:700px){
+ #share-view #share-list-out .share-want-section .share-pgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #share-view #share-list-out .share-pcard-name{font-size:12px}
+ #share-view .share-body #aw-browse{position:sticky;top:0;z-index:12;background:var(--aw-panel)}
+ #share-view .share-body #aw-browse .aw-select .aw-tabs{display:flex;overflow:auto}
+ #share-view .share-body #aw-browse .aw-select .aw-tabs button{flex:none;padding:8px}
+}
+@media(max-width:365px){#share-view #share-list-out .share-want-section .share-pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#combined-list.compact-wants .myrow-sprite-wrap,.share-want-section .share-pcard-sprite-wrap,.rank-picture{overflow:hidden}
+#combined-list.compact-wants .myrow-sprite-wrap img.myrow-sprite,.rank-picture img.rank-sprite{max-width:44px;max-height:44px}
+#combined-list.compact-wants .myrow-copy{display:block;flex:0 0 auto}
+#combined-list.compact-wants .myrow-active-traits:empty{display:none}
+#combined-list.compact-wants .myrow .myrow-copy .wants-name{width:100%;min-width:0;padding:0;min-height:0;height:auto}
+#combined-list.compact-wants .myrow .myrow-copy .myrow-active-traits{height:auto;min-height:0;line-height:1.25}
+@media(min-width:701px){.order-tools{max-width:580px}}

@@ -1,6 +1,20 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.es=Object.freeze({
+    "order.order":"Reordenar",
+    "order.first":"Mover al inicio",
+    "order.hint":"Selecciona una tarjeta.",
+    "order.target":"Elige otra posición.",
+    "order.undo":"Deshacer",
+    "order.save":"Guardar orden",
+    "order.collapse":"Contraer todo",
+    "order.expand":"Expandir todo",
+    "order.everyday":"Intercambios normales",
+    "order.cards":"Tarjetas",
+    "order.rows":"Filas",
+    "order.special":"Intercambios especiales",
+    "order.failed":"Orden sin confirmar. Revisa la lista y la sincronización antes de reintentar.",
+
     "favoritePicker.notVerified":"Necesita un inicio de sesión vinculado",
     "favoritePicker.checkFailed":"Error al verificar · inténtalo más tarde",
     "favoritePicker.saveFailed":"Error al guardar · revisa Aplicación y datos",

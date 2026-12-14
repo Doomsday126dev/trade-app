@@ -61,7 +61,7 @@ test('active wants collapse is local presentation state with a reversible action
  assert.doesNotMatch(source,/localStorage|sessionStorage|queueSync|writeList/);
 });
 test('section counts remain full-scope while visible rows obey the in-list filter',()=>{
- assert.match(combined,/section\.entries\.filter\(e=>!query/);assert.match(combined,/priorityPokemonCount.*section\.entries\.length/);
+ assert.match(combined,/filtered=query\?section\.entries\.filter\(matchesQuery\):section\.entries/);assert.match(combined,/priorityPokemonCount.*section\.entries\.length/);
  assert.match(combined,/updateWantsSearch\(search,entries,label\)/);assert.match(combined,/scopeNote\.textContent=query\?i18nCore\.t\('workflow\.fullSection'/);
 });
 test('account boundaries clear wants render, collapse and selection state',()=>{

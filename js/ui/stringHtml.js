@@ -1116,18 +1116,38 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
       root.append(dock);
       if(returnCompare)trigger.focus({preventScroll:true});
     }
+    const fold=document.createElement('button');
+    fold.className='order-open';fold.type='button';
+    function syncFold(){
+      const toggles=out.querySelectorAll('.share-section-toggle');
+      fold.hidden=!toggles.length;
+      fold.textContent=t([...toggles].some(b=>b.getAttribute('aria-expanded')==='true')?'order.collapse':'order.expand');
+    }
+    fold.onclick=()=>{
+      const collapse=!!out.querySelector('.share-section-toggle[aria-expanded="true"]');
+      const keys=[...out.querySelectorAll('.share-section-toggle')].filter(b=>(b.getAttribute('aria-expanded')==='true')===collapse).map(b=>b.closest('section').dataset.wantSection);
+      for(const key of keys)[...out.querySelectorAll('.share-section-toggle')].find(b=>b.closest('section').dataset.wantSection===key)?.click();
+      syncFold();
+    };
+    root.append(fold);
+    out._foldController?.abort();
+    out._foldController=new AbortController();
+    out.addEventListener('click',()=>queueMicrotask(syncFold),{signal:out._foldController.signal});
     function draw(reset){
       const hits=rows.filter(row=>matches(row,state.q));
-      const groups=['all','H','M','L'].map(key=>[key,key==='all'?t('common.all'):pri(key),
-        key==='all'?hits.length:hits.filter(row=>row.p===key).length]);
+      const matchesScope=(row,key)=>global.PogoDomain.priorityValues.tradeFilter(row,key);
+      const labels={all:t('common.all'),EVERYDAY:t('order.everyday'),SHINY:t('order.special'),BACKGROUND:t('share.backgrounds'),SPARKLE:t('share.flagShiny')};
+      const groups=['all','H','M','L','EVERYDAY','SHINY','SPARKLE','BACKGROUND'].map(key=>[key,labels[key]||pri(key),
+        hits.filter(row=>matchesScope(row,key)).length]);
       root.querySelector('.aw-select').innerHTML=tabs(groups,state.priority,'aw-priority');
-      const selected=hits.filter(row=>state.priority==='all'||row.p===state.priority);
+      const selected=hits.filter(row=>matchesScope(row,state.priority));
       if(rows.length&&!selected.length){
         out.innerHTML='<div class="aw-empty" role="status"><p>'+text(label('noResults'))+'</p><button type="button" data-aw-reset>'+text(label('reset'))+'</button></div>';
         out.querySelector('[data-aw-reset]').onclick=()=>{
           state.priority='all';state.q='';root.querySelector('input').value='';draw(true);root.querySelector('input').focus();
         };
       }else render(selected);
+      syncFold();
       if(reset&&root.getBoundingClientRect().top<=1)root.scrollIntoView({block:'start'});
     }
     root.querySelector('input').maxLength=100;
