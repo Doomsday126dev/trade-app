@@ -46,3 +46,15 @@ test('list change during authority check aborts deletion rather than deleting ch
  await setup(page);await page.evaluate(()=>{const original=accountSyncMutationAuthority;accountSyncMutationAuthority=async(...args)=>{accountSyncMutationAuthority=original;const authority=await original(...args);const entry=combinedSourceEntity(combinedGroups().find(g=>g[0].name==='Pikachu')[0]);window.__staleOutcome=await authority.controller.patchEntity({entityType:'tradeEntry',entityId:entry.entityId,patch:{note:'Changed on another device'}});await authority.controller.drain();return authority;};});
  page.once('dialog',dialog=>dialog.accept());await row(page,'Pikachu').locator('.wants-remove-direct').click();await expect(page.locator('#wants-removal-status')).toContainText(/Your list changed|could not finish/);await expect(row(page,'Pikachu')).toHaveCount(1);expect(await page.evaluate(()=>window.__staleOutcome)).toMatchObject({ok:true,value:{values:{note:'Changed on another device'}}});
 });
+
+test('Done can be cancelled before committing a single exact want',async({page})=>{
+ await setup(page);
+ const pika=row(page,'Pikachu');
+ await pika.locator('.prep-done').click();
+ await page.locator('#prep-pending button').click();
+ await expect(pika).toHaveCount(1);
+ await page.screenshot({path:'/tmp/done-'+page.viewportSize().width+'.png'});
+ await pika.locator('.prep-done').click();
+ await expect(pika).toHaveCount(0,{timeout:11000});
+ await expect(row(page,'Rotom')).toHaveCount(1);
+});

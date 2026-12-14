@@ -184,3 +184,87 @@ test('Favorite changes use explicit local baselines and current permitted new-wa
   await expect(page.locator('[data-group-checked-trainer="Alice"]')).toHaveCount(0);
   expect(await page.evaluate(()=>JSON.stringify(ensureTrainerHistoryStore().snapshotFor('Alice')))).toBe(baseline);
 });
+
+test('Quick Copy changes priorities locally, marks copies and blocks revoked lists',async({page})=>{
+  await fixture(page);
+  await page.locator('#quick-launch').click();
+  const panel=page.locator('.prep-panel');
+  await expect(panel).toBeVisible();
+  const alice=panel.locator('.prep-row').filter({hasText:'Alice'});
+  await expect(alice.locator('button')).toBeVisible();
+  await alice.locator('button').click();
+  expect(await page.evaluate(()=>__copy)).toMatch(/25,872$/);
+  await expect(alice.locator('button')).toHaveClass(/prep-copied/);
+  await panel.getByRole('button',{name:'H+M',exact:true}).click();
+  await alice.locator('button').click();
+  expect(await page.evaluate(()=>__copy)).toMatch(/&25$/);
+  await expect(panel.locator('.prep-row').filter({hasText:'Private'}).locator('button')).toHaveCount(0);
+  expect(await page.evaluate(()=>__reads.length)).toBe(4);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'/tmp/quick-'+page.viewportSize().width+'.png'});
+  await page.evaluate(async()=>{window.__revokedAlice=true;await openTrainerGroup('favorites');});
+  await expect(alice.locator('button')).toHaveCount(0);
+});
+test('Directory discovery is explicit, paged, public only and never adds favorites',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    allData.loginDirectory=Object.fromEntries(Array.from({length:10},(_,i)=>['Trainer'+i,{}]));
+    window.__lookups=[];
+    _safeTransferReadPublicShare=async({displayName:name})=>{
+      __lookups.push(name);
+      if(name==='Trainer1')return {ok:false};
+      return {ok:true,value:{version:1,username:name,profile:{friendCode:'',lastUpdated:Date.now()},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.now()}};
+    };
+  });
+  await page.locator('#trainer-mode-pokemon').click();
+  const input=page.locator('#favorite-browse-input');
+  await input.fill('Pikachu');await input.press('Enter');
+  const panel=page.locator('#prep-community');
+  expect(await page.evaluate(()=>__lookups.length)).toBe(0);
+  await panel.getByText('Search community').click();
+  await expect(panel).toContainText('8 / 10');
+  await expect(panel.locator('.prep-row')).toHaveCount(7);
+  await panel.getByText('Check next group').click();
+  await expect(panel.locator('.prep-row')).toHaveCount(9);
+  expect(await page.evaluate(()=>ensureTrainerHistoryStore().read().favorites.length)).toBe(4);
+  await input.fill('Sn');await expect(panel).toBeHidden();
+});
+
+test('Today reports unique trainers, priority edits and newly wanted species, with no extra reads',async({page})=>{
+  await fixture(page);
+  await page.locator('#prep-today').click();
+  const summary=page.locator('.prep-summary');
+  await expect(summary).toContainText('Pikachu · Total 3 · High 2');
+  await page.locator('.group-review > summary').click();
+  await page.locator('[data-group-action="checked"]').click();
+  await page.evaluate(async()=>{window.__extraWants={Snom:'H',Eevee:'L'};await openTrainerGroup('favorites');});
+  const before=await page.evaluate(()=>__reads.length);
+  await page.locator('#prep-today').click();
+  await expect(summary).toContainText('Added 1 · Removed 0 · Changed 1');
+  expect(await page.evaluate(()=>__reads.length)).toBe(before);
+});
+test('Ten consecutive trainer copies need no new reads and a circle narrows the cleanup scope',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    const s=ensureTrainerHistoryStore(),group=s.createTag('Regulars');
+    for(let i=0;i<10;i++){
+      s.saveFavoriteOrganization('Partner'+i);
+      s.setFavoriteTags('Partner'+i,[group.id]);
+    }
+    window.__circle=group.id;
+  });
+  await page.locator('#quick-launch').click();
+  await page.locator('.prep-panel select').selectOption({label:'Regulars'});
+  const panel=page.locator('.prep-panel');
+  await expect(panel.locator('.prep-row')).toHaveCount(10);
+  const reads=await page.evaluate(()=>__reads.length);
+  for(let i=0;i<10;i++){
+    await panel.locator('.prep-row').filter({hasText:'Partner'+i}).locator('button').click();
+    await expect(panel).toContainText('Copied · Partner'+i);
+  }
+  await expect(panel.locator('.prep-copied')).toHaveCount(10);
+  expect(await page.evaluate(()=>__reads.length)).toBe(reads);
+  await panel.getByRole('button',{name:'Clear space'}).click();
+  await expect(page.locator('#stb-trainer-grid')).not.toContainText('Alice');
+  await expect(page.locator('#stb-trainer-grid')).toContainText('Partner9');
+});
