@@ -7,3 +7,17 @@ test('planner shows timed counts, separate boundaries and ongoing coverage with 
  const opener=cal.locator('[data-agenda-kind="starting"] [data-event-action="details"]');await opener.click();await expect(page.locator('#event-detail-modal')).toBeVisible();await page.keyboard.press('Escape');await expect(opener).toBeFocused();await page.clock.fastForward(60001);await expect(page.locator('[data-event-disclosure="mobile-calendar"]')).toHaveAttribute('open','');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
 });
+
+test('event highlights use my current wants and disappear after removal',async({page})=>{
+ await fixture(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-10-31T12:00:00Z')});
+ await page.evaluate(()=>{
+   _eventData={events:[{eventID:'max-eevee',eventType:'max-mondays',name:'Dynamax Eevee during Max Monday',start:'2026-10-31T18:00:00',end:'2026-10-31T19:00:00'}],raids:[],fetchedAt:Date.now()};
+   _eventLoadState='ready';eventCalendarDate='';eventCalendarAnchor=new Date(2026,9,1);switchTab('schedule');renderEventsOnly();
+ });
+ await expect(page.locator('.event-wanted').first()).toHaveText('On my list · Eevee');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.evaluate(()=>{delete allData.wishlist[cur].Eevee;renderEventsOnly();});
+ await expect(page.locator('.event-wanted')).toHaveCount(0);
+});

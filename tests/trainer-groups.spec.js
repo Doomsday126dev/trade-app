@@ -373,3 +373,28 @@ test('species search never reads directory-only trainers through the real share 
   });
   expect(control).toEqual(['firebase/server-read-operation-invalid',true,['publicShares/Probe','publicShares/Probe'],['/publicShares/Probe.json']]);
 });
+
+test('30 favorites compare in bounded columns with no refetch and open a trainer directly',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    const store=ensureTrainerHistoryStore();
+    for(let i=0;i<26;i++)store.saveFavoriteOrganization('Partner'+i);
+  });
+  await page.locator('#prep-today').click();
+  const panel=page.locator('.prep-summary');
+  await expect(panel.locator('.demand-row').first()).toContainText('Total 29');
+  const reads=await page.evaluate(()=>__reads.length);
+  await panel.locator('.demand-tools button').click();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(4);
+  await panel.locator('summary').filter({hasText:'Choose up to four'}).click();
+  await panel.locator('.demand-roster input:not(:checked)').first().check();
+  await expect(panel.locator('.demand-roster input:not(:checked)').first()).toBeDisabled();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
+  await panel.locator('input[type=search]').fill('Pikachu');
+  await expect(panel.locator('.demand-matrix tbody tr')).toHaveCount(1);
+  expect(await page.evaluate(()=>__reads.length)).toBe(reads);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.evaluate(()=>{openFavoriteTrainerByName=name=>{window.__opened=name;};});
+  await panel.locator('.demand-tools select').selectOption({label:'Bob'});
+  expect(await page.evaluate(()=>__opened)).toBe('Bob');
+});

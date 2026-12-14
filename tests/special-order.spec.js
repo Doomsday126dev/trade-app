@@ -66,7 +66,8 @@ test('owner reorder patches only sortOrder and keeps priority, notes and the pub
  await expect(page.locator('.combined-priority-field')).toBeHidden();
 });
 
-for(const offline of [false,true])test(offline?'mixed reorder reports an unconfirmed background write and retains both variants':'mixed reorder preserves the order of two backgrounds and a shiny on reopen',async({page})=>{
+for(const failure of ['none','offline','lost-ack'])test('mixed order reopens on a separate client after '+failure,async({page,browser})=>{
+ const offline=failure!=='none';
  const {install}=require('./helpers/want-editor-application.cjs');
  const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
  const uid='want-editor-local-uid',username='LocalTrainer';
@@ -84,15 +85,33 @@ for(const offline of [false,true])test(offline?'mixed reorder reports an unconfi
  const names=await labels();
  await cards.last().click();
  await page.locator('#special-order .rank-tools button').first().click();
- if(offline)await page.evaluate(()=>{__localBackgroundTransport.failWrites=true;});
+ if(offline)await page.evaluate(mode=>{
+   __localBackgroundTransport.failWrites=mode==='offline';
+   __localBackgroundTransport.loseAcknowledgement=mode==='lost-ack';
+ },failure);
  await page.locator('#special-order .bsave').click();
  if(offline){
    await expect(page.locator('#special-order [role=status]')).toContainText('Order not confirmed');
    await expect(page.locator('#special-order')).toBeVisible();
    expect(await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().entries.map(e=>e.backgroundId).sort())).toEqual(['lc-go-fest-2026-chicago','lc-go-fest-2026-tokyo']);
-   return;
+   const writes=await page.evaluate(()=>{
+     __localBackgroundTransport.failWrites=__localBackgroundTransport.loseAcknowledgement=false;
+     return __localBackgroundTransport.writes.length;
+   });
+   await page.getByRole('button',{name:'Retry sync'}).click();
+   if(failure==='lost-ack')expect(await page.evaluate(()=>__localBackgroundTransport.writes.length)).toBe(writes);
  }
  await expect(page.locator('#special-order')).toHaveCount(0);
  await page.locator('#combined-list .order-open').click();
- expect(await labels()).toEqual([names[2],names[0],names[1]]);
+ const expected=[names[2],names[0],names[1]];
+ expect(await labels()).toEqual(expected);
+ await require('./helpers/want-editor-application.cjs').settled(page);
+ const saved=await page.evaluate(()=>({account:__editorFixture.remote,background:__localBackgroundStore}));
+ const other=await browser.newPage({baseURL:new URL(page.url()).origin});
+ try{
+   await install(other,saved.account,{backgroundRollout:false});
+   await enableLocalBackgrounds(other,saved.background);
+   await other.locator('#combined-list .order-open').click();
+   expect(await other.locator('#special-order .rank-grid button').evaluateAll(nodes=>nodes.map(node=>node.lastElementChild.previousElementSibling.textContent+node.lastElementChild.textContent))).toEqual(expected);
+ }finally{await other.close();}
 });

@@ -205,7 +205,19 @@
     if(!semanticAliasIndex.has(key))semanticAliasIndex.set(key,def);
     else if(semanticAliasIndex.get(key)?.catalogId!==def.catalogId)semanticAliasIndex.set(key,null);
   }));
-  function catalogDefinition(value){return verifiedAliasIndex.get(normalizeCatalogKey(value))||semanticAliasIndex.get(semanticAliasKey(value))||null;}
+  // Both definition indexes are immutable after startup. Bound misses too,
+  // since a shared list can include names outside the built-in catalog.
+  const definitionCache=new Map();
+  function catalogDefinition(value){
+    const cacheable=typeof value==='string'&&value.length<=180;
+    if(cacheable&&definitionCache.has(value))return definitionCache.get(value);
+    const result=verifiedAliasIndex.get(normalizeCatalogKey(value))||semanticAliasIndex.get(semanticAliasKey(value))||null;
+    if(cacheable){
+      if(definitionCache.size>=4096)definitionCache.delete(definitionCache.keys().next().value);
+      definitionCache.set(value,result);
+    }
+    return result;
+  }
 
 
   const verifiedMissingEntries=Object.freeze([
