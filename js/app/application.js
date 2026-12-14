@@ -661,6 +661,13 @@ function renderCombinedList(model=productDeclarations()){
   for(const section of allSections)if(section.priority)counts[section.priority]=section.entries.length;
   let scope=document.getElementById('trade-scope');
   if(!scope){
+    // A press on Edit that ends on the name dispatches a click to their
+    // common parent. Both controls open the same card in the compact grid.
+    host.addEventListener('click',event=>{
+      const card=event.target;
+      if(!host.classList.contains('compact-wants')||!card.matches('.wants-row'))return;
+      openCombinedEditor(card.dataset.key,{returnFocus:card.querySelector('.wants-name')});
+    });
     scope=document.createElement('select');
     scope.id='trade-scope';
     scope.dataset.i18nAriaLabel='wantsView.filters';

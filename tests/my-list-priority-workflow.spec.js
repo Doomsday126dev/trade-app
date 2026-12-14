@@ -275,5 +275,15 @@ test('type accents and the editor fit compact cards without splitting the remova
   await shiny.focus();await page.keyboard.press('Space');await expect(shiny).toBeChecked();
   await page.keyboard.press('Space');await expect(shiny).not.toBeChecked();
   await editor.locator('#combined-close').click();
+  // WebKit can target the common card when a press crosses its two edit controls.
+  const card=cards.locator('[data-name="Pikachu (Worlds 2025)"]').first();
+  await card.dispatchEvent('click');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('#combined-name')).toHaveValue('Pikachu (Worlds 2025)');
+  await editor.locator('#combined-close').click();
+  await expect(card.locator('.wants-name')).toBeFocused();
+  await page.locator('#wants-layout').click();
+  await page.locator('#combined-list .wants-row').first().dispatchEvent('click');
+  await expect(editor).toBeHidden();
   expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__priorityReviewData));
 });
