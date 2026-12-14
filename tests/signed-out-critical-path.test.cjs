@@ -26,7 +26,9 @@ test('accessible pre-auth markup precedes the optional application script graph'
 
 test('the first paint uses stable local system fonts without a font-network dependency',()=>{
   assert.doesNotMatch(html,/fonts\.googleapis\.com|fonts\.gstatic\.com/);
-  assert.match(html,/--font:system-ui,-apple-system/);
+  const shell=readFileSync(path.join(root,'css/app.css'),'utf8');
+  assert.doesNotMatch(shell,/@font-face|@import|url\([^)]*\.woff2?/i);
+  assert.match(shell,/--font:'Apri Inter',system-ui,-apple-system/);
   assert.match(html,/--mono:ui-monospace,SFMono-Regular/);
 });
 
