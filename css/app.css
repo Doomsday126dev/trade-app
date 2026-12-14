@@ -2273,7 +2273,8 @@ html[data-theme="light"]{--priority-medium-text:#885000}
 .wants-picker-option{min-height:44px;display:flex;align-items:center;padding:10px 12px;line-height:1.4;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}
 .wants-picker-option:last-child{border-bottom:0}
 .wants-picker-option:hover,.wants-picker-option[aria-selected="true"]{background:var(--surface-hover);outline:2px solid var(--accent);outline-offset:-2px}
-#combined-list .myrow{box-shadow:none}
+/* Filtering reinserts existing rows. Avoid restarting 120 entrance animations. */
+#combined-list .myrow{box-shadow:none;animation:none;content-visibility:auto;contain-intrinsic-block-size:auto 62px}
 #combined-list .myrow::before{content:none}
 #combined-list .wants-name{font-weight:600}
 #combined-list .wants-section-search .contextual-copy-actions .btn{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}

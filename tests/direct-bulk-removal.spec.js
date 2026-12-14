@@ -58,3 +58,18 @@ test('Done can be cancelled before committing a single exact want',async({page})
  await expect(pika).toHaveCount(0,{timeout:11000});
  await expect(row(page,'Rotom')).toHaveCount(1);
 });
+
+test('Done never commits after an account switch during the grace period',async({page})=>{
+ await setup(page);
+ const now=Date.now();
+ await page.clock.install({time:new Date(now)});
+ await page.clock.pauseAt(new Date(now+60000));
+ await row(page,'Pikachu').locator('.prep-done').click();
+ await page.clock.fastForward(7900);
+ await expect(page.locator('#prep-pending')).toBeVisible();
+ await page.evaluate(()=>{window.__attempts=0;removeWantsGroups=()=>{window.__attempts++;};_sessionTransientGeneration++;});
+ await page.clock.fastForward(200);
+ await expect(page.locator('#prep-pending')).toBeHidden();
+ expect(await page.evaluate(()=>window.__attempts)).toBe(0);
+ await expect(row(page,'Pikachu')).toHaveCount(1);
+});

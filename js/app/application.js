@@ -291,7 +291,7 @@ let accountSyncRecoveryCoordinatorRuntimeGeneration=-1;
 let accountSyncRecoveryStateBinding='';
 let accountSyncRecoveryState=Object.freeze({status:'idle',attempt:0,code:'account-sync/none'});
 const managedPublicSharePublication=publicSharePublicationDomain.createPublicSharePublicationGate();
-const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState();
+const managedLoginDirectory=loginDirectoryDomain.createLoginDirectoryState(()=>window.ApriPrep?.directoryChanged());
 let activePublicShareHydrationToken=null;
 let _lastPublicShareBlockedNotice='';
 let ownerPublicShareReview={generation:0,status:'idle',republishRequired:false,busy:false};
@@ -507,6 +507,18 @@ function renderCombinedList(model=productDeclarations()){
     for(const key of combinedSelection)if(!valid.has(key))combinedSelection.delete(key);
   }
   const byEntry=new Map(groups.map(entries=>[entries[0],entries]));
+  // Reuse the exact localized description already produced for the Done control.
+  // Validate against fresh declarations even for a previously hidden row.
+  const locale=i18nCore.getLocale(),signatures=new WeakMap();
+  function signatureFor(e){
+    if(!signatures.has(e))signatures.set(e,JSON.stringify([locale,byEntry.get(e)]));
+    return signatures.get(e);
+  }
+  function matchesQuery(e){
+    const cached=combinedRowCache.get(keyFor(e));
+    if(!e.isBackgroundV2&&cached?.signature===signatureFor(e))return cached.searchText.includes(query);
+    return normalizeAcText(e.name+' '+productShareDescription(e)).includes(query);
+  }
   const allSections=window.PogoDomain.priorityValues.wantSections([...byEntry.keys()]);
   const counts={ALL:groups.length,H:0,M:0,L:0};
   for(const entry of byEntry.keys())if(Object.hasOwn(counts,entry.p))counts[entry.p]++;
@@ -523,7 +535,7 @@ function renderCombinedList(model=productDeclarations()){
   let remaining=combinedLimit-limits.reduce((sum,limit)=>sum+limit,0);
   while(remaining>0){let assigned=false;for(let index=0;index<sections.length&&remaining>0;index++)if(limits[index]<sections[index].entries.length){limits[index]++;remaining--;assigned=true;}if(!assigned)break;}
   for(const [sectionIndex,section] of sections.entries()){
-    const label=wantSectionLabel(section),filtered=section.entries.filter(e=>!query||normalizeAcText(e.name+' '+productShareDescription(e)).includes(query));
+    const label=wantSectionLabel(section),filtered=query?section.entries.filter(matchesQuery):section.entries;
     total+=filtered.length;
     const limit=Math.max(wantsSectionLimits.get(section.key)||0,limits[sectionIndex]);
     const collapsed=wantsCollapsedSections.has(section.key);
@@ -540,7 +552,7 @@ function renderCombinedList(model=productDeclarations()){
     body.hidden=collapsed;
     const rows=(collapsed?[]:filtered.slice(0,limit)).map(e=>{
       const entries=byEntry.get(e),selected=combinedSelection.size>0&&entries.every(x=>combinedSelection.has(productSelectionKey(x))),priority=section.priority;
-      const key=keyFor(e),signature=JSON.stringify([i18nCore.getLocale(),entries]);
+      const key=keyFor(e),signature=signatureFor(e);
       const cached=combinedRowCache.get(key);let row=cached?.row;
       if(cached?.signature===signature){row.querySelector('input').checked=selected;row.classList.toggle('wants-selected',selected);return row;}
     const source=myListSourceMap(e.category||'wishlist').get(pokemonCatalogDomain.normalizeCatalogKey(e.name));
@@ -559,7 +571,7 @@ function renderCombinedList(model=productDeclarations()){
       <div class="myrow-copy"><button class="myrow-name wants-name" type="button" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
       <div class="mctrl"><button type="button" class="prep-done" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}">✓</button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
 </div></article>`;
-    row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature});return row;
+    row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature,searchText:normalizeAcText(e.name+' '+description)});return row;
 
     });
     const grid=[...body.children].find(child=>child.classList.contains('mygrid'));
@@ -6469,17 +6481,22 @@ async function openTrainerGroup(id,{force=true}={}){
       cache.syncFavorites(state.favorites);
       await Promise.all(members.map(async member=>{
         let record;
-        try{record=await cache.readFavorite(member,{force});}catch{record={status:'unavailable'};}
+        const cached=force?null:cache.peek(member),now=Date.now();
+        const expired=cached&&(!(cached.fetchedAt>0)||cached.fetchedAt>now||now-cached.fetchedAt>300000);
+        try{record=await cache.readFavorite(member,{force:force||!!expired});}catch{record={status:'unavailable'};}
         if(!current())return;
         const snapshot=record.listSnapshot;
         trainerGroupState.records.push({...record,key:member.key,targetUid:member.targetUid||'',displayName:member.displayName,entries:snapshot?groupSnapshotEntries(member.displayName,snapshot):[]});
-        renderTrainerGroupResults();
+        // Keep the full aggregate and its copy controls atomic while reads settle.
+        const progress=document.getElementById('trainer-group-status');
+        if(progress)progress.textContent=i18nCore.t('prep.loading')+' '+trainerGroupState.records.length+' / '+members.length;
       }));
     }
   }finally{
     if(current()){
       trainerGroupState.busy=false;renderTrainerGroups();
-      trainerGroupExpiry=setTimeout(()=>{if(current()){trainerGroupState.records=[];renderTrainerGroupResults();}},300001);
+      const expires=trainerGroupState.records.map(record=>record.fetchedAt+300001-Date.now()).filter(ms=>ms>0);
+      if(expires.length)trainerGroupExpiry=setTimeout(()=>{if(current()){trainerGroupState.records=[];renderTrainerGroupResults();}},Math.min(...expires));
     }
   }
 }
@@ -8583,8 +8600,10 @@ function productDeclarations(username=cur,providedSource){
     entries.push({...raw,intent:side,type:['dynamax','gmax'].includes(type)?type:'wishlist',category:['dynamax','gmax'].includes(type)?type:'wishlist',p:raw.p||raw.priority||'',mod:raw.mod||raw.variant||'',gender:raw.gender||entryGender(raw.mod||raw.variant||''),
       dn:pokemonDisplayName({...source,name:raw.name}),no:raw.no||source.no,key:`board:${side}:${index}`,ref:{surface:'special-board',side,index,name:raw.name}});
   }
+  const priorityValues=new Map();
   for(const type of OWNED_MY_LIST_TYPES)for(const [name,value] of Object.entries(data[type]?.[username]||{})){
-    const parsed=parsePri(value),source=accountSyncCatalogEntryForName(type,name)||{name,no:null};
+    if(!priorityValues.has(value))priorityValues.set(value,parsePri(value));
+    const parsed=priorityValues.get(value),source=accountSyncCatalogEntryForName(type,name)||{name,no:null};
     entries.push({...parsed,intent:'lf',name,type:type==='costumes'?'wishlist':type,category:type,gender:entryGender(parsed.mod),dn:pokemonDisplayName({...source,name}),no:source.no,key:`list:${type}:${name}`,ref:{surface:'my-list',type,name}});
   }
   if(username===cur&&backgroundCatalogueReady()&&backgroundV2PrototypeAdapter?.testOnly===true){
@@ -16557,7 +16576,7 @@ async function previewPreservedFavorites(candidateIds){
       const events=new Map();let live=false;
       for(const event of currentEvents(_eventData?.stale?null:_eventData)){
         for(const id of eventLabelsI18n.recurringParts(event)?.speciesIds||[]){
-          events.set(Number(id),event.name||event.heading||'Live event');
+          events.set(Number(id),event.name||event.heading||i18nCore.t('shortcuts.events'));
         }
       }
       const own=new Set(productDeclarations().entries.filter(e=>e.intent==='lf').map(e=>Number(e.no)));
@@ -16569,7 +16588,7 @@ async function previewPreservedFavorites(candidateIds){
       if(!live)panel.append(info(t('live')));
       const changes=disclosure(t('changes'));let added=0,removed=0;
       let count=0;
-      const format=e=>[favoriteVariantLabel(e),e.backgroundId,e.p,e.note].filter(Boolean).join(' · ');
+      const format=e=>[favoriteVariantLabel(e),e.p?priLabel(e.p):'',e.note].filter(Boolean).join(' · ');
       for(const member of members){
         if(!member.previous||!member.listSnapshot)continue;
         const current=groupSnapshotEntries(member.displayName,member.listSnapshot);
@@ -16741,7 +16760,10 @@ async function previewPreservedFavorites(candidateIds){
     if(token&&communityPage?.token===token)return;
     clearTimeout(communityPage?.expiry);communityPage=null;host.hidden=true;host.replaceChildren();
     if(!selected||!cur||!auth?.currentUser?.uid)return;
-    const names=loginDirectoryDomain.usernames(allData.loginDirectory||{}).filter(name=>name!==cur).sort();
+    const directory=managedLoginDirectory.snapshot();
+    if(directory.status!==loginDirectoryDomain.STATES.LOADED)return;
+    const names=loginDirectoryDomain.usernames(directory.directory).filter(name=>name!==cur).sort();
+    const visible=name=>Object.hasOwn(allData.loginDirectory||{},name)&&loginDirectoryDomain.discoverableRecord(allData.loginDirectory[name]);
     if(!names.length)return;
     const page={token,start:0,missing:0,hits:0,expiry:null};communityPage=page;
     const current=()=>communityPage===page&&token===JSON.stringify([owner(),favoriteBrowseState.selected?.name,favoriteBrowseState.selected?.no,i18nCore.getLocale()]);
@@ -16756,7 +16778,7 @@ async function previewPreservedFavorites(candidateIds){
         if(!current())return;
         const chunk=await Promise.all(batch.slice(i,i+2).map(async name=>{
           try{
-            if(!Object.hasOwn(allData.loginDirectory||{},name)||!loginDirectoryDomain.discoverableRecord(allData.loginDirectory[name]))return null;
+            if(!visible(name))return null;
             const result=await _safeTransferReadPublicShare({displayName:name});
             if(!current()||!result?.ok)return null;
             const projection=publicSharePublicationDomain.publicShareProjectionStatus(result.value,{username:name});
@@ -16769,11 +16791,11 @@ async function previewPreservedFavorites(candidateIds){
         if(!current())return;
         for(const item of chunk){
           page.start++;
-          if(!item){page.missing++;continue;}
+          if(!item||!visible(item.name)){page.missing++;continue;}
           if(!item.matches.length)continue;
           page.hits++;
           const row=element('div','','prep-row');
-          const trainer=button(item.name,()=>{if(current())openTrainerByName(item.name);},'btn btn-ghost');
+          const trainer=button(item.name,()=>{if(current()&&visible(item.name))openTrainerByName(item.name);},'btn btn-ghost');
           const details=element('div',item.matches.map(productShareDescription).join(' / '));
           if(item.date&&Number.isFinite(new Date(item.date).getTime()))details.append(element('div',i18nCore.formatDate(new Date(item.date),{dateStyle:'medium'}),'type-meta'));
           row.append(trainer,details);results.append(row);
@@ -16784,7 +16806,11 @@ async function previewPreservedFavorites(candidateIds){
     });
     host.hidden=false;host.append(more,status,results);
   }
-  window.ApriPrep={group:quickGroup,community,reset,closeGroup:()=>{expanded=false;}};
+  function directoryChanged(){
+    community(null);
+    community(favoriteBrowseState.selected);
+  }
+  window.ApriPrep={group:quickGroup,community,directoryChanged,reset,closeGroup:()=>{expanded=false;}};
 
   const input=document.getElementById('import-str-input');
   if(!input)return;

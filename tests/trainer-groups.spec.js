@@ -224,6 +224,7 @@ test('Directory discovery is explicit, paged, public only and never adds favorit
   await fixture(page);
   await page.evaluate(()=>{
     allData.loginDirectory=Object.fromEntries(Array.from({length:10},(_,i)=>['Trainer'+i,{}]));
+    managedLoginDirectory.succeed(managedLoginDirectory.begin(),allData.loginDirectory);
     window.__lookups=[];
     _safeTransferReadPublicShare=async({displayName:name})=>{
       __lookups.push(name);
@@ -282,4 +283,67 @@ test('Ten consecutive trainer copies need no new reads and a circle narrows the 
   await panel.getByRole('button',{name:'Clear space'}).click();
   await expect(page.locator('#stb-trainer-grid')).not.toContainText('Alice');
   await expect(page.locator('#stb-trainer-grid')).toContainText('Partner9');
+});
+
+test('100 favorites settle in a bounded number of renders and reuse loaded shares',async({page})=>{
+  await fixture(page);
+  const result=await page.evaluate(async()=>{
+    const store=ensureTrainerHistoryStore();
+    for(let i=0;i<96;i++)store.saveFavoriteOrganization('Regular'+i);
+    const original=renderTrainerGroupResults;
+    let renders=0;
+    renderTrainerGroupResults=()=>{renders++;return original();};
+    const start=performance.now();
+    await openTrainerGroup('favorites',{force:false});
+    const cold={ms:performance.now()-start,renders,reads:__reads.length,members:trainerGroupModel().members.length};
+    await openTrainerGroup('favorites',{force:false});
+    return {...cold,warmReads:__reads.length-cold.reads};
+  });
+  console.log('CIRCLE_100',JSON.stringify(result));
+  expect(result).toMatchObject({reads:100,members:100,warmReads:0});
+  expect(result.renders).toBeLessThanOrEqual(3);
+});
+
+test('directory changes invalidate visible matches and in-flight reads',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    favoriteBrowseState.selected={name:'Pikachu',no:25};
+    const token=managedLoginDirectory.begin();
+    window.__directory=names=>{
+      allData.loginDirectory=Object.fromEntries(names.map(name=>[name,true]));
+      managedLoginDirectory.succeed(token,allData.loginDirectory);
+    };
+    __directory(['Alice','Bob']);
+    window.__readsStarted=[];
+    _safeTransferReadPublicShare=async({displayName:name})=>{
+      __readsStarted.push(name);
+      if(window.__hold)await new Promise(resolve=>{window.__release=resolve;});
+      return {ok:true,value:{version:1,username:name,profile:{friendCode:'',lastUpdated:Date.now()},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.now()}};
+    };
+  });
+  const result=await page.evaluate(async()=>{
+    const host=document.getElementById('prep-community');
+    await host.querySelector('button').onclick();
+    const before=host.querySelectorAll('.prep-row').length;
+    __directory(['Bob']);
+    const after=host.querySelectorAll('.prep-row').length;
+    window.__hold=true;
+    const pending=host.querySelector('button').onclick();
+    __directory(['Carol']);__release();await pending;
+    return {before,after,late:host.querySelectorAll('.prep-row').length,reads:__readsStarted};
+  });
+  expect(result).toEqual({before:2,after:0,late:0,reads:['Alice','Bob','Bob']});
+});
+
+test('Quick Copy rechecks expired shares once and drops revoked partners',async({page})=>{
+  await fixture(page);
+  await page.evaluate(async()=>{
+    await openTrainerGroup('favorites',{force:false});
+    window.__revokedAlice=true;
+    const now=Date.now();
+    Date.now=()=>now+301000;
+    await openTrainerGroup('favorites',{force:false});
+    await openTrainerGroup('favorites',{force:false});
+  });
+  expect(await page.evaluate(()=>[__reads.length,trainerGroupModel().members.find(m=>m.displayName==='Alice').status])).toEqual([8,'unavailable']);
 });

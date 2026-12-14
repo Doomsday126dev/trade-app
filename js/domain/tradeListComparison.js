@@ -98,7 +98,7 @@
   }
 
   function wantsChanges(current=[],previous=null,options={}){
-    const key=entry=>wantedIntentKey({...entry,backgroundId:''},options);
+    const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
     const unique=(rows=[])=>{
       const exact=new Map();
@@ -141,7 +141,7 @@
       if(available)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;
-        const entry={...raw,backgroundId:''},key=wantedIntentKey(entry,options)+'|'+JSON.stringify(entry.note||'');
+        const entry={...raw,backgroundId:raw.isBackgroundV2===true?raw.backgroundId:''},key=wantedIntentKey(entry,options)+'|'+JSON.stringify(entry.note||'');
         if(!rows.has(key))rows.set(key,{...entry,key,members:[]});
         const row=rows.get(key);
         const previous=row.members.find(item=>item.key===member.key);

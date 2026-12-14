@@ -76,7 +76,8 @@
   // Presentation classification only; never changes saved shiny or priority values.
   const SPECIAL_SPECIES=new Set([144,145,146,150,243,244,245,249,250,377,378,379,380,381,382,383,384,480,481,482,483,484,485,486,487,488,638,639,640,641,642,643,644,645,646,716,717,718,772,773,785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,800,803,804,805,806,808,809,888,889,890,891,892,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1014,1015,1016,1017,1024]);
   function isSpecialTradeWant(entry){return entry?.shiny===true||SPECIAL_SPECIES.has(Number(entry?.speciesId||entry?.no));}
-  function dexCompare(a,b){return (Number(a.no)||9999)-(Number(b.no)||9999)||String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true,sensitivity:'base'});}
+  const dexNames=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  function dexCompare(a,b){return (Number(a.no)||9999)-(Number(b.no)||9999)||dexNames.compare(String(a.name||''),String(b.name||''));}
   const WANT_FLAGS=Object.freeze(['lucky','shiny','xxl','xxs']);
   function wantSectionKey(entry){
     if(['H','M','L'].includes(entry.p))return entry.p;
