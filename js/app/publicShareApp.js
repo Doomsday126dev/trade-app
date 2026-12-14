@@ -226,7 +226,7 @@
     const profile=snapshot.profile||{},username=snapshot.username;
     const header=document.getElementById('share-hdr');
     if(!header)return;
-    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
+    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item"><code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">${esc(updatedLabel(snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
   }
   function categoryCount(snapshot,type){
     return global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+

@@ -399,10 +399,17 @@ test('30 favorites compare in bounded columns with no refetch and open a trainer
   await panel.locator('.compare-copy').click();
   await expect(page.locator('.prep-panel .prep-row')).toHaveCount(30);
   await panel.locator('.compare-copy').click();
+  await first.locator('summary').click();
+  await expect(first.locator('.match-people .demand-trainer')).toHaveCount(6);
+  await first.locator('.match-more').click();
+  await expect(first.locator('.match-people .demand-trainer')).toHaveCount(12);
+  await expect(first.locator('.match-people .demand-trainer').nth(6)).toBeFocused();
   await panel.locator('.compare-priority').selectOption('M');
   await expect(first.locator('.compare-amount')).toHaveText('1 / 29');
   await first.locator('summary').click();
-  await expect(first.locator('.demand-detail button')).toHaveText('Bob');
+  await expect(first.locator('.demand-detail button.match-more')).toBeHidden();
+  await expect(first.locator('.demand-detail .demand-trainer .match-name')).toHaveText('Bob');
+  await expect(first.locator('.demand-detail .demand-trainer .compare-badge')).toHaveText('Medium');
   await panel.locator('.compare-priority').selectOption('*');
   const reads=await page.evaluate(()=>__reads.length);
   await panel.locator('.compare-segments button').last().click();
@@ -443,4 +450,26 @@ test('Compare defaults to a compact summary and keeps localized controls in the 
     await expect(view).toHaveCount(0);
     await expect(page.locator('#prep-today')).toBeFocused();
   }
+});
+
+test('variant selection and comparison align notes and missing wants without new lookups',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{window.__whoVariants=true;});
+  await page.locator('#prep-today').click();
+  const view=page.locator('.prep-summary'),first=view.locator('.demand-row').first();
+  await first.locator('summary').click();
+  const options=first.locator('.match-form');
+  await expect(options).toHaveCount(3);
+  const reads=await page.evaluate(()=>__reads.length);
+  await options.filter({hasText:'Check details'}).click();
+  await expect(first.locator('.match-name')).toHaveText(['Alice']);
+  await options.filter({hasText:'Gigantamax'}).click();
+  await expect(first.locator('.match-name')).toHaveText(['Alice']);
+  await view.locator('.compare-segments button').last().click();
+  const forms=view.locator('.demand-matrix tbody').first();
+  await expect(forms.locator('tr')).toHaveCount(3);
+  const noted=forms.locator('tr').filter({hasText:'Check details'});
+  await expect(noted.locator('.compare-badge')).toHaveCount(1);
+  await expect(noted.locator('td').nth(1)).toHaveText('—');
+  expect(await page.evaluate(()=>__reads.length)).toBe(reads);
 });

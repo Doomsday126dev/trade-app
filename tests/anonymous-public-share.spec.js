@@ -706,6 +706,16 @@ test('anonymous costume aliases show one label while retaining separate normal a
  await installPublicFirebase(page,{projection});await page.goto('./?view=PublicTrainer&list=wishlist');
  const section=page.locator('[data-want-section="SHINY"]');await expect(section.locator('.share-section-title')).toContainText('Special trades');
  await expect(section.locator('.share-pcard-name')).toHaveText(['Groudon','Charmander','Kyogre']);await expect(section.locator('.share-pcard-flag.shiny')).toHaveCount(1);await page.screenshot({path:info.outputPath('special-trades.png'),fullPage:true});
+ const filter=page.locator('#aw-browse select.aw-filter');
+ await expect(filter.locator('option')).toHaveCount(8);
+ for(const width of [320,390,1440]){
+   await page.setViewportSize({width,height:844});
+   expect(await filter.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.closest('#aw-browse').scrollWidth<=el.closest('#aw-browse').clientWidth+1)).toBe(true);
+ }
+ await filter.selectOption('SPARKLE');
+ await expect(section.locator('.share-pcard-name')).toHaveText(['Charmander']);
+ await filter.selectOption('SHINY');
+ await expect(section.locator('.share-pcard-name')).toHaveText(['Groudon','Charmander','Kyogre']);
  });
 
 test('a copied Full list link opens the nonempty Dynamax category',async({page,browser,baseURL})=>{

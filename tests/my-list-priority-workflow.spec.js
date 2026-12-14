@@ -249,3 +249,31 @@ test('unresolved-only wants cannot imply an empty list or a match-all query',asy
   await expect(section(page,'XXS').locator('[data-contextual-copy]')).toHaveCount(0);
   await expect(section(page,'XXS')).not.toContainText('No entries in this scope');
 });
+
+test('type accents and the editor fit compact cards without splitting the removal action',async({page})=>{
+  await installPriorityReviewFixture(page);
+  const cards=page.locator('#combined-list.compact-wants');
+  const border=name=>cards.locator('[data-name="'+name+'"]').first().evaluate(el=>getComputedStyle(el).borderTopColor);
+  expect(await border('Bulbasaur')).not.toBe(await border('Snorlax'));
+  await cards.locator('[data-name="Pikachu (Worlds 2025)"] .wants-name').click();
+  const editor=page.locator('#combined-editor-modal');
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:720});
+    const fit=await editor.evaluate(el=>{
+      const modal=el.querySelector('form').getBoundingClientRect();
+      const remove=el.querySelector('#wants-remove');
+      const range=document.createRange();range.selectNodeContents(remove);
+      return range.getClientRects().length===1&&[...el.querySelectorAll('form > .mact button')].every(button=>{
+        const r=button.getBoundingClientRect();
+        return r.left>=modal.left&&r.right<=modal.right&&r.height>=44&&button.scrollWidth<=button.clientWidth+1;
+      });
+    });
+    expect(fit).toBe(true);
+  }
+  const shiny=editor.locator('#combined-shiny');
+  await expect(shiny).toHaveCSS('appearance','none');
+  await shiny.focus();await page.keyboard.press('Space');await expect(shiny).toBeChecked();
+  await page.keyboard.press('Space');await expect(shiny).not.toBeChecked();
+  await editor.locator('#combined-close').click();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__priorityReviewData));
+});
