@@ -137,7 +137,8 @@ test('theme contrast, system preference, reduced motion and keyboard More action
   const boundary=await page.locator('#wants-add-name').evaluate(e=>{const c=getComputedStyle(e),rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),lum=s=>rgb(s).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),r=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);return [r(lum(c.borderTopColor),lum(c.backgroundColor)),r(lum(c.borderTopColor),lum(getComputedStyle(e.closest('.add-form')).backgroundColor))];});
   for(const ratio of boundary)expect(ratio).toBeGreaterThanOrEqual(3);
   await page.locator('#nav-more').click();
-  await expect(page.locator('#nav-more')).toHaveCSS('color',theme==='light'?'rgb(32, 36, 45)':'rgb(245, 243, 237)');
+  await expect(page.locator('#nav-more')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#nav-more')).toHaveCSS('color',theme==='light'?'rgb(115, 77, 0)':'rgb(255, 208, 71)');
   await expect(page.locator('.more-entry-copy strong')).toHaveCount(10);
   const values=await contrast('.more-entry-copy strong,.more-entry-copy small,.more-intro,#nav-more');expect(values.length).toBeGreaterThanOrEqual(12);for(const v of values)expect(v.ratio,v.text).toBeGreaterThanOrEqual(4.5);
   for(const section of ['appearance','language','tools','data','security']){const button=page.locator(`#tab-more [onclick*="'${section}'"]`);await button.focus();await page.keyboard.press('Enter');await expect(page.locator('#settings-modal')).toBeVisible();await page.locator('#settings-modal').getByRole('button',{name:'Close settings',exact:true}).click();await expect(button).toBeFocused();}
