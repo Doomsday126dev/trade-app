@@ -1831,12 +1831,13 @@ test.describe('visual smoke', () => {
     await currentList(page);
     for(const width of [320,390,1024,1440]){
       await page.setViewportSize({width,height:900});
-      const input=page.locator('#wants-add-name'),details=page.locator('.wants-add-form .add-advanced-toggle'),tools=page.locator('#wants-list-tools > summary');
+      const input=page.locator('#wants-add-name'),details=page.getByRole('button',{name:'Options',exact:true}),tools=page.locator('#wants-list-tools > summary');
       await expect(input).toBeVisible();await expect(details).toHaveText(/Options/);
       for(const target of [details,tools,page.locator('.myrow-edit').first()]){
         const box=await target.boundingBox();expect(Math.round(box.width*100)/100).toBeGreaterThanOrEqual(width<=600?44:40);expect(Math.round(box.height*100)/100).toBeGreaterThanOrEqual(44);
       }
       expect(await tools.evaluate(el=>!document.querySelector('.wants-add-form').contains(el)&&!!el.closest('.wants-list-toolbar'))).toBe(true);
+      await input.fill('Bulbasaur');await page.keyboard.press('Escape');
       await details.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-editor-modal')).toBeVisible();
       await expect(page.locator('#combined-save')).toBeInViewport();await page.keyboard.press('Escape');await expect(details).toBeFocused();
       await tools.focus();await page.keyboard.press('Enter');await expect(page.locator('#wants-list-tools .wants-list-menu > button')).toHaveCount(3);
@@ -1852,10 +1853,12 @@ test.describe('visual smoke', () => {
       if(width===390)await currentLocale(page,'de');
       await editorFixture.addDialog(page,'Pikachu');await editorFixture.priority(page,'M');
       const before=await editorFixture.entities(page);
-      for(const flag of ['lucky','shiny','xxl'])await page.locator('#combined-'+flag).check();
-      await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-gender').selectOption('f');await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-mod').fill('winter costume');
-      await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-note').fill('First public line\nSecond public line');
-      for(const flag of ['lucky','shiny','xxl','xxs']){const b=await page.locator('label:has(#combined-'+flag+')').boundingBox();expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
+      await require('./helpers/current-want-controls.cjs').genderDetails(page);
+      const flags=['#combined-lucky','#combined-shiny','[name=combined-size][value=xxl]','[name=combined-size][value=xxs]'];
+      for(const selector of flags.slice(0,3))await page.locator(selector).check();
+      await page.locator('#combined-gender').selectOption('f');await page.locator('#combined-mod').fill('winter costume');
+      await page.locator('#combined-note').fill('First public line\nSecond public line');
+      for(const selector of flags){const b=await page.locator('label:has('+selector+')').boundingBox();expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
       await page.locator('#combined-lucky').focus();await page.keyboard.press('Space');await expect(page.locator('#combined-lucky')).not.toBeChecked();await page.keyboard.press('Space');
       expect(await editorFixture.entities(page)).toEqual(before);await noOverflow(page);await currentSave(page);
       const entries=await page.evaluate(()=>productDeclarations().entries);
@@ -2309,8 +2312,7 @@ test.describe('visual smoke', () => {
       await page.locator('#wants-add-name').fill(name);
       await page.locator('#wants-add-name').press('Escape');
       await expect(page.locator('#wants-add-name-suggestions')).toBeHidden();
-      if(await page.locator('[data-wants-add-priority=H]').getAttribute('aria-pressed')!=='true')await page.locator('[data-wants-add-priority=H]').click();
-      await page.locator('.wants-add-form').getByRole('button',{name:'Add',exact:true}).click();
+      await page.locator('.wants-add-form [type=submit]').click();await require('./helpers/current-want-controls.cjs').priority(page,'H');await page.locator('#combined-save').click();
       await expect(page.locator('#combined-editor-modal')).toBeHidden();await expect(page.locator('#wants-add-name')).toHaveValue('');await editorFixture.settled(page);
     }
     // Add resolves these names to their actual catalog categories, including

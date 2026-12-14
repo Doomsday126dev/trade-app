@@ -1,6 +1,14 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.en=Object.freeze({
+    "wantsView.published":"Published {time}",
+    "wantsView.unknown":"Publication time unavailable",
+    "workflow.matchCount":"Matches: {shown} of {total}",
+    "workflow.noMatches":"No matches in this view.",
+    "workflow.showAll":"All priorities",
+    "workflow.clearSearch":"Clear search",
+    "workflow.savedOutside":"{name} · {section} is outside this view.",
+    "workflow.reveal":"Show",
     "loginHelp.title":"Sign-in help",
     "loginHelp.pin":"Forgot your PIN?",
     "loginHelp.pinBody":"Ask a community admin to reset your PIN. You’ll keep your trainer profile and trade list.",
@@ -768,7 +776,7 @@
 "wantsView.both":"Both want",
 "wantsView.them":"Only they want",
 "wantsView.me":"Only I want",
-"wantsView.summary":"My list · {mine} wants / {trainer} · {theirs} wants",
+"wantsView.summary":"My list · {mine} / {trainer} · {theirs}",
 "wantsView.lookup":"Find on either list",
 "wantsView.find":"Find a Pokémon or form",
 "wantsView.filters":"Filter wants",

@@ -1808,7 +1808,7 @@ body:has(#settings-modal.open),body:has(#legal-dialog[open]){overflow:hidden}
 .feedback-stack{position:fixed;z-index:9999;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;align-items:center;gap:8px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none}
 .feedback-stack .toast,.feedback-stack .undo-toast{position:relative;inset:auto;bottom:auto;left:auto;right:auto;width:max-content;max-width:100%;margin:0;transform:none;opacity:0;transition:opacity .2s ease}
 .feedback-stack .toast.show,.feedback-stack .undo-toast.show{transform:none;opacity:1}
-.feedback-stack .update-banner{position:relative;inset:auto;bottom:auto;left:auto;width:100%;max-width:100%;margin:0;transform:none;animation:feedbackStackIn .2s ease;pointer-events:auto}
+#update-banner{position:relative;inset:auto;transform:none;margin:12px auto;width:min(520px,calc(100% - 24px));z-index:auto;animation:none;pointer-events:auto}
 @keyframes feedbackStackIn{from{opacity:0}to{opacity:1}}
 @media(max-width:600px){#login-pg,#config-pg{padding:16px}.lcard{padding:24px 18px}.feedback-stack{bottom:calc(12px + env(safe-area-inset-bottom))}}
 @media(max-width:360px){#login-pg,#config-pg{align-items:flex-start;padding:calc(76px + env(safe-area-inset-top)) 10px 16px}.login-local-settings{top:calc(10px + env(safe-area-inset-top));right:10px}.lcard{padding:24px 14px 18px}.login-user-option{align-items:flex-start;flex-direction:column;gap:2px}.login-user-option-status{white-space:normal}}

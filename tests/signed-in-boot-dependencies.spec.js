@@ -108,7 +108,10 @@ test('non-English feature loading retains translations without disabled modules'
   await assertReducedRuntime(page,85);
 });
 
-test('installed offline shell retains the independent public-route code without private application loading',async({browser,baseURL})=>{
+test('installed offline shell retains the independent public-route code without private application loading',async({browser,baseURL,browserName})=>{
+  // WebKit's offline flag aborts navigation before the installed worker handles it.
+  const outage=browserName==='webkit'?await require('./helpers/shell-outage.cjs').shellOutage():null;
+  if(outage)baseURL=outage.origin;
   const context=await browser.newContext({baseURL,serviceWorkers:'allow'});
   try{
     const page=await context.newPage();
@@ -122,13 +125,15 @@ test('installed offline shell retains the independent public-route code without 
     });
     expect(cached.some(path=>path.endsWith('/js/app/publicShareApp.js'))).toBe(true);
     expect(cached.some(path=>path.endsWith('/js/data/firebaseReadRegistry.js'))).toBe(false);
-    await context.setOffline(true);
+    if(outage)outage.setOffline(true);
+    else await context.setOffline(true);
     await page.goto('./?view=BootQualification&list=wishlist', {waitUntil:'domcontentloaded'});
+    if(outage)expect(outage.refusedRequests).toBeGreaterThan(0);
     await page.waitForFunction(()=>typeof __pogoStartPublicShare==='function');
     expect(await page.evaluate(()=>typeof window.PogoDomain?.accountSyncModel)).toBe('undefined');
     expect(await page.evaluate(()=>typeof window.renderMyList)).toBe('undefined');
     await expect(page.locator('#app')).toBeHidden();
     // Offline support preserves route code, not a cached private/public payload.
     await expect(page.locator('#share-view')).toBeVisible();
-  }finally{await context.close()}
+  }finally{await context.close();await outage?.close();}
 });

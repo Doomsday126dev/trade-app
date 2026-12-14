@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const {mkdirSync}=require('node:fs');
 const {normalFixture,fixture,settled}=require('./helpers/usability-fixture.cjs');
 const records=require('../data/reviewed-consolidated-shiny-assets.json').records;
-const out='/tmp/trade-apri-qa';mkdirSync(out,{recursive:true});
+const out=process.env.APRI_REVIEW||'/tmp/trade-apri-qa';mkdirSync(out,{recursive:true});
 const events=[
  {eventID:'season-review',name:'Season coverage',start:'2026-10-01T10:00:00',end:'2026-12-01T10:00:00',bonuses:[{text:'2× catch Candy — eligible catches only'}]},
  {eventID:'hour-review',name:'Gastly Spotlight Hour',eventType:'pokemon-spotlight-hour',start:'2026-10-27T18:00:00',end:'2026-10-27T19:00:00',extraData:{spotlight:{bonus:'2× catch XP',list:[{name:'Gastly'}]}}},
@@ -14,7 +14,8 @@ const events=[
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 async function seedList(page){
  await normalFixture(page);await page.evaluate(async()=>{const e=accountSyncCanonicalEntities.find(e=>!e.deleted&&e.entityType==='tradeEntry'&&accountSyncCatalogEntryForId(e.identity.catalogId)?.name==='Pikachu');await applyAccountSyncTradeMutations([{kind:'delete',entityType:'tradeEntry',entityId:e.entityId}],(await accountSyncMutationAuthority()).controller);});await settled(page);
- const chosen=[...records.slice(0,18),...records.slice(120,128),...records.slice(-10)];
+ // Use reviewed local costumes with exact normal and Shiny artwork for offline QA.
+ const chosen=[...records.slice(0,18),...records.slice(120,138)];
  expect(await page.evaluate(input=>addManagedIntentEntries('lf',input),chosen.map((r,i)=>({name:r.name,no:r.no,p:i<18?'H':i<28?'M':'L',shiny:i%3===0,gender:r.sourceGenders.includes('f')&&i%4===0?'f':r.sourceGenders[0]})))).toBe(true);await settled(page);
 }
 for(const width of [390,820,1440])test(`Apri themes preserve 36-row list and tab layout at ${width}`,async({page},info)=>{
@@ -22,11 +23,11 @@ for(const width of [390,820,1440])test(`Apri themes preserve 36-row list and tab
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>{applyTheme(theme);switchTab('mylist');renderMyList();},theme);
   await expect(page.locator('.wants-row')).toHaveCount(36);
-  await page.locator('.wants-row img').evaluateAll(async imgs=>{for(const image of imgs){image.loading='eager';await image.decode();if(!image.naturalWidth)throw Error('Missing exact sprite');}});
+  await page.locator('.wants-row img').evaluateAll(async imgs=>{for(const image of imgs){image.loading='eager';try{await image.decode();}catch{throw Error('Failed '+image.getAttribute('src'));}if(!image.naturalWidth)throw Error('Missing exact sprite');}});
   await expect(page.locator('#toast')).toBeHidden({timeout:10000});await noOverflow(page);
   await expect(page.locator('.wants-row').first()).toHaveCSS('opacity','1');
   await expect(page.locator('#wants-add-name')).toHaveCSS('border-top-color',theme==='light'?'rgb(133, 131, 125)':'rgb(129, 133, 142)');
-  await expect(page.locator('.myrow-trait.shiny')).toHaveCount(0);await expect(page.locator('.wants-name .sr-only').first()).toContainText('Shiny');
+  await expect(page.locator('.myrow-trait.shiny')).toHaveCount(12);await expect(page.locator('.wants-name .sr-only').first()).toContainText('Shiny');
 
   await page.screenshot({path:`${out}/${info.project.name}-mylist-${width}-${theme}.png`,fullPage:true,animations:'disabled'});await page.screenshot({path:`${out}/${info.project.name}-mylist-${width}-${theme}-viewport.png`,animations:'disabled'});
   await expect(page.locator('[data-wants-priority-filter="ALL"] .wants-filter-count')).toHaveText('36');
@@ -85,13 +86,13 @@ test('populated trainer lookup opens the selected published list with keyboard a
   await page.setViewportSize({width,height:width===390?844:1000});await page.evaluate(t=>applyTheme(t),theme);
   await noOverflow(page);await page.screenshot({path:`${out}/${info.project.name}-trainers-results-${width}-${theme}-viewport.png`,animations:'disabled'});
  }
- await page.locator('#find-trainer-input').focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
- await expect(page.locator('#share-view')).toHaveClass(/active/);await expect(page.locator('#share-hdr')).toContainText('ReviewTrainerA');
+ await page.locator('#find-trainer-input').focus();await page.keyboard.press('ArrowDown');await expect(page.locator('.trainer-suggestion[aria-selected=true] .trainer-suggestion-name')).toHaveText('ReviewTrainerB');await page.keyboard.press('Enter');
+ await expect(page.locator('#share-view')).toHaveClass(/active/);await expect(page.locator('#share-hdr')).toContainText('ReviewTrainerB');
  await page.locator('#share-list-tabs [data-list-type=costumes]').click();await expect(page.locator('#share-list-out .share-pcard')).toHaveCount(6);await expect(page.locator('#share-list-out')).toContainText(records[0].name);await expect(page.locator('#share-list-out')).toContainText('Shiny');
- expect(await page.evaluate(()=>__previewReads)).toEqual(['ReviewTrainerA']);expect(await page.evaluate(()=>__trustedWrites)).toEqual([]);
+ expect(await page.evaluate(()=>__previewReads)).toEqual(['ReviewTrainerB']);expect(await page.evaluate(()=>__trustedWrites)).toEqual([]);
  for(const width of [1440,390])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:width===390?844:1000});await page.evaluate(t=>applyTheme(t),theme);
-  await page.locator('#share-list-out img').evaluateAll(async imgs=>{for(const image of imgs){image.loading='eager';await image.decode();if(!image.naturalWidth)throw Error('Missing exact sprite');}});
+  await page.locator('#share-list-out img').evaluateAll(async imgs=>{for(const image of imgs){image.loading='eager';try{await image.decode();}catch{throw Error('Failed '+image.getAttribute('src'));}if(!image.naturalWidth)throw Error('Missing exact sprite');}});
   await noOverflow(page);await page.screenshot({path:`${out}/${info.project.name}-trainer-shared-list-${width}-${theme}-viewport.png`,animations:'disabled'});
  }
 });

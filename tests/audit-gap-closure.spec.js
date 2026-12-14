@@ -31,9 +31,9 @@ test('old Profile completion cannot publish or reset a different session',async(
  await page.evaluate(()=>{cur='NewSession';auth={currentUser:{uid:'new-session-uid'}};__finishProfile({ok:true,delivery:'queued'});});await page.waitForTimeout(50);expect(await page.evaluate(()=>window.__publications||0)).toBe(0);
 });
 test('PIN password acknowledgement cannot write metadata for a new account',async({page})=>{
- await profile(page);await page.evaluate(()=>{allData.users[cur].pin='synthetic-legacy-proof';allData.users[cur].authUid=auth.currentUser.uid;auth.currentUser.providerData=[{providerId:'password'}];selectSettingsSection('security');renderConnectedAccounts();toggleSettingsPinForm(true);window.__pinWrites=[];updatePassword=()=>new Promise(resolve=>{window.__finishPassword=resolve;});hashPin=async()=> 'synthetic-hash';writeUser=async username=>{__pinWrites.push(username);};const save=savePinSettings;savePinSettings=(...args)=>window.__pinTask=save(...args);});
+ await profile(page);await page.evaluate(()=>{allData.users[cur].pin='synthetic-legacy-proof';allData.users[cur].authUid=auth.currentUser.uid;auth.currentUser.providerData=[{providerId:'password'}];selectSettingsSection('security');renderConnectedAccounts();window.__pinWrites=[];updatePassword=()=>new Promise(resolve=>{window.__finishPassword=resolve;});hashPin=async()=> 'synthetic-hash';writeUser=async username=>{__pinWrites.push(username);};const save=savePinSettings;savePinSettings=(...args)=>window.__pinTask=save(...args);});
  expect(await page.evaluate(()=>usernamePinAccessUsable())).toBe(true);await expect(page.locator('#settings-security-pin-panel')).toBeVisible();
- await page.locator('#np1').fill('654321');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-form [type="submit"]').click();
+ await page.locator('#np1').fill('654321');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-save').click();
  await page.evaluate(()=>{firebaseSignOut=async()=>{};logout();auth={currentUser:{uid:'new-session-uid'}};cur='NewSession';activateOwnedSession('new-session-uid','NewSession');allData=normalizeData({users:{NewSession:{authUid:'new-session-uid'}}});__finishPassword();});await page.evaluate(()=>__pinTask);expect(await page.evaluate(()=>__pinWrites)).toEqual([]);
 });
 test('appearance compatibility save cannot apply stale UI to another account',async({page})=>{
@@ -58,9 +58,9 @@ test('public Settings exposes only language and legal dialog returns focus',asyn
 });
 
 test('PIN A-to-B-to-A logout and activation cannot revive the earlier completion',async({page})=>{
- await profile(page);await page.evaluate(()=>{allData.users[cur].pin='synthetic-legacy-proof';allData.users[cur].authUid=auth.currentUser.uid;auth.currentUser.providerData=[{providerId:'password'}];selectSettingsSection('security');renderConnectedAccounts();toggleSettingsPinForm(true);window.__pinWrites=[];updatePassword=()=>new Promise(resolve=>{window.__finishPassword=resolve;});hashPin=async()=> 'synthetic-hash';writeUser=async username=>{__pinWrites.push(username);};const save=savePinSettings;savePinSettings=(...args)=>window.__pinTask=save(...args);});
+ await profile(page);await page.evaluate(()=>{allData.users[cur].pin='synthetic-legacy-proof';allData.users[cur].authUid=auth.currentUser.uid;auth.currentUser.providerData=[{providerId:'password'}];selectSettingsSection('security');renderConnectedAccounts();window.__pinWrites=[];updatePassword=()=>new Promise(resolve=>{window.__finishPassword=resolve;});hashPin=async()=> 'synthetic-hash';writeUser=async username=>{__pinWrites.push(username);};const save=savePinSettings;savePinSettings=(...args)=>window.__pinTask=save(...args);});
  expect(await page.evaluate(()=>usernamePinAccessUsable())).toBe(true);await expect(page.locator('#settings-security-pin-panel')).toBeVisible();
- await page.locator('#np1').fill('654321');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-form [type="submit"]').click();
+ await page.locator('#np1').fill('654321');await page.locator('#np2').fill('654321');await page.locator('#settings-pin-save').click();
  await page.evaluate(()=>{const user=auth.currentUser,name=cur,data=structuredClone(allData);firebaseSignOut=async()=>{};logout();auth={currentUser:{uid:'middle-uid'}};cur='MiddleSession';activateOwnedSession('middle-uid',cur);logout();auth={currentUser:user};cur=name;activateOwnedSession(user.uid,name);allData=data;__finishPassword();});await page.evaluate(()=>__pinTask);expect(await page.evaluate(()=>__pinWrites)).toEqual([]);
 });
 for(const outcome of ['resolve','reject'])test(`delayed request denial ${outcome} cannot restore an earlier account`,async({page})=>{
@@ -70,7 +70,7 @@ for(const outcome of ['resolve','reject'])test(`delayed request denial ${outcome
 
 test('Events minute ticks preserve mobile disclosures, calendar focus and detail return focus',async({page})=>{
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.clock.install({time:new Date('2026-10-25T12:00:00Z')});
- await page.evaluate(()=>{_eventData={events:[{eventID:'synthetic-clock',name:'Synthetic Community Day',eventType:'community-day',start:'2026-10-25T14:00:00',end:'2026-10-25T17:00:00',extraData:{communityday:{bonuses:[{text:'Synthetic bonus'}]}}}],raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventCalendarDate='';switchTab('schedule');renderEventsOnly();});
+ await page.evaluate(()=>{_eventData={events:[{eventID:'synthetic-clock',name:'Synthetic Community Day',eventType:'community-day',start:'2026-10-25T14:00:00',end:'2026-10-25T17:00:00',extraData:{communityday:{bonuses:[{text:'Synthetic bonus'}]}}}],raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventCalendarDate='2026-10-25';eventCalendarAnchor=new Date(2026,9,1);switchTab('schedule');renderEventsOnly();});
  await expect(page.locator('.events-credits')).toContainText('ScrapedDuck');await page.locator('[data-event-disclosure="mobile-calendar"] > summary').click();const next=page.locator('.event-calendar-mobile [data-event-month-delta="1"]');await next.focus();
  await page.clock.fastForward(60001);await expect(page.locator('.events-credits')).toContainText('LeekDuck');await expect(page.locator('[data-event-disclosure="mobile-calendar"]')).toHaveAttribute('open','');await expect(next).toBeFocused();
  await page.locator('.event-card [data-event-action="details"]').click();await page.clock.fastForward(60001);await expect(page.locator('#event-detail-modal')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.event-card [data-event-action="details"]')).toBeFocused();
@@ -103,7 +103,16 @@ test('Favorites filters, group management and canceling removal preserve members
  const state=await page.evaluate(()=>({before:__favoritesBefore,after:ensureTrainerHistoryStore().read()}));expect(state.after.favorites).toEqual(state.before.favorites);expect(state.after.snapshots).toEqual(state.before.snapshots);
 });
 test('Settings tool dispatch cannot open a private tool after logout',async({page})=>{
- await fixture(page);const result=await page.evaluate(()=>{openAccountSettingsSection('tools');firebaseSignOut=async()=>{};logout();let calls=0;openImport=()=>calls++;return{accepted:openSettingsTool('import'),calls};});expect(result).toEqual({accepted:false,calls:0});
+ await fixture(page);
+ const calls=await page.evaluate(async()=>{
+   openAccountSettingsSection('tools');firebaseSignOut=async()=>{};
+   let count=0;openImport=()=>count++;
+   openSettingsTool('import'); // Queue a legitimate dispatch before invalidating its session.
+   logout();openSettingsTool('import');
+   await new Promise(resolve=>setTimeout(resolve,0));
+   return count;
+ });
+ expect(calls).toBe(0);await expect(page.locator('#import-modal')).toBeHidden();
 });
 for(const action of ['add','remove','rename','delete'])test(`Favorite ${action} readiness is fenced before a new account can inherit the action`,async({page})=>{
  await fixture(page);const calls=await page.evaluate(async action=>{

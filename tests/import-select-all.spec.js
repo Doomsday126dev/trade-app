@@ -1,0 +1,38 @@
+const {test,expect}=require('@playwright/test');
+const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');
+
+test('Select all uses the same native activation on label, box and keyboard',async({page},info)=>{
+  await normalFixture(page);
+  const snapshot=()=>page.evaluate(()=>JSON.stringify(accountSyncCanonicalEntities));
+  const before=await snapshot();
+  await page.locator('#wants-list-tools summary').click();
+  await page.getByRole('button',{name:'Import string'}).click();
+  await page.locator('#import-str-input').fill('1,7,25,25');
+  await page.locator('#import-step1 .bpri').click();
+  const label=page.locator('.select-all-row'),master=page.locator('#select-all-chk');
+  const eligible=page.locator('.import-preview-row input:enabled');
+  const count=await eligible.count();
+  expect(count).toBeGreaterThan(1);
+  await expect(master).toHaveAccessibleName('Select all ('+count+')');
+  await expect(page.locator('.import-preview-row input:disabled')).toHaveCount(1);
+  await expect(page.locator('#import-confirm-btn')).toBeDisabled();
+  await eligible.first().check();
+  await expect(master).toHaveJSProperty('indeterminate',true);
+  await label.locator('span').click();
+  await expect(master).toBeChecked();
+  await expect(page.locator('.import-preview-row input:checked')).toHaveCount(count);
+  await expect(page.locator('.import-preview-row input:disabled:checked')).toHaveCount(0);
+  await master.press('Space');await expect(master).not.toBeChecked();
+  await expect(page.locator('#import-confirm-btn')).toBeDisabled();
+  if(await page.evaluate(()=>navigator.maxTouchPoints>0))await label.tap();
+  else await label.click();
+  await expect(master).toBeChecked();
+  await master.click();await eligible.first().check();
+  if(process.env.APRI_REVIEW)await page.screenshot({path:process.env.APRI_REVIEW+'/import-'+info.project.name+'.png'});
+  expect(await snapshot()).toBe(before);
+  await page.locator('#import-confirm-btn').click();
+  await expect(page.locator('#import-modal')).toBeHidden();await settled(page);
+  await expect(page.locator('.wants-row[data-name=Bulbasaur]')).toHaveCount(1);
+  await expect(page.locator('.wants-row[data-name=Pikachu]')).toHaveCount(1);
+  await expect(page.locator('.wants-row')).toHaveCount(2);
+});

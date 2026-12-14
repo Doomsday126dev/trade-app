@@ -11,6 +11,12 @@ const MEDIUM=Object.freeze({
   es:'!4*&!intercambiados&!variocolor&PC-2500&!oscuro&!purificado&!fondo&872',
   de:'!4*&!getauscht&!Schillernd&WP-2500&!Crypto&!Erlöst&!hintergrund&872'
 });
+async function openFind(page){
+  if(!await page.locator('#combined-filter').isVisible()){
+    await page.locator('#wants-list-tools summary').click();
+    await page.getByRole('button',{name:'Find in list'}).click();
+  }
+}
 async function fixture(page){
   const runtimeOrigin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
   await page.route('https://**/*',route=>new URL(route.request().url()).origin===runtimeOrigin?route.continue():route.abort());
@@ -19,7 +25,7 @@ async function fixture(page){
   await page.goto('./?wants-search-fixture');
   await page.waitForFunction(()=>typeof __pogoEnsureFullApp==='function');
   await page.evaluate(()=>__pogoEnsureFullApp('wants-search-fixture'));
-  await page.waitForFunction(()=>typeof renderMyList==='function');
+  await page.waitForFunction(()=>typeof renderMyList==='function'&&window.__pogoStartup?.firebaseStartupSettledAt!=null);
   await page.evaluate(()=>{
     db=null;fbOn=false;managedFirebaseClient=null;managedAccountSyncRuntime=null;accountSyncUiState=null;
     cur='SearchFixture';auth={currentUser:{uid:'synthetic-search-fixture'}};
@@ -47,7 +53,7 @@ test('section searches keep whole-priority scope while precision selection persi
   await expect(page.locator('#combined-list')).not.toContainText('Chicago');
   await expect(page.locator('#wants-search-scope')).toHaveCount(0);
   await expect(selection).toBeHidden();
-  await page.evaluate(()=>setWantsFindOpen(true));
+  await openFind(page);
   await page.locator('#combined-filter').fill('Pikachu');
   await expect(high.locator('.wants-row')).toHaveCount(1);
   await expect(highCopy).toHaveAttribute('data-wants-copy',HIGH.en);
@@ -56,13 +62,13 @@ test('section searches keep whole-priority scope while precision selection persi
   await page.locator('#wants-select-toggle').click();
   await high.locator('input.wants-select').check();
   await expect(selection.locator('textarea')).toHaveValue('!4*&!traded&CP-2500&!shadow&!purified&!background&25');
-  await page.evaluate(()=>setWantsFindOpen(true));
+  await openFind(page);
   await page.locator('#combined-filter').fill('Snom');
   await expect(medium.locator('[data-wants-copy]')).toHaveAttribute('data-wants-copy',MEDIUM.en);
   await expect(selection.locator('textarea')).toHaveValue('!4*&!traded&CP-2500&!shadow&!purified&!background&25');
   await selection.locator('[data-wants-copy]').click();
   expect(await page.evaluate(()=>__copied)).toBe('!4*&!traded&CP-2500&!shadow&!purified&!background&25');
-  await page.evaluate(()=>setWantsFindOpen(true));
+  await openFind(page);
   await page.locator('#combined-filter').fill('');
   await expect(high.locator('[data-name="Pikachu"] input')).toBeChecked();
   await expect(highCopy).toHaveAttribute('data-wants-copy',HIGH.en);
@@ -76,7 +82,7 @@ test('wants search localizes game terms and unmatched filters retain complete se
     await expect(high.locator('[data-wants-copy]')).toHaveAttribute('data-wants-copy',HIGH[locale]);
     await expect(page.locator('#combined-list > [data-wants-section="M"] [data-wants-copy]')).toHaveAttribute('data-wants-copy',MEDIUM[locale]);
   }
-  await page.evaluate(()=>setWantsFindOpen(true));
+  await openFind(page);
   await page.locator('#combined-filter').fill('No matching entry');
   await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);
   await expect(page.locator('#combined-list [data-wants-copy]')).toHaveCount(2);

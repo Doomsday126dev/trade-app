@@ -23,6 +23,8 @@ function transientHarness(){
   let providerClientCloses=0;
   const elements={
     'undo-toast':{id:'undo-toast',hidden:false,textContent:'',classList:classList(['show']),setAttribute(){}},
+    'wants-reveal':{hidden:false},
+    np1:{value:'synthetic'},np2:{value:'synthetic'},'pin-err':{textContent:'stale'},
     'undo-msg':{textContent:'Removed Pidgey'},
     toast:{hidden:false,textContent:'Trainer A message',classList:classList(['show']),setAttribute(){}},
     'feedback-status':{textContent:'Removed Pidgey Undo'},
@@ -33,7 +35,7 @@ function transientHarness(){
     'add-tray':{hidden:false,innerHTML:'Pidgey'},
     'sync-banner':{hidden:false}
   };
-  for(const id of ['wants-selection-tools','wants-select-toggle','combined-selected-count','tab-mylist','wants-find','wants-combine'])elements[id]={hidden:false,open:true,textContent:'',classList:classList()};
+  for(const id of ['wants-removal-status','wants-selection-tools','wants-select-toggle','combined-selected-count','tab-mylist','wants-find','wants-combine'])elements[id]={hidden:false,open:true,textContent:'',classList:classList()};
   const conflictToast={id:'conflict',removed:false,remove(){this.removed=true;}};
   const selected={style:{transform:'translateX(10px)'},classList:classList(['bulk-selected'])};
   const checked={checked:true};
@@ -162,6 +164,10 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   assert.equal(h.elements.toast.hidden,true);
   assert.equal(h.elements['feedback-status'].textContent,'');
   assert.equal(h.elements['favorite-saved-prompt'].hidden,true);
+  assert.equal(h.elements['wants-reveal'].hidden,true);
+  assert.equal(h.elements.np1.value,'');
+  assert.equal(h.elements.np2.value,'');
+  assert.equal(h.elements['pin-err'].textContent,'');
   assert.equal(h.elements['shortcuts-modal'].classList.contains('open'),false);
   assert.equal(h.conflictToast.removed,true);
   assert.equal(h.selected.classList.contains('bulk-selected'),false);
@@ -198,10 +204,12 @@ test('runtime activation guard preserves same-user state and clears different-us
   const same=transientHarness();
   assert.equal(vm.runInContext("resetTransientUiBeforeSessionActivation('uid-a','TrainerA')",same.context),false);
   assert.equal(same.elements['undo-msg'].textContent,'Removed Pidgey');
+  assert.equal(same.elements.np1.value,'synthetic');
 
   const switched=transientHarness();
   assert.equal(vm.runInContext("resetTransientUiBeforeSessionActivation('uid-b','TrainerB')",switched.context),true);
   assert.equal(switched.elements['undo-msg'].textContent,'');
+  assert.equal(switched.elements.np1.value,'');assert.equal(switched.elements.np2.value,'');
   assert.equal(switched.elements.toast.textContent,'');
   assert.equal(switched.favoriteBrowseResets(),1);
   assert.equal(vm.runInContext('trainerHistoryStore',switched.context),null);

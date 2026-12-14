@@ -25,6 +25,9 @@ test('real search controls copy one compatible string per section in every suppo
     await page.locator('[data-settings-target="language"]').click();
     await page.locator('#settings-language').selectOption(uiLocale);
 
+    // The game language follows the interface unless the user opts out.
+    await page.locator('#settings-search-language-override').check();
+    await expect(page.locator('#settings-search-language')).toBeEnabled();
     await page.locator('#settings-search-language').selectOption(locale);
     await page.locator('.settings-modal-close').click();
     await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe(uiLocale);

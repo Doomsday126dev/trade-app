@@ -10,7 +10,7 @@ test('public sign-in help and request flow work with keyboard at phone width',as
   await page.evaluate(()=>window.__pogoEnsureFullApp('public-help-test'));
   await page.waitForFunction(()=>window.__pogoStartup?.firebaseStartupSettledAt!=null);
   const request=page.getByRole('button',{name:'Request access to join'}),help=page.getByRole('button',{name:'Having trouble signing in?'});
-  await expect(page.getByRole('heading',{name:'PoGo Trades',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Apri',exact:true})).toBeVisible();
   await request.focus();await request.press('Enter');await expect(page.locator('#request-heading')).toBeFocused();
   await page.locator('.req-back').click();await expect(request).toBeFocused();
   await help.press('Enter');await expect(page.getByRole('dialog',{name:'Sign-in help'})).toBeVisible();await expect(page.locator('#signin-guide-title')).toBeFocused();

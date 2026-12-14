@@ -29,26 +29,26 @@ test('Groups reports a partial removal among same-identity notes',async({page,ba
 });
 
 test('Share publishes a multiline note and copied text distinguishes Max categories once',async({page,baseURL})=>{
-  await fixture(page,baseURL);
+  await require('./helpers/share-application.cjs').installShareApplication(page,{allowRemoteArtwork:false});
   await page.evaluate(()=>{
-    const note='Saturday\nAfter 3 pm';
-    allData=normalizeData({users:{AuditViewer:{authUid:'local-share-integrity',intentDeclarations:[{entityId:'audit-note-entry',name:'Pikachu',side:'lf',p:'H',note}]}}});
-    publishPublicShareNow=async()=>{window.__publishedDeclarations=publicSharePublicationDomain.publicDeclarations(productDeclarations().entries);return{status:'published'};};
-    publicSharePublicationCurrent=()=>true;
-    openProductShare('link');
+    allData.users.LocalTrainer.intentDeclarations[0].note='Saturday\nAfter 3 pm';
+    renderMyList();
   });
+  await page.locator('.wants-list-toolbar [onclick*="openProductShare"]').click();
   await page.locator('#product-share-link button').click();
   await expect(page.locator('#share-link-status')).toHaveAttribute('data-state','product.publishedCopied');
-  const publication=await page.evaluate(()=>({note:window.__publishedDeclarations[0].note,copied:window.__copied}));
+  const publication=await page.evaluate(()=>({note:__shareTest.stored.declarations.find(e=>e.name==='Spinda (Form 7)').note,copied:__shareTest.copies[0]}));
   expect(publication.note).toBe('Saturday\u2028After 3 pm');
-  expect(publication.copied).toContain('?view=AuditViewer&list=wishlist');
+  expect(publication.copied).toContain('?view=LocalTrainer&list=wishlist');
 
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>{
-    allData=normalizeData({users:{AuditViewer:{authUid:'local-share-integrity'}},wishlist:{AuditViewer:{Bulbasaur:'H'}},dynamax:{AuditViewer:{Bulbasaur:'H'}},gmax:{AuditViewer:{'Gigantamax Charizard':'M'}},costumes:{}});
-    openProductShare('text');
+    allData=normalizeData({users:{LocalTrainer:{authUid:'synthetic-share-owner'}},wishlist:{LocalTrainer:{Bulbasaur:'H'}},dynamax:{LocalTrainer:{Bulbasaur:'H'}},gmax:{LocalTrainer:{'Gigantamax Charizard':'M'}},costumes:{}});
+    renderMyList();
   });
+  await page.locator('.wants-list-toolbar [onclick*="openProductShare"]').click();await page.locator('#product-share-format').selectOption('text');
   await page.locator('#product-share-text button').click();
-  const copied=await page.evaluate(()=>window.__copied);
+  const copied=await page.evaluate(()=>__shareTest.copies.at(-1));
   expect(copied).toContain('- Bulbasaur · High');
   expect(copied).toContain('- Bulbasaur · Dynamax · High');
   expect(copied).toContain('- Gigantamax Charizard · Medium');
