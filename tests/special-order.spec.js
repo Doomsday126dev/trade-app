@@ -66,7 +66,7 @@ test('owner reorder patches only sortOrder and keeps priority, notes and the pub
  await expect(page.locator('.combined-priority-field')).toBeHidden();
 });
 
-test('mixed background and regular store reorder keeps both variants and updates the account projection',async({page})=>{
+for(const offline of [false,true])test(offline?'mixed reorder reports an unconfirmed background write and retains both variants':'mixed reorder preserves the order of two backgrounds and a shiny on reopen',async({page})=>{
  const {install}=require('./helpers/want-editor-application.cjs');
  const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
  const uid='want-editor-local-uid',username='LocalTrainer';
@@ -84,7 +84,14 @@ test('mixed background and regular store reorder keeps both variants and updates
  const names=await labels();
  await cards.last().click();
  await page.locator('#special-order .rank-tools button').first().click();
+ if(offline)await page.evaluate(()=>{__localBackgroundTransport.failWrites=true;});
  await page.locator('#special-order .bsave').click();
+ if(offline){
+   await expect(page.locator('#special-order [role=status]')).toContainText('Order not confirmed');
+   await expect(page.locator('#special-order')).toBeVisible();
+   expect(await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().entries.map(e=>e.backgroundId).sort())).toEqual(['lc-go-fest-2026-chicago','lc-go-fest-2026-tokyo']);
+   return;
+ }
  await expect(page.locator('#special-order')).toHaveCount(0);
  await page.locator('#combined-list .order-open').click();
  expect(await labels()).toEqual([names[2],names[0],names[1]]);

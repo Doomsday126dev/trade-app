@@ -476,18 +476,6 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <button type="button" data-wants-priority-filter="L" aria-pressed="false" aria-controls="combined-list" onclick="setWantsPriorityFilter(this.dataset.wantsPriorityFilter)"><span data-i18n="priority.low">Low</span><span class="wants-filter-count">0</span></button>
     </div>
     <div class="order-tools">
-      <select id="trade-scope" data-i18n-aria-label="workflow.priorityFilter" onchange="setWantsPriorityFilter(this.value)">
-        <option value="ALL" data-i18n="common.all">All</option>
-        <option value="EVERYDAY" data-i18n="order.everyday">Everyday trades</option>
-        <option value="SHINY" data-i18n="order.special">Special trades</option>
-        <option value="SPARKLE" data-i18n="share.flagShiny">Shiny</option>
-        <option value="BACKGROUND" data-i18n="share.backgrounds">Backgrounds</option>
-        <option value="H" data-i18n="priority.high">High</option>
-        <option value="M" data-i18n="priority.medium">Medium</option>
-        <option value="L" data-i18n="priority.low">Low</option>
-      </select>
-      <button type="button" id="wants-layout" onclick="wantsCards=!wantsCards;renderMyList()"></button>
-      <button type="button" id="fold-wants" onclick="foldWants()"></button>
     <div id="wants-find" class="wants-find" hidden>
       <input type="search" class="field-control" id="combined-filter" data-i18n-placeholder="workflow.findInList" data-i18n-aria-label="workflow.findInList" aria-label="Find in list" oninput="scheduleMyListFilter(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();setWantsFindOpen(false)}">
       <button type="button" class="btn btn-secondary" onclick="setWantsFindOpen(false)" data-i18n="common.close" data-i18n-aria-label="workflow.closeFind" aria-label="Close find in list">Close</button>

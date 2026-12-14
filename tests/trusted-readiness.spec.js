@@ -123,6 +123,7 @@ test('approved intent, More and Share paths preserve one canonical declaration v
   expect(await page.evaluate(()=>getSpecialBoard().lf.some(e=>e.name==='Eevee'))).toBe(false);
   expect(await page.evaluate(()=>JSON.stringify(allData.users[cur].specialTradeBoard))).toBe(original);
   await page.keyboard.press('Escape');
+  await page.locator('#wants-layout').click();
   for(const viewport of viewports){
     await page.setViewportSize(viewport);await page.evaluate(()=>switchTab('mylist'));
     await expectNoOverflow(page);await capture(page,`approved-for-trade-${viewport.width}`);
@@ -224,10 +225,11 @@ test('safe owner journey covers the pre-trusted product contract',async({page,ba
   await expect(page.locator('#login-pg')).toBeVisible();
   await expect(page.locator('#login-btn')).toBeVisible();
   await installTrustedFixture(page);
+  await page.locator('#wants-layout').click();
 
-  const pikachu=page.locator('#combined-list [data-wants-section="H"] .myrow[data-name="Pikachu"]');
+  const pikachu=page.locator('#combined-list [data-wants-section="SHINY"] .myrow[data-name="Pikachu"]').first();
   await expect(page.locator('#combined-list .myrow[data-name="Pikachu"]')).toHaveCount(2);
-  await expect(page.locator('#combined-list [data-wants-section="SHINY"] .myrow[data-name="Pikachu"]')).toHaveCount(1);
+  await expect(page.locator('#combined-list [data-wants-section="SHINY"] .myrow[data-name="Pikachu"]')).toHaveCount(2);
   await page.locator('#wants-combine > summary').click();
   await expect(pikachu).toBeVisible();
   expect(await pikachu.evaluate(node=>getComputedStyle(node).getPropertyValue('--type-color').trim())).not.toBe('');
@@ -340,6 +342,7 @@ test('safe owner journey covers the pre-trusted product contract',async({page,ba
 test('priority surfaces preserve geometry at every supported viewport',async({page})=>{
   await page.goto(`./?trusted-geometry=${Date.now()}`,{waitUntil:'domcontentloaded'});
   await installTrustedFixture(page);
+  await page.locator('#wants-layout').click();
   await page.locator('#wants-combine > summary').click();
   for(const viewport of viewports){
     await page.setViewportSize(viewport);

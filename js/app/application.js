@@ -631,7 +631,25 @@ function renderCombinedList(model=productDeclarations()){
   const allSections=window.PogoDomain.priorityValues.tradeSections([...byEntry.keys()]);
   const counts={ALL:groups.length,H:0,M:0,L:0};
   for(const section of allSections)if(section.priority)counts[section.priority]=section.entries.length;
-  const scope=document.getElementById('trade-scope');
+  let scope=document.getElementById('trade-scope');
+  if(!scope){
+    scope=document.createElement('select');
+    scope.id='trade-scope';
+    scope.dataset.i18nAriaLabel='workflow.priorityFilter';
+    scope.setAttribute('aria-label',i18nCore.t('workflow.priorityFilter'));
+    scope.onchange=()=>setWantsPriorityFilter(scope.value);
+    for(const [value,key] of Object.entries({ALL:'common.all',EVERYDAY:'order.everyday',SHINY:'order.special',SPARKLE:'share.flagShiny',BACKGROUND:'share.backgrounds',H:'priority.high',M:'priority.medium',L:'priority.low'})){
+      const option=new Option(i18nCore.t(key),value);
+      option.dataset.i18n=key;
+      scope.add(option);
+    }
+    const layout=document.createElement('button'),fold=document.createElement('button');
+    layout.type=fold.type='button';
+    layout.id='wants-layout';fold.id='fold-wants';
+    layout.onclick=()=>{wantsCards=!wantsCards;renderMyList();};
+    fold.onclick=foldWants;
+    document.querySelector('.order-tools').prepend(scope,layout,fold);
+  }
   if(scope.value!==wantsPriorityFilter)scope.value=wantsPriorityFilter;
   host.classList.toggle('compact-wants',wantsCards&&!wantsSelectionMode);
   const layoutButton=document.getElementById('wants-layout');
