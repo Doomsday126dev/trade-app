@@ -240,7 +240,14 @@
     readHandlerHashes:Object.freeze({...BOUNDED_BACKGROUND_SOURCE_CALL_CONTRACT.readHandlerHashes,
       runLoginHealthCheck:'b2f35aaa44abd53a8d4a556adfda7c80bfc7e082bccb8e654caf42cd53ae8635'})
   });
+  const APRI188_SOURCE_CALL_CONTRACT=Object.freeze({
+    ...AUDIT177_SOURCE_CALL_CONTRACT,
+    readHandlerHashes:Object.freeze({...AUDIT177_SOURCE_CALL_CONTRACT.readHandlerHashes,
+      doLogin:'b587baf0951e44630b2ced3d61c88ef72199f398b102b6d186bc0f09a4bb19d7'})
+  });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
+    // .188 changes sign-in dependency retry. No additional read sites.
+    '8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1':APRI188_SOURCE_CALL_CONTRACT,
     // .187 retains the reviewed .186 call sites, owner gates and handler hashes.
     '81f9be5ce3018540f77bc6e9c921ebf2853a7cef':AUDIT177_SOURCE_CALL_CONTRACT,
     // .186: unchanged .185 reads, handler hashes and repository calls.
