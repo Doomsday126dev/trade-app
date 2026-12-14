@@ -15,7 +15,20 @@ test('all 28 demonstrated exact evolution lanes are present without changing gen
 });
 test('each admitted evolution has an immutable-input exact same-lane progenitor, event and packaged art',()=>{
  const input=new Set(review.input_qualified_keys.map(k=>key(k[0],k[1],k[2])));
- assert.equal(review.input_requests,2440);assert.equal(catalog.records.length,2440+review.admitted.length+require('../data/background-cohort-qualifications.json').length+require('../data/background-terminal-qualifications.json').length+require('../data/background-zorua-qualifications.json').length+require('../data/background-gible-qualifications.json').length+require('../data/background-deino-machop-qualifications.json').length);
+ const priorExportFix = ['sb-go-tour-2026-mega|121|1','sb-go-tour-2026-mega|150|01','sb-gofest2026-mewtwo|150|1',
+  'sb-go-tour-2026-silver|249|01','sb-go-tour-2026-gold|250|01','sb-gowildarea-2024-global|483|01',
+  'sb-wild-area-global-2026|646|01','sb-gowildarea-2025-global|788|01'];
+ // f3c75429 added fourteen rows after the original October qualification.
+ let added=0;
+ for(const spec of priorExportFix){
+  const [bg,dex,states]=spec.split('|');
+  for(const state of states){
+   assert.equal(catalog.records.filter(r=>r.id===bg&&r.catalogId.split(':')[1]===dex&&r.shiny===Boolean(+state)).length,1);
+   added++;
+  }
+ }
+ assert.equal(added,14);
+ assert.equal(review.input_requests,2440);assert.equal(catalog.records.length,added+2440+review.admitted.length+require('../data/background-cohort-qualifications.json').length+require('../data/background-terminal-qualifications.json').length+require('../data/background-zorua-qualifications.json').length+require('../data/background-gible-qualifications.json').length+require('../data/background-deino-machop-qualifications.json').length+require('../data/background-december-2026-qualifications.json').groups.reduce((n,g)=>n+g.entries.length,0));
  for(const row of review.admitted){
   const [bg,id,shiny]=row.qualified_same_background_progenitor;assert.equal(bg,row.background_id);assert.equal(shiny,row.shiny);assert.ok(input.has(key(bg,id,shiny)));
   assert.equal(row.acquisition,'evolution_only');assert.equal(row.captured_event_dates[0].background_id,bg);assert.equal(row.captured_event_dates[0].derivation_claim,'evolution');assert.equal(row.captured_event_dates[0].date_state_internal,'past_or_current_claim');

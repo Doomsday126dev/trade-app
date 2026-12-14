@@ -1,0 +1,3215 @@
+{
+  "schemaVersion": 1,
+  "reviewedAsOf": "2026-12-13",
+  "coverageComplete": false,
+  "baseRecords": 3338,
+  "baseAssets": 269,
+  "baseRecordsSha256": "7c62218e67cf8026c8311ab47a8e009404fa96bbe0c308aa53938d1371e7ea16",
+  "baseAssetsSha256": "34267b55ca3b6e32cb4f18966132580e06d768a51647dc456261bd684b3903c0",
+  "evidenceRule": "Official event eligibility or two matching published exact indexes plus an explicit joint shiny claim on the same event. Evolutions require the same artwork, event, lane and qualified parent. Earlier qualifications are retained and are not resurveyed.",
+  "assets": [
+    {
+      "id": "lc-2026-jp-jetblue",
+      "url": "assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg",
+      "sha256": "ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2",
+      "bytes": 84260,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-2026-jp-jetblue.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "id": "lc-mlb-washington-nationals",
+      "url": "assets/backgrounds/79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff.png",
+      "sha256": "79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff",
+      "bytes": 447555,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-mlb-washington-nationals.png",
+      "sourceBlob": ""
+    },
+    {
+      "id": "lc-pokelid-gunma",
+      "url": "assets/backgrounds/172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60.jpg",
+      "sha256": "172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60",
+      "bytes": 67719,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-pokelid-gunma.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "id": "sb-champions-2026",
+      "url": "assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg",
+      "sha256": "bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2",
+      "bytes": 110363,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-champions-2026.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "id": "sb-duolingo-2026",
+      "url": "assets/backgrounds/70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948.png",
+      "sha256": "70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948",
+      "bytes": 124157,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-duolingo-2026.png",
+      "sourceBlob": ""
+    }
+  ],
+  "groups": [
+    {
+      "id": "sb-champions-2026",
+      "label": "Pokémon Champions 2026",
+      "scope": "Global • 2026-12-08 to 12-14 local",
+      "eligibility": "Celebration raids only. Five-star overlap starts Dec 9; Dec 15 rotation does not extend artwork. Only the three listed base families evolve.",
+      "sources": [
+        "https://pokemongo.com/news/pokemon-champions-celebration-event-2026",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-champions-2026"
+      ],
+      "entries": [
+        {
+          "slug": "regieleki",
+          "event": 4365,
+          "catalogId": "pokemon:894:standard:legacy:Regieleki",
+          "shiny": false
+        },
+        {
+          "slug": "regieleki",
+          "event": 4365,
+          "catalogId": "pokemon:894:standard:legacy:Regieleki",
+          "shiny": true
+        },
+        {
+          "slug": "regidrago",
+          "event": 4365,
+          "catalogId": "pokemon:895:standard:legacy:Regidrago",
+          "shiny": false
+        },
+        {
+          "slug": "regidrago",
+          "event": 4365,
+          "catalogId": "pokemon:895:standard:legacy:Regidrago",
+          "shiny": true
+        },
+        {
+          "slug": "cobalion",
+          "event": 4365,
+          "catalogId": "pokemon:638:standard:legacy:Cobalion",
+          "shiny": false
+        },
+        {
+          "slug": "cobalion",
+          "event": 4365,
+          "catalogId": "pokemon:638:standard:legacy:Cobalion",
+          "shiny": true
+        },
+        {
+          "slug": "terrakion",
+          "event": 4365,
+          "catalogId": "pokemon:639:standard:legacy:Terrakion",
+          "shiny": false
+        },
+        {
+          "slug": "terrakion",
+          "event": 4365,
+          "catalogId": "pokemon:639:standard:legacy:Terrakion",
+          "shiny": true
+        },
+        {
+          "slug": "virizion",
+          "event": 4365,
+          "catalogId": "pokemon:640:standard:legacy:Virizion",
+          "shiny": false
+        },
+        {
+          "slug": "virizion",
+          "event": 4365,
+          "catalogId": "pokemon:640:standard:legacy:Virizion",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 4365,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": false
+        },
+        {
+          "slug": "raichu",
+          "event": 4365,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true
+        },
+        {
+          "slug": "garchomp",
+          "event": 4365,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": false
+        },
+        {
+          "slug": "garchomp",
+          "event": 4365,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": true
+        },
+        {
+          "slug": "rillaboom",
+          "event": 4365,
+          "catalogId": "pokemon:812:standard:legacy:Rillaboom",
+          "shiny": false
+        },
+        {
+          "slug": "rillaboom",
+          "event": 4365,
+          "catalogId": "pokemon:812:standard:legacy:Rillaboom",
+          "shiny": true
+        },
+        {
+          "slug": "latias",
+          "event": 4365,
+          "catalogId": "pokemon:380:standard:legacy:Latias",
+          "shiny": false
+        },
+        {
+          "slug": "latias",
+          "event": 4365,
+          "catalogId": "pokemon:380:standard:legacy:Latias",
+          "shiny": true
+        },
+        {
+          "slug": "latios",
+          "event": 4365,
+          "catalogId": "pokemon:381:standard:legacy:Latios",
+          "shiny": false
+        },
+        {
+          "slug": "latios",
+          "event": 4365,
+          "catalogId": "pokemon:381:standard:legacy:Latios",
+          "shiny": true
+        },
+        {
+          "slug": "heatran",
+          "event": 4365,
+          "catalogId": "pokemon:485:standard:legacy:Heatran",
+          "shiny": false
+        },
+        {
+          "slug": "heatran",
+          "event": 4365,
+          "catalogId": "pokemon:485:standard:legacy:Heatran",
+          "shiny": true
+        },
+        {
+          "slug": "bagon",
+          "event": 4365,
+          "catalogId": "pokemon:371:standard:legacy:Bagon",
+          "shiny": false
+        },
+        {
+          "slug": "bagon",
+          "event": 4365,
+          "catalogId": "pokemon:371:standard:legacy:Bagon",
+          "shiny": true
+        },
+        {
+          "slug": "shelgon",
+          "event": 4365,
+          "catalogId": "pokemon:372:standard:legacy:Shelgon",
+          "shiny": false,
+          "parent": "pokemon:371:standard:legacy:Bagon"
+        },
+        {
+          "slug": "shelgon",
+          "event": 4365,
+          "catalogId": "pokemon:372:standard:legacy:Shelgon",
+          "shiny": true,
+          "parent": "pokemon:371:standard:legacy:Bagon"
+        },
+        {
+          "slug": "salamence",
+          "event": 4365,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": false,
+          "parent": "pokemon:372:standard:legacy:Shelgon"
+        },
+        {
+          "slug": "salamence",
+          "event": 4365,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": true,
+          "parent": "pokemon:372:standard:legacy:Shelgon"
+        },
+        {
+          "slug": "litten",
+          "event": 4365,
+          "catalogId": "pokemon:725:standard:legacy:Litten",
+          "shiny": false
+        },
+        {
+          "slug": "litten",
+          "event": 4365,
+          "catalogId": "pokemon:725:standard:legacy:Litten",
+          "shiny": true
+        },
+        {
+          "slug": "torracat",
+          "event": 4365,
+          "catalogId": "pokemon:726:standard:legacy:Torracat",
+          "shiny": false,
+          "parent": "pokemon:725:standard:legacy:Litten"
+        },
+        {
+          "slug": "torracat",
+          "event": 4365,
+          "catalogId": "pokemon:726:standard:legacy:Torracat",
+          "shiny": true,
+          "parent": "pokemon:725:standard:legacy:Litten"
+        },
+        {
+          "slug": "incineroar",
+          "event": 4365,
+          "catalogId": "pokemon:727:standard:legacy:Incineroar",
+          "shiny": false,
+          "parent": "pokemon:726:standard:legacy:Torracat"
+        },
+        {
+          "slug": "incineroar",
+          "event": 4365,
+          "catalogId": "pokemon:727:standard:legacy:Incineroar",
+          "shiny": true,
+          "parent": "pokemon:726:standard:legacy:Torracat"
+        },
+        {
+          "slug": "frigibax",
+          "event": 4365,
+          "catalogId": "pokemon:996:standard:legacy:Frigibax",
+          "shiny": false
+        },
+        {
+          "slug": "frigibax",
+          "event": 4365,
+          "catalogId": "pokemon:996:standard:legacy:Frigibax",
+          "shiny": true
+        },
+        {
+          "slug": "arctibax",
+          "event": 4365,
+          "catalogId": "pokemon:997:standard:legacy:Arctibax",
+          "shiny": false,
+          "parent": "pokemon:996:standard:legacy:Frigibax"
+        },
+        {
+          "slug": "arctibax",
+          "event": 4365,
+          "catalogId": "pokemon:997:standard:legacy:Arctibax",
+          "shiny": true,
+          "parent": "pokemon:996:standard:legacy:Frigibax"
+        },
+        {
+          "slug": "baxcalibur",
+          "event": 4365,
+          "catalogId": "pokemon:998:standard:legacy:Baxcalibur",
+          "shiny": false,
+          "parent": "pokemon:997:standard:legacy:Arctibax"
+        },
+        {
+          "slug": "baxcalibur",
+          "event": 4365,
+          "catalogId": "pokemon:998:standard:legacy:Baxcalibur",
+          "shiny": true,
+          "parent": "pokemon:997:standard:legacy:Arctibax"
+        }
+      ]
+    },
+    {
+      "id": "sb-duolingo-2026",
+      "label": "Duolingo 2026",
+      "scope": "Global • Nov–Dec 2026",
+      "eligibility": "Duolingo offer-code Timed Research after the seven-day challenge; Pikachu and Meowth evolve only to their nonregional evolutions.",
+      "sources": [
+        "https://pokemongo.com/news/duolingo-2026",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-duolingo-2026"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu",
+          "event": 4364,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu",
+          "event": 4364,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 4364,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": false,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        },
+        {
+          "slug": "raichu",
+          "event": 4364,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        },
+        {
+          "slug": "meowth",
+          "event": 4364,
+          "catalogId": "pokemon:52:standard:legacy:Meowth",
+          "shiny": false
+        },
+        {
+          "slug": "meowth",
+          "event": 4364,
+          "catalogId": "pokemon:52:standard:legacy:Meowth",
+          "shiny": true
+        },
+        {
+          "slug": "persian",
+          "event": 4364,
+          "catalogId": "pokemon:53:standard:legacy:Persian",
+          "shiny": false,
+          "parent": "pokemon:52:standard:legacy:Meowth"
+        },
+        {
+          "slug": "persian",
+          "event": 4364,
+          "catalogId": "pokemon:53:standard:legacy:Persian",
+          "shiny": true,
+          "parent": "pokemon:52:standard:legacy:Meowth"
+        },
+        {
+          "slug": "chatot",
+          "event": 4364,
+          "catalogId": "pokemon:441:standard:legacy:Chatot",
+          "shiny": false
+        },
+        {
+          "slug": "chatot",
+          "event": 4364,
+          "catalogId": "pokemon:441:standard:legacy:Chatot",
+          "shiny": true
+        },
+        {
+          "slug": "lucario",
+          "event": 4364,
+          "catalogId": "pokemon:448:standard:legacy:Lucario",
+          "shiny": false
+        },
+        {
+          "slug": "lucario",
+          "event": 4364,
+          "catalogId": "pokemon:448:standard:legacy:Lucario",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-2026-jp-jetblue",
+      "label": "ANA Blue Pokémon Jet",
+      "scope": "Japan • 2026-12-11 to 2027-08-31",
+      "eligibility": "Participating airport Gyms on the ANA Blue Pokémon Jet route; no red or green jet substitution.",
+      "sources": [
+        "https://pokemongo.com/news/2026_ana_blue",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-2026-jp-jetblue"
+      ],
+      "entries": [
+        {
+          "slug": "squirtle",
+          "event": 4366,
+          "catalogId": "pokemon:7:standard:legacy:Squirtle",
+          "shiny": false
+        },
+        {
+          "slug": "squirtle",
+          "event": 4366,
+          "catalogId": "pokemon:7:standard:legacy:Squirtle",
+          "shiny": true
+        },
+        {
+          "slug": "wartortle",
+          "event": 4366,
+          "catalogId": "pokemon:8:standard:legacy:Wartortle",
+          "shiny": false,
+          "parent": "pokemon:7:standard:legacy:Squirtle"
+        },
+        {
+          "slug": "wartortle",
+          "event": 4366,
+          "catalogId": "pokemon:8:standard:legacy:Wartortle",
+          "shiny": true,
+          "parent": "pokemon:7:standard:legacy:Squirtle"
+        },
+        {
+          "slug": "blastoise",
+          "event": 4366,
+          "catalogId": "pokemon:9:standard:legacy:Blastoise",
+          "shiny": false,
+          "parent": "pokemon:8:standard:legacy:Wartortle"
+        },
+        {
+          "slug": "blastoise",
+          "event": 4366,
+          "catalogId": "pokemon:9:standard:legacy:Blastoise",
+          "shiny": true,
+          "parent": "pokemon:8:standard:legacy:Wartortle"
+        }
+      ]
+    },
+    {
+      "id": "lc-pokelid-gunma",
+      "label": "Gunma Poké Lid",
+      "scope": "Gunma, Japan • Nov 2026",
+      "eligibility": "Two stamps within Gunma prefecture. No precise first day asserted: the index and field report differ. The catch is Pikachu; regular Raichu only by evolution.",
+      "sources": [
+        "https://pokemongo.com/news/pokelid_full",
+        "https://pokemongo-raku.com/post130804",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-pokelid-gunma"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu",
+          "event": 4362,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu",
+          "event": 4362,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 4362,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": false,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        },
+        {
+          "slug": "raichu",
+          "event": 4362,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        }
+      ]
+    },
+    {
+      "id": "lc-mlb-washington-nationals",
+      "label": "Washington Nationals",
+      "scope": "Nationals Park, Washington DC • 2025-08-05 and 2026-08-30",
+      "eligibility": "In-park raids. Use regular Pikachu per MLB 2026 and exact art index, not a Summer Hat or Japanese baseball-shirt costume.",
+      "sources": [
+        "https://pokemongo.com/news/mlb-2025",
+        "https://pokemongo.com/news/mlb-2026",
+        "https://trainerthreads.com/blogs/trainer-guides/pokemon-go-baseball-pikachu-ballpark-backgrounds/",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-mlb-washington-nationals"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu",
+          "event": 2255,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu",
+          "event": 2255,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 2255,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": false,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        },
+        {
+          "slug": "raichu",
+          "event": 2255,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true,
+          "parent": "pokemon:25:standard:legacy:Pikachu"
+        }
+      ]
+    },
+    {
+      "id": "sb-community-days-2026",
+      "label": "Community Days 2026",
+      "scope": "Global • 2026-11-21 / Dec 12–13 recap",
+      "eligibility": "Background-bearing Community Day research, not arbitrary spawns.",
+      "sources": [
+        "https://pokemongo.com/en/news/communityday-november-2026-pawniard",
+        "https://pokemongo.com/news/community-day-december-2026",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-community-days-2026"
+      ],
+      "entries": [
+        {
+          "slug": "pawniard",
+          "event": 4355,
+          "catalogId": "pokemon:624:standard:legacy:Pawniard",
+          "shiny": false
+        },
+        {
+          "slug": "pawniard",
+          "event": 4355,
+          "catalogId": "pokemon:624:standard:legacy:Pawniard",
+          "shiny": true
+        },
+        {
+          "slug": "bisharp",
+          "event": 4355,
+          "catalogId": "pokemon:625:standard:legacy:Bisharp",
+          "shiny": false,
+          "parent": "pokemon:624:standard:legacy:Pawniard"
+        },
+        {
+          "slug": "bisharp",
+          "event": 4355,
+          "catalogId": "pokemon:625:standard:legacy:Bisharp",
+          "shiny": true,
+          "parent": "pokemon:624:standard:legacy:Pawniard"
+        },
+        {
+          "slug": "kingambit",
+          "event": 4355,
+          "catalogId": "pokemon:983:standard:legacy:Kingambit",
+          "shiny": false,
+          "parent": "pokemon:625:standard:legacy:Bisharp"
+        },
+        {
+          "slug": "kingambit",
+          "event": 4355,
+          "catalogId": "pokemon:983:standard:legacy:Kingambit",
+          "shiny": true,
+          "parent": "pokemon:625:standard:legacy:Bisharp"
+        }
+      ]
+    },
+    {
+      "id": "sb-wild-area-global-2026",
+      "label": "Wild Area Global 2026",
+      "scope": "Global • Nov 9–13, 2026",
+      "eligibility": "Into the Wild: five-star raids yield Hero encounters; five-star Max Battles yield Dynamax variants only.",
+      "sources": [
+        "https://pokemongo.com/news/into-the-wild-2026",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-wild-area-global-2026"
+      ],
+      "entries": [
+        {
+          "slug": "zacian",
+          "event": 4360,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": false
+        },
+        {
+          "slug": "zacian",
+          "event": 4360,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": true
+        },
+        {
+          "slug": "zamazenta",
+          "event": 4360,
+          "catalogId": "pokemon:889:standard:legacy:Zamazenta%20(Hero)",
+          "shiny": false
+        },
+        {
+          "slug": "zamazenta",
+          "event": 4360,
+          "catalogId": "pokemon:889:standard:legacy:Zamazenta%20(Hero)",
+          "shiny": true
+        },
+        {
+          "slug": "registeel-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:379:dynamax:legacy:Registeel%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "registeel-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:379:dynamax:legacy:Registeel%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "regidrago-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:895:dynamax:legacy:Regidrago%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "regidrago-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:895:dynamax:legacy:Regidrago%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "latias-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:380:dynamax:legacy:Latias%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "latias-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:380:dynamax:legacy:Latias%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "latios-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:381:dynamax:legacy:Latios%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "latios-dynamax",
+          "event": 4360,
+          "catalogId": "pokemon:381:dynamax:legacy:Latios%20(Dynamax)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-wild-area-global-2026",
+      "label": "Wild Area Global 2026",
+      "scope": "Global • Nov 14–15, 2026",
+      "eligibility": "Wild Area raids and Max Battles. Existing Kyurem retained; no ordinary Machamp substitution.",
+      "sources": [
+        "https://pokemongo.com/gowildarea/global",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-wild-area-global-2026"
+      ],
+      "entries": [
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4361,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": false
+        },
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4361,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": true
+        },
+        {
+          "slug": "dialga-dynamax",
+          "event": 4361,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "dialga-dynamax",
+          "event": 4361,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4361,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4361,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "reshiram",
+          "event": 4361,
+          "catalogId": "pokemon:643:standard:legacy:Reshiram",
+          "shiny": false
+        },
+        {
+          "slug": "reshiram",
+          "event": 4361,
+          "catalogId": "pokemon:643:standard:legacy:Reshiram",
+          "shiny": true
+        },
+        {
+          "slug": "zekrom",
+          "event": 4361,
+          "catalogId": "pokemon:644:standard:legacy:Zekrom",
+          "shiny": false
+        },
+        {
+          "slug": "zekrom",
+          "event": 4361,
+          "catalogId": "pokemon:644:standard:legacy:Zekrom",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-sendai-2026",
+      "label": "Wild Area Sendai 2026",
+      "scope": "Sendai • Tohoku, Japan • Nov 6–8, 2026",
+      "eligibility": "Ticketed in-person raids and Max Battles, not remote. Hero is the encounter, not the Crowned raid boss.",
+      "sources": [
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-sendai-2026"
+      ],
+      "entries": [
+        {
+          "slug": "dialga-dynamax",
+          "event": 4336,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "dialga-dynamax",
+          "event": 4336,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4336,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4336,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4336,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": false
+        },
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4336,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-sendai-2026",
+      "label": "Wild Area Sendai 2026",
+      "scope": "Sendai • Tohoku, Japan • Nov 2026",
+      "eligibility": "Stamp Rally reward. The official city assignments take priority over the reversed Lapras/Hawlucha in the secondary table.",
+      "sources": [
+        "https://pokemongo.com/news/forever-stamp-rally-go-wild-area-2026",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-sendai-2026"
+      ],
+      "entries": [
+        {
+          "slug": "lapras",
+          "event": 4358,
+          "catalogId": "pokemon:131:standard:legacy:Lapras",
+          "shiny": false
+        },
+        {
+          "slug": "lapras",
+          "event": 4358,
+          "catalogId": "pokemon:131:standard:legacy:Lapras",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-sendai-2026",
+      "label": "Wild Area Sendai 2026",
+      "scope": "Sendai • Tohoku, Japan • Nov 6–8, 2026",
+      "eligibility": "Ticketed citywide Dragon and Steel spin Timed Research rewards only. Two independent exact indexes, not the general wild spawn list. No Hisuian substitution.",
+      "sources": [
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://pokemongo.gamewith.jp/article/show/586995",
+        "https://pokemongo.gamewith.jp/article/show/587003",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-sendai-2026"
+      ],
+      "entries": [
+        {
+          "slug": "kingdra",
+          "event": 4336,
+          "catalogId": "pokemon:230:standard:legacy:Kingdra",
+          "shiny": false
+        },
+        {
+          "slug": "kingdra",
+          "event": 4336,
+          "catalogId": "pokemon:230:standard:legacy:Kingdra",
+          "shiny": true
+        },
+        {
+          "slug": "exeggutor-alola",
+          "event": 4336,
+          "catalogId": "pokemon:103:standard:legacy:A-Exeggutor",
+          "shiny": false
+        },
+        {
+          "slug": "exeggutor-alola",
+          "event": 4336,
+          "catalogId": "pokemon:103:standard:legacy:A-Exeggutor",
+          "shiny": true
+        },
+        {
+          "slug": "flygon",
+          "event": 4336,
+          "catalogId": "pokemon:330:standard:legacy:Flygon",
+          "shiny": false
+        },
+        {
+          "slug": "flygon",
+          "event": 4336,
+          "catalogId": "pokemon:330:standard:legacy:Flygon",
+          "shiny": true
+        },
+        {
+          "slug": "hydreigon",
+          "event": 4336,
+          "catalogId": "pokemon:635:standard:legacy:Hydreigon",
+          "shiny": false
+        },
+        {
+          "slug": "hydreigon",
+          "event": 4336,
+          "catalogId": "pokemon:635:standard:legacy:Hydreigon",
+          "shiny": true
+        },
+        {
+          "slug": "goodra",
+          "event": 4336,
+          "catalogId": "pokemon:706:standard:legacy:Goodra",
+          "shiny": false
+        },
+        {
+          "slug": "goodra",
+          "event": 4336,
+          "catalogId": "pokemon:706:standard:legacy:Goodra",
+          "shiny": true
+        },
+        {
+          "slug": "kommo-o",
+          "event": 4336,
+          "catalogId": "pokemon:784:standard:legacy:Kommo-o",
+          "shiny": false
+        },
+        {
+          "slug": "kommo-o",
+          "event": 4336,
+          "catalogId": "pokemon:784:standard:legacy:Kommo-o",
+          "shiny": true
+        },
+        {
+          "slug": "magnezone",
+          "event": 4336,
+          "catalogId": "pokemon:462:standard:legacy:Magnezone",
+          "shiny": false
+        },
+        {
+          "slug": "magnezone",
+          "event": 4336,
+          "catalogId": "pokemon:462:standard:legacy:Magnezone",
+          "shiny": true
+        },
+        {
+          "slug": "scizor",
+          "event": 4336,
+          "catalogId": "pokemon:212:standard:legacy:Scizor",
+          "shiny": false
+        },
+        {
+          "slug": "scizor",
+          "event": 4336,
+          "catalogId": "pokemon:212:standard:legacy:Scizor",
+          "shiny": true
+        },
+        {
+          "slug": "empoleon",
+          "event": 4336,
+          "catalogId": "pokemon:395:standard:legacy:Empoleon",
+          "shiny": false
+        },
+        {
+          "slug": "empoleon",
+          "event": 4336,
+          "catalogId": "pokemon:395:standard:legacy:Empoleon",
+          "shiny": true
+        },
+        {
+          "slug": "metagross",
+          "event": 4336,
+          "catalogId": "pokemon:376:standard:legacy:Metagross",
+          "shiny": false
+        },
+        {
+          "slug": "metagross",
+          "event": 4336,
+          "catalogId": "pokemon:376:standard:legacy:Metagross",
+          "shiny": true
+        },
+        {
+          "slug": "tinkaton",
+          "event": 4336,
+          "catalogId": "pokemon:959:standard:legacy:Tinkaton",
+          "shiny": false
+        },
+        {
+          "slug": "tinkaton",
+          "event": 4336,
+          "catalogId": "pokemon:959:standard:legacy:Tinkaton",
+          "shiny": true
+        },
+        {
+          "slug": "bastiodon",
+          "event": 4336,
+          "catalogId": "pokemon:411:standard:legacy:Bastiodon",
+          "shiny": false
+        },
+        {
+          "slug": "bastiodon",
+          "event": 4336,
+          "catalogId": "pokemon:411:standard:legacy:Bastiodon",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-mexico-city-2026",
+      "label": "Wild Area Mexico City 2026",
+      "scope": "Mexico City, Mexico • Nov 6–8, 2026",
+      "eligibility": "Ticketed in-person raids and Max Battles, not remote. Hero is the encounter, not the Crowned raid boss.",
+      "sources": [
+        "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-mexico-city-2026"
+      ],
+      "entries": [
+        {
+          "slug": "dialga-dynamax",
+          "event": 4337,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "dialga-dynamax",
+          "event": 4337,
+          "catalogId": "pokemon:483:dynamax:legacy:Dialga%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4337,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "palkia-dynamax",
+          "event": 4337,
+          "catalogId": "pokemon:484:dynamax:legacy:Palkia%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4337,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": false
+        },
+        {
+          "slug": "duraludon-gigantamax",
+          "event": 4337,
+          "catalogId": "pokemon:884:gmax:legacy:Duraludon%20(Gigantamax)",
+          "shiny": true
+        },
+        {
+          "slug": "zacian",
+          "event": 4337,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": false
+        },
+        {
+          "slug": "zacian",
+          "event": 4337,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-mexico-city-2026",
+      "label": "Wild Area Mexico City 2026",
+      "scope": "Mexico City, Mexico • Nov 2026",
+      "eligibility": "Stamp Rally reward. The official city assignments take priority over the reversed Lapras/Hawlucha in the secondary table.",
+      "sources": [
+        "https://pokemongo.com/news/forever-stamp-rally-go-wild-area-2026",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-mexico-city-2026"
+      ],
+      "entries": [
+        {
+          "slug": "hawlucha",
+          "event": 4359,
+          "catalogId": "pokemon:701:standard:legacy:Hawlucha",
+          "shiny": false
+        },
+        {
+          "slug": "hawlucha",
+          "event": 4359,
+          "catalogId": "pokemon:701:standard:legacy:Hawlucha",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-mexico-city-2026",
+      "label": "Wild Area Mexico City 2026",
+      "scope": "Mexico City, Mexico • Nov 6–8, 2026",
+      "eligibility": "Ticketed citywide Dragon and Steel spin Timed Research rewards only. Two independent exact indexes, not the general wild spawn list. No Hisuian substitution.",
+      "sources": [
+        "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.serebii.net/pokemongo/reallifeevents/gowildarea2026mexicocity.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-wild-area-mexico-city-2026"
+      ],
+      "entries": [
+        {
+          "slug": "kingdra",
+          "event": 4337,
+          "catalogId": "pokemon:230:standard:legacy:Kingdra",
+          "shiny": false
+        },
+        {
+          "slug": "kingdra",
+          "event": 4337,
+          "catalogId": "pokemon:230:standard:legacy:Kingdra",
+          "shiny": true
+        },
+        {
+          "slug": "exeggutor-alola",
+          "event": 4337,
+          "catalogId": "pokemon:103:standard:legacy:A-Exeggutor",
+          "shiny": false
+        },
+        {
+          "slug": "exeggutor-alola",
+          "event": 4337,
+          "catalogId": "pokemon:103:standard:legacy:A-Exeggutor",
+          "shiny": true
+        },
+        {
+          "slug": "flygon",
+          "event": 4337,
+          "catalogId": "pokemon:330:standard:legacy:Flygon",
+          "shiny": false
+        },
+        {
+          "slug": "flygon",
+          "event": 4337,
+          "catalogId": "pokemon:330:standard:legacy:Flygon",
+          "shiny": true
+        },
+        {
+          "slug": "hydreigon",
+          "event": 4337,
+          "catalogId": "pokemon:635:standard:legacy:Hydreigon",
+          "shiny": false
+        },
+        {
+          "slug": "hydreigon",
+          "event": 4337,
+          "catalogId": "pokemon:635:standard:legacy:Hydreigon",
+          "shiny": true
+        },
+        {
+          "slug": "goodra",
+          "event": 4337,
+          "catalogId": "pokemon:706:standard:legacy:Goodra",
+          "shiny": false
+        },
+        {
+          "slug": "goodra",
+          "event": 4337,
+          "catalogId": "pokemon:706:standard:legacy:Goodra",
+          "shiny": true
+        },
+        {
+          "slug": "kommo-o",
+          "event": 4337,
+          "catalogId": "pokemon:784:standard:legacy:Kommo-o",
+          "shiny": false
+        },
+        {
+          "slug": "kommo-o",
+          "event": 4337,
+          "catalogId": "pokemon:784:standard:legacy:Kommo-o",
+          "shiny": true
+        },
+        {
+          "slug": "magnezone",
+          "event": 4337,
+          "catalogId": "pokemon:462:standard:legacy:Magnezone",
+          "shiny": false
+        },
+        {
+          "slug": "magnezone",
+          "event": 4337,
+          "catalogId": "pokemon:462:standard:legacy:Magnezone",
+          "shiny": true
+        },
+        {
+          "slug": "scizor",
+          "event": 4337,
+          "catalogId": "pokemon:212:standard:legacy:Scizor",
+          "shiny": false
+        },
+        {
+          "slug": "scizor",
+          "event": 4337,
+          "catalogId": "pokemon:212:standard:legacy:Scizor",
+          "shiny": true
+        },
+        {
+          "slug": "empoleon",
+          "event": 4337,
+          "catalogId": "pokemon:395:standard:legacy:Empoleon",
+          "shiny": false
+        },
+        {
+          "slug": "empoleon",
+          "event": 4337,
+          "catalogId": "pokemon:395:standard:legacy:Empoleon",
+          "shiny": true
+        },
+        {
+          "slug": "metagross",
+          "event": 4337,
+          "catalogId": "pokemon:376:standard:legacy:Metagross",
+          "shiny": false
+        },
+        {
+          "slug": "metagross",
+          "event": 4337,
+          "catalogId": "pokemon:376:standard:legacy:Metagross",
+          "shiny": true
+        },
+        {
+          "slug": "tinkaton",
+          "event": 4337,
+          "catalogId": "pokemon:959:standard:legacy:Tinkaton",
+          "shiny": false
+        },
+        {
+          "slug": "tinkaton",
+          "event": 4337,
+          "catalogId": "pokemon:959:standard:legacy:Tinkaton",
+          "shiny": true
+        },
+        {
+          "slug": "bastiodon",
+          "event": 4337,
+          "catalogId": "pokemon:411:standard:legacy:Bastiodon",
+          "shiny": false
+        },
+        {
+          "slug": "bastiodon",
+          "event": 4337,
+          "catalogId": "pokemon:411:standard:legacy:Bastiodon",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-fest-2025-dark-skies",
+      "label": "GO Fest 2025 Dark Skies",
+      "scope": "Global • Nov 16–23, 2026",
+      "eligibility": "Dynamax Trails reused Dark Skies artwork. Only recorded non-Legendary Dynamax encounters and their same-form evolutions; no Gigantamax. Gallade requires male Kirlia; Vespiquen requires female Combee.",
+      "sources": [
+        "https://pokemongo.com/en/news/dynamax-trails-eternamax-eternatus-2026",
+        "https://www.serebii.net/pokemongo/events/dynamaxtrails.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025-dark-skies"
+      ],
+      "entries": [
+        {
+          "slug": "machoke-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:67:dynamax:legacy:Machoke%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:66:dynamax:legacy:Machop%20(Dynamax)"
+        },
+        {
+          "slug": "machoke-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:67:dynamax:legacy:Machoke%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:66:dynamax:legacy:Machop%20(Dynamax)"
+        },
+        {
+          "slug": "machamp-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:68:dynamax:legacy:Machamp%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:67:dynamax:legacy:Machoke%20(Dynamax)"
+        },
+        {
+          "slug": "machamp-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:68:dynamax:legacy:Machamp%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:67:dynamax:legacy:Machoke%20(Dynamax)"
+        },
+        {
+          "slug": "garbodor-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:569:dynamax:legacy:Garbodor%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:568:dynamax:legacy:Trubbish%20(Dynamax)"
+        },
+        {
+          "slug": "garbodor-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:569:dynamax:legacy:Garbodor%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:568:dynamax:legacy:Trubbish%20(Dynamax)"
+        },
+        {
+          "slug": "grookey-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:810:dynamax:legacy:Grookey%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "thwackey-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:811:dynamax:legacy:Thwackey%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:810:dynamax:legacy:Grookey%20(Dynamax)"
+        },
+        {
+          "slug": "rillaboom-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:812:dynamax:legacy:Rillaboom%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:811:dynamax:legacy:Thwackey%20(Dynamax)"
+        },
+        {
+          "slug": "scorbunny-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:813:dynamax:legacy:Scorbunny%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "raboot-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:814:dynamax:legacy:Raboot%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:813:dynamax:legacy:Scorbunny%20(Dynamax)"
+        },
+        {
+          "slug": "cinderace-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:815:dynamax:legacy:Cinderace%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:814:dynamax:legacy:Raboot%20(Dynamax)"
+        },
+        {
+          "slug": "sobble-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:816:dynamax:legacy:Sobble%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "drizzile-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:817:dynamax:legacy:Drizzile%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:816:dynamax:legacy:Sobble%20(Dynamax)"
+        },
+        {
+          "slug": "inteleon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:818:dynamax:legacy:Inteleon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:817:dynamax:legacy:Drizzile%20(Dynamax)"
+        },
+        {
+          "slug": "hatenna-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:856:dynamax:legacy:Hatenna%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "hattrem-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:857:dynamax:legacy:Hattrem%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:856:dynamax:legacy:Hatenna%20(Dynamax)"
+        },
+        {
+          "slug": "hatterene-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:858:dynamax:legacy:Hatterene%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:857:dynamax:legacy:Hattrem%20(Dynamax)"
+        },
+        {
+          "slug": "pikachu-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:25:dynamax:legacy:Pikachu%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:25:dynamax:legacy:Pikachu%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "raichu-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:26:dynamax:legacy:Raichu%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:25:dynamax:legacy:Pikachu%20(Dynamax)"
+        },
+        {
+          "slug": "raichu-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:26:dynamax:legacy:Raichu%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:25:dynamax:legacy:Pikachu%20(Dynamax)"
+        },
+        {
+          "slug": "growlithe-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:58:dynamax:legacy:Growlithe%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "arcanine-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:59:dynamax:legacy:Arcanine%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:58:dynamax:legacy:Growlithe%20(Dynamax)"
+        },
+        {
+          "slug": "arcanine-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:59:dynamax:legacy:Arcanine%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:58:dynamax:legacy:Growlithe%20(Dynamax)"
+        },
+        {
+          "slug": "abra-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:63:dynamax:legacy:Abra%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "kadabra-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:64:dynamax:legacy:Kadabra%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:63:dynamax:legacy:Abra%20(Dynamax)"
+        },
+        {
+          "slug": "kadabra-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:64:dynamax:legacy:Kadabra%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:63:dynamax:legacy:Abra%20(Dynamax)"
+        },
+        {
+          "slug": "alakazam-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:65:dynamax:legacy:Alakazam%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:64:dynamax:legacy:Kadabra%20(Dynamax)"
+        },
+        {
+          "slug": "alakazam-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:65:dynamax:legacy:Alakazam%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:64:dynamax:legacy:Kadabra%20(Dynamax)"
+        },
+        {
+          "slug": "hitmonlee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:106:dynamax:legacy:Hitmonlee%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "hitmonchan-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:107:dynamax:legacy:Hitmonchan%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "rhyhorn-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:111:dynamax:legacy:Rhyhorn%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "rhydon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:112:dynamax:legacy:Rhydon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:111:dynamax:legacy:Rhyhorn%20(Dynamax)"
+        },
+        {
+          "slug": "rhydon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:112:dynamax:legacy:Rhydon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:111:dynamax:legacy:Rhyhorn%20(Dynamax)"
+        },
+        {
+          "slug": "rhyperior-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:464:dynamax:legacy:Rhyperior%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:112:dynamax:legacy:Rhydon%20(Dynamax)"
+        },
+        {
+          "slug": "rhyperior-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:464:dynamax:legacy:Rhyperior%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:112:dynamax:legacy:Rhydon%20(Dynamax)"
+        },
+        {
+          "slug": "electabuzz-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:125:dynamax:legacy:Electabuzz%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "electivire-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:466:dynamax:legacy:Electivire%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:125:dynamax:legacy:Electabuzz%20(Dynamax)"
+        },
+        {
+          "slug": "electivire-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:466:dynamax:legacy:Electivire%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:125:dynamax:legacy:Electabuzz%20(Dynamax)"
+        },
+        {
+          "slug": "magmar-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:126:dynamax:legacy:Magmar%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "magmortar-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:467:dynamax:legacy:Magmortar%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:126:dynamax:legacy:Magmar%20(Dynamax)"
+        },
+        {
+          "slug": "magmortar-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:467:dynamax:legacy:Magmortar%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:126:dynamax:legacy:Magmar%20(Dynamax)"
+        },
+        {
+          "slug": "magikarp-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:129:dynamax:legacy:Magikarp%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "magikarp-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:129:dynamax:legacy:Magikarp%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "gyarados-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:130:dynamax:legacy:Gyarados%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:129:dynamax:legacy:Magikarp%20(Dynamax)"
+        },
+        {
+          "slug": "gyarados-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:130:dynamax:legacy:Gyarados%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:129:dynamax:legacy:Magikarp%20(Dynamax)"
+        },
+        {
+          "slug": "eevee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "eevee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "espeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:196:dynamax:legacy:Espeon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "espeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:196:dynamax:legacy:Espeon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "sylveon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:700:dynamax:legacy:Sylveon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "sylveon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:700:dynamax:legacy:Sylveon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "umbreon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:197:dynamax:legacy:Umbreon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "umbreon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:197:dynamax:legacy:Umbreon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "glaceon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:471:dynamax:legacy:Glaceon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "glaceon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:471:dynamax:legacy:Glaceon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "leafeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:470:dynamax:legacy:Leafeon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "leafeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:470:dynamax:legacy:Leafeon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "flareon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:136:dynamax:legacy:Flareon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "flareon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:136:dynamax:legacy:Flareon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "jolteon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:135:dynamax:legacy:Jolteon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "jolteon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:135:dynamax:legacy:Jolteon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "vaporeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:134:dynamax:legacy:Vaporeon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "vaporeon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:134:dynamax:legacy:Vaporeon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:133:dynamax:legacy:Eevee%20(Dynamax)"
+        },
+        {
+          "slug": "hoothoot-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:163:dynamax:legacy:Hoothoot%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "noctowl-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:164:dynamax:legacy:Noctowl%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:163:dynamax:legacy:Hoothoot%20(Dynamax)"
+        },
+        {
+          "slug": "noctowl-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:164:dynamax:legacy:Noctowl%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:163:dynamax:legacy:Hoothoot%20(Dynamax)"
+        },
+        {
+          "slug": "sneasel-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:215:dynamax:legacy:Sneasel%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "sneasel-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:215:dynamax:legacy:Sneasel%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "weavile-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:461:dynamax:legacy:Weavile%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:215:dynamax:legacy:Sneasel%20(Dynamax)"
+        },
+        {
+          "slug": "weavile-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:461:dynamax:legacy:Weavile%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:215:dynamax:legacy:Sneasel%20(Dynamax)"
+        },
+        {
+          "slug": "hitmontop-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:237:dynamax:legacy:Hitmontop%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "ralts-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:280:dynamax:legacy:Ralts%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "ralts-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:280:dynamax:legacy:Ralts%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "kirlia-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:280:dynamax:legacy:Ralts%20(Dynamax)"
+        },
+        {
+          "slug": "kirlia-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:280:dynamax:legacy:Ralts%20(Dynamax)"
+        },
+        {
+          "slug": "gallade-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:475:dynamax:legacy:Gallade%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)"
+        },
+        {
+          "slug": "gallade-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:475:dynamax:legacy:Gallade%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)"
+        },
+        {
+          "slug": "gardevoir-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:282:dynamax:legacy:Gardevoir%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)"
+        },
+        {
+          "slug": "gardevoir-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:282:dynamax:legacy:Gardevoir%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:281:dynamax:legacy:Kirlia%20(Dynamax)"
+        },
+        {
+          "slug": "trapinch-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:328:dynamax:legacy:Trapinch%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "vibrava-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:329:dynamax:legacy:Vibrava%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:328:dynamax:legacy:Trapinch%20(Dynamax)"
+        },
+        {
+          "slug": "vibrava-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:329:dynamax:legacy:Vibrava%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:328:dynamax:legacy:Trapinch%20(Dynamax)"
+        },
+        {
+          "slug": "flygon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:330:dynamax:legacy:Flygon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:329:dynamax:legacy:Vibrava%20(Dynamax)"
+        },
+        {
+          "slug": "flygon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:330:dynamax:legacy:Flygon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:329:dynamax:legacy:Vibrava%20(Dynamax)"
+        },
+        {
+          "slug": "feebas-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:349:dynamax:legacy:Feebas%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "feebas-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:349:dynamax:legacy:Feebas%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "milotic-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:350:dynamax:legacy:Milotic%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:349:dynamax:legacy:Feebas%20(Dynamax)"
+        },
+        {
+          "slug": "milotic-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:350:dynamax:legacy:Milotic%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:349:dynamax:legacy:Feebas%20(Dynamax)"
+        },
+        {
+          "slug": "spheal-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:363:dynamax:legacy:Spheal%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "spheal-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:363:dynamax:legacy:Spheal%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "sealeo-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:364:dynamax:legacy:Sealeo%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:363:dynamax:legacy:Spheal%20(Dynamax)"
+        },
+        {
+          "slug": "sealeo-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:364:dynamax:legacy:Sealeo%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:363:dynamax:legacy:Spheal%20(Dynamax)"
+        },
+        {
+          "slug": "walrein-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:365:dynamax:legacy:Walrein%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:364:dynamax:legacy:Sealeo%20(Dynamax)"
+        },
+        {
+          "slug": "walrein-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:365:dynamax:legacy:Walrein%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:364:dynamax:legacy:Sealeo%20(Dynamax)"
+        },
+        {
+          "slug": "combee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:415:dynamax:legacy:Combee%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "vespiquen-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:416:dynamax:legacy:Vespiquen%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:415:dynamax:legacy:Combee%20(Dynamax)"
+        },
+        {
+          "slug": "vespiquen-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:416:dynamax:legacy:Vespiquen%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:415:dynamax:legacy:Combee%20(Dynamax)"
+        },
+        {
+          "slug": "roggenrola-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:524:dynamax:legacy:Roggenrola%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "boldore-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:525:dynamax:legacy:Boldore%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:524:dynamax:legacy:Roggenrola%20(Dynamax)"
+        },
+        {
+          "slug": "boldore-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:525:dynamax:legacy:Boldore%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:524:dynamax:legacy:Roggenrola%20(Dynamax)"
+        },
+        {
+          "slug": "gigalith-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:526:dynamax:legacy:Gigalith%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:525:dynamax:legacy:Boldore%20(Dynamax)"
+        },
+        {
+          "slug": "gigalith-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:526:dynamax:legacy:Gigalith%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:525:dynamax:legacy:Boldore%20(Dynamax)"
+        },
+        {
+          "slug": "woobat-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:527:dynamax:legacy:Woobat%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "woobat-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:527:dynamax:legacy:Woobat%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "swoobat-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:528:dynamax:legacy:Swoobat%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:527:dynamax:legacy:Woobat%20(Dynamax)"
+        },
+        {
+          "slug": "swoobat-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:528:dynamax:legacy:Swoobat%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:527:dynamax:legacy:Woobat%20(Dynamax)"
+        },
+        {
+          "slug": "cottonee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:546:dynamax:legacy:Cottonee%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "cottonee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:546:dynamax:legacy:Cottonee%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "whimsicott-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:547:dynamax:legacy:Whimsicott%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:546:dynamax:legacy:Cottonee%20(Dynamax)"
+        },
+        {
+          "slug": "whimsicott-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:547:dynamax:legacy:Whimsicott%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:546:dynamax:legacy:Cottonee%20(Dynamax)"
+        },
+        {
+          "slug": "deino-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:633:dynamax:legacy:Deino%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "deino-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:633:dynamax:legacy:Deino%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "zweilous-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:634:dynamax:legacy:Zweilous%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:633:dynamax:legacy:Deino%20(Dynamax)"
+        },
+        {
+          "slug": "zweilous-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:634:dynamax:legacy:Zweilous%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:633:dynamax:legacy:Deino%20(Dynamax)"
+        },
+        {
+          "slug": "hydreigon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:635:dynamax:legacy:Hydreigon%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:634:dynamax:legacy:Zweilous%20(Dynamax)"
+        },
+        {
+          "slug": "hydreigon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:635:dynamax:legacy:Hydreigon%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:634:dynamax:legacy:Zweilous%20(Dynamax)"
+        },
+        {
+          "slug": "inkay-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:686:dynamax:legacy:Inkay%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "malamar-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:687:dynamax:legacy:Malamar%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:686:dynamax:legacy:Inkay%20(Dynamax)"
+        },
+        {
+          "slug": "malamar-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:687:dynamax:legacy:Malamar%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:686:dynamax:legacy:Inkay%20(Dynamax)"
+        },
+        {
+          "slug": "bounsweet-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:761:dynamax:legacy:Bounsweet%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "bounsweet-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:761:dynamax:legacy:Bounsweet%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "steenee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:762:dynamax:legacy:Steenee%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:761:dynamax:legacy:Bounsweet%20(Dynamax)"
+        },
+        {
+          "slug": "steenee-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:762:dynamax:legacy:Steenee%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:761:dynamax:legacy:Bounsweet%20(Dynamax)"
+        },
+        {
+          "slug": "tsareena-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:763:dynamax:legacy:Tsareena%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:762:dynamax:legacy:Steenee%20(Dynamax)"
+        },
+        {
+          "slug": "tsareena-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:763:dynamax:legacy:Tsareena%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:762:dynamax:legacy:Steenee%20(Dynamax)"
+        },
+        {
+          "slug": "sizzlipede-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:850:dynamax:legacy:Sizzlipede%20(Dynamax)",
+          "shiny": true
+        },
+        {
+          "slug": "centiskorch-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:851:dynamax:legacy:Centiskorch%20(Dynamax)",
+          "shiny": false,
+          "parent": "pokemon:850:dynamax:legacy:Sizzlipede%20(Dynamax)"
+        },
+        {
+          "slug": "centiskorch-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:851:dynamax:legacy:Centiskorch%20(Dynamax)",
+          "shiny": true,
+          "parent": "pokemon:850:dynamax:legacy:Sizzlipede%20(Dynamax)"
+        },
+        {
+          "slug": "duraludon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:884:dynamax:legacy:Duraludon%20(Dynamax)",
+          "shiny": false
+        },
+        {
+          "slug": "duraludon-dynamax",
+          "event": 4363,
+          "catalogId": "pokemon:884:dynamax:legacy:Duraludon%20(Dynamax)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-season-18-might-and-mastery",
+      "label": "Might And Mastery Seasonal Background",
+      "scope": "Global • May 21–27, 2025",
+      "eligibility": "Final Strike Charcadet, evolved via the Psychic or Ghost buddy battle paths. Both progenitor lanes already reviewed.",
+      "sources": [
+        "https://pokemongo.com/news/final-strike-2025",
+        "https://pokemongo.com/news/pokemon-horizons-anime-celebration",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-season-18-might-and-mastery"
+      ],
+      "entries": [
+        {
+          "slug": "armarouge",
+          "event": 2383,
+          "catalogId": "pokemon:936:standard:legacy:Armarouge",
+          "shiny": false,
+          "parent": "pokemon:935:standard:legacy:Charcadet"
+        },
+        {
+          "slug": "armarouge",
+          "event": 2383,
+          "catalogId": "pokemon:936:standard:legacy:Armarouge",
+          "shiny": true,
+          "parent": "pokemon:935:standard:legacy:Charcadet"
+        },
+        {
+          "slug": "ceruledge",
+          "event": 2383,
+          "catalogId": "pokemon:937:standard:legacy:Ceruledge",
+          "shiny": false,
+          "parent": "pokemon:935:standard:legacy:Charcadet"
+        },
+        {
+          "slug": "ceruledge",
+          "event": 2383,
+          "catalogId": "pokemon:937:standard:legacy:Ceruledge",
+          "shiny": true,
+          "parent": "pokemon:935:standard:legacy:Charcadet"
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-x",
+      "label": "GO Tour 2026 X",
+      "scope": "Global • Feb 28–Mar 1, 2026",
+      "eligibility": "Existing event Honedge evolved to Doublade only; do not assume Aegislash stance.",
+      "sources": [
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://pokemongo.com/news/ultra-unlock-steel-and-scales",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2026-x"
+      ],
+      "entries": [
+        {
+          "slug": "doublade",
+          "event": 2365,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": false,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        },
+        {
+          "slug": "doublade",
+          "event": 2365,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": true,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-y",
+      "label": "GO Tour 2026 Y",
+      "scope": "Global • Feb 28–Mar 1, 2026",
+      "eligibility": "Existing event Honedge evolved to Doublade only; do not assume Aegislash stance.",
+      "sources": [
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://pokemongo.com/news/ultra-unlock-steel-and-scales",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2026-y"
+      ],
+      "entries": [
+        {
+          "slug": "doublade",
+          "event": 2367,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": false,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        },
+        {
+          "slug": "doublade",
+          "event": 2367,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": true,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-los-angeles",
+      "label": "GO Tour 2026 Los Angeles",
+      "scope": "Los-Angeles • Feb 20–22, 2026",
+      "eligibility": "Existing event Honedge evolved to Doublade only; do not assume Aegislash stance.",
+      "sources": [
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://pokemongo.com/news/ultra-unlock-steel-and-scales",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-los-angeles"
+      ],
+      "entries": [
+        {
+          "slug": "doublade",
+          "event": 2232,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": false,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        },
+        {
+          "slug": "doublade",
+          "event": 2232,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": true,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-tainan",
+      "label": "GO Tour 2026 Tainan",
+      "scope": "Tainan • Feb 20–22, 2026",
+      "eligibility": "Existing event Honedge evolved to Doublade only; do not assume Aegislash stance.",
+      "sources": [
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://pokemongo.com/news/ultra-unlock-steel-and-scales",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-tainan"
+      ],
+      "entries": [
+        {
+          "slug": "doublade",
+          "event": 2233,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": false,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        },
+        {
+          "slug": "doublade",
+          "event": 2233,
+          "catalogId": "pokemon:680:standard:legacy:Doublade",
+          "shiny": true,
+          "parent": "pokemon:679:standard:legacy:Honedge"
+        }
+      ]
+    },
+    {
+      "id": "sb-gowildarea-2024-global",
+      "label": "GO Wild Area 2024 Global",
+      "scope": "Global • Nov 23–24, 2024",
+      "eligibility": "Five-star Origin Forme Palkia encounter only. No regular Palkia.",
+      "sources": [
+        "https://pokemongo.com/news/get-ready-for-go-wild-area-2024",
+        "https://pokemongohub.net/post/event/wild-area-global-2024/",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-gowildarea-2024-global"
+      ],
+      "entries": [
+        {
+          "slug": "palkia-origin",
+          "event": 2369,
+          "catalogId": "pokemon:484:standard:legacy:Palkia%20(Origin)",
+          "shiny": false
+        },
+        {
+          "slug": "palkia-origin",
+          "event": 2369,
+          "catalogId": "pokemon:484:standard:legacy:Palkia%20(Origin)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-gowildarea-2025-global",
+      "label": "GO Wild Area 2025 Global",
+      "scope": "Global • Nov 10–14, 2025",
+      "eligibility": "Five-star Into the Wild raids. Like the previously qualified Tapu Fini. The two fusions yield regular Necrozma, never a fused trade.",
+      "sources": [
+        "https://pokemongo.com/news/into-the-wild-2025",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-gowildarea-2025-global"
+      ],
+      "entries": [
+        {
+          "slug": "tapu-koko",
+          "event": 2370,
+          "catalogId": "pokemon:785:standard:legacy:Tapu%20Koko",
+          "shiny": false
+        },
+        {
+          "slug": "tapu-koko",
+          "event": 2370,
+          "catalogId": "pokemon:785:standard:legacy:Tapu%20Koko",
+          "shiny": true
+        },
+        {
+          "slug": "tapu-lele",
+          "event": 2370,
+          "catalogId": "pokemon:786:standard:legacy:Tapu%20Lele",
+          "shiny": false
+        },
+        {
+          "slug": "tapu-lele",
+          "event": 2370,
+          "catalogId": "pokemon:786:standard:legacy:Tapu%20Lele",
+          "shiny": true
+        },
+        {
+          "slug": "tapu-bulu",
+          "event": 2370,
+          "catalogId": "pokemon:787:standard:legacy:Tapu%20Bulu",
+          "shiny": false
+        },
+        {
+          "slug": "tapu-bulu",
+          "event": 2370,
+          "catalogId": "pokemon:787:standard:legacy:Tapu%20Bulu",
+          "shiny": true
+        },
+        {
+          "slug": "necrozma",
+          "event": 2370,
+          "catalogId": "pokemon:800:standard:legacy:Necrozma",
+          "shiny": false
+        },
+        {
+          "slug": "necrozma",
+          "event": 2370,
+          "catalogId": "pokemon:800:standard:legacy:Necrozma",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-gowildarea-2025-nagasaki",
+      "label": "GO Wild Area 2025 Nagasaki",
+      "scope": "Nagasaki, Japan • Nov 7–9, 2025",
+      "eligibility": "Ticketed Max Battle and Special Research reward, not ordinary Grimmsnarl.",
+      "sources": [
+        "https://leekduck.com/events/pokemon-go-wild-area-2025-nagasaki-japan/",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-gowildarea-2025-nagasaki"
+      ],
+      "entries": [
+        {
+          "slug": "grimmsnarl-gigantamax",
+          "event": 2235,
+          "catalogId": "pokemon:861:gmax:legacy:Grimmsnarl%20(Gigantamax)",
+          "shiny": false
+        },
+        {
+          "slug": "grimmsnarl-gigantamax",
+          "event": 2235,
+          "catalogId": "pokemon:861:gmax:legacy:Grimmsnarl%20(Gigantamax)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-gowildarea-2025-global",
+      "label": "GO Wild Area 2025 Global",
+      "scope": "Global • Nov 15–16, 2025",
+      "eligibility": "Wild Area Max Battles and Special Research, not ordinary Grimmsnarl.",
+      "sources": [
+        "https://leekduck.com/events/pokemon-go-wild-area-2025-global/",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-gowildarea-2025-global"
+      ],
+      "entries": [
+        {
+          "slug": "grimmsnarl-gigantamax",
+          "event": 2371,
+          "catalogId": "pokemon:861:gmax:legacy:Grimmsnarl%20(Gigantamax)",
+          "shiny": false
+        },
+        {
+          "slug": "grimmsnarl-gigantamax",
+          "event": 2371,
+          "catalogId": "pokemon:861:gmax:legacy:Grimmsnarl%20(Gigantamax)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "serebii:ancientsrecoveredregirock",
+      "label": "Ancients Recovered Regirock",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regirock",
+          "event": 2342,
+          "catalogId": "pokemon:377:standard:legacy:Regirock",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregice",
+      "label": "Ancients Recovered Regice",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regice",
+          "event": 2342,
+          "catalogId": "pokemon:378:standard:legacy:Regice",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregisteel",
+      "label": "Ancients Recovered Registeel",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "registeel",
+          "event": 2342,
+          "catalogId": "pokemon:379:standard:legacy:Registeel",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregigigas",
+      "label": "Ancients Recovered Regigigas",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regigigas",
+          "event": 2342,
+          "catalogId": "pokemon:486:standard:legacy:Regigigas",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregieleki",
+      "label": "Ancients Recovered Regieleki",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regieleki",
+          "event": 2342,
+          "catalogId": "pokemon:894:standard:legacy:Regieleki",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "serebii:ancientsrecoveredregidrago",
+      "label": "Ancients Recovered Regidrago",
+      "scope": "Global • June 23–27, 2025",
+      "eligibility": "Five-star raids only; all six appeared June 27. The official six-design graphic and separate Serebii cards resolve the grouped index to the exact existing species-specific art. No GO Pass assumption.",
+      "sources": [
+        "https://pokemongo.com/news/2025-ancients-recovered",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "regidrago",
+          "event": 2342,
+          "catalogId": "pokemon:895:standard:legacy:Regidrago",
+          "shiny": true
+        }
+      ],
+      "sourceArtGroup": "sb-go-fest-2025"
+    },
+    {
+      "id": "sb-zacian-go-fest-2025",
+      "label": "Zacian GO Fest 2025",
+      "scope": "Global • June 29, 2025",
+      "eligibility": "GO Fest Global raid catch in Hero of Many Battles form; not the Crowned raid boss form.",
+      "sources": [
+        "https://pokemongo.com/news/go-fest-2025-ultra-unlock-challenges",
+        "https://pokemongo.com/news/crowned-energy-resource-zacian-zamazenta",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-zacian-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "zacian",
+          "event": 4255,
+          "catalogId": "pokemon:888:standard:legacy:Zacian%20(Hero)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-zamazenta-go-fest-2025",
+      "label": "Zamazenta GO Fest 2025",
+      "scope": "Global • June 28, 2025",
+      "eligibility": "GO Fest Global raid catch in Hero of Many Battles form; not the Crowned raid boss form.",
+      "sources": [
+        "https://pokemongo.com/news/go-fest-2025-ultra-unlock-challenges",
+        "https://pokemongo.com/news/crowned-energy-resource-zacian-zamazenta",
+        "https://www.serebii.net/pokemongo/backgrounds.shtml",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-zamazenta-go-fest-2025"
+      ],
+      "entries": [
+        {
+          "slug": "zamazenta",
+          "event": 4256,
+          "catalogId": "pokemon:889:standard:legacy:Zamazenta%20(Hero)",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-blue",
+      "label": "Team Leader Blue",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-blue"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2402,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "articuno",
+          "event": 2402,
+          "catalogId": "pokemon:144:standard:legacy:Articuno",
+          "shiny": false
+        },
+        {
+          "slug": "articuno",
+          "event": 2402,
+          "catalogId": "pokemon:144:standard:legacy:Articuno",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-red",
+      "label": "Team Leader Red",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-red"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2404,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "moltres",
+          "event": 2404,
+          "catalogId": "pokemon:146:standard:legacy:Moltres",
+          "shiny": false
+        },
+        {
+          "slug": "moltres",
+          "event": 2404,
+          "catalogId": "pokemon:146:standard:legacy:Moltres",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-yellow",
+      "label": "Team Leader Yellow",
+      "scope": "Global • February 23, 2026",
+      "eligibility": "Road to Kalos Kanto day. One-star Red and Leaf hats qualify for any of the three team cards; five-star Kanto bird only for its own team. Excludes research and ordinary Pikachu.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-yellow"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-reds-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Red)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-leafs-hat",
+          "event": 2406,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Leaf)",
+          "shiny": true
+        },
+        {
+          "slug": "zapdos",
+          "event": 2406,
+          "catalogId": "pokemon:145:standard:legacy:Zapdos",
+          "shiny": false
+        },
+        {
+          "slug": "zapdos",
+          "event": 2406,
+          "catalogId": "pokemon:145:standard:legacy:Zapdos",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2025-black",
+      "label": "GO Tour 2025 Black",
+      "scope": "Global • February 27, 2026",
+      "eligibility": "Road to Kalos Unova day. Each of the four one-star raid hats/visors could carry either version artwork. Excludes research, generic Pikachu and all fused form substitutions.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2025-black"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2349,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2349,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2025-white",
+      "label": "GO Tour 2025 White",
+      "scope": "Global • February 27, 2026",
+      "eligibility": "Road to Kalos Unova day. Each of the four one-star raid hats/visors could carry either version artwork. Excludes research, generic Pikachu and all fused form substitutions.",
+      "sources": [
+        "https://pokemongo.com/news/road-to-kalos-event",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2025-white"
+      ],
+      "entries": [
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilbert",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilbert)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-hilda",
+          "event": 2358,
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Hilda)",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-nate",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B",
+          "shiny": true
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": false
+        },
+        {
+          "slug": "pikachu-rosa",
+          "event": 2358,
+          "catalogId": "pokemon:25:costume:PIKACHU_GOTOUR_2025_B_02",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-los-angeles",
+      "label": "GO Tour 2026 Los Angeles",
+      "scope": "Los Angeles, US • February 20–22, 2026",
+      "eligibility": "Mega Night add-on ticket and in-person Mega Raids at the venue only. Charizard X is the boss; the catch uses standard Charizard. Excludes wild spawns; Sceptile already exists.",
+      "sources": [
+        "https://pokemongo.com/gotour/losangeles/mega-night",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-los-angeles"
+      ],
+      "entries": [
+        {
+          "slug": "charizard",
+          "event": 2232,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": false
+        },
+        {
+          "slug": "charizard",
+          "event": 2232,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 2232,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": false
+        },
+        {
+          "slug": "ampharos",
+          "event": 2232,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "salamence",
+          "event": 2232,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": false
+        },
+        {
+          "slug": "salamence",
+          "event": 2232,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 2232,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": false
+        },
+        {
+          "slug": "altaria",
+          "event": 2232,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "garchomp",
+          "event": 2232,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": false
+        },
+        {
+          "slug": "garchomp",
+          "event": 2232,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-los-angeles",
+      "label": "GO Tour 2026 Los Angeles",
+      "scope": "Los Angeles, US • February 20–22, 2026",
+      "eligibility": "Ticketed in-person Malamar raid during a park day or Citywide Gameplay add-on, not a wild catch or a Mega Night claim. No temporary Mega form.",
+      "sources": [
+        "https://pokemongo.com/gotour/losangeles/gameplay",
+        "https://pokemongo.com/news/mega-evolution-2026-update",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-los-angeles"
+      ],
+      "entries": [
+        {
+          "slug": "malamar",
+          "event": 2232,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": false
+        },
+        {
+          "slug": "malamar",
+          "event": 2232,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-tainan",
+      "label": "GO Tour 2026 Tainan",
+      "scope": "Tainan, Taiwan • February 20–22, 2026",
+      "eligibility": "Mega Night add-on ticket and in-person Mega Raids at the venue only. Charizard X is the boss; the catch uses standard Charizard. Excludes wild spawns; Sceptile already exists.",
+      "sources": [
+        "https://pokemongo.com/gotour/tainan/mega-night",
+        "https://pokemongo.com/gotour/tainan/mega-night?hl=zh-tw",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-tainan"
+      ],
+      "entries": [
+        {
+          "slug": "charizard",
+          "event": 2233,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": false
+        },
+        {
+          "slug": "charizard",
+          "event": 2233,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 2233,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": false
+        },
+        {
+          "slug": "ampharos",
+          "event": 2233,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "salamence",
+          "event": 2233,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": false
+        },
+        {
+          "slug": "salamence",
+          "event": 2233,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 2233,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": false
+        },
+        {
+          "slug": "altaria",
+          "event": 2233,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "garchomp",
+          "event": 2233,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": false
+        },
+        {
+          "slug": "garchomp",
+          "event": 2233,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-tainan",
+      "label": "GO Tour 2026 Tainan",
+      "scope": "Tainan, Taiwan • February 20–22, 2026",
+      "eligibility": "Ticketed in-person Malamar raid during a park day or Citywide Gameplay add-on, not a wild catch or a Mega Night claim. No temporary Mega form.",
+      "sources": [
+        "https://pokemongo.com/gotour/tainan/gameplay",
+        "https://pokemongo.com/pl/gotour/tainan/gameplay",
+        "https://pokemongo.com/id/gotour/tainan/gameplay",
+        "https://pokemongo.com/news/mega-evolution-2026-update",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-tainan"
+      ],
+      "entries": [
+        {
+          "slug": "malamar",
+          "event": 2233,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": false
+        },
+        {
+          "slug": "malamar",
+          "event": 2233,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-mega",
+      "label": "GO Tour 2026 Mega",
+      "scope": "Global • September 5–6, 2026",
+      "eligibility": "Mega Finale raids reuse the Mega Evolution artwork. Intersection of the published Shiny Mega Raid list, caught-form background list, existing standard normal lanes and joint event 4313 evidence. Raichu X and Y resolve to one standard Raichu. Does not infer starter rewards or Mega forms.",
+      "sources": [
+        "https://pokemongo.com/en/gofest/megafinale?hl=en",
+        "https://leekduck.com/gofest/special-backgrounds/",
+        "https://leekduck.com/gofest/shiny/",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2026-mega"
+      ],
+      "entries": [
+        {
+          "slug": "dragonite",
+          "event": 4313,
+          "catalogId": "pokemon:149:standard:legacy:Dragonite",
+          "shiny": true
+        },
+        {
+          "slug": "falinks",
+          "event": 4313,
+          "catalogId": "pokemon:870:standard:legacy:Falinks",
+          "shiny": true
+        },
+        {
+          "slug": "skarmory",
+          "event": 4313,
+          "catalogId": "pokemon:227:standard:legacy:Skarmory",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 4313,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true
+        },
+        {
+          "slug": "beedrill",
+          "event": 4313,
+          "catalogId": "pokemon:15:standard:legacy:Beedrill",
+          "shiny": true
+        },
+        {
+          "slug": "pinsir",
+          "event": 4313,
+          "catalogId": "pokemon:127:standard:legacy:Pinsir",
+          "shiny": true
+        },
+        {
+          "slug": "abomasnow",
+          "event": 4313,
+          "catalogId": "pokemon:460:standard:legacy:Abomasnow",
+          "shiny": true
+        },
+        {
+          "slug": "alakazam",
+          "event": 4313,
+          "catalogId": "pokemon:65:standard:legacy:Alakazam",
+          "shiny": true
+        },
+        {
+          "slug": "slowbro",
+          "event": 4313,
+          "catalogId": "pokemon:80:standard:legacy:Slowbro",
+          "shiny": true
+        },
+        {
+          "slug": "medicham",
+          "event": 4313,
+          "catalogId": "pokemon:308:standard:legacy:Medicham",
+          "shiny": true
+        },
+        {
+          "slug": "gengar",
+          "event": 4313,
+          "catalogId": "pokemon:94:standard:legacy:Gengar",
+          "shiny": true
+        },
+        {
+          "slug": "houndoom",
+          "event": 4313,
+          "catalogId": "pokemon:229:standard:legacy:Houndoom",
+          "shiny": true
+        },
+        {
+          "slug": "banette",
+          "event": 4313,
+          "catalogId": "pokemon:354:standard:legacy:Banette",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 4313,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "manectric",
+          "event": 4313,
+          "catalogId": "pokemon:310:standard:legacy:Manectric",
+          "shiny": true
+        },
+        {
+          "slug": "steelix",
+          "event": 4313,
+          "catalogId": "pokemon:208:standard:legacy:Steelix",
+          "shiny": true
+        },
+        {
+          "slug": "aggron",
+          "event": 4313,
+          "catalogId": "pokemon:306:standard:legacy:Aggron",
+          "shiny": true
+        },
+        {
+          "slug": "glalie",
+          "event": 4313,
+          "catalogId": "pokemon:362:standard:legacy:Glalie",
+          "shiny": true
+        },
+        {
+          "slug": "sharpedo",
+          "event": 4313,
+          "catalogId": "pokemon:319:standard:legacy:Sharpedo",
+          "shiny": true
+        },
+        {
+          "slug": "camerupt",
+          "event": 4313,
+          "catalogId": "pokemon:323:standard:legacy:Camerupt",
+          "shiny": true
+        },
+        {
+          "slug": "lopunny",
+          "event": 4313,
+          "catalogId": "pokemon:428:standard:legacy:Lopunny",
+          "shiny": true
+        },
+        {
+          "slug": "gyarados",
+          "event": 4313,
+          "catalogId": "pokemon:130:standard:legacy:Gyarados",
+          "shiny": true
+        },
+        {
+          "slug": "aerodactyl",
+          "event": 4313,
+          "catalogId": "pokemon:142:standard:legacy:Aerodactyl",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 4313,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "sableye",
+          "event": 4313,
+          "catalogId": "pokemon:302:standard:legacy:Sableye",
+          "shiny": true
+        },
+        {
+          "slug": "mawile",
+          "event": 4313,
+          "catalogId": "pokemon:303:standard:legacy:Mawile",
+          "shiny": true
+        },
+        {
+          "slug": "audino",
+          "event": 4313,
+          "catalogId": "pokemon:531:standard:legacy:Audino",
+          "shiny": true
+        }
+      ]
+    }
+  ],
+  "previousSupplement": {
+    "sha256": "3d7500220d35dcc532897315b5fffe19cba464fac868d6d3ae6870d8235b3ab6",
+    "recordCount": 318,
+    "recordsSha256": "bbc042654760003f480f9c52dcbdc1a5b05c0011dce828928a216eecdac04490"
+  },
+  "raidSupplement": {
+    "sha256": "b6e72400e573dbe406a0e4e6a8830870e17619e8c06773fad5c9a0a4a7d3bfc6",
+    "recordCount": 360,
+    "recordsSha256": "6053cc66c807dd7e469c07cbee6a0b01de4fb1b75584cbc2da893a472f188a38"
+  }
+}

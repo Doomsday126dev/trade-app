@@ -197,13 +197,22 @@ test('workflow permissions remain minimal and deploy/build jobs stay separate',(
 });
 
 const WILD_AREA_2026_BACKGROUND='assets/backgrounds/ece24c2225e0cc3c605d48204cabd9bf47804849accc13e6addd8e1595c812ff.jpg';
-const includesWildArea=['2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
-const expectedFrontendFileCount=includesWildArea?1614:1613;
+const DECEMBER_2026_BACKGROUND_FILES=[
+  'assets/backgrounds/172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60.jpg',
+  'assets/backgrounds/70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948.png',
+  'assets/backgrounds/79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff.png',
+  'assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg',
+  'assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg',
+];
+const includesDecemberCatalog=RELEASE_ID==='2026-12-13.189';
+const includesWildArea=includesDecemberCatalog||['2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
+const expectedFrontendFileCount=(includesWildArea?1614:1613)+(includesDecemberCatalog?5:0);
 
 test('reviewed frontend allowlist stays exact and excludes control/private trees',()=>{
   const result=validator.validateReleaseCoherence(root,{expectedReleaseId:RELEASE_ID});
   assert.equal(result.files.length,expectedFrontendFileCount);assert.equal(result.scriptCount,90);
   if(includesWildArea)assert.ok(result.files.includes(WILD_AREA_2026_BACKGROUND));
+  for(const file of DECEMBER_2026_BACKGROUND_FILES)assert.equal(result.files.includes(file),includesDecemberCatalog,file);
   assert.equal(result.allowlist.hostedOnlyScriptFiles.length,6);
   assert.equal(result.allowlist.scriptFiles[0],'js/services/traffic.js');
   assert.ok(result.allowlist.lazyScriptFiles.includes('js/app/publicShareApp.js'));

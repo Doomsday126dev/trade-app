@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "reviewSha256": "80e5fa7d7cd796a46d41e9bccc73aed320cfb11653fe39772dd51b0c4a6c2817",
   "coverageComplete": false,
-  "recordCount": 3338,
-  "assetCount": 269,
+  "recordCount": 3749,
+  "assetCount": 274,
   "assets": [
     {
       "url": "assets/backgrounds/0028a0466719142d46b077c4ef7d00ab1b5986fe48e34a26a4d8dd2dc508d157.png",
@@ -1887,6 +1887,47 @@
       "bytes": 30066,
       "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-sapphire.webp",
       "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg",
+      "sha256": "ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2",
+      "bytes": 84260,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-2026-jp-jetblue.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff.png",
+      "sha256": "79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff",
+      "bytes": 447555,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-mlb-washington-nationals.png",
+      "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60.jpg",
+      "sha256": "172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60",
+      "bytes": 67719,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/lc-pokelid-gunma.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg",
+      "sha256": "bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2",
+      "bytes": 110363,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-champions-2026.jpg",
+      "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948.png",
+      "sha256": "70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948",
+      "bytes": 124157,
+      "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-duolingo-2026.png",
+      "sourceBlob": ""
     }
-  ]
+  ],
+  "reviewSupplement": {
+    "path": "data/background-december-2026-qualifications.json",
+    "sha256": "f83f053cc471b751fa66f73027f5e25d472d4447c159d6f00629b973a0cec9e0",
+    "recordCount": 411,
+    "reviewedAsOf": "2026-12-13"
+  }
 }
