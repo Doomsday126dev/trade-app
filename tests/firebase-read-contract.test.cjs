@@ -230,7 +230,7 @@ test('Image export .181 must match the exact .180 read contract and rejects unkn
   assert.equal(sites.length,35);assert.deepEqual(JSON.parse(local.stdout).directReads,sites);
   assert.notEqual(check(dir,'b'.repeat(40)).status,0);
 });
-const release190='4c2ab476e914450b1786c1b3e18bc4bf75cbe870';
+const release190='08ae561e85fcf7226297140b67894b24ed57ce24';
 test('Apri .190 adds only an exact binding to the unchanged .188 read contract',t=>{
   const contracts=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS;
   assert.ok(contracts[release190]);
