@@ -62,7 +62,10 @@ test('active wants collapse is local presentation state with a reversible action
 });
 test('section counts remain full-scope while visible rows obey the in-list filter',()=>{
  assert.match(combined,/filtered=query\?section\.entries\.filter\(matchesQuery\):section\.entries/);assert.match(combined,/priorityPokemonCount.*section\.entries\.length/);
- assert.match(combined,/updateWantsSearch\(search,entries,label\)/);assert.match(combined,/scopeNote\.textContent=query\?i18nCore\.t\('workflow\.fullSection'/);
+ assert.ok(combined.includes('const entries=copySections.get(section.key)||[];'));
+ assert.ok(combined.includes('const reuse=entries.length<=combinedLimit&&entries.every(e=>byEntry.get(e)?.length===1&&signatures.has(e));'));
+ assert.ok(combined.includes('updateWantsSearch(search,entries,label,{},reuse?entries.map(signatureFor):null);'));
+ assert.match(combined,/scopeNote\.textContent=query\?i18nCore\.t\('workflow\.fullSection'/);
 });
 test('account boundaries clear wants render, collapse and selection state',()=>{
  const reset=block('function resetMyListCategoryForAccountBoundary(','function setMyList(');
