@@ -74,7 +74,13 @@
     if(Number.isNaN(date.getTime()))return'';
     return new Intl.DateTimeFormat(translator.getLocale(),options).format(date);
   }
+  let defaultNumbers,numberLocale;
   function formatNumber(value,options={}){
+    if(arguments.length===1){
+      const locale=translator.getLocale();
+      if(locale!==numberLocale||!defaultNumbers){defaultNumbers=new Intl.NumberFormat(locale);numberLocale=locale;}
+      return defaultNumbers.format(Number(value)||0);
+    }
     return new Intl.NumberFormat(translator.getLocale(),options).format(Number(value)||0);
   }
   function formatRelativeTime(value,unit='minute',options={numeric:'auto'}){

@@ -24,7 +24,8 @@ function priorityString(start,count,locale='en'){
 
 test('visible wants sections have scoped contextual copy and collapsed search details',()=>{
   const render=html.slice(html.indexOf('function renderCombinedList('),html.indexOf('function toggleWantsSection('));
-  assert.match(render,/updateWantsSearch\(search,entries,label\)/);assert.match(render,/wants-section-search/);
+  assert.match(render,/updateWantsSearch\(search,entries,label,\{\},reuse\?entries\.map\(signatureFor\):null\)/);
+  assert.match(render,/wants-section-search/);
   const markup=searchMarkup();assert.match(markup,/data-contextual-copy="25,133"/);assert.match(markup,/<details class="contextual-details wants-search-details" hidden>/);
   assert.match(markup,/aria-label="Synthetic search"/);
 });
@@ -86,7 +87,10 @@ test('search-language locale is supplied to every generated combined search',()=
   const ja=domain.myListSearchPlan({H:priorityString(1,2,'ja'),M:priorityString(3,2,'ja')},{locale:'ja'}).all.value;
   assert.notEqual(en,ja);
   assert.match(html,/contextualSearchPlan\(entries\.filter\(e=>e\.intent!=='ft'\),\{locale:pokemonGoSearchLocale\(\)\}\)/);
-  assert.match(html,/JSON\.stringify\(\[i18nCore\.getLocale\(\),pokemonGoSearchLocale\(\),entries\]\)/);
+  const update=html.slice(html.indexOf('function updateWantsSearch('),html.indexOf('let wantsRemovalBusy'));
+  assert.match(update,/const language=pokemonGoSearchLocale\(\)/);
+  assert.match(update,/previous\.language===language/);
+  assert.match(update,/JSON\.stringify\(\[i18nCore\.getLocale\(\),language,entries\]\)/);
 });
 
 test('advanced combined scopes are explicit pressed controls and remain collapsed initially',()=>{

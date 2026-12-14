@@ -206,7 +206,7 @@ const DECEMBER_2026_BACKGROUND_FILES=[
   'assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg',
   'assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg',
 ];
-const includesDecemberCatalog=['2026-12-13.189','2026-12-14.190','2026-12-14.191'].includes(RELEASE_ID);
+const includesDecemberCatalog=['2026-12-13.189','2026-12-14.190','2026-12-14.191','2026-12-14.192'].includes(RELEASE_ID);
 const includesWildArea=includesDecemberCatalog||['2026-11-29.184','2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
 const expectedFrontendFileCount=(includesWildArea?1614:1613)+(includesDecemberCatalog?5:0);
 

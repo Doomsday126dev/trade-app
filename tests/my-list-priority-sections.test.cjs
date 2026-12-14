@@ -83,3 +83,28 @@ test('a 1,000-want section splits safely and preserves every manual declaration'
  assert.equal(sections[1].entries[2].shiny,false);assert.equal(JSON.stringify(entries),before);
  assert.equal(priority.wantSectionKey({no:25,shiny:false}),'NEEDS_PRIORITY');
  });
+
+test('trade presentation retains legacy priorities without duplicating special requests',()=>{
+  const normal={no:25,p:'H'},specials=[{no:150},{no:793},{no:808},{no:809},{no:25,category:'gmax'},
+    {no:133,backgroundId:'boston'},{no:94,shiny:true},{no:25,purified:true},{no:25,unregistered:true}].map(e=>({...e,p:'H'}));
+  const all=[normal,...specials],before=JSON.stringify(all);
+  assert.deepEqual(plain(priority.tradeSections(all).map(s=>[s.key,s.entries.length])),[['H',1],['SHINY',9]]);
+  for(const e of specials){
+    assert.equal(priority.tradeFilter(e,'SHINY'),true);
+    assert.equal(priority.tradeFilter(e,'EVERYDAY'),false);
+    assert.equal(priority.tradeFilter(e,'H'),false);
+  }
+  for(const qualifier of [{gender:'f'},{xxs:true},{lucky:true},{category:'dynamax'},{category:'costumes'}]){
+    assert.equal(priority.tradeFilter({...normal,...qualifier},'EVERYDAY'),true);
+  }
+  assert.equal(JSON.stringify(all),before);
+});
+test('order uses prior priority then dex, explicit positions, and merges separate background projections',()=>{
+  const entries=[{no:150,p:'L'},{no:384,p:'H'},{no:382,p:'H'},{no:383}];
+  const ids=a=>Array.from(a,e=>e.no);
+  assert.deepEqual(ids(priority.orderSpecial(entries)),[382,384,150,383]);
+  entries[0].sortOrder=50000;
+  assert.deepEqual(ids(priority.orderSpecial(entries)),[150,382,384,383]);
+  const published=priority.mergePublished([{no:384},{no:150},{no:25,isBackgroundV2:true,sortOrder:50001},{no:133,isBackgroundV2:true,sortOrder:50000}]);
+  assert.deepEqual(ids(priority.tradeSections(published)[0].entries),[133,25,384,150]);
+});

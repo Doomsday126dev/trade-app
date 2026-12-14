@@ -14,7 +14,14 @@ test('ordinary reviewed add and independent special-only wants persist through I
   await expect(page.locator(modal)).toBeVisible();expect((await declarations(page)).some(e=>e.name==='Charmander')).toBe(false);await priority(page,'M');await save(page);await expect(page.locator('#wants-add-name')).toHaveValue('');
 
   for(const [name,flag]of [['Squirtle','shiny'],['Bulbasaur','lucky'],['Eevee','xxl'],['Meowth','xxs']]){
-    await addDialog(page,name);await expect(page.locator('#combined-editor-title')).toHaveText(await page.evaluate(()=>i18nCore.t('wantEditor.add')));if(flag==='lucky')await openPreferences(page);if(['xxl','xxs'].includes(flag))await size(page,flag);else await page.locator('#combined-'+flag).check();await priority(page,'');await save(page);
+    await addDialog(page,name);
+    await expect(page.locator('#combined-editor-title')).toHaveText(await page.evaluate(()=>i18nCore.t('wantEditor.add')));
+    if(flag==='lucky')await openPreferences(page);
+    if(['xxl','xxs'].includes(flag))await size(page,flag);
+    else await page.locator('#combined-'+flag).check();
+    if(flag==='shiny')await expect(page.locator('.combined-priority-field')).toBeHidden();
+    else await priority(page,'');
+    await save(page);
     expect((await declarations(page)).find(e=>e.name===name)).toMatchObject({p:'',[flag]:true});
   }
   expect((await declarations(page)).find(e=>e.name==='Charmander')).toMatchObject({p:'M'});
@@ -39,7 +46,15 @@ test('grouped exact entries retain untouched data; saved notes appear in Share o
   await openPreferences(page);await page.locator('#combined-note').fill('First public line\nSecond exact line');await save(page);
   const after=await entities(page),changed=after.filter(e=>before.some(b=>b.entityId===e.entityId&&JSON.stringify(b)!==JSON.stringify(e)));
   expect(changed.length).toBeGreaterThanOrEqual(2);
-  for(const entity of changed){expect(entity.values).toMatchObject({priority:'L',shiny:true,lucky:true,note:'First public line\nSecond exact line'});const old=before.find(e=>e.entityId===entity.entityId);for(const key of ['backgroundId','quantity','sortOrder','mirror'])expect(entity.values[key]).toEqual(old.values[key]);}
+  // Moving a pair of aliases to Special trades preserves the stored priority
+  // and assigns both the same new position at the end of the section.
+  const specialBase=await page.evaluate(()=>priorityValueDomain.SPECIAL_BASE);
+  expect(changed[0].values.sortOrder).toBeGreaterThanOrEqual(specialBase);
+  for(const entity of changed){
+    const old=before.find(e=>e.entityId===entity.entityId);
+    expect(entity.values).toMatchObject({shiny:true,lucky:true,note:'First public line\nSecond exact line',sortOrder:changed[0].values.sortOrder});
+    for(const key of ['priority','backgroundId','quantity','mirror'])expect(entity.values[key]).toEqual(old.values[key]);
+  }
   expect(after.filter(e=>!changed.includes(e))).toEqual(before.filter(e=>!changed.some(x=>x.entityId===e.entityId)));
   await edit(page,'Pikachu');await openPreferences(page);await expect(page.locator('#combined-note')).toHaveValue('First public line\nSecond exact line');
   await save(page);expect(await entities(page)).toEqual(after);

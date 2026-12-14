@@ -134,7 +134,7 @@ test.describe('anonymous public share bootstrap',()=>{
     const seen=[];
     for(const [category,count,query] of [
       ['wishlist',1,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&744'],
-      ['dynamax',5,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&4,849,892'],
+      ['dynamax',5,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&4,849'],
       ['gmax',1,'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&892']
     ]){
       await page.locator(`[data-list-type="${category}"]`).click();
@@ -146,9 +146,16 @@ test.describe('anonymous public share bootstrap',()=>{
         expect(row.src,row.name).toBe(expected[row.name]);seen.push(row.name);
       }
       await expect(cards.locator('.public-share-pokemon-mark')).toHaveCount(category==='gmax'?1:0);
-      const copy=page.locator('[data-want-section="H"] [data-contextual-copy]');
+      const key=category==='gmax'?'SHINY':'H';
+      const copy=page.locator(`[data-want-section="${key}"] [data-contextual-copy]`);
       await expect(copy).toHaveCount(1);await copy.click();
       expect(await page.evaluate(()=>__maxSearch)).toBe(query);
+      if(category==='dynamax'){
+        const special=page.locator('[data-want-section="SHINY"]');
+        await expect(special.locator('.share-pcard')).toHaveCount(2);
+        await special.locator('[data-contextual-copy]').click();
+        expect(await page.evaluate(()=>__maxSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&892');
+      }
     }
     expect(new Set(seen)).toEqual(new Set(names));
     await assertPublicPrivacy(page);
@@ -213,27 +220,26 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('[data-want-section="L"] .contextual-details')).toBeHidden();
     await expect(page.locator('[data-want-section="LUCKY"] .contextual-details')).toBeHidden();
     for(const [key,expected] of [
-      ['H','!4*&!traded&CP-2500&!shadow&!purified&!background&25'],
+
       ['M','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&854'],
       ['L','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1'],
       ['LUCKY','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&25'],
       ['XXL','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&xxl&143'],
       ['XXS','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&xxs&595'],
-      ['SHINY','!4*&!traded&CP-2500&!shadow&!purified&!background&94'],
-      ['LUCKY+SHINY','!4*&!traded&CP-2500&!shadow&!purified&!background&280'],
+      ['SHINY','!4*&!traded&CP-2500&!shadow&!purified&!background&25,94,280'],
       ['NEEDS_PRIORITY','!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&54']
     ]){
       const section=page.locator(`[data-want-section="${key}"]`);
-      await expect(section.locator('.share-pcard')).toHaveCount(1);
+      await expect(section.locator('.share-pcard')).toHaveCount(key==='SHINY'?3:1);
       await expect(section.locator('.share-pcard .badge')).toHaveCount(0);
       await section.locator('[data-contextual-copy]').click();
       expect(await page.evaluate(()=>window.__sectionCopy)).toBe(expected);
       await expect(section.locator('textarea')).toBeHidden();
     }
-    const high=page.locator('[data-want-section="H"]'),lucky=page.locator('[data-want-section="LUCKY"]');
-    await expect(high.locator('.share-pcard-flag.shiny')).toHaveText('Shiny only');
+    const high=page.locator('[data-want-section="SHINY"]'),lucky=page.locator('[data-want-section="LUCKY"]');
+    await expect(high.locator('.share-pcard-flag.shiny')).toHaveText(Array(3).fill('Shiny only'));
     await expect(lucky.locator('.share-pcard-flag.lucky')).toHaveCount(0);
-    await expect(page.locator('[data-want-section="LUCKY+SHINY"] .share-pcard-flag.shiny')).toHaveText('Shiny only');
+    await expect(page.locator('[data-want-section="SHINY"] .share-pcard:has(.lucky) .share-pcard-flag.shiny')).toHaveText('Shiny only');
     await expect(high).toContainText('Female shiny wanted');
     await expect(lucky).not.toContainText('Female shiny wanted');
     await high.locator('[data-public-share-action="toggle-section"]').click();
@@ -241,7 +247,7 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(lucky.locator('.share-pcard')).toHaveCount(1);
     await high.locator('[data-contextual-copy]').click();
     await high.locator('[data-public-share-action="toggle-section"]').click();
-    await expect(high.locator('.share-pcard')).toHaveCount(1);
+    await expect(high.locator('.share-pcard')).toHaveCount(3);
     await expect(high.locator('[data-public-share-action="toggle-section"]')).toBeFocused();
     for(const [width,theme] of [[1440,'dark'],[390,'dark'],[320,'dark'],[390,'light']]){
       await page.setViewportSize({width,height:900});
@@ -283,18 +289,18 @@ test.describe('anonymous public share bootstrap',()=>{
 
   test('one thousand public wants stay bounded and section copy includes entries beyond the visible page',async({page})=>{
     const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
-    wishlist.Mewtwo='H';
+    wishlist.Snorlax='H';
     await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__largeSectionCopy=text;}}}));
     await page.goto('./?view=PublicTrainer&list=wishlist');
     const high=page.locator('[data-want-section="H"]');
     await expect(high.locator('.share-pcard')).toHaveCount(80);
     await expect(high.locator('.share-section-toggle')).toContainText('1,000 entries');
-    await expect(high.locator('.share-pgrid')).toContainText('Mewtwo');
+    await expect(high.locator('.share-pgrid')).toContainText('Snorlax');
     expect(await high.locator('*').count()).toBeLessThan(1300);
     const copy=high.locator('[data-contextual-copy]');
     await copy.click();
-    const expected='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&150';
+    const expected='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&143';
     expect(await page.evaluate(()=>window.__largeSectionCopy)).toBe(expected);
     await high.locator('[data-public-share-action="toggle-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(0);
@@ -305,7 +311,7 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(high.locator('.share-pcard')).toHaveCount(160);
     while(await high.locator('[data-public-share-action="more-section"]').count())await high.locator('[data-public-share-action="more-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(1000);
-    await expect(high.locator('.share-pgrid')).toContainText('Mewtwo');
+    await expect(high.locator('.share-pgrid')).toContainText('Snorlax');
     await assertPublicPrivacy(page);
   });
 
@@ -352,6 +358,8 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('.share-section').filter({hasText:'Low'})).toContainText('Pikachu');
     await page.getByRole('button',{name:'Copy friend code'}).click();
     expect(await page.evaluate(()=>window.__friendCodeCopy)).toBe('123456789012');
+    await expect(page.locator('[data-public-share-action="copy-friend"]')).toHaveText('Copied!');
+    await expect(page.locator('#share-hdr code')).toHaveText('1234 5678 9012');
     await assertPublicPrivacy(page);
   });
   test('viewer locale, category and clipboard behavior use the canonical search on the anonymous route',async({page})=>{
@@ -366,7 +374,7 @@ test.describe('anonymous public share bootstrap',()=>{
       dynamax:{Charmander:{p:'H'}},costumes:{'Pikachu (Worlds 2025)':{p:'H'}}}};
     await installPublicFirebase(page,{projection});
     await page.goto('./?view=PublicTrainer&list=wishlist');
-    const section=page.locator('[data-want-section="H"]'),copy=section.locator('[data-contextual-copy]');
+    let section=page.locator('[data-want-section="SHINY"]'),copy=section.locator('[data-contextual-copy]');
     for(const locale of ['ja','en','es','de']){
       await page.locator('#share-language-trigger').click();
       await page.locator('#settings-language').selectOption(locale);
@@ -383,6 +391,7 @@ test.describe('anonymous public share bootstrap',()=>{
       await expect(section.locator('.contextual-copy-status')).not.toBeEmpty();
       expect(await copy.innerText()).not.toContain('share.');
     }
+    section=page.locator('[data-want-section="H"]');copy=section.locator('[data-contextual-copy]');
     await page.locator('[data-list-type="dynamax"]').click();
     await expect(copy).toHaveAttribute('data-contextual-copy','!4*&!getauscht&!Schillernd&WP-2500&!Crypto&!Erlöst&!hintergrund&4');
     await page.locator('[data-list-type="costumes"]').click();
@@ -466,7 +475,7 @@ test.describe('anonymous public share bootstrap',()=>{
     await expect(page.locator('.background-badge-kind')).toHaveCount(0);
     await expect(page.locator('#share-list-out')).toContainText('Create your trade list');
     await expect(page.locator('.public-share-pokemon-sprite')).toHaveCount(2);
-    await expect(page.locator('.public-share-pokemon-sprite').first()).toHaveAttribute('src',/raw\.githubusercontent\.com\/PokeAPI\/sprites\/master\/sprites\/pokemon\/other\/home\/shiny\/female\/25\.png/);
+    await expect(page.locator('[data-want-section="SHINY"] .public-share-pokemon-sprite')).toHaveAttribute('src',/raw\.githubusercontent\.com\/PokeAPI\/sprites\/master\/sprites\/pokemon\/other\/home\/shiny\/female\/25\.png/);
     await expect(page.locator('.public-share-pokemon-mark')).toHaveCount(0);
     await assertPublicPrivacy(page);
     await page.locator('#app-legal-footer button').click();
@@ -488,7 +497,9 @@ test.describe('anonymous public share bootstrap',()=>{
     await installPublicFirebase(page);
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
     await expect(page.locator('#share-view')).toBeVisible();
-    await expect(page.locator('.share-pcard-name')).toContainText(['Pikachu','Eevee']);
+    await expect(page.locator('.share-pcard-name')).toHaveText(['Eevee','Pikachu']);
+    await expect(page.locator('[data-want-section="M"] .share-pcard-name')).toHaveText('Eevee');
+    await expect(page.locator('[data-want-section="SHINY"] .share-pcard-name')).toHaveText('Pikachu');
     await expect(page.locator('.public-share-cta')).toBeVisible();
     await assertPublicPrivacy(page);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -549,12 +560,18 @@ test.describe('anonymous public share bootstrap',()=>{
     }));
     expect(geometry.cardHeight).toBeGreaterThanOrEqual(52);
     const viewport=page.viewportSize();
-    expect(geometry.column).toBe(viewport.width<360?36:44);
-    for(const [width,expectedColumn] of [[320,36],[359,36],[360,44],[390,44],[1440,44]]){
+    // CSS grid tracks may be fractional. Compare both boxes in the same coordinate space.
+    expect(Math.round(geometry.column)).toBe(await snom.evaluate(card=>card.clientWidth));
+    for(const [width,columns] of [[320,3],[359,3],[360,3],[390,4],[768,6],[1440,8]]){
       await page.setViewportSize({width,height:viewport.height});
-      const sprite=snom.locator('.share-pcard-sprite-wrap');
-      await expect(sprite).toHaveCSS('width',expectedColumn+'px');
-      await expect(sprite).toHaveCSS('height',expectedColumn+'px');
+      const bounds=await snom.evaluate(card=>{
+        const wrap=card.querySelector('.share-pcard-sprite-wrap').getBoundingClientRect();
+        const grid=card.closest('.share-pgrid');
+        return {column:wrap.width,inner:card.clientWidth,height:wrap.height,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length};
+      });
+      expect(bounds.columns).toBe(columns);
+      expect(Math.round(bounds.column)).toBe(bounds.inner);
+      expect(bounds.height).toBe(width<=700?54:64);
     }
     await page.setViewportSize(viewport);
     expect(geometry.scale).toBeGreaterThanOrEqual(1);
@@ -632,10 +649,16 @@ test('same species with two exact backgrounds and a plain request remain three d
   await expect(cards.locator('img.share-pcard-background').first()).toHaveCSS('object-fit','cover');
   await expect(cards.filter({hasText:'Bulbasaur'}).filter({has:page.locator('img.share-pcard-background')})).toHaveCount(2);
   await expect(cards.locator('img.share-pcard-background')).toHaveCount(2);
-  for(const priority of ['H','M']){
-    await page.locator(`[data-want-section="${priority}"] [data-contextual-copy]`).click();
-    expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&1');
-  }
+  const special=page.locator('[data-want-section="SHINY"]');
+  await expect(special.locator('img.share-pcard-background')).toHaveCount(2);
+  await special.locator('img.public-share-pokemon-sprite').evaluateAll(images=>images.forEach(img=>{
+    img.dataset.publicSpriteFallbacks='';
+    img.dispatchEvent(new Event('error'));
+  }));
+  await expect(special.locator('.share-pcard-sprite-wrap .public-share-pokemon-mark')).toHaveCount(2);
+  for(const record of records)await expect(special.locator('img.share-pcard-background[src="'+record.url+'"]')).toBeVisible();
+  await special.locator('[data-contextual-copy]').click();
+  expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&1');
   await page.locator('[data-want-section="L"] [data-contextual-copy]').click();
   expect(await page.evaluate(()=>window.__publicBackgroundSearch)).toBe('!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1');
   await assertPublicPrivacy(page,['publicShares/PublicTrainer',`backgroundStores/${projection.backgroundRef}/snapshots/${projection.backgroundRevision}`]);
@@ -681,11 +704,21 @@ test('anonymous costume aliases show one label while retaining separate normal a
  const declarations=['Hoothoot (New Year)','Hoothoot New Years'].map((name,i)=>({intent:'lf',name,category:'costumes',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:i===1,xxl:false,xxs:false}));await installPublicFirebase(page,{projection:{...publicProjection,version:2,declarations,declarationCount:2},realSprites:true});await page.goto('./?view=PublicTrainer&list=costumes');const cards=page.locator('#share-list-out .share-pcard');await expect(cards).toHaveCount(2);await expect(cards.locator('.share-pcard-name')).toHaveText(['Hoothoot (New Year Hat)','Hoothoot (New Year Hat)']);const routes=await cards.locator('img.public-share-pokemon-sprite').evaluateAll(images=>images.map(i=>i.getAttribute('src')));expect(new Set(routes).size).toBe(2);expect(routes[1]).toContain('shiny');await page.locator('#share-language-trigger').click();await page.locator('#settings-language').selectOption('ja');await page.keyboard.press('Escape');await expect(cards.locator('.share-pcard-name')).toHaveText(['ホーホー（New Year Hat）','ホーホー（New Year Hat）']);await assertPublicPrivacy(page);
 });
 
- test('public Special trades keeps normal legendaries distinct from shiny wants and defaults to dex order',async({page},info)=>{
+ test('public Special trades keeps normal legendaries distinct from shiny wants and honors published order',async({page},info)=>{
  const projection=representativePublicProjection();projection.declarations=[['Groudon',false],['Charmander',true],['Kyogre',false]].map(([name,shiny])=>({...projection.declarations[0],name,shiny,p:'',gender:'',note:''}));projection.declarationCount=3;
  await installPublicFirebase(page,{projection});await page.goto('./?view=PublicTrainer&list=wishlist');
  const section=page.locator('[data-want-section="SHINY"]');await expect(section.locator('.share-section-title')).toContainText('Special trades');
- await expect(section.locator('.share-pcard-name')).toHaveText(['Charmander','Kyogre','Groudon']);await expect(section.locator('.share-pcard-flag.shiny')).toHaveCount(1);await page.screenshot({path:info.outputPath('special-trades.png'),fullPage:true});
+ await expect(section.locator('.share-pcard-name')).toHaveText(['Groudon','Charmander','Kyogre']);await expect(section.locator('.share-pcard-flag.shiny')).toHaveCount(1);await page.screenshot({path:info.outputPath('special-trades.png'),fullPage:true});
+ const filter=page.locator('#aw-browse select.aw-filter');
+ await expect(filter.locator('option')).toHaveCount(8);
+ for(const width of [320,390,1440]){
+   await page.setViewportSize({width,height:844});
+   expect(await filter.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.closest('#aw-browse').scrollWidth<=el.closest('#aw-browse').clientWidth+1)).toBe(true);
+ }
+ await filter.selectOption('SPARKLE');
+ await expect(section.locator('.share-pcard-name')).toHaveText(['Charmander']);
+ await filter.selectOption('SHINY');
+ await expect(section.locator('.share-pcard-name')).toHaveText(['Groudon','Charmander','Kyogre']);
  });
 
 test('a copied Full list link opens the nonempty Dynamax category',async({page,browser,baseURL})=>{

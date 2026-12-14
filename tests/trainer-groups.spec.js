@@ -19,7 +19,7 @@ test('Who wants this uses current exact public variants, groups and fenced copy 
   const variant=page.locator('#favorite-lookup-variant');
   const exact=await variant.locator('option').evaluateAll(options=>options.find(option=>option.textContent.includes('♀')).value);
   await variant.selectOption(exact);await expect(output.locator('.favorite-browse-row')).toHaveCount(1);
-  await expect(output).toContainText('Same published variant');await expect(output).toContainText('High');await expect(output).toContainText('NYC trades');
+  await expect(output).toContainText('Same published variant');await expect(output).toContainText('Special trades');await expect(output).not.toContainText('High');await expect(output).toContainText('NYC trades');
   await output.locator('[data-contextual-copy]').first().click();expect(await page.evaluate(()=>__copy)).toContain('25');
   const reads=await page.evaluate(()=>__reads.length);
   await page.locator('#favorite-lookup-scope').selectOption({label:'NYC trades'});
@@ -224,13 +224,16 @@ test('Today reports unique trainers, priority edits and newly wanted species, wi
   await fixture(page);
   await page.locator('#prep-today').click();
   const summary=page.locator('.prep-summary');
-  await expect(summary).toContainText('Pikachu · Total 3 · High 2');
-  await page.locator('.group-review > summary').click();
+  await expect(summary.locator('.demand-row summary').first()).toHaveAccessibleName(/Pikachu · .* · Total 3 · High 2/);
+  await expect(summary.locator('.compare-insights')).toBeHidden();
+  await summary.locator('.compare-count').click();
   await page.locator('[data-group-action="checked"]').click();
   await page.evaluate(async()=>{window.__extraWants={Snom:'H',Eevee:'L'};await openTrainerGroup('favorites');});
   const before=await page.evaluate(()=>__reads.length);
   await page.locator('#prep-today').click();
-  await expect(summary).toContainText('Added 1 · Removed 0 · Changed 1');
+  await summary.locator('.compare-today').click();
+  await expect(summary.locator('.compare-insights')).toBeVisible();
+  await expect(summary.locator('.compare-stats > span')).toHaveText(['Lists available3 / 4','Older or undated1','Added1','Removed0','Changed1']);
   expect(await page.evaluate(()=>__reads.length)).toBe(before);
 });
 test('Ten consecutive trainer copies need no new reads and a circle narrows the cleanup scope',async({page})=>{
@@ -372,4 +375,115 @@ test('species search never reads directory-only trainers through the real share 
     return [invalid.error?.code,valid.ok,__shareTrace.attempts,__shareTrace.network];
   });
   expect(control).toEqual(['firebase/server-read-operation-invalid',true,['publicShares/Probe','publicShares/Probe'],['/publicShares/Probe.json']]);
+});
+
+test('30 favorites compare in bounded columns with no refetch and open a trainer directly',async({page,isMobile})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    const store=ensureTrainerHistoryStore();
+    for(let i=0;i<26;i++)store.saveFavoriteOrganization('Partner'+i);
+  });
+  await page.locator('#prep-today').click();
+  const panel=page.locator('.prep-summary');
+  const first=panel.locator('.demand-row').first();
+  await expect(first.locator('summary')).toHaveAccessibleName(/Pikachu · .* · Total 29 · High 28/);
+  await expect(first.locator('.compare-amount')).toHaveText('29 / 29');
+  await expect(first.locator('.compare-high')).toHaveText('28');
+  await expect(first.locator('.compare-avatar')).toHaveCount(4);
+  await expect(first.locator('.compare-rest')).toHaveText('+25');
+  await expect(first.locator('.compare-rest-mobile')).toHaveText('+28');
+  await expect(panel.locator('.compare-segments button').first()).toHaveAttribute('aria-pressed','true');
+  await expect(panel.locator('.compare-bar span').first()).toHaveCSS('display','block');
+  await expect(page.locator('.group-wants')).toBeHidden();
+  await expect(page.locator('.prep-panel')).toBeHidden();
+  await panel.locator('.compare-copy').click();
+  await expect(page.locator('.prep-panel .prep-row')).toHaveCount(30);
+  await panel.locator('.compare-copy').click();
+  await first.locator('summary').click();
+  await expect(first.locator('.match-people .demand-trainer')).toHaveCount(6);
+  await first.locator('.match-more').click();
+  await expect(first.locator('.match-people .demand-trainer')).toHaveCount(12);
+  await expect(first.locator('.match-people .demand-trainer').nth(6)).toBeFocused();
+  await panel.locator('.compare-priority').selectOption('M');
+  await expect(first.locator('.compare-amount')).toHaveText('1 / 29');
+  await first.locator('summary').click();
+  await expect(first.locator('.demand-detail button.match-more')).toBeHidden();
+  await expect(first.locator('.demand-detail .demand-trainer .match-name')).toHaveText('Bob');
+  await expect(first.locator('.demand-detail .demand-trainer .compare-badge')).toHaveText('Medium');
+  await panel.locator('.compare-priority').selectOption('*');
+  const reads=await page.evaluate(()=>__reads.length);
+  await panel.locator('.compare-segments button').last().click();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(4);
+  if(isMobile)await page.setViewportSize({width:320,height:740});
+  const matrix=panel.locator('.matrix-scroll');
+  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await matrix.locator('.compare-art').first().evaluate(el=>{
+    const art=el.firstElementChild;
+    return art.offsetWidth<=el.clientWidth&&art.offsetHeight<=el.clientHeight;
+  })).toBe(true);
+  await panel.getByRole('button',{name:'Choose',exact:true}).click();
+  await panel.locator('.demand-roster input:not(:checked)').first().check();
+  await expect(panel.locator('.demand-roster input:not(:checked)').first()).toBeDisabled();
+  await expect(panel.locator('.demand-matrix thead th')).toHaveCount(5);
+  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await matrix.locator('thead th').first().evaluate(el=>{
+    const label=document.createRange();label.selectNodeContents(el);
+    return label.getClientRects().length;
+  })).toBe(1);
+  await expect(matrix.locator('thead .demand-trainer').first()).toHaveAccessibleName('Alice');
+  await panel.locator('input[type=search]').fill('Pikachu');
+  await expect(panel.locator('.demand-matrix tbody tr')).toHaveCount(1);
+  await expect(panel.locator('.demand-matrix tbody td').first()).toHaveText('High');
+  expect(await page.evaluate(()=>__reads.length)).toBe(reads);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.evaluate(()=>{openFavoriteTrainerByName=name=>{window.__opened=name;};});
+  await panel.locator('.compare-open select').selectOption({label:'Bob'});
+  expect(await page.evaluate(()=>__opened)).toBe('Bob');
+});
+
+test('Compare defaults to a compact summary and keeps localized controls in the viewport',async({page})=>{
+  await fixture(page);
+  for(const [locale,title,width] of [['de','Trainer vergleichen',320],['es','Comparar Entrenadores',390],['ja','トレーナーを比較',768],['en','Compare trainers',1280]]){
+    await page.setViewportSize({width,height:800});
+    await page.evaluate(locale=>changeInterfaceLocale(locale),locale);
+    await page.locator('#prep-today').click();
+    const view=page.locator('.prep-summary');
+    await expect(view.locator('h2')).toHaveText(title);
+    await expect(view.locator('.demand-row').first()).toBeVisible();
+    await expect(view.locator('.compare-insights')).toBeHidden();
+    const geometry=await view.evaluate(el=>{
+      const rect=s=>el.querySelector(s).getBoundingClientRect();
+      return [document.documentElement.scrollWidth<=innerWidth,rect('.compare-card').right<=innerWidth,
+        rect('.compare-faces svg').right-rect('.compare-faces .compare-avatar').right<120,
+        parseFloat(getComputedStyle(el.querySelector('.compare-find input')).paddingLeft)>=30,
+        rect('.compare-art').width>=32];
+    });
+    expect(geometry).toEqual([true,true,true,true,true]);
+    await view.locator('.compare-back').click();
+    await expect(view).toHaveCount(0);
+    await expect(page.locator('#prep-today')).toBeFocused();
+  }
+});
+
+test('variant selection and comparison align notes and missing wants without new lookups',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{window.__whoVariants=true;});
+  await page.locator('#prep-today').click();
+  const view=page.locator('.prep-summary'),first=view.locator('.demand-row').first();
+  await first.locator('summary').click();
+  const options=first.locator('.match-form');
+  await expect(options).toHaveCount(3);
+  const reads=await page.evaluate(()=>__reads.length);
+  await options.filter({hasText:'Check details'}).click();
+  await expect(first.locator('.match-name')).toHaveText(['Alice']);
+  await options.filter({hasText:'Gigantamax'}).click();
+  await expect(first.locator('.match-name')).toHaveText(['Alice']);
+  await view.locator('.compare-segments button').last().click();
+  const forms=view.locator('.demand-matrix tbody').first();
+  await expect(forms.locator('tr')).toHaveCount(3);
+  const noted=forms.locator('tr').filter({hasText:'Check details'});
+  await expect(noted.locator('.compare-species small')).not.toContainText('Pikachu');
+  await expect(noted.locator('.compare-badge')).toHaveCount(1);
+  await expect(noted.locator('td').nth(1)).toHaveText('—');
+  expect(await page.evaluate(()=>__reads.length)).toBe(reads);
 });

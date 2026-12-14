@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const {install,settled,addDialog}=require('./helpers/want-editor-application.cjs');
 const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
 const row=(page,name)=>page.locator(`.wants-row[data-name="${name}"]`);
-async function setup(page){await install(page,null,{backgroundRollout:false});}
+async function setup(page){await install(page,null,{backgroundRollout:false});await page.locator('#wants-layout').click();}
 async function backgrounds(page){
  await enableLocalBackgrounds(page);
  await page.evaluate(async()=>{const catalog=accountSyncCatalogIdentity('wishlist','Groudon');await backgroundV2PrototypeAdapter.addMany(auth.currentUser.uid,['lc-go-fest-2026-chicago','lc-go-fest-2026-tokyo'].map(backgroundId=>({catalogId:catalog.catalogId,backgroundId,shiny:false})));renderMyList();});

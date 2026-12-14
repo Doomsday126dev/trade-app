@@ -180,7 +180,7 @@
       const choices=matches(row),art=choices.find(record=>record.gender===row.gender)||choices.find(record=>!record.gender),name=backgroundName(row.catalogId);
       if(!art||!name)throw Error('background-identity-unavailable');
       const declaration=global.PogoDomain.publicSharePublication.publicDeclarations([{intent:'lf',category:art.category,name,p:row.priority,mod:row.variant,gender:row.gender,backgroundId:row.backgroundId,note:row.note,lucky:row.lucky,shiny:row.shiny,xxl:row.xxl,xxs:row.xxs}])[0];
-      return{...declaration,isBackgroundV2:true,backgroundArt:{label:art.label,url:art.url}};
+      return{...declaration,sortOrder:row.sortOrder,isBackgroundV2:true,backgroundArt:{label:art.label,url:art.url}};
     });
   }
 
@@ -226,7 +226,16 @@
     const profile=snapshot.profile||{},username=snapshot.username;
     const header=document.getElementById('share-hdr');
     if(!header)return;
-    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta">${profile.friendCode?`<span class="meta-item">🎮 <code>${esc(profile.friendCode)}</code></span>`:''}${profile.discord?`<span class="meta-item">${esc(profile.discord)}</span>`:''}<span class="meta-item">📅 ${esc(updatedLabel(snapshot.updatedAt))}</span></div>${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}</div>`;
+    header.innerHTML=`<div class="av public-share-avatar" aria-hidden="true">${esc(initials(username))}</div>
+      <div class="share-hdr-info">
+        <div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div>
+        <div class="share-hdr-meta">
+          <span class="meta-item">${esc(updatedLabel(snapshot.updatedAt))}</span>
+          ${profile.discord?`<span class="meta-item profile-discord" title="${attr(t('profile.discordHandle'))}">${esc(profile.discord)}</span>`:''}
+        </div>
+        ${profile.bio?`<div class="share-hdr-bio">${esc(profile.bio)}</div>`:''}
+        ${wants.friendCode(profile.friendCode)}
+      </div>`;
   }
   function categoryCount(snapshot,type){
     return global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',type).length+
@@ -240,7 +249,6 @@
       ?LIST_TYPES.find(type=>categoryCount(snapshot,type))||preferred:preferred;
   }
   function renderTabs(snapshot){
-    if(snapshot.profile?.friendCode&&!document.querySelector('[data-public-share-action="copy-friend"]'))document.querySelector('#share-hdr .share-hdr-info')?.insertAdjacentHTML('beforeend',`<div class="share-profile-actions"><button type="button" class="btn btn-secondary" data-public-share-action="copy-friend" aria-live="polite">${esc(t('product.copyFriend'))}</button></div>`);
     const tabs=document.getElementById('share-list-tabs');
     if(!tabs)return;
     const focused=document.activeElement;
@@ -251,10 +259,10 @@
     if(focusedType)(tabs.querySelector(`[data-list-type="${focusedType}"]`)||tabs.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
   }
   function renderList(snapshot){
-    const list=[...global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf',state.type),...state.backgroundRows.filter(row=>row.category===state.type)].map(entry=>{
+    const list=global.PogoDomain.priorityValues.mergePublished([...global.PogoDomain.publicSharePublication.intentEntries(snapshot,'lf'),...state.backgroundRows].map(entry=>{
       const value=entry.value??entry,model=entryModel(value);
       return{...entry,...model,gender:entry.gender||value?.gender||global.PogoDomain.priorityValues.entryGender(model.mod),note:entry.note||value?.note||'',no:global.PogoDomain.spriteSlugs.publicSpriteDex(entry.name)};
-    });
+    })).filter(row=>row.category===state.type);
     wants.sharedHeader();
     wants.attachBrowse({state:state.browse,rows:list,anonymous:true,
       compare:()=>wants.continueInApp(snapshot.username,state.type,state.browse),
@@ -266,7 +274,7 @@
       out.innerHTML=`<div class="empty public-share-empty"><div class="empty-icon" aria-hidden="true">📋</div><h3>${esc(t('share.emptyTitle'))}</h3><p>${esc(t('share.emptyHelp'))}</p></div>${ctaHtml()}`;
       return;
     }
-    const sections=global.PogoDomain.priorityValues.wantSections(list).map(section=>{
+    const sections=global.PogoDomain.priorityValues.tradeSections(list).map(section=>{
       const {entries,key,priority}=section,label=global.PogoDomain.priorityValues.wantSectionLabel(section,t,{recipient:true});
       const stateKey=`${state.type}:${key}`,collapsed=state.collapsedSections.has(stateKey),limit=state.sectionLimits[stateKey]||SECTION_PAGE_SIZE;
       const id=`public-wants-${state.type}-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
@@ -298,8 +306,13 @@
   function stopPublicUpdates(){if(unsubscribePublic)unsubscribePublic();unsubscribePublic=null;}
   function publicUpdatesStatus(key='share.watching'){
     let node=document.getElementById('public-updates-status');
-    if(!node){node=document.createElement('p');node.id='public-updates-status';node.className='share-privacy-note';node.setAttribute('role','status');document.getElementById('share-hdr')?.after(node);}
-    node.textContent=t(global.navigator.onLine===false?'share.offlineCopy':key);
+    if(!node){node=document.createElement('p');node.id='public-updates-status';node.className='share-privacy-note';node.setAttribute('role','status');}
+    const status=global.navigator.onLine===false?'share.offlineCopy':key;
+    // Keep routine publication information in the footer and connectivity issues above the controls.
+    const anchor=document.querySelector(status==='share.watching'?'#share-view .share-body':'#share-hdr');
+    if(anchor?.nextElementSibling!==node)anchor?.after(node);
+    node.dataset.statusKey=key;
+    node.textContent=t(status);
   }
   function render(){
     if(!state.snapshot)return;
@@ -426,6 +439,8 @@
     const modal=document.getElementById('settings-modal'),focused=document.activeElement,restore=modal?.classList.contains('open')&&modal.contains(focused);
     core().setLocale(locale);translate(document);
     if(state.snapshot)render();
+    const status=document.getElementById('public-updates-status');
+    if(status)publicUpdatesStatus(status.dataset.statusKey);
     const select=document.getElementById('settings-language');if(select)select.value=core().getLocale();
     if(restore&&focused?.isConnected&&modal.classList.contains('open')&&!modal.contains(document.activeElement))focused.focus();
   }
@@ -433,7 +448,6 @@
     const control=event.target.closest('[data-public-share-action]');if(!control)return;
     if(control.dataset.publicShareAction==='retry')retry();
     if(control.dataset.publicShareAction==='copy-search')void copySearch(control);
-    if(control.dataset.publicShareAction==='copy-friend')void Promise.resolve().then(()=>global.navigator.clipboard.writeText(state.snapshot.profile.friendCode.replace(/\D/g,''))).then(()=>{control.textContent=t('share.copySuccess');},()=>{control.textContent=t('strings.copyFailed');});
     if(['toggle-section','more-section'].includes(control.dataset.publicShareAction)){
       const stateKey=`${state.type}:${control.dataset.sectionKey}`;
       if(control.dataset.publicShareAction==='toggle-section'){
@@ -459,7 +473,7 @@
     const fallbacks=(image.dataset.publicSpriteFallbacks||'').split('|').filter(Boolean),next=fallbacks.shift();
     if(next){image.dataset.publicSpriteFallbacks=fallbacks.join('|');image.dataset.srcKey=next;image.dataset.opticalReady='';image.style.transform='';image.src=next;return;}
     const fallback=document.createElement('span');fallback.className='public-share-pokemon-mark';fallback.setAttribute('aria-hidden','true');fallback.textContent='?';
-    image.closest('.share-pcard-sprite-wrap')?.replaceWith(fallback);
+    image.replaceWith(fallback);
   }
   async function start(request){
     if(state.status!=='idle')return;

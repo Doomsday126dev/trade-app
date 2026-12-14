@@ -125,6 +125,8 @@
       if(!existing||existing.deleted===true)mutations.push(Object.freeze({kind:'add',...row}));
       else{
         const patch=changedFields(existing.values,row.values);
+        // Legacy lane rewrites must not renumber manually ordered requests.
+        if(existing.values.sortOrder>=50000&&row.values.sortOrder<50000)delete patch.sortOrder;
         if(Object.keys(patch).length)mutations.push(Object.freeze({kind:'patch',entityType:'tradeEntry',entityId:row.entityId,patch}));
       }
     }
@@ -134,7 +136,7 @@
   function projectTradeEntities({entities=[],catalogEntryForId,encodePriority}={}){
     if(typeof catalogEntryForId!=='function'||typeof encodePriority!=='function')throw new TypeError('Trade projection adapters are incomplete');
     const lists=Object.fromEntries(MY_LIST_LANES.map(lane=>[lane,{}])),orders=Object.fromEntries(MY_LIST_LANES.map(lane=>[lane,{priorities:{H:[],M:[],L:[],U:[]}}]));
-    const board={lf:[],ft:[]},intentDeclarations=[],unresolved=[];
+    const board={lf:[],ft:[]},intentDeclarations=[],unresolved=[],specialOrders={};
     // Editable copies use existing My List intent lanes; originals stay intact.
     for(const entity of entities||[])if(entity?.entityType==='tradeEntry'&&!entity.deleted&&entity.identity?.surface==='my-list'&&['looking-for','for-trade'].includes(entity.identity.lane)){
       const catalog=catalogEntryForId(entity.identity.catalogId,entity.identity);
@@ -150,14 +152,15 @@
       if(!name){unresolved.push(Object.freeze({entityId:entity.entityId,catalogId:entity.identity.catalogId,reason:'catalog-projection-unresolved'}));continue;}
       const values=tradeValues(entity.values);
       if(entity.identity.surface==='my-list'&&MY_LIST_LANES.includes(entity.identity.lane)){
+        if(values.sortOrder>=50000)specialOrders[JSON.stringify([entity.identity.lane,name])]=values.sortOrder;
         lists[entity.identity.lane][name]=encodePriority(values);
         orders[entity.identity.lane].priorities[values.priority||'U'].push(name);
       }else if(entity.identity.surface==='special-board'){
         const side=entity.identity.lane==='looking-for'?'lf':entity.identity.lane==='for-trade'?'ft':'';
-        if(side)board[side].push({name,dn:catalog.displayName||name,no:catalog.no||null,p:values.priority,mod:values.variant,gender:values.gender,lucky:values.lucky,xxl:values.xxl,xxs:values.xxs,shiny:values.shiny,mirror:values.mirror,backgroundId:values.backgroundId,note:values.note,...(side==='ft'?{qty:values.quantity}:{})});
+        if(side)board[side].push({...(values.sortOrder>=50000?{sortOrder:values.sortOrder}:{}),name,dn:catalog.displayName||name,no:catalog.no||null,p:values.priority,mod:values.variant,gender:values.gender,lucky:values.lucky,xxl:values.xxl,xxs:values.xxs,shiny:values.shiny,mirror:values.mirror,backgroundId:values.backgroundId,note:values.note,...(side==='ft'?{qty:values.quantity}:{})});
       }
     }
-    return Object.freeze({lists,orders,board,intentDeclarations,unresolved:Object.freeze(unresolved)});
+    return Object.freeze({lists,orders,board,intentDeclarations,specialOrders,unresolved:Object.freeze(unresolved)});
   }
   function projectAcceptedPublicRows({rows=[],catalogEntryForId,encodePriority}={}){
     if(!Array.isArray(rows))throw new TypeError('Accepted public trade projection is invalid');

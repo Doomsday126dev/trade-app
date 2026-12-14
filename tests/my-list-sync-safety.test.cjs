@@ -148,11 +148,34 @@ function queueRuntimeHarness({setAdapter=async()=>{},updateAdapter=async()=>{},s
   context.accountSyncRolloutEligible=async()=>false;
   context.accountSyncMarkMutationBlocked=()=>{};
   context.accountSyncMigratedLegacyQueueItem=()=>false;
-  vm.runInContext(between('function canonicalActivityQueuePath','async function accountSyncPreserveLegacyBoard'),context);
+  vm.runInContext(between('function isDerivedProfileQueuePath','async function accountSyncPreserveLegacyBoard'),context);
   vm.runInContext(between('function unsafeWholeListQueueEntry','function showSyncDot'),context);
   vm.runInContext(between('function listEntryValuesEqual','async function writeList(type,u,list,{previousList,orderModel}={})'),context);
   return context;
 }
+
+test('profile edits and offline recovery never write the local Special trade order index',async()=>{
+  const writes=[],record=async(path,data)=>writes.push([path,data]);
+  const h=queueRuntimeHarness({setAdapter:record,updateAdapter:record});
+  const user='users/TrainerA',index={'["wishlist","Pikachu"]':100000};
+  const profile={bio:'Updated',specialOrders:index,'specialOrders/item':1};
+  assert.deepEqual({...h.ordinaryProfileFields(profile)},{bio:'Updated'});
+  assert.equal(profile.specialOrders,index);
+  assert.equal(h.queueSync(user,{specialOrders:index}),false);
+  assert.equal(h.queueSync(user+'/specialOrders',index),false);
+  assert.equal(h.queueSync(user+'/specialOrders/item',1),false);
+  h.queueSync(user,profile);
+  assert.deepEqual({...h.syncQueue[user].data},{bio:'Updated'});
+  // Simulate queued writes saved by an earlier build before the filter existed.
+  for(const [path,data] of [[user,profile],[user+'/specialOrders',index],[user+'/specialOrders/item',1]]){
+    h.syncQueue[path]={kind:'set',path,data,ts:1};
+  }
+  await h.flushSyncQueue();
+  h.syncQueue[user]={kind:'set',path:user,data:{specialOrders:index},ts:2};
+  await h.flushSyncQueue();
+  assert.deepEqual(JSON.parse(JSON.stringify(writes)),[[user,{bio:'Updated'}]]);
+  assert.deepEqual(Object.keys(h.syncQueue),[]);
+});
 
 test('multi-Pokemon action reaches Firebase as one atomic root update with null deletion',async()=>{
   const calls=[];
