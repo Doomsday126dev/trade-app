@@ -2827,11 +2827,389 @@
           "shiny": true
         }
       ]
+    },
+    {
+      "id": "lc-go-tour-2026-los-angeles",
+      "label": "GO Tour 2026 Los Angeles",
+      "scope": "Los Angeles, US • February 20–22, 2026",
+      "eligibility": "Mega Night add-on ticket and in-person Mega Raids at the venue only. Charizard X is the boss; the catch uses standard Charizard. Excludes wild spawns; Sceptile already exists.",
+      "sources": [
+        "https://pokemongo.com/gotour/losangeles/mega-night",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-los-angeles"
+      ],
+      "entries": [
+        {
+          "slug": "charizard",
+          "event": 2232,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": false
+        },
+        {
+          "slug": "charizard",
+          "event": 2232,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 2232,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": false
+        },
+        {
+          "slug": "ampharos",
+          "event": 2232,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "salamence",
+          "event": 2232,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": false
+        },
+        {
+          "slug": "salamence",
+          "event": 2232,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 2232,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": false
+        },
+        {
+          "slug": "altaria",
+          "event": 2232,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "garchomp",
+          "event": 2232,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": false
+        },
+        {
+          "slug": "garchomp",
+          "event": 2232,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-los-angeles",
+      "label": "GO Tour 2026 Los Angeles",
+      "scope": "Los Angeles, US • February 20–22, 2026",
+      "eligibility": "Ticketed in-person Malamar raid during a park day or Citywide Gameplay add-on, not a wild catch or a Mega Night claim. No temporary Mega form.",
+      "sources": [
+        "https://pokemongo.com/gotour/losangeles/gameplay",
+        "https://pokemongo.com/news/mega-evolution-2026-update",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-los-angeles"
+      ],
+      "entries": [
+        {
+          "slug": "malamar",
+          "event": 2232,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": false
+        },
+        {
+          "slug": "malamar",
+          "event": 2232,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-tainan",
+      "label": "GO Tour 2026 Tainan",
+      "scope": "Tainan, Taiwan • February 20–22, 2026",
+      "eligibility": "Mega Night add-on ticket and in-person Mega Raids at the venue only. Charizard X is the boss; the catch uses standard Charizard. Excludes wild spawns; Sceptile already exists.",
+      "sources": [
+        "https://pokemongo.com/gotour/tainan/mega-night",
+        "https://pokemongo.com/gotour/tainan/mega-night?hl=zh-tw",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-tainan"
+      ],
+      "entries": [
+        {
+          "slug": "charizard",
+          "event": 2233,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": false
+        },
+        {
+          "slug": "charizard",
+          "event": 2233,
+          "catalogId": "pokemon:6:standard:legacy:Charizard",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 2233,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": false
+        },
+        {
+          "slug": "ampharos",
+          "event": 2233,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "salamence",
+          "event": 2233,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": false
+        },
+        {
+          "slug": "salamence",
+          "event": 2233,
+          "catalogId": "pokemon:373:standard:legacy:Salamence",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 2233,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": false
+        },
+        {
+          "slug": "altaria",
+          "event": 2233,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "garchomp",
+          "event": 2233,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": false
+        },
+        {
+          "slug": "garchomp",
+          "event": 2233,
+          "catalogId": "pokemon:445:standard:legacy:Garchomp",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-tour-2026-tainan",
+      "label": "GO Tour 2026 Tainan",
+      "scope": "Tainan, Taiwan • February 20–22, 2026",
+      "eligibility": "Ticketed in-person Malamar raid during a park day or Citywide Gameplay add-on, not a wild catch or a Mega Night claim. No temporary Mega form.",
+      "sources": [
+        "https://pokemongo.com/gotour/tainan/gameplay",
+        "https://pokemongo.com/pl/gotour/tainan/gameplay",
+        "https://pokemongo.com/id/gotour/tainan/gameplay",
+        "https://pokemongo.com/news/mega-evolution-2026-update",
+        "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-tour-2026-tainan"
+      ],
+      "entries": [
+        {
+          "slug": "malamar",
+          "event": 2233,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": false
+        },
+        {
+          "slug": "malamar",
+          "event": 2233,
+          "catalogId": "pokemon:687:standard:legacy:Malamar",
+          "shiny": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-mega",
+      "label": "GO Tour 2026 Mega",
+      "scope": "Global • September 5–6, 2026",
+      "eligibility": "Mega Finale raids reuse the Mega Evolution artwork. Intersection of the published Shiny Mega Raid list, caught-form background list, existing standard normal lanes and joint event 4313 evidence. Raichu X and Y resolve to one standard Raichu. Does not infer starter rewards or Mega forms.",
+      "sources": [
+        "https://pokemongo.com/en/gofest/megafinale?hl=en",
+        "https://leekduck.com/gofest/special-backgrounds/",
+        "https://leekduck.com/gofest/shiny/",
+        "https://www.dittobase.com/pokemon-go/backgrounds/sb-go-tour-2026-mega"
+      ],
+      "entries": [
+        {
+          "slug": "dragonite",
+          "event": 4313,
+          "catalogId": "pokemon:149:standard:legacy:Dragonite",
+          "shiny": true
+        },
+        {
+          "slug": "falinks",
+          "event": 4313,
+          "catalogId": "pokemon:870:standard:legacy:Falinks",
+          "shiny": true
+        },
+        {
+          "slug": "skarmory",
+          "event": 4313,
+          "catalogId": "pokemon:227:standard:legacy:Skarmory",
+          "shiny": true
+        },
+        {
+          "slug": "raichu",
+          "event": 4313,
+          "catalogId": "pokemon:26:standard:legacy:Raichu",
+          "shiny": true
+        },
+        {
+          "slug": "beedrill",
+          "event": 4313,
+          "catalogId": "pokemon:15:standard:legacy:Beedrill",
+          "shiny": true
+        },
+        {
+          "slug": "pinsir",
+          "event": 4313,
+          "catalogId": "pokemon:127:standard:legacy:Pinsir",
+          "shiny": true
+        },
+        {
+          "slug": "abomasnow",
+          "event": 4313,
+          "catalogId": "pokemon:460:standard:legacy:Abomasnow",
+          "shiny": true
+        },
+        {
+          "slug": "alakazam",
+          "event": 4313,
+          "catalogId": "pokemon:65:standard:legacy:Alakazam",
+          "shiny": true
+        },
+        {
+          "slug": "slowbro",
+          "event": 4313,
+          "catalogId": "pokemon:80:standard:legacy:Slowbro",
+          "shiny": true
+        },
+        {
+          "slug": "medicham",
+          "event": 4313,
+          "catalogId": "pokemon:308:standard:legacy:Medicham",
+          "shiny": true
+        },
+        {
+          "slug": "gengar",
+          "event": 4313,
+          "catalogId": "pokemon:94:standard:legacy:Gengar",
+          "shiny": true
+        },
+        {
+          "slug": "houndoom",
+          "event": 4313,
+          "catalogId": "pokemon:229:standard:legacy:Houndoom",
+          "shiny": true
+        },
+        {
+          "slug": "banette",
+          "event": 4313,
+          "catalogId": "pokemon:354:standard:legacy:Banette",
+          "shiny": true
+        },
+        {
+          "slug": "ampharos",
+          "event": 4313,
+          "catalogId": "pokemon:181:standard:legacy:Ampharos",
+          "shiny": true
+        },
+        {
+          "slug": "manectric",
+          "event": 4313,
+          "catalogId": "pokemon:310:standard:legacy:Manectric",
+          "shiny": true
+        },
+        {
+          "slug": "steelix",
+          "event": 4313,
+          "catalogId": "pokemon:208:standard:legacy:Steelix",
+          "shiny": true
+        },
+        {
+          "slug": "aggron",
+          "event": 4313,
+          "catalogId": "pokemon:306:standard:legacy:Aggron",
+          "shiny": true
+        },
+        {
+          "slug": "glalie",
+          "event": 4313,
+          "catalogId": "pokemon:362:standard:legacy:Glalie",
+          "shiny": true
+        },
+        {
+          "slug": "sharpedo",
+          "event": 4313,
+          "catalogId": "pokemon:319:standard:legacy:Sharpedo",
+          "shiny": true
+        },
+        {
+          "slug": "camerupt",
+          "event": 4313,
+          "catalogId": "pokemon:323:standard:legacy:Camerupt",
+          "shiny": true
+        },
+        {
+          "slug": "lopunny",
+          "event": 4313,
+          "catalogId": "pokemon:428:standard:legacy:Lopunny",
+          "shiny": true
+        },
+        {
+          "slug": "gyarados",
+          "event": 4313,
+          "catalogId": "pokemon:130:standard:legacy:Gyarados",
+          "shiny": true
+        },
+        {
+          "slug": "aerodactyl",
+          "event": 4313,
+          "catalogId": "pokemon:142:standard:legacy:Aerodactyl",
+          "shiny": true
+        },
+        {
+          "slug": "altaria",
+          "event": 4313,
+          "catalogId": "pokemon:334:standard:legacy:Altaria",
+          "shiny": true
+        },
+        {
+          "slug": "sableye",
+          "event": 4313,
+          "catalogId": "pokemon:302:standard:legacy:Sableye",
+          "shiny": true
+        },
+        {
+          "slug": "mawile",
+          "event": 4313,
+          "catalogId": "pokemon:303:standard:legacy:Mawile",
+          "shiny": true
+        },
+        {
+          "slug": "audino",
+          "event": 4313,
+          "catalogId": "pokemon:531:standard:legacy:Audino",
+          "shiny": true
+        }
+      ]
     }
   ],
   "previousSupplement": {
     "sha256": "3d7500220d35dcc532897315b5fffe19cba464fac868d6d3ae6870d8235b3ab6",
     "recordCount": 318,
     "recordsSha256": "bbc042654760003f480f9c52dcbdc1a5b05c0011dce828928a216eecdac04490"
+  },
+  "raidSupplement": {
+    "sha256": "b6e72400e573dbe406a0e4e6a8830870e17619e8c06773fad5c9a0a4a7d3bfc6",
+    "recordCount": 360,
+    "recordsSha256": "6053cc66c807dd7e469c07cbee6a0b01de4fb1b75584cbc2da893a472f188a38"
   }
 }

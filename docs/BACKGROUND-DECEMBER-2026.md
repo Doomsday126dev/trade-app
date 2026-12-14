@@ -10,7 +10,15 @@ The [Ancients Recovered raid schedule and artwork](https://pokemongo.com/news/20
 
 [Road to Kalos](https://pokemongo.com/news/road-to-kalos-event) explicitly pairs the Kanto birds with only the corresponding team's background, Red and Leaf hats with all three, and Hilbert, Hilda, Nate and Rosa hats/visors with both Unova cards. These are raids, not research rewards. All seventeen new exact pairs have both lanes. The two alternate Pikachu costume IDs are explicitly constrained in the generator.
 
-Second cut: 42 more choices (eight shiny additions and 17 new pairs in both lanes), all on existing artwork. Combined delta: **360 choices across 197 affected pairs and 31 backgrounds**, with 163 new pairs. Current totals: **3,698 choices, 1,945 pairs, 274 artwork files**. The first-cut rows are protected by a second full-prefix hash. Held index claims are not a count of missing released combinations.
+Second cut: 42 more choices (eight shiny additions and 17 new pairs in both lanes), all on existing artwork. Combined delta: **360 choices across 197 affected pairs and 31 backgrounds**, with 163 new pairs. Second-cut totals: **3,698 choices, 1,945 pairs, 274 artwork files**. The first-cut rows are protected by a second full-prefix hash. Held index claims are not a count of missing released combinations.
+
+## Third-pass Mega raid reconciliation
+
+At [Los Angeles Mega Night](https://pokemongo.com/gotour/losangeles/mega-night) and [Tainan Mega Night](https://pokemongo.com/gotour/tainan/mega-night?hl=zh-tw), the two separate city cards apply to the caught forms of Charizard, Ampharos, Altaria, Salamence and Garchomp, in standard and shiny variants. Sceptile already had both choices in each city. Ticketed daytime Malamar encounters are separate from Mega Night: see [Los Angeles](https://pokemongo.com/gotour/losangeles/gameplay) and [Tainan](https://pokemongo.com/pl/gotour/tainan/gameplay).
+
+For the [global Mega Finale](https://pokemongo.com/en/gofest/megafinale?hl=en), only 27 already-registered standard-form cards gain a shiny counterpart. Each is in both the [special background list](https://leekduck.com/gofest/special-backgrounds/) and [shiny raid list](https://leekduck.com/gofest/shiny/) with an exact shiny-index match for the event. No blanket rule applies to starters, evolutions, alternate forms or other events.
+
+Third cut: 20 Mega Night, four daytime Malamar and 27 global choices; the previous 3,698 records remain an immutable prefix. The cumulative **411 choices across 236 affected pairs and 32 backgrounds** add 175 new pairs in both lanes and 61 shiny counterparts. Total: **3,749 choices, 1,957 pairs and 274 artwork files**. No new artwork in this cut.
 
 ## Evidence and boundaries
 

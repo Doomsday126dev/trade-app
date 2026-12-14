@@ -50,10 +50,10 @@ test('Gunma Poké Lid rewards Pikachu, with only standard Raichu inherited', () 
 });
 
 test('raid cross-check adds only six individual Ancients, two Hero shiny lanes and exact Road to Kalos raids', () => {
-  const raid = records.slice(3656);
+  const raid = records.slice(3656,3698);
   assert.equal(raid.length,42);
   assert.equal(new Set(raid.map(pair)).size,25);
-  assert.equal(new Set(records.map(pair)).size,1945);
+  assert.equal(new Set(records.slice(0,3698).map(pair)).size,1945);
   const history = new Set(records.slice(0,3656).map(pair));
   const shinyOnly = raid.filter(r=>history.has(pair(r)));
   assert.equal(shinyOnly.length,8);
@@ -78,4 +78,22 @@ test('raid cross-check adds only six individual Ancients, two Hero shiny lanes a
     const names = raid.filter(r=>r.id===id && r.shiny===shiny).map(r=>decodeURIComponent(r.catalogId.split(':').pop()));
     assert.deepEqual(names.sort(),[...forms].sort());
   }
+});
+
+test('Mega Night, ticketed Malamar and the global Mega Finale keep separate exact catches', () => {
+  const extra=records.slice(3698);
+  assert.equal(extra.length,51);
+  assert.equal(new Set(records.map(pair)).size,1957);
+  const byDex=rows=>rows.map(r=>Number(r.catalogId.split(':')[1])).sort((a,b)=>a-b);
+  for (const city of ['los-angeles','tainan']) {
+    const local=extra.filter(r=>r.id==='lc-go-tour-2026-'+city);
+    assert.ok(local.every(r=>r.category==='wishlist' && r.catalogId.includes(':standard:legacy:')));
+    for (const shiny of [false,true]) {
+      assert.deepEqual(byDex(local.filter(r=>r.shiny===shiny)),[6,181,334,373,445,687]);
+    }
+  }
+  const global=extra.filter(r=>r.id==='sb-go-tour-2026-mega');
+  const previous=new Set(records.slice(0,3698).filter(r=>!r.shiny).map(pair));
+  assert.ok(global.every(r=>r.shiny && previous.has(pair(r))));
+  assert.deepEqual(byDex(global),[15,26,65,80,94,127,130,142,149,181,208,227,229,302,303,306,308,310,319,323,334,354,362,428,460,531,870]);
 });

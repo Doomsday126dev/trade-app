@@ -27,7 +27,7 @@ function outputs() {
   const isBase = records.length === review.baseRecords && manifest.assets.length === review.baseAssets;
   if (!isBase) {
     assert.strictEqual(manifest.reviewSupplement?.path,source);
-    const prior = review.previousSupplement;
+    const prior = review.raidSupplement;
     const previousDigest = manifest.reviewSupplement.sha256 === prior.sha256;
     if (previousDigest) assert.strictEqual(manifest.reviewSupplement.recordCount,prior.recordCount);
     else assert.strictEqual(manifest.reviewSupplement.sha256,digest(input));
@@ -89,6 +89,7 @@ function outputs() {
   assert(review.assets.every(a => delta.some(r => r.url===a.url)));
   const result = [...base,...delta];
   assert.strictEqual(digest(JSON.stringify(result.slice(0,review.baseRecords + review.previousSupplement.recordCount))),review.previousSupplement.recordsSha256);
+  assert.strictEqual(digest(JSON.stringify(result.slice(0,review.baseRecords + review.raidSupplement.recordCount))),review.raidSupplement.recordsSha256);
   const reviewSupplement = {path:source,sha256:digest(input),recordCount:delta.length,reviewedAsOf:review.reviewedAsOf};
   const compiled = {...manifest,recordCount:result.length,assetCount:assets.length,assets,reviewSupplement};
   return new Map([[runtime,JSON.stringify({...meta,records:result})+'\n'],[art,JSON.stringify(compiled,null,2)+'\n']]);
