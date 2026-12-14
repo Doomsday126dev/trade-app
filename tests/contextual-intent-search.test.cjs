@@ -92,3 +92,15 @@ test('localized panels expose unresolved omissions, escape content and use ident
     assert(html.includes('data-contextual-copy="'+plan.parts[0].replaceAll('&','&amp;')+'"'));
   }
 });
+test('incremental splitting keeps a full query at the exact limit across languages',()=>{
+  const {searchStrings:search,pokemonGoSearchSyntax:syntax}=load().PogoDomain;
+  const entries=[1000,10,9,9,111,1002,1001].map(no=>({no}));
+  for(const locale of ['en','ja','de','es']){
+    const query=search.contextualSearchPlan(entries,{locale}).parts[0];
+    assert.deepEqual(json(search.contextualSearchPlan(entries,{locale,limit:query.length}).parts),[query]);
+    const split=search.contextualSearchPlan(entries,{locale,limit:query.length-1});
+    assert.equal(split.parts.length,2);
+    assert.equal(split.parts[0],query.slice(0,-5));
+    assert.equal(split.parts[1].split(syntax.OPERATORS.and).at(-1),'1002');
+  }
+});

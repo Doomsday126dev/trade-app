@@ -2594,29 +2594,3 @@ outline:2px solid var(--field-focus-color,var(--ac2));outline-offset:-1px;box-sh
 .signin-guide dd{margin:.25rem 0 0;line-height:1.5}
 .signin-guide-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .signin-guide-actions button{min-height:44px}
-
-/* Trading preparation */
-#prep-actions,.prep-actions,.prep-filters,.prep-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-#prep-actions{margin:8px 0 14px}
-.prep-panel,#prep-community{border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;scroll-margin-top:90px;overflow-wrap:anywhere}
-.prep-panel>summary{font-size:16px;font-weight:700;cursor:pointer;padding:10px 0}
-.prep-actions select{flex:1;min-width:115px;max-width:100%}
-.prep-row{padding:10px 0;border-top:1px solid var(--border);justify-content:space-between}
-.prep-row>div{flex:1;min-width:95px;overflow-wrap:anywhere}
-.prep-row .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.prep-filters{gap:4px}
-.prep-chip,.prep-done{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
-.prep-chip{flex:1;min-width:40px;padding:0 3px;white-space:nowrap}
-.prep-chip[aria-pressed=true],.prep-copy.prep-copied{background:var(--accent);color:#171717}
-.prep-copy{min-width:72px;min-height:44px}
-#combined-list .prep-done{padding:0;width:40px;border:0;font-size:19px;color:var(--muted)}
-#combined-list .prep-done:hover{color:var(--accent)}
-#combined-list .prep-wait{opacity:.6}
-#prep-pending:not([hidden]){position:fixed;z-index:1200;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(440px,94vw);display:flex;align-items:center;gap:10px;border-radius:16px;background:#1f2937;color:white;box-shadow:0 8px 26px #0003;padding:12px}
-#prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
-#prep-pending .btn{background:#f7c745;color:#171717}
-.prep-panel>.type-meta{margin:10px 0;line-height:1.5}
-.prep-panel .prep-filters+p{min-height:20px}
-.prep-summary>summary{cursor:pointer;padding:12px 0;font-weight:700}
-.prep-summary .contextual-details{border-top:1px solid var(--border)}
-#prep-actions .btn{flex:1 1 auto;min-height:44px;padding:6px 10px;white-space:normal}

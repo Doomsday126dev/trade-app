@@ -549,11 +549,13 @@ function renderCombinedList(model=productDeclarations()){
     const detailMod=/^[FM]$/i.test(e.mod||'')?(e.mod.toUpperCase()==='F'?'♀':'♂'):e.mod;
     const backgroundLabel=e.isBackgroundV2?(productShareBackgroundChoices(e).find(item=>item.id===e.backgroundId)?.label||i18nCore.t('background.unavailable')):'';
     const traits=[['shiny',e.shiny,i18nCore.t('share.flagShiny')],['detail',backgroundLabel,backgroundLabel],['lucky',e.lucky,i18nCore.t('myList.lucky')],['xxl',e.xxl,'XXL'],['xxs',e.xxs,'XXS'],['detail',detailMod,detailMod],['detail',catalogueVariantReleaseLabel(e),catalogueVariantReleaseLabel(e)],['detail',e.gender&&!/^[FM]$/i.test(e.mod||''),e.gender==='f'?'♀':'♂']].filter(([kind,active])=>active&&(kind==='shiny'||!section.flags.includes(kind))).map(([kind,,label])=>`<span class="myrow-trait ${kind}" title="${escAttr(label)}">${escHtml(label)}</span>`).join('');
+    const attrKey=escAttr(key),description=productShareDescription(e);
+    const editLabel=escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}));
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
-      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${escAttr(key)}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
+      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId,shiny:e.shiny===true}):''}${maxPresentationMarkup(e)}</span>
-      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" data-group="${escAttr(key)}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      <div class="mctrl"><button type="button" class="prep-done" data-group="${escAttr(key)}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+productShareDescription(e))}" title="${escAttr(i18nCore.t('prep.done'))}">✓</button><button type="button" class="myrow-edit" data-group="${escAttr(key)}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${escAttr(key)}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:productShareDescription(e)}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
+      <div class="myrow-copy"><button class="myrow-name wants-name" type="button" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})">${escHtml(maxPresentationName(e.dn))}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
+      <div class="mctrl"><button type="button" class="prep-done" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}">✓</button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${editLabel}" title="${editLabel}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button>
 </div></article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,signature});return row;
 
@@ -16528,6 +16530,35 @@ async function previewPreservedFavorites(candidateIds){
     const node=element('details','','contextual-details');
     node.append(element('summary',label));return node;
   }
+  // This panel is available only in the signed-in app. Keep it off the sign-in path.
+  const prepStyles=document.createElement('style');
+  prepStyles.textContent=`
+#prep-actions,.prep-actions,.prep-filters,.prep-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#prep-actions{margin:8px 0 14px}
+.prep-panel,#prep-community{border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;scroll-margin-top:90px;overflow-wrap:anywhere}
+.prep-panel>summary{font-size:16px;font-weight:700;cursor:pointer;padding:10px 0}
+.prep-actions select{flex:1;min-width:115px;max-width:100%}
+.prep-row{padding:10px 0;border-top:1px solid var(--border);justify-content:space-between}
+.prep-row>div{flex:1;min-width:95px;overflow-wrap:anywhere}
+.prep-row .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.prep-filters{gap:4px}
+.prep-chip,.prep-done{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
+.prep-chip{flex:1;min-width:40px;padding:0 3px;white-space:nowrap}
+.prep-chip[aria-pressed=true],.prep-copy.prep-copied{background:var(--accent);color:#171717}
+.prep-copy{min-width:72px;min-height:44px}
+#combined-list .prep-done{padding:0;width:40px;border:0;font-size:19px;color:var(--muted)}
+#combined-list .prep-done:hover{color:var(--accent)}
+#combined-list .prep-wait{opacity:.6}
+#prep-pending:not([hidden]){position:fixed;z-index:1200;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(440px,94vw);display:flex;align-items:center;gap:10px;border-radius:16px;background:#1f2937;color:white;box-shadow:0 8px 26px #0003;padding:12px}
+#prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
+#prep-pending .btn{background:#f7c745;color:#171717}
+.prep-panel>.type-meta{margin:10px 0;line-height:1.5}
+.prep-panel .prep-filters+p{min-height:20px}
+.prep-summary>summary{cursor:pointer;padding:12px 0;font-weight:700}
+.prep-summary .contextual-details{border-top:1px solid var(--border)}
+#prep-actions .btn{flex:1 1 auto;min-height:44px;padding:6px 10px;white-space:normal}
+`;
+  document.head.append(prepStyles);
   const {demand,differences,identify}=tradeListComparisonDomain;
   function mount(host){
     if(!host||host.querySelector('[data-insights]')||!host.querySelector('.group-review'))return;
@@ -16594,7 +16625,7 @@ async function previewPreservedFavorites(candidateIds){
   }
   function complete(target){
     if(wantsRemovalBusy||pending){byId('prep-pending').querySelector('button')?.focus();return;}
-    const key=target.dataset.group;
+    const key=target.closest('.wants-row')?.dataset.key;
     const rows=combinedGroups().find(g=>combinedKey(g[0])===key);
     if(!rows||!cur||!auth?.currentUser?.uid)return;
     const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');

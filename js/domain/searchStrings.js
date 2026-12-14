@@ -150,7 +150,17 @@
       const numbers=syntax.uniqueDexNumbers(resolved.map(e=>e.no));let pending=[];
       const query=dexNumbers=>syntax.serializeQuery(syntax.withDexNumbers(queryModel,dexNumbers),locale);
       const flush=()=>{if(!pending.length)return;parts.push(query(pending));partPolicies.push('section');pending=[];};
-      for(const no of numbers){if(pending.length&&query([...pending,no]).length>limit)flush();pending.push(no);}
+      // IDs are already unique and sorted. Measure the incremental serialized
+      // length in one pass, then use the canonical serializer once per part.
+      const prefixLength=syntax.queryPrefix(queryModel,locale).length;
+      const separatorLength=syntax.OPERATORS.list.length;
+      let length=prefixLength;
+      for(const no of numbers){
+        const digits=String(no).length;
+        if(pending.length&&length+separatorLength+digits>limit){flush();length=prefixLength;}
+        length+=digits+(pending.length?separatorLength:0);
+        pending.push(no);
+      }
       flush();
     }
     const policy=resolved.length?'section':'none';
