@@ -220,32 +220,6 @@ test('Quick Copy changes priorities locally, marks copies and blocks revoked lis
   await page.evaluate(async()=>{window.__revokedAlice=true;await openTrainerGroup('favorites');});
   await expect(alice.locator('button')).toHaveCount(0);
 });
-test('Directory discovery is explicit, paged, public only and never adds favorites',async({page})=>{
-  await fixture(page);
-  await page.evaluate(()=>{
-    allData.loginDirectory=Object.fromEntries(Array.from({length:10},(_,i)=>['Trainer'+i,{}]));
-    managedLoginDirectory.succeed(managedLoginDirectory.begin(),allData.loginDirectory);
-    window.__lookups=[];
-    _safeTransferReadPublicShare=async({displayName:name})=>{
-      __lookups.push(name);
-      if(name==='Trainer1')return {ok:false};
-      return {ok:true,value:{version:1,username:name,profile:{friendCode:'',lastUpdated:Date.now()},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.now()}};
-    };
-  });
-  await page.locator('#trainer-mode-pokemon').click();
-  const input=page.locator('#favorite-browse-input');
-  await input.fill('Pikachu');await input.press('Enter');
-  const panel=page.locator('#prep-community');
-  expect(await page.evaluate(()=>__lookups.length)).toBe(0);
-  await panel.getByText('Search community').click();
-  await expect(panel).toContainText('8 / 10');
-  await expect(panel.locator('.prep-row')).toHaveCount(7);
-  await panel.getByText('Check next group').click();
-  await expect(panel.locator('.prep-row')).toHaveCount(9);
-  expect(await page.evaluate(()=>ensureTrainerHistoryStore().read().favorites.length)).toBe(4);
-  await input.fill('Sn');await expect(panel).toBeHidden();
-});
-
 test('Today reports unique trainers, priority edits and newly wanted species, with no extra reads',async({page})=>{
   await fixture(page);
   await page.locator('#prep-today').click();
@@ -304,37 +278,6 @@ test('100 favorites settle in a bounded number of renders and reuse loaded share
   expect(result.renders).toBeLessThanOrEqual(3);
 });
 
-test('directory changes invalidate visible matches and in-flight reads',async({page})=>{
-  await fixture(page);
-  await page.evaluate(()=>{
-    favoriteBrowseState.selected={name:'Pikachu',no:25};
-    const token=managedLoginDirectory.begin();
-    window.__directory=names=>{
-      allData.loginDirectory=Object.fromEntries(names.map(name=>[name,true]));
-      managedLoginDirectory.succeed(token,allData.loginDirectory);
-    };
-    __directory(['Alice','Bob']);
-    window.__readsStarted=[];
-    _safeTransferReadPublicShare=async({displayName:name})=>{
-      __readsStarted.push(name);
-      if(window.__hold)await new Promise(resolve=>{window.__release=resolve;});
-      return {ok:true,value:{version:1,username:name,profile:{friendCode:'',lastUpdated:Date.now()},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.now()}};
-    };
-  });
-  const result=await page.evaluate(async()=>{
-    const host=document.getElementById('prep-community');
-    await host.querySelector('button').onclick();
-    const before=host.querySelectorAll('.prep-row').length;
-    __directory(['Bob']);
-    const after=host.querySelectorAll('.prep-row').length;
-    window.__hold=true;
-    const pending=host.querySelector('button').onclick();
-    __directory(['Carol']);__release();await pending;
-    return {before,after,late:host.querySelectorAll('.prep-row').length,reads:__readsStarted};
-  });
-  expect(result).toEqual({before:2,after:0,late:0,reads:['Alice','Bob','Bob']});
-});
-
 test('Quick Copy rechecks expired shares once and drops revoked partners',async({page})=>{
   await fixture(page);
   await page.evaluate(async()=>{
@@ -358,4 +301,75 @@ test('Quick Copy renders localized titles and actions after each language switch
     await expect(panel.locator('.prep-copy').first()).toHaveText(action);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
+});
+
+test('species search never reads directory-only trainers through the real share client',async({page})=>{
+  await page.route('https://**/*',route=>route.abort());
+  await page.route('**/sw.js*',route=>route.abort());
+  await page.goto('./?favorites-only-191');
+  await page.waitForFunction(()=>typeof window.__pogoEnsureFullApp==='function');
+  await page.evaluate(()=>__pogoEnsureFullApp('favorites-only-test'));
+  await page.waitForFunction(()=>window.__pogoStartup?.firebaseStartupSettledAt>0);
+  await page.evaluate(async()=>{
+    managedSubscriptions.unsubscribeAll();
+    cur='Viewer';currentAuthUid='viewer';auth={currentUser:{uid:currentAuthUid}};
+    allData=normalizeData({users:{Viewer:{authUid:currentAuthUid}}});
+    const token=managedLoginDirectory.begin();
+    window.__setRoster=count=>{
+      allData.loginDirectory=Object.fromEntries(Array.from({length:count},(_,i)=>['Outside'+i,{authReady:i%2===0}]));
+      managedLoginDirectory.succeed(token,allData.loginDirectory);
+    };
+    __setRoster(10);
+    const log=window.__shareTrace={attempts:[],network:[],sdk:[],listeners:[]};
+    const {createFirebaseClient,createServerConfirmedReader}=PogoServices.firebaseClient;
+    const reader=createServerConfirmedReader({
+      databaseUrl:'http://127.0.0.1:9000',
+      appCheckReady:async()=>({ok:true,instance:{}}),
+      loadAppCheckSdk:async()=>({getToken:async()=>({token:'fixture'})}),
+      fetchImpl:async url=>{log.network.push(new URL(url).pathname);return new Response('null',{status:200});}
+    });
+    const client=createFirebaseClient({
+      database:{},ref:(_,path)=>path,
+      get:async path=>{
+        log.sdk.push(path);
+        const name=path.split('/').pop(),now=Date.now();
+        return {exists:()=>true,val:()=>({version:1,username:name,profile:{friendCode:'',lastUpdated:now},
+          lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},
+          publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:now})};
+      },
+      onValue:path=>{log.listeners.push(path);return ()=>{};},
+      serverReader:{read:(path,options)=>{log.attempts.push(path);return reader.read(path,options);}}
+    });
+    managedPublicShareRepository=publicShareRepositoryData.createPublicShareRepository(client);
+    trainerHistoryStore=null;favoriteShareSessionCache=null;
+    document.getElementById('login-pg').style.display='none';
+    document.getElementById('app').style.display='flex';
+    switchTab('find',{render:false});setTrainerDiscoveryMode('pokemon');
+  });
+  const search=async()=>{
+    const input=page.locator('#favorite-browse-input');
+    await input.fill('Pikachu');await input.press('Enter');
+    await page.waitForFunction(()=>favoriteBrowseState.selected?.no==25&&!favoriteBrowseState.busy);
+    await expect(page.locator('#prep-community')).toHaveCount(0);
+    expect(await page.evaluate(()=>typeof window.ApriPrep.community)).toBe('undefined');
+    await expect(page.getByRole('button',{name:/Search community|Check next group/})).toHaveCount(0);
+  };
+  await search();
+  expect(await page.evaluate(()=>window.__shareTrace)).toEqual({attempts:[],network:[],sdk:[],listeners:[]});
+  await page.evaluate(()=>{
+    clearFavoriteBrowse();__setRoster(1000);
+    ensureTrainerHistoryStore().saveFavoriteOrganization('Alice');
+  });
+  await search();
+  await expect(page.locator('#favorite-browse-results .favorite-browse-row')).toHaveCount(1);
+  await expect(page.locator('#favorite-browse-results')).toContainText('Alice');
+  await page.evaluate(()=>{__setRoster(2);renderFavoriteBrowseResults();});
+  expect(await page.evaluate(()=>window.__shareTrace)).toEqual({attempts:[],network:[],sdk:['publicShares/Alice'],listeners:[]});
+  // Positive controls distinguish an invalid operation from a successful request.
+  const control=await page.evaluate(async()=>{
+    const invalid=await managedPublicShareRepository.readFresh('Probe');
+    const valid=await managedPublicShareRepository.readFresh('Probe',{operationId:'positive-control'});
+    return [invalid.error?.code,valid.ok,__shareTrace.attempts,__shareTrace.network];
+  });
+  expect(control).toEqual(['firebase/server-read-operation-invalid',true,['publicShares/Probe','publicShares/Probe'],['/publicShares/Probe.json']]);
 });

@@ -935,7 +935,6 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 /* Trading preparation */
 #prep-actions,.prep-actions,.prep-filters,.prep-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 #prep-actions{margin:8px 0 14px}
-#prep-community{border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;scroll-margin-top:90px;overflow-wrap:anywhere}
 .prep-panel>summary{font-size:20px;font-weight:700;cursor:pointer;padding:10px 0}
 .prep-actions select{flex:1;min-width:115px;max-width:100%}
 .prep-row{padding:10px 0;border-top:1px solid var(--border);justify-content:space-between}
