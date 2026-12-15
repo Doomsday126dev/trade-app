@@ -15,6 +15,7 @@ const favorites179='e0582c9988b31a9d2f0e4ae535b6544fde8d1d89';
 const compact178='fde027e0cd8d14c651a740930fd42bf45e9aeb10';
 const dynamax180='b0fdb2599895370dd6445d49e25ff7885c31b24a';
 const compare186='94f90d5767d543288ebc3c5ce36be8731d768267';
+const release194='67974fd07787b14c75223e3a5fb77fabdcd5cbba';
 const release193='4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce';
 const release192='a0555616417f92dc80fe41046b24d7d7b4a2d58b';
 const release191='3d7668a87de252afe2709d9ff563dc636c42e47a';
@@ -48,8 +49,8 @@ const localApri189=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-13\.189';/
 const localApri188=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-12\.188';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localCompare186=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-12\.(?:186|187)';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localExport185=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-29\.185';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
-const localBackground=localApri194||localApri193||requestedRuntimeSha===release193||localApri192||requestedRuntimeSha===release192||localApri191||requestedRuntimeSha===release191||localApri190||requestedRuntimeSha===release190||localApri189||requestedRuntimeSha===release189||localApri188||requestedRuntimeSha===release188||localCompare186||requestedRuntimeSha===release187||requestedRuntimeSha===compare186||localExport185||requestedRuntimeSha===export185||localExport184||requestedRuntimeSha===export184||localCalendar183||requestedRuntimeSha===calendar183||localMaxBackground182||requestedRuntimeSha===maxBackground182||localImage181||requestedRuntimeSha===image181||localDynamax180||requestedRuntimeSha===dynamax180||localFavorites179||requestedRuntimeSha===favorites179||localCompact178||requestedRuntimeSha===compact178||localAudit177||requestedRuntimeSha===audit177||/(?:2026-10-30\.169|2026-10-31\.(?:170|171)|2026-11-10\.(?:172|173)|2026-11-16\.(?:174|175|176))/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
-const current=requestedRuntimeSha||(localApri194?release193:null)||(localApri193?release193:null)||(localApri192?release192:null)||(localApri191?release191:null)||(localApri190?release190:null)||(localApri189?release189:null)||(localApri188?release188:null)||(localCompare186?compare186:null)||(localExport185?export185:null)||(localExport184?export184:null)||(localCalendar183?calendar183:null)||(localMaxBackground182?maxBackground182:null)||(localImage181?image181:null)||(localDynamax180?dynamax180:null)||(localFavorites179?favorites179:null)||(localCompact178?compact178:null)||(localAudit177?audit177:null)||(localBackground?'8384284d4483a4abcebcc9756e9ecaf92c2893d7':null)||(localCatalogue?'ef0d1fcaa26827564fb29c1029ba6e9a77d6923f':localRecovery?'27c4bdc3b5266c653b7a0f88df65b90bba0bf2a8':hasConditionalObservation?'a'.repeat(40):'f585cb2523ad65f2bbdcbe15ff8b5837a0366269');
+const localBackground=localApri194||requestedRuntimeSha===release194||localApri193||requestedRuntimeSha===release193||localApri192||requestedRuntimeSha===release192||localApri191||requestedRuntimeSha===release191||localApri190||requestedRuntimeSha===release190||localApri189||requestedRuntimeSha===release189||localApri188||requestedRuntimeSha===release188||localCompare186||requestedRuntimeSha===release187||requestedRuntimeSha===compare186||localExport185||requestedRuntimeSha===export185||localExport184||requestedRuntimeSha===export184||localCalendar183||requestedRuntimeSha===calendar183||localMaxBackground182||requestedRuntimeSha===maxBackground182||localImage181||requestedRuntimeSha===image181||localDynamax180||requestedRuntimeSha===dynamax180||localFavorites179||requestedRuntimeSha===favorites179||localCompact178||requestedRuntimeSha===compact178||localAudit177||requestedRuntimeSha===audit177||/(?:2026-10-30\.169|2026-10-31\.(?:170|171)|2026-11-10\.(?:172|173)|2026-11-16\.(?:174|175|176))/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
+const current=requestedRuntimeSha||(localApri194?release194:null)||(localApri193?release193:null)||(localApri192?release192:null)||(localApri191?release191:null)||(localApri190?release190:null)||(localApri189?release189:null)||(localApri188?release188:null)||(localCompare186?compare186:null)||(localExport185?export185:null)||(localExport184?export184:null)||(localCalendar183?calendar183:null)||(localMaxBackground182?maxBackground182:null)||(localImage181?image181:null)||(localDynamax180?dynamax180:null)||(localFavorites179?favorites179:null)||(localCompact178?compact178:null)||(localAudit177?audit177:null)||(localBackground?'8384284d4483a4abcebcc9756e9ecaf92c2893d7':null)||(localCatalogue?'ef0d1fcaa26827564fb29c1029ba6e9a77d6923f':localRecovery?'27c4bdc3b5266c653b7a0f88df65b90bba0bf2a8':hasConditionalObservation?'a'.repeat(40):'f585cb2523ad65f2bbdcbe15ff8b5837a0366269');
 const productionRollback='62482523588e5f7a3065936c93bfa043d4d31fb5';
 const rollback='df20ddbc5a273b8fef0832c4e38b3de86b69a2dd';
 const window={};
@@ -239,6 +240,24 @@ test('Image export .181 must match the exact .180 read contract and rejects unkn
   assert.equal(sites.length,35);assert.deepEqual(JSON.parse(local.stdout).directReads,sites);
   assert.notEqual(check(dir,'b'.repeat(40)).status,0);
 });
+test('Apri .194 adds only an exact binding to the unchanged .188 read contract',t=>{
+  const contracts=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS;
+  assert.ok(contracts[release194]);
+  assert.equal(contracts[release194],contracts[release188]);
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri194-read-contract-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const archive=execFileSync('git',['archive',release194,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+  execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+  const exact=check(dir,release194),local=checkWithoutRuntimeSha(dir);
+  assert.equal(exact.status,0,exact.stderr);assert.equal(local.status,0,local.stderr);
+  const sites=JSON.parse(exact.stdout).directReads;
+  assert.equal(sites.length,35);assert.deepEqual(JSON.parse(local.stdout).directReads,sites);
+  assert.notEqual(check(dir,release187).status,0);
+  assert.notEqual(check(dir,'b'.repeat(40)).status,0);
+  change(dir,'js/domain/clientRelease.js','2026-12-14.194','2099-12-31.999');
+  assert.notEqual(checkWithoutRuntimeSha(dir).status,0);
+});
+
 test('Apri .193 adds only an exact binding to the unchanged .188 read contract',t=>{
   const contracts=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS;
   assert.ok(contracts[release193]);
