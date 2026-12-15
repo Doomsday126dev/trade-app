@@ -326,13 +326,13 @@ test.describe('visual smoke', () => {
         const geometry=await page.evaluate(()=>({
           overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,
           pageMax:getComputedStyle(document.querySelector('.page.active')).maxWidth,
-          activeTreatment:getComputedStyle(document.querySelector('.tab.active')).boxShadow,
+          activeTreatment:getComputedStyle(document.querySelector('.tab.active .tab-icon-slot'),'::before').backgroundColor,
           canvas:getComputedStyle(document.body).backgroundColor,
           surface:getComputedStyle(document.querySelector('.topbar')).backgroundColor
         }));
         expect(geometry.overflow).toBe(false);
         expect(geometry.pageMax).toBe('1120px');
-        expect(geometry.activeTreatment).not.toBe('none');
+        expect(geometry.activeTreatment).not.toBe('rgba(0, 0, 0, 0)');
         expect(geometry.canvas).not.toBe('rgba(0, 0, 0, 0)');
         expect(geometry.surface).not.toBe('rgba(0, 0, 0, 0)');
       }
@@ -417,7 +417,7 @@ test.describe('visual smoke', () => {
               label:{x:rounded(labelBox.x),y:rounded(labelBox.y),width:rounded(labelBox.width),height:rounded(labelBox.height),centerY:rounded(labelBox.y+labelBox.height/2)},
               artwork:{width:rounded(art.width),height:rounded(art.height),centerY:rounded(svgBox.y+art.y+art.height/2)},
               verticalGap:rounded(labelBox.y-slotBox.bottom),
-              activeTreatment:getComputedStyle(item).boxShadow
+              activeTreatment:getComputedStyle(item.querySelector('.tab-icon-slot'),'::before').backgroundColor
             };
           });
         },{ids,selectedId});
@@ -437,7 +437,7 @@ test.describe('visual smoke', () => {
         }else{
           expect(spread(measurements.map(item=>item.label.centerY))).toBeLessThanOrEqual(1);
         }
-        expect(measurements.find(item=>item.selected).activeTreatment).not.toBe('none');
+        expect(measurements.find(item=>item.selected).activeTreatment).not.toBe('rgba(0, 0, 0, 0)');
         selectedMeasurements.push(measurements);
       }
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -1412,7 +1412,8 @@ test.describe('visual smoke', () => {
     });
 
     await page.evaluate(()=>applyTheme('dark'));
-    await page.locator('[data-discovery-mode="pokemon"]').click();
+    // Isolate lookup reads from the default comparison's group load.
+    await page.evaluate(()=>focusTrainerDiscoveryMode('pokemon',{lookup:true}));
     await expect(page.locator('#favorite-pokemon-browse')).toBeVisible();
     expect(await page.evaluate(()=>document.getElementById('favorite-trainers').contains(document.getElementById('favorite-pokemon-browse')))).toBe(false);
     await expect(page.locator('.trainer-discovery-modes')).toBeVisible();
@@ -1437,7 +1438,7 @@ test.describe('visual smoke', () => {
     await expect(page.locator('#favorite-browse-results')).toHaveAttribute('aria-busy','true');
     await expect(page.locator('.favorite-browse-progress')).toContainText(/3/);
     await expect(page.locator('.favorite-browse-row')).toHaveCount(3); // Alpha has two distinct variants.
-    const maxRow=page.locator('.favorite-browse-row').filter({hasText:'Dynamax'});await expect(maxRow).toContainText('TrainerAlpha');await expect(maxRow).toContainText('High');
+    const maxRow=page.locator('.favorite-browse-row').filter({hasText:'Dynamax'});await expect(maxRow).toContainText('TrainerAlpha');await expect(maxRow).toContainText('Special trades');
     await expect(page.locator('.favorite-browse-row').first()).toContainText('NYC');
     await expect(page.locator('.favorite-browse-row').first().locator('[data-trainer-action="open"]')).toHaveText('TrainerAlpha');
     await expect(page.locator('.group-availability')).toContainText('TrainerGamma');
@@ -1486,7 +1487,7 @@ test.describe('visual smoke', () => {
 
     await page.evaluate(()=>{favoriteBrowseState.selected=null;favoriteBrowseState.expanded=false;document.getElementById('favorite-browse-input').value='';const trainerInput=document.getElementById('find-trainer-input');if(trainerInput)trainerInput.value='';resetSessionTransientUi('fixture_capture');renderFavoriteBrowseResults();});
     await page.setViewportSize({width:390,height:844});
-    await page.locator('[data-discovery-mode="pokemon"]').click();
+    await page.evaluate(()=>focusTrainerDiscoveryMode('pokemon',{lookup:true}));
     await captureFavoriteBrowse(page,'02-mobile-idle');
     await captureFavoriteBrowse(page,'03-mobile-before-selection');
     await page.evaluate(()=>{favoriteBrowseState.selected={name:'Palkia',dn:'Palkia',no:484};favoriteBrowseState.expanded=true;document.getElementById('favorite-browse-input').value='Palkia';renderFavoriteBrowseResults();});
@@ -1862,7 +1863,7 @@ test.describe('visual smoke', () => {
       await page.locator('#combined-lucky').focus();await page.keyboard.press('Space');await expect(page.locator('#combined-lucky')).not.toBeChecked();await page.keyboard.press('Space');
       expect(await editorFixture.entities(page)).toEqual(before);await noOverflow(page);await currentSave(page);
       const entries=await page.evaluate(()=>productDeclarations().entries);
-      expect(entries).toHaveLength(1);expect(entries[0]).toMatchObject({name:'Pikachu',p:'M',gender:'f',mod:'winter costume',lucky:true,shiny:true,xxl:true,xxs:false,note:'First public line\nSecond public line'});
+      expect(entries).toHaveLength(1);expect(entries[0]).toMatchObject({name:'Pikachu',p:'',gender:'f',mod:'winter costume',lucky:true,shiny:true,xxl:true,xxs:false,note:'First public line\nSecond public line'});
       await expect(page.locator('.wants-row')).toHaveCount(1);
       await page.locator('.wants-row .myrow-edit').click();await page.locator('#wants-remove').click();await editorFixture.settled(page);await expect(page.locator('.wants-row')).toHaveCount(0);
     }
@@ -1872,6 +1873,7 @@ test.describe('visual smoke', () => {
   test('My List dense rows preserve states without hover or tap tooltips',async({page})=>{
 
     await currentList(page,{wishlist:{Pikachu:'H', 'P-Tauros (Combat)':'H','Oricorio (Pom-Pom)':'H(winter ceremonial variant)',Eevee:'H[shiny][xxl](female)',Squirtle:'H[lucky][shiny][xxl]'}});
+    await page.locator('#wants-layout').click();
     for(const width of [1440,390]){
       await page.setViewportSize({width,height:900});const rows=page.locator('#combined-list .wants-row');await expect(rows).toHaveCount(5);
       const tauros=page.locator('.wants-row[data-name="P-Tauros (Combat)"]');await tauros.hover();await expect(tauros.locator('.wants-name')).not.toHaveAttribute('title');
@@ -1896,9 +1898,12 @@ test.describe('visual smoke', () => {
     await page.locator('.wants-row[data-name="Rayquaza"] .myrow-edit').click();
     await expect(page.locator('#combined-editor-modal [data-background-id],#background-picker-modal:visible')).toHaveCount(0);
     await currentSave(page);expect(await editorFixture.entities(page)).toEqual(before);
-    await page.locator('.wants-row[data-name="Rayquaza"] .myrow-edit').click();await editorFixture.priority(page,'H');await currentSave(page);
+    await page.locator('.wants-row[data-name="Rayquaza"] .myrow-edit').click();
+    await expect(page.locator('.combined-priority-field')).toBeHidden();
+    await page.locator('#combined-preferences').evaluate(el=>el.open=true);
+    await page.locator('#combined-note').fill('Keep background');await currentSave(page);
     const after=await editorFixture.entities(page),old=before.find(e=>e.values.backgroundId===background),changed=after.find(e=>e.entityId===old.entityId);
-    expect(changed.values).toEqual({...old.values,priority:'H'});
+    expect(changed.values).toEqual({...old.values,note:'Keep background'});
     // Exact matching remains data-level behavior although no active picker is offered.
     expect(await page.evaluate(background=>({same:PogoDomain.priorityValues.matchesTradeIntent({shiny:true,backgroundId:background},{shiny:true,backgroundId:background}),different:PogoDomain.priorityValues.matchesTradeIntent({shiny:true,backgroundId:background},{shiny:true,backgroundId:'location-gofestosaka'})}),background)).toEqual({same:true,different:false});
     for(const width of [1440,430,390,320]){await page.setViewportSize({width,height:900});await noOverflow(page);}
@@ -1945,7 +1950,7 @@ test.describe('visual smoke', () => {
       // Compare both current states; freezing the reference during its blur
       // transition makes the expected color an unreachable intermediate value.
       await expect.poll(async()=>JSON.stringify(await styles(details))===JSON.stringify(await styles(reference))).toBe(true);await details.fill('winter costume');await expect(details).toHaveValue('winter costume');
-      for(const input of [details,reference]){await input.focus();await expect(input).toBeFocused();await expect(input).toHaveCSS('outline-width','2px');await expect(input).toHaveCSS('outline-offset','-1px');}
+      for(const input of [details,reference]){await input.focus();await expect(input).toBeFocused();await expect(input).toHaveCSS('outline-width','2px');await expect(input).toHaveCSS('outline-offset','2px');}
       await noOverflow(page);await page.locator('#combined-close').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();
     }
 
@@ -1955,8 +1960,12 @@ test.describe('visual smoke', () => {
     await currentList(page,{wishlist:{Pikachu:'H[lucky]',Eevee:'[lucky]',Bulbasaur:'[shiny]',Charmander:'[xxl]',Squirtle:'[xxs]',Psyduck:'[lucky][shiny][xxl]',Rotom:'(legacy note)'}});
     for(const width of [1440,390]){
       await page.setViewportSize({width,height:900});
-      const expected={H:'Pikachu',LUCKY:'Eevee',SHINY:'Bulbasaur',XXL:'Charmander',XXS:'Squirtle','LUCKY+SHINY+XXL':'Psyduck',NEEDS_PRIORITY:'Rotom'};
-      for(const [key,name]of Object.entries(expected)){const section=page.locator('#combined-list > [data-wants-section="'+key+'"]');await expect(section.locator('.wants-row')).toHaveCount(1);await expect(section.locator('.wants-row')).toHaveAttribute('data-name',name);await expect(section.locator('.myrow-trait.shiny')).toHaveCount(key.includes('SHINY')?1:0);}
+      const expected={H:['Pikachu'],LUCKY:['Eevee'],SHINY:['Bulbasaur','Psyduck'],XXL:['Charmander'],XXS:['Squirtle'],NEEDS_PRIORITY:['Rotom']};
+      for(const [key,names] of Object.entries(expected)){
+        const section=page.locator('#combined-list > [data-wants-section="'+key+'"]');
+        expect(await section.locator('.wants-row').evaluateAll(rows=>rows.map(row=>row.dataset.name).sort())).toEqual(names);
+        await expect(section.locator('.myrow-trait.shiny')).toHaveCount(key==='SHINY'?2:0);
+      }
       await expect(page.locator('.wants-row')).toHaveCount(7);
       await page.locator('.wants-row[data-name="Psyduck"] .myrow-edit').click();await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-mod').fill('updated variant');await currentSave(page);
       const entries=await page.evaluate(()=>productDeclarations().entries);expect(entries).toHaveLength(7);expect(entries.find(e=>e.name==='Psyduck')).toMatchObject({p:'',lucky:true,shiny:true,xxl:true,mod:'updated variant'});
@@ -1975,7 +1984,7 @@ test.describe('visual smoke', () => {
       await expect(page.locator('.mylist-type-tabs:visible')).toHaveCount(0);
       await expect(page.locator('#combined-list > [data-wants-section="H"] .wants-row')).toHaveCount(2);
       await expect(page.locator('#combined-list > [data-wants-section="M"] .wants-row')).toHaveCount(2);
-      await expect(page.locator('#combined-list > [data-wants-section="L"] .wants-row')).toHaveCount(1);
+      await expect(page.locator('#combined-list > [data-wants-section="SHINY"] .wants-row')).toHaveAttribute('data-name',/Charizard/);
       await currentFind(page);await page.locator('#combined-filter').fill('No matching want');await expect(page.locator('.wants-row')).toHaveCount(0);
       await page.keyboard.press('Escape');await expect(page.locator('.wants-row')).toHaveCount(5);await noOverflow(page);
     }
@@ -2729,8 +2738,8 @@ test.describe('visual smoke', () => {
   test('Events timeline keeps chronology compact and distinguishes loading empty filter and error states',async({page})=>{
     // The compact Raid Hour fixture is same-day, independent of runner time.
     // A wall-clock start near midnight changed it into a multi-day date range.
-    const baselineCommit='1458f9d9004d59dcbd00a23b9ff22268fa591b3d'; // Reviewed .174 source; focus/batch changes must not alter event behavior.
-    const baselineSource=require('node:child_process').execFileSync('git',['show',baselineCommit+':js/app/application.js'],{encoding:'utf8'});
+    const baselineCommit='4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce'; // Reviewed .193 source, including the current agenda and detail controls.
+    const baselineSource=require('node:child_process').execFileSync('git',['show',baselineCommit+':js/app/application.js'],{encoding:'utf8',maxBuffer:4*1024*1024});
     const candidateSource=require('node:fs').readFileSync(path.join(__dirname,'../js/app/application.js'),'utf8');
     for(const [start,end] of [['function eventBonusText(','function eventsSourceHtml('],['function renderEventsOnly(','function eventsAction(']]){
       expect(candidateSource.slice(candidateSource.indexOf(start),candidateSource.indexOf(end))).toBe(baselineSource.slice(baselineSource.indexOf(start),baselineSource.indexOf(end)));
