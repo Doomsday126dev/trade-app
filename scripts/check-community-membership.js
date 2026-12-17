@@ -336,8 +336,8 @@ function runSourceWiringChecks() {
   );
   assertSourceIncludes(
     renderMemberCommunitySwitcher,
-    'if(!MULTI_COMMUNITY_ENABLED||!cur)',
-    'member-facing switcher UI must be gated by MULTI_COMMUNITY_ENABLED'
+    'const options=trainerFirst||!MULTI_COMMUNITY_ENABLED||!cur?[]:memberCommunityOptions();',
+    'only a signed-in member with multi-community enabled outside trainer-first can read the choices'
   );
   assertSourceIncludes(
     renderMemberCommunitySwitcher,
@@ -583,6 +583,11 @@ function runBehaviorChecks() {
         remove(name) {
           this._owner.classes.delete(name);
         },
+        toggle(name,force) {
+          if (force) this.add(name);
+          else this.remove(name);
+          return this.contains(name);
+        },
         contains(name) {
           return this._owner.classes.has(name);
         },
@@ -590,6 +595,8 @@ function runBehaviorChecks() {
       }
     };
   }
+  const appEl = makeFakeElement();
+  appEl.classList._owner = appEl;
   const switcherEl = makeFakeElement();
   switcherEl.classList._owner = switcherEl;
   const sandbox = {
@@ -667,6 +674,7 @@ function runBehaviorChecks() {
     },
     document: {
       getElementById(id) {
+        if (id === 'app') return appEl;
         return id === 'member-community-switcher' ? switcherEl : null;
       }
     },
@@ -944,7 +952,9 @@ function runBehaviorChecks() {
     [[sandbox.SELECTED_COMMUNITY_KEY, 'new-jersey']],
     'setCurrentCommunityId writes only the public selected-community key while feature flag is false'
   );
+  appEl.classList.add('with-community-choice');
   sandbox.renderMemberCommunitySwitcher();
+  assert(!appEl.classList.contains('with-community-choice'), 'disabled switcher releases the reserved space');
   assertEqual(
     switcherEl.style.display,
     'none',
@@ -1300,6 +1310,7 @@ function runBehaviorChecks() {
   switcherEl.style.display = 'none';
   switcherEl.classes.clear();
   sandbox.renderMemberCommunitySwitcher();
+  assert(appEl.classList.contains('with-community-choice'), 'visible switcher reserves space in the app shell');
   assert(
     switcherEl.classList.contains('show'),
     'flag-gated switcher behavior: renderMemberCommunitySwitcher shows when flag is true and user has memberships'
