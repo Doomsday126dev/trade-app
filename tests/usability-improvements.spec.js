@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const {useGoogleReviewPage}=require('./helpers/google-review-page.cjs');
 const {fixture,normalFixture,settled}=require('./helpers/usability-fixture.cjs');
 test.use({serviceWorkers:'block'});
 
@@ -28,6 +29,7 @@ test('import preserves existing entries, blocks conflicting qualifiers and sessi
 
 // Control the response timing without giving the applicant an Apri session.
 async function applicant(page){
+  await useGoogleReviewPage(page);
   await fixture(page);
   await page.evaluate(()=>{
     cur='';allData.requests={};knownLoginUsernames=()=>[];

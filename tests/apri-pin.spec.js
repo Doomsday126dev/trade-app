@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const {useGoogleReviewPage}=require('./helpers/google-review-page.cjs');
 const {normalFixture}=require('./helpers/usability-fixture.cjs');
 
 // Use synthetic inputs only. No credentials, clipboard data, or account actions leave this page.
@@ -63,7 +64,23 @@ test('first-use reset validates the PIN and saves once to the selected trainer',
   await expect(field).toHaveValue('');
   expect(await actions(page)).toEqual([['reset','River'],['persist','River','local-only']]);
 });
+test('existing trainers only keeps both kinds of new account approval unavailable to the owner',async({page})=>{
+  await owner(page);await tab(page,'access');
+  const access=page.locator('[data-admin-section="access"]');
+  await expect(access).toBeVisible();
+  await expect(page.locator('#nu-name,#nu-pin,#nu-admin,.new-user-form')).toHaveCount(0);
+  await expect(page.locator('#reqcard-req_123_demo')).toContainText('Fern');
+  await expect(page.locator('#reqcard-req_123_demo .btn-deny')).toBeVisible();
+  await expect(page.locator('#reqcard-req_123_demo .btn-approve')).toHaveCount(0);
+  await expect(page.locator('.join-review')).toBeHidden();
+  await expect(page.locator('#join-review-list article')).toHaveCount(0);
+  await expect(access.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
+  await expect(receipt(page)).toHaveCount(0);
+  expect(await actions(page)).toEqual([]);
+});
+
 test('Access cannot create a PIN account or approve an unverified legacy request',async({page})=>{
+  await useGoogleReviewPage(page);
   await owner(page);await tab(page,'access');
   await expect(page.locator('#nu-name,#nu-pin,#nu-admin,.new-user-form')).toHaveCount(0);
   await expect(page.locator('#reqcard-req_123_demo')).toContainText('Fern');
@@ -110,6 +127,7 @@ test('repair shows one-time login details only on request and clears the receipt
   await expect(control(page,'repair')).toBeFocused();
 });
 test('a delayed Google decision stays out of the next session and cannot copy login details',async({page})=>{
+  await useGoogleReviewPage(page);
   await owner(page);await tab(page,'access');
   await page.evaluate(()=>{
     decideMemberRequest=async()=>new Promise(resolve=>{window.__completeMember=resolve;});

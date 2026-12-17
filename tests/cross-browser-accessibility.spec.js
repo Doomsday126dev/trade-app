@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const {useGoogleReviewPage}=require('./helpers/google-review-page.cjs');
 const {mkdirSync}=require('node:fs');
 const path=require('node:path');
 const reviewDir=process.env.CROSS_BROWSER_REVIEW_DIR||'';
@@ -462,13 +463,7 @@ test.describe('audit cross-browser contracts',()=>{
     await page.locator('.req-back').click();
     await expect(request).toBeFocused();
     // Exercise the separate approval fixture without enabling enrollment on the release page.
-    await page.route('**/application.js*',async route=>{
-      const response=await route.fetch();
-      const source=await response.text();
-      const declaration='const googleAdmission=window.PogoDomain.googleAdmission;';
-      expect(source).toContain(declaration);
-      await route.fulfill({response,body:source.replace(declaration,declaration+"window.__APRI_SIGN_IN_AUTHORITY__='google-reviewed-rtdb-v1';")});
-    });
+    await useGoogleReviewPage(page);
     await page.reload();
     await request.press('Enter');
     await expect(page.locator('#req-form-card')).toBeVisible();
