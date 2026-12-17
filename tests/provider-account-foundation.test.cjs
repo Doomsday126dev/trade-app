@@ -218,7 +218,7 @@ test('uncertified namespace stays deterministic through authority gateway browse
   const window={};
   vm.runInNewContext(englishSource,{window});
   assert.equal(window.PogoLocales.en['security.googleCreationNotReady'],
-    'This Google account isn’t connected to an Apri trainer. Sign in with your PIN first, then choose Connect Google from your account menu.');
+    'This Google account isn’t linked to a trainer. Try the Google account you linked, or sign in with your PIN and choose Connect Google in My List.');
 });
 
 test('browser rejects account-only provider inference and malformed explicit identity flags',()=>{

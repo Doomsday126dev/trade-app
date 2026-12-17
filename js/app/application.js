@@ -461,6 +461,7 @@ const FIREBASE_RULES_STATUS=Object.freeze({
 
 let db=null,fbOn=false,cur=null,fbApp=null,auth=null,currentAuthUid=null;
 let providerLinkingController=null;
+let dismissedGoogleInviteKey='';
 let providerOnboardingController=null;
 let providerLinkingUnsubscribe=null;
 let providerAuthLifecycleGeneration=0;
@@ -3525,6 +3526,53 @@ function retireProviderLogin(){
   providerGoogleAccountResolution=null;
   if(providerPendingAction==='unlink')providerPendingAction=null;
 }
+// A restored Firebase session can have a password provider even if the
+// local profile lacks a PIN verifier. Only offer linking to its bound trainer.
+// Disconnect and PIN changes still require usernamePinAccessUsable().
+function canOfferGoogleConnection(){
+  const user=auth?.currentUser,profile=cur&&allData.users?.[cur];
+  const providers=user?.providerData||[];
+  return !!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&user?.uid&&
+    profile?.authUid===user.uid&&profile.loginMethod!=='google'&&
+    providers.some(item=>item?.providerId==='password')&&!providers.some(item=>item?.providerId==='google.com')&&
+    providerLinkingRegistry?.availability('google').available);
+}
+function googleInviteKey(){return 'apri:google-invite:'+auth.currentUser.uid;}
+function renderGoogleInvite(){
+  const invite=document.getElementById('google-invite');
+  if(!invite)return;
+  const eligible=canOfferGoogleConnection();
+  const action=document.getElementById('account-google-action');
+  if(action)action.hidden=!eligible;
+  const key=eligible?googleInviteKey():'';
+  if(key&&dismissedGoogleInviteKey!==key){
+    try{if(sessionStorage.getItem(key)==='later')dismissedGoogleInviteKey=key;}catch{}
+  }
+  invite.hidden=!eligible||dismissedGoogleInviteKey===key;
+}
+function dismissGoogleInvite(){
+  if(!canOfferGoogleConnection())return;
+  dismissedGoogleInviteKey=googleInviteKey();
+  try{sessionStorage.setItem(dismissedGoogleInviteKey,'later');}catch{}
+  renderGoogleInvite();
+  document.getElementById('account-trigger')?.focus({preventScroll:true});
+}
+function reviewGoogleConnection(opener){
+  if(!canOfferGoogleConnection())return renderGoogleInvite();
+  openSettingsPanel('account',{section:'security',returnFocus:opener});
+  const action=document.querySelector('#settings-account-security [data-provider="google"] [data-provider-action]');
+  // Only prepare the account check. Opening Google still takes an explicit
+  // Continue click, including after a cancellation or provider conflict.
+  if(action?.dataset.providerAction==='connect'&&!action.disabled&&action.getClientRects().length&&
+      _modalActiveId==='settings-modal'&&canOfferGoogleConnection()){
+    // Establish focus before the asynchronous check. The modal's delayed
+    // heading focus must not race the Continue button on narrow screens.
+    const heading=document.getElementById('settings-account-security-heading');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    void handleGoogleAccountAction();
+  }else focusGoogleConnection();
+}
 function ensureProviderLinkingController(){
   if(!PROVIDER_MODULES_ENABLED||!providerLinkingRegistry?.availability('google').available)return null;
   if(providerLinkingController)return providerLinkingController;
@@ -3547,6 +3595,7 @@ function ensureProviderLinkingController(){
     storage:localStorage
   });
   providerLinkingUnsubscribe=providerLinkingController.subscribe(()=>{
+    renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
   });
   return providerLinkingController;
@@ -3813,6 +3862,7 @@ function bindAuthObserver(){
     }
     currentAuthUid=user?.uid||'';
     if(user)draftRecovery.observeIdentity(user.uid);
+    renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
     if(user){
       // A Google popup must finish the account and admission checks before
@@ -4095,6 +4145,9 @@ function dismissFeedbackToast(){
   }
 }
 function resetSessionTransientUi(reason='session_boundary'){
+  dismissedGoogleInviteKey='';
+  const invite=document.getElementById('google-invite');
+  if(invite)invite.hidden=true;
   draftRecovery.reset(reason);
   clearMemberInputs();memberLoginTask=null;
   clearAdmissionReview();
@@ -9416,6 +9469,7 @@ function showApp(){
   document.getElementById('top-un').textContent=cur;
   document.getElementById('my-un').textContent=cur;
   document.getElementById('account-menu-name').textContent=cur;
+  renderGoogleInvite();
   document.getElementById('settings-account-name').textContent=cur;
   syncSpeedAddMode();
   ensureTrainerHistoryStore();
@@ -11089,6 +11143,7 @@ function waitForMyListRender(){
   return Promise.resolve(true);
 }
 function renderMyList(filterVal,options={}){
+  if(options.reason!=='filter')renderGoogleInvite();
   if(backgroundOwnerRuntime&&(backgroundOwnerRuntime.uid!==auth?.currentUser?.uid||backgroundOwnerRuntime.generation!==_sessionTransientGeneration)){managedSubscriptions.unsubscribeByKey('session:background-owner');backgroundOwnerRuntime=null;backgroundV2PrototypeAdapter=null;}
   if(BACKGROUND_ROLLOUT.enabled&&!backgroundOwnerRuntime&&!backgroundRuntimeLoading)void ensureBackgroundOwnerRuntime().then(runtime=>{if(runtime)renderMyList();}).catch(()=>{});
   renderBackgroundRecovery();
@@ -13544,9 +13599,7 @@ function openAccountMenu(){
   if(!cur)return;
   const{trigger,popover}=accountMenuElements();if(!trigger||!popover)return;
   initialListLoad?.cancelEdit?.();
-  const action=document.getElementById('account-google-action');
-  if(action)action.hidden=!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&usernamePinAccessUsable()&&
-    providerLinkingRegistry?.availability('google').available&&!auth.currentUser.providerData.some(item=>item.providerId==='google.com'));
+  renderGoogleInvite();
   popover.closest('.topbar')?.classList.add('account-menu-open');
   popover.hidden=false;trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-label',i18nCore.t('account.closeMenu'));
   popover.querySelector('button')?.focus({preventScroll:true});
@@ -14494,6 +14547,8 @@ function closeModal(id){
     });
     restore();requestAnimationFrame(restore);
   }
+  if(id==='settings-modal'&&returnFocus?.id==='google-invite-action'&&!returnFocus.getClientRects().length)
+    returnFocus=document.getElementById('account-trigger');
   if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'?{preventScroll:true}:undefined);
   if(id==='settings-modal')restoreAndClearSettingsScrollSnapshot();
 }

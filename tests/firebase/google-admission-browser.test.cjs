@@ -1,7 +1,7 @@
 'use strict';
 const {test,before}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {base,transport}=require('./google-admission-transport.cjs');
-const {build,shots,shot,site,identity,chooser,choose,access,close,launch,approveOrDeny}=require('./google-browser-helpers.cjs');
+const {build,shots,shot,site,identity,chooser,choose,createIdentity,access,close,launch,approveOrDeny}=require('./google-browser-helpers.cjs');
 const {db,ok,oauth,authCall}=require('./google-admission-fixture.cjs');
 const {policy}=require('../../scripts/lib/google-admission-rules.cjs');
 const owner='Doomsday126',sessions={};
@@ -277,12 +277,6 @@ async function enterExisting(page){
   await page.click('#account-trigger');await page.click('#account-google-action');
   await page.locator(trigger).click();
   await page.locator('[data-provider-action="continue"]').waitFor();
-}
-async function createIdentity(win,key){
-  await win.getByRole('button',{name:/Add new account/}).click();
-  await win.fill('#email-input',key+'@example.test');await win.fill('#display-name-input','Friday friend');
-  await win.click('#sign-in');
-  if(!win.isClosed())await win.waitForEvent('close',{timeout:12000});
 }
 const qkey=guest=>'googleAdmission/requests/'+guest.uid;
 for(const name of ['chromium','webkit']){
