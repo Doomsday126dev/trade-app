@@ -62,6 +62,13 @@ const marker=/\bconst RELEASE_ID='([0-9.-]+)';/.exec(fs.readFileSync(path.join(r
 const review=require('../scripts/lib/apri-195-reads.cjs').releaseContract(requestedRuntimeSha,marker,window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194]);
 const current=review?requestedRuntimeSha:selectedRelease;
 const contract=review||historical||newContract;
+const polishRuntime=marker==='2026-12-17.196';
+if(polishRuntime){
+  if(requestedRuntimeSha)assert.equal(requestedRuntimeSha,'accc9028f211357c998fec9d83f6d232ee970132');
+  assert.ok(review);
+  assert.equal(checkedSites.length,35);
+  assert.equal(hasConditionalObservation,false);
+}
 function fixture(t,sourceRoot=root){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'firebase-read-contract-'));
   for(const file of ['index.html','css','js'])fs.cpSync(path.join(sourceRoot,file),path.join(dir,file),{recursive:true});
@@ -406,7 +413,20 @@ test('conditional publication listener cannot become broad or outlive the write'
   if(!hasConditionalObservation){
     assert.equal(newContract.directOnValueCount,1);
     assert.equal(newContract.directReadSites.filter(site=>site.operation==='onValue').length,1);
-    assert.equal(contract.directOnValueCount,localBackground?1:0);
+    if(polishRuntime){
+      // Pin the single managed listener in the shipped application as well as its contract.
+      const listeners=checkedSites.filter(site=>site.operation==='onValue');
+      assert.equal(listeners.length,1);
+      assert.equal(listeners[0].handler,'ensureBackgroundOwnerRuntime');
+      assert.equal(listeners[0].expression,"onValue(ref(db,'backgroundStores/'+token+'/head'),next,error)");
+      assert.equal(listeners[0].handlerHash,'019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2');
+      assert.equal(contract.directOnValueCount,1);
+      const owner=contract.directReadSites.filter(site=>site.operation==='onValue');
+      assert.equal(owner.length,1);
+      assert.equal(owner[0].handler,listeners[0].handler);
+      assert.equal(owner[0].ownerScope,'session');
+      assert.equal(owner[0].normalizedPath,'backgroundStores/{currentOwnerToken}/head');
+    }else assert.equal(contract.directOnValueCount,localBackground?1:0);
     if(localBackground){const owner=contract.directReadSites.filter(site=>site.operation==='onValue');assert.equal(owner.length,1);assert.equal(owner[0].handler,'ensureBackgroundOwnerRuntime');assert.equal(owner[0].ownerScope,'session');}
     return;
   }
@@ -453,7 +473,19 @@ test('a repository call in an unregistered file fails',t=>{
   assert.match(check(dir).stderr,/Repository read sites changed/);
 });
 test('snapshot handler tampering still fails the preserved handler hash',t=>{
-  const dir=fixture(t);change(dir,'js/app/application.js',(localBackground?"selectedTrainerRuntime.source='legacy';\n  allData=username===cur?getLocal():runtimeDataWithSelectedTrainer(getLocal());":"selectedTrainerRuntime.source='legacy';\n  allData=runtimeDataWithSelectedTrainer(getLocal());"),(localBackground?"selectedTrainerRuntime.source='legacy';\n  saveLocal(allData);\n  allData=username===cur?getLocal():runtimeDataWithSelectedTrainer(getLocal());":"selectedTrainerRuntime.source='legacy';\n  saveLocal(allData);\n  allData=runtimeDataWithSelectedTrainer(getLocal());"));
+  const dir=fixture(t);
+  if(polishRuntime){
+    const file='js/app/application.js';
+    const source=fs.readFileSync(path.join(dir,file),'utf8');
+    const start=source.indexOf('function onPublicShareSnapshot');
+    const end=source.indexOf('function ensureShareViewSubscriptions',start);
+    assert.ok(start>=0&&end>start);
+    assert.equal(require('node:crypto').createHash('sha256').update(source.slice(start,end)).digest('hex'),
+      '20bc872142015e9bcdc65fb3c8a51716e9e75c9846ece48a8621cf74ed107b1c');
+    const update="selectedTrainerRuntime.source='legacy';\n  allData=username===cur?getLocal():runtimeDataWithSelectedTrainer(getLocal());";
+    assert.ok(source.slice(start,end).includes(update));
+    change(dir,file,update,update.replace('  allData=', '  saveLocal(allData);\n  allData='));
+  }else change(dir,'js/app/application.js',(localBackground?"selectedTrainerRuntime.source='legacy';\n  allData=username===cur?getLocal():runtimeDataWithSelectedTrainer(getLocal());":"selectedTrainerRuntime.source='legacy';\n  allData=runtimeDataWithSelectedTrainer(getLocal());"),(localBackground?"selectedTrainerRuntime.source='legacy';\n  saveLocal(allData);\n  allData=username===cur?getLocal():runtimeDataWithSelectedTrainer(getLocal());":"selectedTrainerRuntime.source='legacy';\n  saveLocal(allData);\n  allData=runtimeDataWithSelectedTrainer(getLocal());"));
   assert.match(check(dir).stderr,/snapshot behavior changed/);
 });
 test('computed repository reads cannot evade the call inventory',t=>{
@@ -894,4 +926,31 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   assert.match(checkWithoutRuntimeSha(visibility).stderr,/path bindings or execution semantics changed/);
   change(dir,'js/app/application.js','function runLoginHealthCheck(){','function runLoginHealthCheck(){const extraLocal=0;');
   assert.match(checkWithoutRuntimeSha(dir).stderr,/path bindings or execution semantics changed/);
+});
+
+test('Apri .196 validates the exact .195 read inventory and rejects swapped release markers',t=>{
+  const {linkingSource,polishSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(polishSource,'accc9028f211357c998fec9d83f6d232ee970132');
+  const inventory=(sha,other)=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri-polish-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive=execFileSync('git',['archive',sha,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+    execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+    const exact=check(dir,sha),local=checkWithoutRuntimeSha(dir);
+    assert.equal(exact.status,0,exact.stderr);
+    assert.equal(local.status,0,local.stderr);
+    const sites=JSON.parse(exact.stdout).directReads;
+    assert.equal(sites.length,35);
+    assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
+    assert.match(check(dir,other).stderr,/requires its exact release marker/);
+    assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+    if(sha===polishSource){
+      const header='async function resolveGoogleAccountBinding(uid){';
+      change(dir,'js/app/application.js',header,header+'const changedBinding=true;');
+      assert.match(check(dir,sha).stderr,/path bindings or execution semantics changed/);
+    }
+    // New layout code shifts line numbers, but no handler, path, owner scope or hash.
+    return sites.map(({line,...site})=>site);
+  };
+  assert.deepEqual(inventory(polishSource,linkingSource),inventory(linkingSource,polishSource));
 });
