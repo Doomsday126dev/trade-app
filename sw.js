@@ -6,6 +6,11 @@
 //   - Firebase realtime endpoints: never cached (always network)
 
 const RELEASE='2026-12-17.196';
+// Browsers revalidate the last script URL even after Pages has switched
+// releases. Stage the complete shell, but don't interrupt an old worker's
+// navigation. The new shell registers its own URL after startup settles.
+const requestedRelease=new URL(self.location.href).searchParams.get('v');
+const matchesRegistration=!requestedRelease||requestedRelease===RELEASE;
 const VERSION=`pogo-trades-${RELEASE}`;
 const SHELL_CACHE=`shell-${VERSION}`;
 const SPRITE_CACHE=`sprites-${VERSION}`;
@@ -181,7 +186,7 @@ async function cacheRequiredShell(){
 self.addEventListener('install',ev=>{
   ev.waitUntil((async()=>{
     await cacheRequiredShell();
-    await self.skipWaiting();
+    if(matchesRegistration)await self.skipWaiting();
   })());
 });
 
@@ -200,7 +205,7 @@ self.addEventListener('activate',ev=>{
 });
 
 self.addEventListener('message',ev=>{
-  if(ev.data!=='SKIP_WAITING')return;
+  if(ev.data!=='SKIP_WAITING'||!matchesRegistration)return;
   ev.waitUntil((async()=>{
     const shell=await caches.open(SHELL_CACHE);
     const complete=await Promise.all(REQUIRED_SHELL_URLS.map(url=>shell.match(url)));

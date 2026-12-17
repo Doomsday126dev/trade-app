@@ -70,7 +70,7 @@ test('new HTML never requests an unversioned trainer-discovery module',()=>{
 test('service worker keeps exact release keys and retires old app-shell caches',()=>{
   assert.doesNotMatch(worker,/ignoreSearch\s*:\s*true/);
   assert.match(worker,/url\.searchParams\.get\('v'\)===RELEASE\?releaseAsset\(req,ev\):networkFirst\(req,ev\)/);
-  assert.match(worker,/await cacheRequiredShell\(\);\s*await self\.skipWaiting\(\)/);
+  assert.match(worker,/await cacheRequiredShell\(\);\s*if\(matchesRegistration\)await self\.skipWaiting\(\)/);
   assert.match(worker,/self\.clients\.claim\(\)/);
   assert.match(worker,/names\.filter\(isObsoleteTradeAppCache\)\.map\(n=>caches\.delete\(n\)\)/);
   assert.match(worker,/CURRENT_CACHE_NAMES=new Set\(\[SHELL_CACHE,SPRITE_CACHE\]\)/);
