@@ -199,10 +199,9 @@
   function entryCard(name,value,sectionFlags=[]){
     const displayedName=global.PogoI18n?.pokemonNames?.costumeDisplayName({name,no:global.PogoDomain.spriteSlugs.publicSpriteDex(name)},{locale:core().getLocale()})?.text||name;
     const model=entryModel(value),gender=value?.gender||global.PogoDomain.priorityValues.entryGender(model.mod);
-    const cleanMod=model.mod.replace(/\b(female|male|f|m)\b/gi,'').replace(/\s+/g,' ').trim();
+    const cleanMod=global.PogoUi.stringHtml.shareModifier(model.mod,gender);
     const flags=[
-      gender==='f'?`<span class="share-pcard-flag gender-f" title="${attr(t('share.flagFemale'))}">♀</span>`:'',
-      gender==='m'?`<span class="share-pcard-flag gender-m" title="${attr(t('share.flagMale'))}">♂</span>`:'',
+      global.PogoUi.stringHtml.shareGenderHtml(gender),
       model.lucky&&!sectionFlags.includes('lucky')?`<span class="share-pcard-flag lucky">${esc(t('share.flagLucky'))}</span>`:'',
       model.shiny?`<span class="share-pcard-flag shiny">${esc(t('share.flagShiny'))}</span>`:'',
       model.xxl&&!sectionFlags.includes('xxl')?`<span class="share-pcard-flag xxl" title="${attr(t('share.flagXxl'))}">XXL</span>`:'',

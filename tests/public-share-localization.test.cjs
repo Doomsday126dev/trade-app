@@ -70,8 +70,24 @@ test('share renderer routes dynamic chrome through i18n without changing priorit
   const render=block('function renderShareView(username,type,intent){','// ── PULL TO REFRESH');
   for(const key of [
     'share.listTitle','share.listTab','share.emptyTitle','share.emptyHelp','share.entryCount',
-    'share.flagFemale','share.flagMale','share.flagLucky','share.flagShiny','share.flagXxl','share.flagXxs'
+    'share.flagLucky','share.flagShiny','share.flagXxl','share.flagXxs'
   ])assert.ok(render.includes(key),key);
+  assert.match(render,/stringHtmlUi\.shareGenderHtml\(e\.gender\)/);
+  assert.match(source('js/app/publicShareApp.js'),/stringHtml\.shareGenderHtml\(gender\)/);
+  const {PogoI18n:{core},PogoUi:{stringHtml}}=load();
+  for(const locale of ['en','de','es','ja']){
+    core.setLocale(locale,{persist:false});
+    for(const [gender,key,symbol] of [['f','share.flagFemale','♀'],['m','share.flagMale','♂']]){
+      const flag=stringHtml.shareGenderHtml(gender);
+      assert.notEqual(core.t(key),key);
+      assert.ok(flag.includes('aria-label="'+core.t(key)+'"'),locale+' '+key);
+      assert.deepEqual(flag.match(/[♀♂]/g),[symbol]);
+    }
+  }
+  assert.equal(stringHtml.shareGenderHtml(''),'');
+  assert.equal(stringHtml.shareModifier('F XXL ♀','f'),'XXL');
+  assert.equal(stringHtml.shareModifier('male ♂','m'),'');
+  assert.equal(stringHtml.shareModifier('Form M',''),'Form M');
   assert.match(render,/publicationLabel\(ud\.publishedAt\)/);
   assert.match(render,/tradeSections\(list\)/);assert.match(render,/wantSectionLabel\(section,\{recipient:true\}\)/);
   assert.match(render,/contextualIntentSearchHtml\(entries,label,\{compact:true/);

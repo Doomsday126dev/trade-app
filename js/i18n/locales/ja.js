@@ -413,6 +413,7 @@
     "prep.priority":"優先度",
     "prep.quick":"クイックコピー",
     "prep.clear":"ボックス整理",
+    "prep.doneShort":"完了",
     "prep.done":"完了にする",
     "prep.undo":"元に戻す",
     "prep.pending":"8秒後に削除",

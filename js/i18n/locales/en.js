@@ -293,6 +293,7 @@
     "prep.priority":"Priority",
     "prep.quick":"Quick Copy",
     "prep.clear":"Clear space",
+    "prep.doneShort":"Done",
     "prep.done":"Mark done",
     "prep.undo":"Undo",
     "prep.pending":"Removing in 8 seconds",

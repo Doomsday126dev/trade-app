@@ -399,6 +399,7 @@
     "prep.priority":"Priorität",
     "prep.quick":"Schnellkopie",
     "prep.clear":"Platz schaffen",
+    "prep.doneShort":"Fertig",
     "prep.done":"Als erledigt markieren",
     "prep.undo":"Rückgängig",
     "prep.pending":"Wird in 8 Sekunden entfernt",

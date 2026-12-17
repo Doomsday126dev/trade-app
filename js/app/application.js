@@ -1024,7 +1024,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
+      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"><span>${escHtml(i18nCore.t('prep.doneShort'))}</span></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,compact,signature,searchText:combinedSearchText(e,description)});return row;
 
     });
@@ -1089,8 +1089,10 @@ function renderCombinedList(model=productDeclarations(),pending=false){
   if(focusedRowControl&&document.activeElement===document.body){
     if(host.contains(focusedRowControl))focusedRowControl.focus({preventScroll:true});
     else{
+      const refreshed=focusedRowControl.matches('.prep-done')&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector('.prep-done');
       const next=neighbours.find(row=>row&&host.contains(row)&&row.getClientRects().length);
-      if(next)focusWantRow(next);
+      if(refreshed&&host.contains(refreshed)&&refreshed.getClientRects().length)refreshed.focus({preventScroll:true});
+      else if(next)focusWantRow(next);
       else document.getElementById('wants-add-name')?.focus();
     }
   }
@@ -16464,20 +16466,18 @@ function renderSignedShareSections(username,type,list){
         const backgroundChoice=e.isBackgroundV2&&e.backgroundId?productShareBackgroundChoices(e).find(choice=>choice.id===e.backgroundId):null;
         const backgroundLabel=e.isBackgroundV2&&e.backgroundId?(backgroundChoice?.label||i18nCore.t('background.unavailable')):'';
         const flagsHtml=[
-          e.gender==='f'?`<span class="share-pcard-flag gender-f" title="${escAttr(i18nCore.t('share.flagFemale'))}">♀</span>`:'',
-          e.gender==='m'?`<span class="share-pcard-flag gender-m" title="${escAttr(i18nCore.t('share.flagMale'))}">♂</span>`:'',
+          stringHtmlUi.shareGenderHtml(e.gender),
           e.lucky&&!section.flags.includes('lucky')?`<span class="share-pcard-flag lucky">${escHtml(i18nCore.t('share.flagLucky'))}</span>`:'',
           e.shiny?`<span class="share-pcard-flag shiny">${escHtml(i18nCore.t('share.flagShiny'))}</span>`:'',
           e.xxl&&!section.flags.includes('xxl')?`<span class="share-pcard-flag xxl" title="${escAttr(i18nCore.t('share.flagXxl'))}">XXL</span>`:'',
           e.xxs&&!section.flags.includes('xxs')?`<span class="share-pcard-flag xxs" title="${escAttr(i18nCore.t('share.flagXxs'))}">XXS</span>`:''
-          ,''
         ].filter(Boolean).join('');
         // Strip gender markers from mod display since we show ♂/♀ explicitly
-        const modDisplay=String(e.mod||'').replace(/\b(female|male|f|m)\b/gi,'').replace(/\s+/g,' ').trim();
+        const modDisplay=stringHtmlUi.shareModifier(e.mod,e.gender);
         const metaHtml=(modDisplay||flagsHtml)?`<div class="share-pcard-meta">${modDisplay?`<span class="share-pcard-mod">${escHtml(modDisplay)}</span>`:''}${flagsHtml}</div>`:'';
         // Use female sprite when applicable and cascade through approved sprite fallbacks.
         const spriteHtml=e.no
-          ?`<div class="share-pcard-sprite-wrap">${backgroundChoice?`<img class="share-pcard-background" src="${escAttr(backgroundChoice.url)}" alt="" loading="lazy" decoding="async">`:''}${spriteImg(e.no,26,'share-pcard-sprite',e.name,e.gender,e.dn,wantSpriteOptions(e))}${maxPresentationMarkup(e)}${e.gender?`<span class="share-pcard-gender ${e.gender}">${e.gender==='f'?'♀':'♂'}</span>`:''}</div>`
+          ?`<div class="share-pcard-sprite-wrap">${backgroundChoice?`<img class="share-pcard-background" src="${escAttr(backgroundChoice.url)}" alt="" loading="lazy" decoding="async">`:''}${spriteImg(e.no,26,'share-pcard-sprite',e.name,e.gender,e.dn,wantSpriteOptions(e))}${maxPresentationMarkup(e)}</div>`
           :'<div class="share-pcard-sprite" style="display:flex;align-items:center;justify-content:center;background:var(--bg2);border-radius:var(--radius-sm)">🎮</div>';
         return `<div class="share-pcard card-row"${stringHtmlUi.shareCardTint(e.no)} title="${escAttr(e.dn)}">
 
@@ -19564,7 +19564,16 @@ async function previewPreservedFavorites(candidateIds){
     if(!rows||!cur||!auth?.currentUser?.uid)return;
     const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');
     const matches=group=>session===owner()&&JSON.stringify(group)===signature;
-    const undo=button(t('undo'),()=>{cancelDone();target.focus();});
+    const undo=button(t('undo'),()=>{
+      cancelDone();
+      if(session!==owner())return;
+      // Sync or a layout change can replace the button during the grace period.
+      const row=combinedRowCache.get(key)?.row;
+      const action=row?.querySelector('.prep-done');
+      if(action?.getClientRects().length)action.focus();
+      else if(row?.getClientRects().length)focusWantRow(row);
+      else byId('wants-add-name')?.focus();
+    });
     bar.replaceChildren(element('span',t('pending')+' · '+productShareDescription(rows[0])),undo);
     bar.hidden=false;target.closest('.myrow').classList.add('prep-wait');
     pending={timer:setTimeout(()=>{

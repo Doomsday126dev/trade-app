@@ -413,6 +413,7 @@
     "prep.priority":"Prioridad",
     "prep.quick":"Copia rápida",
     "prep.clear":"Liberar espacio",
+    "prep.doneShort":"Listo",
     "prep.done":"Marcar como completado",
     "prep.undo":"Deshacer",
     "prep.pending":"Se elimina en 8 segundos",
