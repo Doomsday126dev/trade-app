@@ -177,7 +177,21 @@ test('Special trades keeps localized Reorder and Copy on a separate, usable line
     await expect(grip).toHaveAccessibleName(await page.evaluate(()=>i18nCore.t('order.order')));
     for(const width of [320,360,390,430]){
       await page.setViewportSize({width,height:800});
-      const a=await grip.boundingBox(),b=await copy.boundingBox();
+      // Read both controls in the same rendered frame. Separate protocol
+      // queries can span a resize while the translated labels are reflowing.
+      await expect(grip).toBeVisible();
+      await expect(copy).toBeVisible();
+      const [viewport,a,b]=await section.evaluate(async root=>{
+        await document.fonts.ready;
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        return [innerWidth,...['.order-open','[data-contextual-copy]'].map(selector=>{
+          const {x,y,width,height}=root.querySelector(selector).getBoundingClientRect();
+          return {x,y,width,height};
+        })];
+      });
+      expect(viewport).toBe(width);
+      expect(a.width).toBeGreaterThanOrEqual(44);
+      expect(b.width).toBeGreaterThanOrEqual(44);
       expect(a.height).toBeGreaterThanOrEqual(44);
       expect(b.height).toBeGreaterThanOrEqual(44);
       expect(a.x+a.width).toBeLessThanOrEqual(b.x+1);
