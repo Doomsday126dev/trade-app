@@ -811,6 +811,34 @@ function clarification161FinalFixture(t){const dir=fs.mkdtempSync(path.join(os.t
 test('clarification161Final exact source retains all 24 owner-scoped read sites under the existing reviewed adapter',t=>{const r=check(clarification161FinalFixture(t),'cb96b14274d0c5e6f05972697e35a6abb8f0da02');assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).directReads.length,24)});
 test('clarification161Final rejects reverted identity adapters, private paths and an unregistered source SHA',t=>{for(const [before,after]of [['catalogIdentity:(type,name,raw)=>accountSyncLegacyCatalogIdentity(type,name,raw)','catalogIdentity:(type,name,raw)=>accountSyncCatalogIdentity(type,name,raw)'],['get(ref(db,`accountSync/${owner}`))','get(ref(db,`users/${owner}`))']]){const d=clarification161FinalFixture(t);change(d,'js/app/application.js',before,after);assert.notEqual(check(d,'cb96b14274d0c5e6f05972697e35a6abb8f0da02').status,0);}assert.notEqual(check(clarification161FinalFixture(t),'0123456789012345678901234567890123456789').status,0);});
 
+test('Apri linking and the clean standby each require their own reviewed read contract',t=>{
+  const linking='aafc222df685520644f6460245012c85edf13fc3',standby='283c0b8e139bacab36c8b69e9d27859a6bac96d1';
+  assert.equal(require('../scripts/lib/apri-195-reads.cjs').linkingSource,linking);
+  for(const [sha,other] of [[linking,standby],[standby,linking]]){
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri-linking-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive=execFileSync('git',['archive',sha,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+    execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+    const exact=check(dir,sha),local=checkWithoutRuntimeSha(dir);
+    assert.equal(exact.status,0,exact.stderr);
+    assert.equal(local.status,0,local.stderr);
+    const sites=JSON.parse(exact.stdout).directReads;
+    assert.equal(sites.length,35);
+    assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
+    assert.equal(sites.filter(site=>site.normalizedPath.startsWith('googleAdmission/')).length,sha===linking?3:0);
+    assert.notEqual(check(dir,other).status,0);
+    assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+    if(sha===linking){
+      change(dir,'js/domain/clientRelease.js','2026-12-17.195','2026-12-17.194');
+      assert.match(check(dir,sha).stderr,/requires its exact release marker/);
+      change(dir,'js/domain/clientRelease.js','2026-12-17.194','2026-12-17.195');
+      const header='async function resolveGoogleAccountBinding(uid){';
+      change(dir,'js/app/application.js',header,header+'const changedBinding=true;');
+      assert.match(check(dir,sha).stderr,/path bindings or execution semantics changed/);
+    }
+  }
+});
+
 test('Apri .195 pins all 35 direct calls without accepting them as the .194 release',t=>{
   const dir=fixture(t,controlRoot);
   const result=checkWithoutRuntimeSha(dir);
