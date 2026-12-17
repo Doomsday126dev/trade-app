@@ -199,7 +199,7 @@ test('verified catalogue joins preserve artwork restrictions and do not qualify 
 // clean offline report can omit some of the archival rows or have stale pins.
 test('all reviewed runtime fingerprints still resolve, including rows absent from the current queue',()=>{
  const root=path.resolve(__dirname,'..');
- const {rows,provenance:{apri194RuntimeReview:review}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
+ const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
  const context=loadContext(root);
  const available=new Set(context.identities.all.map(item=>item.catalogId));
  const fingerprints=new Map();
@@ -216,6 +216,12 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(fingerprints.size,677);
  assert.equal(mismatches.length,0,
   'Recheck affected sprite paths and evidence before updating the register. '+mismatches.length+' stale of '+checked+', starting with '+mismatches.slice(0,3).join(', '));
+ assert.equal(review.priorResolver,prior.candidateResolver);
+ assert.equal(review.observationDigest,prior.observationDigest);
+ assert.equal(review.priorObservationsPreserved,rows.length);
+ assert.equal(review.priorFingerprintsVerified,checked);
+ assert.equal(review.reviewedIdentities,fingerprints.size);
+ assert.equal(review.allPickerIdentities,available.size);
  assert.equal(context.resolverHash,review.candidateResolver);
  assert.equal(hash(rows.map(({runtimeFingerprint,...observation})=>observation)),review.observationDigest);
 });

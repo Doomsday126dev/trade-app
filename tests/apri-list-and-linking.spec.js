@@ -123,3 +123,20 @@ test('exact HOME artwork wins over a stored pixel sprite, including regional and
     expect(unique,name).toBe(true);
   });
 });
+
+test('female HOME choices match the public list and export without changing the shiny route',async({page})=>{
+  await enter(page);
+  const routes=await page.evaluate(()=>[['Pikachu',25],['Wobbuffet',202],['Indeedee',876]].map(([name,no])=>{
+    const spriteUrl='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/female/'+no+'.png';
+    const entry={name,no,gender:'f',spriteUrl};
+    return {name,no,owner:entrySpriteUrl(entry,name,'f'),shared:publicSpriteUrls(name,'f',no)[0],
+      image:exportSpriteUrl(entry),chain:spriteFallbackChain(no,name,'f'),
+      shiny:entrySpriteUrl({...entry,shiny:true},name,'f'),publicShiny:publicSpriteUrls(name,'f',no,true)[0]};
+  }));
+  for(const {name,no,owner,shared,image,chain,shiny,publicShiny} of routes){
+    expect(owner,name).toContain('/other/home/female/'+no+'.png');
+    expect([owner,image,chain[0]],name).toEqual([shared,shared,shared]);
+    expect(shiny,name).toBe(publicShiny);
+    expect(shiny,name).toContain('/shiny/female/'+no+'.png');
+  }
+});
