@@ -2800,9 +2800,14 @@ html[data-theme="dark"] :is(.trail-front,.trail-pines){fill:#163744}
   .account-security-method .account-security-status{min-height:24px;text-align:start}
   .account-security-method .account-security-action{min-height:48px}
 }
+@media(max-width:380px) and (max-height:640px){
+  /* Fit Back, the current trainer and Continue without reducing tap targets.
+     Only the methods list has its own accessible label. Keep the PIN heading. */
+  #settings-account-security .account-security-intro p,
+  #settings-account-security>.settings-section-heading{display:none}
+  #settings-account-security .account-security-method{padding-block:9px;row-gap:6px}
+}
 @media(max-width:380px){
-  /* Keep the current trainer and the consent action together on short phones. */
-  #settings-account-security .account-security-intro p{display:none}
   .account-security-method>.account-security-method-actions{grid-column:1/-1}
   .account-security-method-actions .account-security-status{margin-inline-start:50px}
   .account-security-method-actions .btn{width:100%}

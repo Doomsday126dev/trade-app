@@ -109,6 +109,13 @@ for(const engine of ['chromium','webkit']){
         const area=document.getElementById('settings-detail').getBoundingClientRect(),box=heading.getBoundingClientRect();
         return box.top>=area.top-1&&box.bottom<=area.bottom+1;
       }),'account heading stays visible alongside Continue');
+      if(page.viewportSize().width===320){
+        assert.ok(await page.locator('#settings-detail .settings-mobile-back').evaluate(button=>{
+          const area=document.getElementById('settings-detail').getBoundingClientRect(),box=button.getBoundingClientRect();
+          return box.height>=44&&box.top>=area.top-1&&box.bottom<=area.bottom+1;
+        }),'Back to Settings stays visible alongside Continue');
+        assert.ok(await page.locator('#settings-security-pin-panel .settings-section-heading').isVisible());
+      }
       await shot(page,engine+'-prompt-review');
       await createIdentity(await chooser(page,review),key);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.status==='connected');
