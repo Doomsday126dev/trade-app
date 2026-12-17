@@ -32,8 +32,12 @@ test('multi-day start and end times stay separate and verified limits remain leg
   const card=page.locator('.event-card[data-event-id=season-24-twilight-trails]');
   const more=card.locator('.event-benefits > button');
   const time=page.locator('#event-detail-body .event-detail-hours'),terms=page.locator('#event-detail-body [role=note]');
+  // Navigation queues the first agenda render. Changing locale earlier can
+  // render a temporary button that the navigation frame then replaces.
+  await expect(more).toBeVisible();
   for(const locale of ['en','es','de','ja']){
     await page.evaluate(lang=>changeInterfaceLocale(lang),locale);
+    await expect(page.locator('html')).toHaveAttribute('lang',locale);
     await expect(more).toBeVisible();
     expect((await more.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await more.click();
