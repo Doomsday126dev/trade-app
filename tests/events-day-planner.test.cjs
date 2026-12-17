@@ -23,3 +23,23 @@ test('verified GBL gap is filled once and the next season takes over at exactly 
  assert.equal(p.reconcileVerifiedEventCoverage(restored),restored);
  assert.equal(p.reconcileVerifiedEventCoverage(merged),merged);
 });
+
+test('calendar labels, keys and markers agree when the viewer and host have different dates',()=>{
+ const d=domain(),now=Date.parse('2026-11-01T02:00:00Z');
+ for(const [timeZone,expected,year,month,day] of [
+   ['America/New_York','2026-10-31',2026,9,31],
+   ['Asia/Tokyo','2026-11-01',2026,10,1],
+   ['Pacific/Kiritimati','2026-11-01',2026,10,1]
+ ]){
+   const m=d.calendarMonth([{eventID:'a',start:new Date(now).toISOString(),end:new Date(now+3600000).toISOString()}],{now,timeZone,weekStartsOn:1});
+   assert.equal(m.month,month);assert.equal(m.year,year);
+   assert.equal(m.cells.length,42);
+   assert.equal(new Date(m.cells[0].key+'T12:00:00Z').getUTCDay(),1);
+   const today=m.cells.filter(c=>c.today);
+   assert.equal(today.length,1);
+   assert.deepEqual([today[0].key,today[0].day,today[0].inMonth,today[0].timedCount],[expected,day,true,1]);
+   for(const c of m.cells)assert.equal(Number(c.key.slice(-2)),c.day);
+ }
+ assert.equal(d.calendarMonth([],{year:2026,month:10}).cells[0].key,'2026-11-01');
+ assert.equal(d.calendarMonth([],{year:2026,month:10,weekStartsOn:1}).cells[0].key,'2026-10-26');
+});

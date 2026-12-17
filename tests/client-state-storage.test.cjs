@@ -103,7 +103,7 @@ test('diff snapshots are UID partitioned, reject legacy/unowned state, and stay 
     localStorage:storage,auth:{currentUser:{uid:'uid-a'}},cur:'TrainerA',allData:{wishlist:{}},
     Date:{now:()=>++now},Object,Number,JSON,Set,encodeURIComponent
   });
-  vm.runInContext(between("const DIFF_SNAPSHOT_KEY='pogoListSnapshots_v1';",'let stringDiffCacheSeq'),context);
+  vm.runInContext(between("const DIFF_SNAPSHOT_KEY='pogoListSnapshots_v1';",'function markSnapshotSeen('),context);
   vm.runInContext("saveSnapshot('wishlist','FavoriteA',{Pikachu:'H'})",context);
   assert.equal(vm.runInContext("computeSnapshotDiff('wishlist','FavoriteA').firstVisit",context),false);
   context.auth.currentUser.uid='uid-b';context.cur='TrainerB';

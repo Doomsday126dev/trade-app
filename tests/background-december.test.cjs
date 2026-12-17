@@ -81,9 +81,14 @@ test('raid cross-check adds only six individual Ancients, two Hero shiny lanes a
 });
 
 test('Mega Night, ticketed Malamar and the global Mega Finale keep separate exact catches', () => {
-  const extra=records.slice(3698);
+  const extra=records.slice(3698,3749);
   assert.equal(extra.length,51);
-  assert.equal(new Set(records.map(pair)).size,1957);
+  assert.equal(new Set(records.slice(0,3749).map(pair)).size,1957);
+  assert.equal(new Set(records.slice(0,3929).map(pair)).size,2028);
+  assert.equal(new Set(records.slice(0,3936).map(pair)).size,2030);
+  assert.equal(new Set(records.slice(0,3942).map(pair)).size,2033);
+  assert.equal(new Set(records.slice(0,3945).map(pair)).size,2036);
+  assert.equal(new Set(records.map(pair)).size,2072);
   const byDex=rows=>rows.map(r=>Number(r.catalogId.split(':')[1])).sort((a,b)=>a-b);
   for (const city of ['los-angeles','tainan']) {
     const local=extra.filter(r=>r.id==='lc-go-tour-2026-'+city);

@@ -141,8 +141,23 @@ test('Who-wants refresh and public renderer consume current game-language state'
   const refresh=application.slice(application.indexOf('function rerenderPokemonGoSearchLanguageSurfaces'),application.indexOf('function changePokemonGoSearchLocale'));
   assert.match(refresh,/favoriteBrowseState\.selected\)renderFavoriteBrowseResults\(\)/);
   assert.match(application,/function favoriteLookupSignature\(model\)\{return JSON\.stringify\(\[pokemonGoSearchLocale\(\),model\.entries\]\);\}/);
-  assert.match(application,/dataset\.lookupSignature=favoriteLookupSignature\(model\)/);
+  assert.match(application,/favoriteBrowseState\.copySignature=favoriteLookupSignature\(model\)/);
+  assert.match(application,/favoriteBrowseState\.copySignature!==favoriteLookupSignature\(favoriteLookupModel\(\)\)/);
+  assert.doesNotMatch(application,/dataset\.lookupSignature|data-lookup-signature/);
   assert.match(publicApp,/GAME_LANGUAGE_STORAGE_KEYS/);
   assert.match(publicApp,/resolveGameLocalePreference\(core\(\)\.getLocale\(\),stored,override\)/);
   assert.match(publicApp,/contextualSearchPlan\(entries,\{locale:pokemonGoSearchLocale\(\)\}\)/);
+});
+
+test('legacy Gigantamax search resolves only in that category with a matching reviewed number',()=>{
+  const window=loadIdentityAware();
+  vm.runInNewContext(source('js/domain/spriteSlugs.js'),{window,URL});
+  const search=window.PogoDomain.searchStrings;
+  const prefix={name:'Gigantamax Charizard',no:6,category:'gmax'};
+  const exact=search.contextualEntryIdentity({...prefix,name:'Charizard (Gigantamax)'});
+  assert.equal(exact.resolved,true);
+  assert.deepEqual(plain(search.contextualEntryIdentity(prefix)),plain(exact));
+  for(const change of [{category:'wishlist'},{category:null},{no:25},{no:0},{name:'Gigantamax Cleffa',no:173}]){
+    assert.equal(search.contextualEntryIdentity({...prefix,...change}).resolved,false);
+  }
 });

@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
+const {appFunction}=require('./helpers/application-source.cjs');
 const root=path.join(__dirname,'..');
 const html=require('../scripts/lib/frontend-source.cjs').readFrontendSource(root);
 const domainSource=fs.readFileSync(path.join(root,'js/domain/authenticationReadiness.js'),'utf8');
@@ -28,7 +29,7 @@ test('Account and Security separates PIN from capability-gated provider actions'
   for(const provider of ['google','discord','username-pin'])assert.match(panel,new RegExp(`data-provider="${provider}"`));
   assert.doesNotMatch(panel,/data-provider="email"/);
   assert.match(panel,/data-provider="google" hidden/);assert.match(panel,/data-provider-action[^>]+hidden/);
-  assert.match(panel,/id="settings-logout" onclick="logout\(\)"/);
+  assert.match(panel,/id="settings-logout" onclick="requestSignOut\(\)"/);
   assert.match(html,/account-security-panel settings-account-only/);
 });
 
@@ -46,7 +47,7 @@ test('legacy repair can never replace an established Firebase UID',()=>{
   const domain=loadDomain();
   assert.deepEqual(JSON.parse(JSON.stringify(domain.legacyRepairDecision({currentUid:'uid-current',replacementUid:'uid-replacement'}))),{allowed:false,code:'auth/immutable-uid'});
   assert.equal(domain.legacyRepairDecision({currentUid:'uid-current',replacementUid:'uid-current'}).allowed,true);
-  const repair=html.slice(html.indexOf('async function repairMemberAccount'),html.indexOf('async function createMemberNow'));
+  const repair=appFunction('repairMemberAccount');
   assert.match(repair,/legacyRepairDecision/);
   assert.ok(repair.indexOf('legacyRepairDecision')<repair.indexOf('provisionFreshFirebaseAuthForTrainer'));
 });

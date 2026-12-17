@@ -48,9 +48,17 @@ function emulatorHtml(html){
   if(!configured)throw new Error('Exact emulator Firebase config is missing');
   return output;
 }
-async function routeEmulators(page,fixture,{legacy=true,candidate=false,picker=false}={}){
+async function routeEmulators(page,fixture,{legacy=true,candidate=false,picker=false,appFlags=false}={}){
   const origin=String(test.info().project.use.baseURL||'http://localhost:4174');
   if(page.context().browser()?.browserType().name()==='chromium')await page.context().grantPermissions(['local-network-access'],{origin});
+  // A demo identity can only contact loopback. The pinned Firebase JS
+  // modules are public build dependencies and have no account context.
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(['127.0.0.1','localhost'].includes(url.hostname))return route.fallback();
+    if(url.origin==='https://www.gstatic.com'&&url.pathname.startsWith('/firebasejs/')&&route.request().method()==='GET')return route.continue();
+    return route.abort();
+  });
   await page.route(url=>/(?:firebaseio\.com|firebasedatabase\.app|identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com|cloudfunctions\.net)$/.test(url.hostname),route=>route.abort());
   if(candidate){
     expect((await adminData('PUT','.settings/rules',JSON.parse(fs.readFileSync(path.join(root,'tests/firebase/database.rules.favorite-resolver.json'),'utf8')))).status).toBe(200);
@@ -60,7 +68,7 @@ async function routeEmulators(page,fixture,{legacy=true,candidate=false,picker=f
       source=source.replace('const response=await fetch(url.href,',"if(window.__incidentRejectWrites)throw failure('account-sync/network-failed');const response=await fetch(url.href,");
       return route.fulfill({contentType:'text/javascript',body:source});
     });
-    await page.route('**/js/domain/favoriteCapabilities.js*',route=>route.fulfill({contentType:'text/javascript',body:`window.PogoDomain.favoriteCapabilities=Object.freeze({resolverEnabled:true,pickerEnabled:${picker}});`}));
+    if(!appFlags)await page.route('**/js/domain/favoriteCapabilities.js*',route=>route.fulfill({contentType:'text/javascript',body:`window.PogoDomain.favoriteCapabilities=Object.freeze({resolverEnabled:true,pickerEnabled:${picker}});`}));
     await page.route('**/js/services/favoriteResolverClient.js*',route=>{
       const source=fs.readFileSync(path.join(root,'js/services/favoriteResolverClient.js'),'utf8')
         .replace('https://us-central1-trade-list-a4297.cloudfunctions.net/resolveLegacyFavoriteIdentities','http://127.0.0.1:4198');
@@ -72,6 +80,13 @@ async function routeEmulators(page,fixture,{legacy=true,candidate=false,picker=f
   await page.route('**/js/app/application.js*',route=>{
     let source=fs.readFileSync(path.join(root,'js/app/application.js'),'utf8');
     source=source.replace('getDatabase=dbMod.getDatabase;','getDatabase=dbMod.getDatabase;window.__incidentDbSdk=dbMod;');
+    const denied=[`users/${fixture.other}`,`authIndex/${fixture.targetUid}`];
+    source=source.replace('get=dbMod.get;',`window.__incidentPrivateReads=0;
+      get=(reference,...args)=>{
+        const path=new URL(reference.toString()).pathname.slice(1);
+        if(${JSON.stringify(denied)}.some(p=>path===p||path.startsWith(p+'/')))window.__incidentPrivateReads++;
+        return dbMod.get(reference,...args);
+      };`);
     source=source.replace('runTransaction=dbMod.runTransaction;',"runTransaction=(...args)=>window.__incidentRejectWrites?Promise.reject(Object.assign(new Error('offline'),{code:'account-sync/network-failed'})):dbMod.runTransaction(...args);");
     source=source.replace('onValue=dbMod.onValue;',"onValue=(reference,onData,onError,...rest)=>{if(reference.toString().includes('/accountSync/'))window.__incidentListenerFailure=onError;return dbMod.onValue(reference,onData,onError,...rest);};");
     source=source.replace('firebaseDatabaseHandle=getDatabase(fbApp,url);',"firebaseDatabaseHandle=getDatabase(fbApp,url);window.__incidentDbSdk.connectDatabaseEmulator(firebaseDatabaseHandle,'127.0.0.1',9500);");
@@ -108,7 +123,7 @@ async function login(page,fixture){
   await expect.poll(()=>page.evaluate(()=>typeof managedAccountSyncRuntime!=='undefined'&&managedAccountSyncRuntime?.projectionReady),{timeout:30000}).toBe(true);
   await expect(page.locator('#app')).toBeVisible();
 }
-async function settled(page){try{await expect.poll(()=>page.evaluate(async()=>{await managedAccountSyncRuntime.controller.drain();const state=await managedAccountSyncRuntime.snapshot();return state.pendingCount+state.blockedCount+state.conflictCount;})).toBe(0);}catch(error){console.log('Candidate sync failure',await page.evaluate(async()=>({state:await managedAccountSyncRuntime.snapshot(),additions:await managedFavoriteAdditions?.snapshot()})));throw error;}}
+async function settled(page){await expect.poll(()=>page.evaluate(async()=>{await managedAccountSyncRuntime.controller.drain();const state=await managedAccountSyncRuntime.snapshot();return state.pendingCount+state.blockedCount+state.conflictCount;})).toBe(0);}
 async function account(fixture){return(await adminData('GET',`accountSync/${fixture.uid}`)).value;}
 
 

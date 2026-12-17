@@ -1,7 +1,8 @@
-const {test,expect}=require('@playwright/test'),fs=require('node:fs'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs'),controls=require('./helpers/current-want-controls.cjs');
+const {install}=require('./helpers/normal-sync.cjs');
+const {installPublicFirebase,assertPublicPrivacy}=require('./helpers/anonymous-reader.cjs');
+const {test,expect}=require('@playwright/test'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs'),controls=require('./helpers/current-want-controls.cjs');
 const records=require('../data/halloween2026-art-review.json').records;
-const source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');
-const publicSource=fs.readFileSync(require.resolve('./anonymous-public-share.spec.js'),'utf8'),installPublicFirebase=eval('('+publicSource.slice(publicSource.indexOf('async function installPublicFirebase('),publicSource.indexOf('\nasync function assertPublicPrivacy'))+')'),assertPublicPrivacy=eval('('+publicSource.slice(publicSource.indexOf('async function assertPublicPrivacy('),publicSource.indexOf('\ntest.describe'))+')');
+
 for(const shiny of [false,true])test('Halloween exact optional-gender selection persists and shared/canvas sprites decode '+shiny,async({page},info)=>{
  await normalFixture(page);const selectable=records.filter(r=>r.names[0]!=='Sinistea (Bow)');
  for(const row of selectable){const name=row.names[0];await page.locator('#wants-add-name').fill(name.slice(0,-1));await page.locator('#wants-add-name-suggestions').getByRole('option',{name,exact:true}).click();await expect(page.locator('#combined-editor-modal')).toBeVisible();await controls.priority(page,'H');await page.locator('#combined-shiny').setChecked(shiny);await controls.genderDetails(page);const choices=await page.locator('#combined-gender option').evaluateAll(os=>os.map(o=>o.value).sort());expect(choices).toEqual(row.no===854?['']:['','f','m']);await page.locator('#combined-gender').selectOption(row.no===854?'':shiny?'f':'');await page.locator('#combined-save').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();await settled(page);}
@@ -13,7 +14,7 @@ for(const shiny of [false,true])test('Halloween exact optional-gender selection 
  const canvas=await page.evaluate(async entries=>{const blob=await renderProductShareImage(entries,'Synthetic Halloween QA');const im=await createImageBitmap(blob);return{width:im.width,height:im.height,bytes:blob.size};},entries);expect(canvas.width).toBeGreaterThan(300);expect(canvas.bytes).toBeGreaterThan(10000);
  await page.evaluate(()=>{document.getElementById('app').style.display='none';document.getElementById('share-view').classList.add('active');allData.users[cur].publicDeclarations=__normal.remote.publicShares.NormalProduct.declarations.filter(e=>e.name!=='Pikachu');renderShareView(cur,'wishlist');});
  for(const row of expected){const im=page.locator('.share-pcard img[title='+JSON.stringify(row.name)+']');await expect(im).toHaveAttribute('src',row.url);expect(await im.evaluate(async im=>{im.loading='eager';await im.decode();return im.naturalWidth})).toBeGreaterThan(32);}
- await page.screenshot({path:'/tmp/trade150-halloween-browser-results/shared-'+info.project.name+'-'+shiny+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
+ await page.screenshot({path:test.info().outputPath()+'/shared-'+info.project.name+'-'+shiny+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
 });
 for(const shiny of [false,true])test('anonymous Halloween forms retain exact gender art and private-read boundary '+shiny,async({page})=>{
  const origin=new URL(page.context()._options.baseURL).origin;await page.context().route('**/*',route=>new URL(route.request().url()).origin===origin&&['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());

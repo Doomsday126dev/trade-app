@@ -14,7 +14,8 @@ const HIGH_NAMES=Object.freeze([
   'Nidoran-F','Nidoran-M','Vulpix','Zubat','Oddish','Diglett','Psyduck',
   'Growlithe','Abra','Machop','Geodude','Slowpoke','Magnemite','Gastly'
 ]);
-const HIGH_COMMAND='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1,4,7,16,19,25,26,27,29,32,37,41,43,50,54,58,63,66,74,79,81,92,128,133,143,144,150,157,201,292,327,369,479,562,846,955';
+const ORIGINAL_COMMAND='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1,4,7,16,19,25,26,27,29,32,37,41,43,50,54,58,63,66,74,79,81,92,128,133,143,144,150,157,201,292,327,369,479,562,846,955';
+const HIGH_COMMAND='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&1,4,7,10,13,16,19,25,26,27,29,32,37,41,43,50,54,58,63,66,74,79,81,92,128,133,143,157,201,292,327,369,479,562,846,955';
 const PATTERNS=Object.freeze(['Archipelago','Continental','Elegant','Garden','High Plains','Icy Snow','Jungle','Marine','Meadow','Modern','Monsoon','Ocean','Polar','River','Sandstorm','Savanna','Sun','Tundra']);
 const SPINDA=Object.freeze([...Array.from({length:8},(_,i)=>`Spinda (Form ${i+1})`),'Spinda (Heart)']);
 const ARTIFACT_DIR=process.env.SECTION_ACCEPTANCE_OUTPUT_DIR||'';
@@ -29,7 +30,11 @@ async function bootstrap(page){
   const origin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
   await page.route('**/*',route=>{
     const request=route.request(),url=new URL(request.url());
-    return url.origin===origin||request.resourceType()==='image'?route.continue():route.abort();
+    const publicSprite=request.resourceType()==='image'&&(
+      url.href.startsWith('https://raw.githubusercontent.com/PokeAPI/sprites/')||
+      url.href.startsWith('https://img.pokemondb.net/sprites/home/')
+    );
+    return url.origin===origin||publicSprite?route.continue():route.abort();
   });
   await page.route('**/sw.js*',route=>route.abort());
   await page.goto('./?section-pattern-acceptance');
@@ -47,7 +52,8 @@ async function install(page,{patterns=false}={}){
     managedOwnedDataCoordinator?.reset?.();
     db=null;fbOn=false;managedFirebaseClient=null;managedAccountSyncRuntime=null;accountSyncUiState=null;
     cur='PatternFixture';auth={currentUser:{uid:'synthetic-pattern-fixture'}};
-    const high=patterns?[...patternNames,...spindaNames]:highNames;
+    // Keep all 47 saved identities. Two legendaries surface in Special trades.
+    const high=patterns?[...patternNames,...spindaNames]:[...highNames,'Caterpie','Weedle'];
     // The screenshot-shaped fixture includes two reviewed species absent from
     // this seed's selectable source. Add only synthetic catalog rows in memory.
     for(const name of high){
@@ -73,11 +79,20 @@ async function install(page,{patterns=false}={}){
     switchTab('mylist',{render:false});renderMyList();
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__sectionCopied=value;}}});
     window.__sectionCopied='';window.__sectionBefore=JSON.stringify(allData);
-    return{missing,highCount:productDeclarations().entries.filter(e=>e.p==='H').length,
+    const entries=productDeclarations().entries;
+    const saved=entries.filter(e=>e.p==='H'&&highNames.includes(e.name));
+    const commands=items=>PogoDomain.searchStrings.contextualSearchPlan(items,{locale:'en'}).parts;
+    return{missing,highCount:entries.filter(e=>e.p==='H').length,
+      saved:saved.map(e=>e.name).sort(),original:commands(saved),bidoof:commands(entries.filter(e=>e.name==='Bidoof')),
       unresolved:productDeclarations().entries.filter(e=>e.p==='H'&&!PogoDomain.searchStrings.contextualEntryIdentity(e).resolved).map(e=>({name:e.name,no:e.no}))};
   },{highNames:HIGH_NAMES,patternNames:PATTERNS.map(p=>`Scatterbug (${p})`),spindaNames:SPINDA,patterns});
   expect(setup.missing).toEqual([]);
-  expect(setup.highCount).toBe(patterns?27:47);
+  expect(setup.highCount).toBe(patterns?27:49);
+  if(!patterns){
+    expect(setup.saved).toEqual([...HIGH_NAMES].sort());
+    expect(setup.original).toEqual([ORIGINAL_COMMAND]);
+    expect(setup.bidoof).toEqual(['!4*&!traded&CP-2500&!shadow&!purified&!background&399']);
+  }
   expect(setup.unresolved).toEqual([]);
   expect(errors).toEqual([]);
 }
@@ -93,11 +108,13 @@ test('47-entry High and independent sections copy literal full commands across f
   await expect(high).not.toContainText('Copy broad special search');
   await high.locator('[data-contextual-copy]').click();
   expect(await page.evaluate(()=>__sectionCopied)).toBe(HIGH_COMMAND);
+  const special=page.locator('#combined-list > [data-wants-section="SHINY"] .wants-row');
+  expect(await special.evaluateAll(nodes=>nodes.map(node=>node.dataset.name).sort())).toEqual(['Bidoof','Galarian Articuno','Mewtwo']);
   const literal={
     M:'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&872',
     L:'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&595',
     LUCKY:'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&172',
-    SHINY:'!4*&!traded&CP-2500&!shadow&!purified&!background&399',
+    SHINY:'!4*&!traded&CP-2500&!shadow&!purified&!background&144,150,399',
     XXL:'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&xxl&320',
     XXS:'!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&xxs&734'
   };
@@ -110,7 +127,8 @@ test('47-entry High and independent sections copy literal full commands across f
     expect(await page.evaluate(()=>__sectionCopied)).toBe(expected);
   }
   await expect(high.locator('[data-contextual-copy]')).toHaveText('Copy search string');
-  await page.evaluate(()=>setWantsFindOpen(true));
+  await page.locator('#wants-list-tools summary').click();
+  await page.getByRole('button',{name:'Find in list'}).click();
   await page.locator('#combined-filter').fill('No visible match');
   await expect(high.locator('.wants-row')).toHaveCount(0);
   await high.locator('[data-contextual-copy]').click();
@@ -121,7 +139,8 @@ test('47-entry High and independent sections copy literal full commands across f
   await high.locator('.mylist-priority-toggle').click();
   await page.locator('#combined-filter').fill('');
   expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__sectionBefore));
-  await page.evaluate(()=>{wantsCollapsedSections.clear();setWantsFindOpen(false);renderMyList();document.querySelectorAll('.contextual-copy-status').forEach(node=>node.textContent='');});
+  await page.locator('#wants-find button').click();
+  await expect(page.locator('#combined-filter')).toBeHidden();
   await expect(high.locator('.wants-row')).toHaveCount(47);
   await expect(high.locator('.wants-row').first()).toBeVisible();
   await page.locator('#theme-toggle').click();
@@ -130,7 +149,7 @@ test('47-entry High and independent sections copy literal full commands across f
   await high.locator('img').evaluateAll(images=>images.forEach(image=>{image.loading='eager';}));
   await expect.poll(()=>high.locator('img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>1)),{timeout:15000}).toBe(true);
   await expect.poll(()=>high.locator('.wants-row').first().evaluate(row=>getComputedStyle(row).opacity)).toBe('1');
-  await page.waitForTimeout(300);
+  await page.evaluate(async()=>{await document.fonts.ready;});
   const desktopViewport=artifact('my-list-desktop-viewport.png');if(desktopViewport)await page.screenshot({path:desktopViewport});
   const desktop=artifact('my-list-desktop.png');if(desktop)await page.screenshot({path:desktop,fullPage:true});
   await page.setViewportSize({width:390,height:844});
@@ -149,11 +168,15 @@ test('prospective Lucky wants retain tradeability and localized generic section 
     de:{label:'Suchstring kopieren',lucky:'!4*&!getauscht&!Schillernd&WP-2500&!Crypto&!Erlöst&!hintergrund&172'}
   };
   for(const [locale,{label,lucky}] of Object.entries(localized)){
-    await page.evaluate(()=>openSettingsPanel('account'));
+    await page.locator('#account-trigger').click();
+    await page.locator('#account-settings-action').click();
     await page.locator('[data-settings-target="language"]').click();
     await page.locator('#settings-language').selectOption(locale);
-
+    const override=page.locator('#settings-search-language-override');
+    if(!await override.isChecked())await override.click();
+    await expect(override).toBeChecked();
     await page.locator('#settings-search-language').selectOption(locale);
+    await expect.poll(()=>page.evaluate(()=>pokemonGoSearchLocale())).toBe(locale);
     await page.locator('.settings-modal-close').click();
     await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe(locale);
     const buttons=page.locator('#combined-list > [data-wants-section] [data-contextual-copy]');
@@ -229,7 +252,20 @@ test('all Scatterbug and Spinda identities retain distinct rows, correct art, an
 test('entire runtime-selectable catalog resolves species independently of art and renders in bounded chunks',async({page})=>{
   test.setTimeout(180000);
   await bootstrap(page);
-  const result=await page.evaluate(()=>{
+  // Independent expectations from the normal preferred-art and bundled GO reviews.
+  // Test both the older catalog mapping and the actual winning route, including image loading.
+  const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/';
+  const routes={
+    'Pumpkaboo Small Size':['exact','assets/sprites/go/pumpkaboo-small.png',home+'10027.png'],
+    'Pumpkaboo Average Size':['exact','assets/sprites/go/pumpkaboo-average.png',home+'710.png'],
+    'Pumpkaboo Large Size':['exact','assets/sprites/go/pumpkaboo-large.png',home+'10028.png'],
+    'Pumpkaboo Super Size':['exact','assets/sprites/go/pumpkaboo-super.png',home+'10029.png'],
+    'Meltan (Dynamax)':['shared',home+'808.png','assets/sprites/go/catalogue-28a61a7d004787d26487.png'],
+    'Melmetal (Dynamax)':['shared',home+'809.png','assets/sprites/go/catalogue-5f40a6bd0c82a82957f4.png'],
+    'Regidrago (Dynamax)':['shared',home+'895.png','assets/sprites/go/catalogue-86e32422c5aa3904f89a.png']
+  };
+  const result=await page.evaluate(routes=>{
+    const checked=[],ambiguous=[];
     const rows=[...listSource('wishlist'),...listSource('dynamax'),...listSource('gmax'),...listSource('costumes')];
     const seen=new Set(),unique=[];
     for(const row of rows){const key=`${row.catalogId||row.name}|${row.name}`;if(!seen.has(key)){seen.add(key);unique.push(row);}}
@@ -247,8 +283,19 @@ test('entire runtime-selectable catalog resolves species independently of art an
         const markup=spriteImg(expected,34,'sweep-art',entry.name,'',entry.displayName,{urlOverride:url,catalogId:entry.catalogId});
         host.insertAdjacentHTML('beforeend',`<div data-name="${entry.name.replaceAll('"','&quot;')}">${markup}</div>`);
         const node=host.lastElementChild,rendered=node.querySelector('img')?.getAttribute('src')||'';
-        if(PogoDomain.spriteSlugs.isAmbiguousVisibleForm(entry.name,expected)){
+        const preferred=Object.hasOwn(routes,entry.name)?routes[entry.name]:null;
+        if(preferred){
+          const [kind,secondary,primary]=preferred;
+          const mapped=kind==='exact'?reviewed.urls[0]:equivalent;
+          if((kind==='exact')!==(reviewed.status==='exact')||reviewed.status==='unavailable'||mapped!==secondary||rendered!==primary)
+            failures.push({name:entry.name,kind,rendered,mapped,expected:preferred});
+          counts[kind+'Art']++;
+          checked.push(entry.name);
+          for(const url of [primary,secondary])explicitCandidates.push({name:entry.name,urls:[url]});
+        }
+        else if(PogoDomain.spriteSlugs.isAmbiguousVisibleForm(entry.name,expected)){
           counts.ambiguousVisibleForm++;
+          ambiguous.push([entry.name,expected]);
           if(rendered||!node.querySelector('.pc-sprite-placeholder'))failures.push({name:entry.name,kind:'ambiguous-form-substitution',rendered});
         }
         else if(reviewed.status==='unavailable'){counts.unavailable++;if(rendered)failures.push({name:entry.name,kind:'unavailable-substitution',rendered});}
@@ -269,12 +316,17 @@ test('entire runtime-selectable catalog resolves species independently of art an
       host.remove();
     }
     const genuineUnavailable=PogoDomain.costumeSpriteCatalog.records.filter(record=>record.status==='unavailable').map(record=>({names:record.names,no:record.no,reason:record.unavailableReason}));
-    return{counts,failures:failures.slice(0,30),failureCount:failures.length,explicitCandidates,genuineUnavailable};
-  });
+    return{counts,checked,ambiguous,failures:failures.slice(0,30),failureCount:failures.length,explicitCandidates,genuineUnavailable};
+  },routes);
+  expect(result.checked.sort()).toEqual(Object.keys(routes).sort());
+  expect(result.counts.rendered).toBe(result.counts.total);
   expect(result.failureCount,JSON.stringify(result.failures,null,2)).toBe(0);
   expect(result.counts.resolved).toBe(result.counts.total);
-  expect(result.counts.sharedArt).toBeGreaterThanOrEqual(144);
-  expect(result.counts.ambiguousVisibleForm).toBe(1);
+  expect(result.counts.total).toBeGreaterThanOrEqual(1932);
+  expect(result.counts.sharedArt).toBeGreaterThanOrEqual(180);
+  expect(result.counts.exactArt).toBeGreaterThanOrEqual(396);
+  expect(result.counts.ambiguousVisibleForm).toBe(2);
+  expect(result.ambiguous.sort()).toEqual([['Spinda',327],['Urshifu (Gigantamax)',892]]);
   const sourceCandidates=result.explicitCandidates;
   const imageLoads=await page.evaluate(async candidates=>{
     const tryUrl=url=>new Promise(resolve=>{
@@ -297,6 +349,7 @@ test('entire runtime-selectable catalog resolves species independently of art an
     failed:imageLoads.filter(row=>row.status==='failed'),timedOut:imageLoads.filter(row=>row.status==='timeout')};
   delete result.explicitCandidates;
   const report=artifact('catalog-resolution.json');if(report)fs.writeFileSync(report,JSON.stringify(result,null,2)+'\n');
+  expect(result.imageLoadSample.checked).toBeGreaterThanOrEqual(410);
   expect(result.imageLoadSample.loaded).toBe(result.imageLoadSample.checked);
   expect(result.imageLoadSample.failed).toEqual([]);
   expect(result.imageLoadSample.timedOut).toEqual([]);

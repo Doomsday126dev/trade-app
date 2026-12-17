@@ -10,7 +10,7 @@ const indexSource=require('./lib/frontend-source.cjs').readFrontendSource(root);
 const registrySource=readFileSync(path.join(controlRoot,'js/data/firebaseReadRegistry.js'),'utf8');
 const window={};
 vm.runInNewContext(registrySource,{window});
-const {READ_SURFACES,SOURCE_CALL_CONTRACT:defaultSourceCallContract,SOURCE_CALL_CONTRACTS={}}=window.PogoData.firebaseReadRegistry;
+const {READ_SURFACES:releaseSurfaces,SOURCE_CALL_CONTRACT:defaultSourceCallContract,SOURCE_CALL_CONTRACTS={}}=window.PogoData.firebaseReadRegistry;
 const runtimeSourceSha=String(process.env.PAGES_RUNTIME_SOURCE_SHA||'').trim();
 if(runtimeSourceSha)assert.match(runtimeSourceSha,/^[0-9a-f]{40}$/,'PAGES_RUNTIME_SOURCE_SHA must be a full lowercase SHA');
 // Known rollback revisions select their reviewed historical contract. A future
@@ -35,7 +35,7 @@ const localImage181Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-28\.
 const localMaxBackground182Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.182';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['a905389f87564d94b60879418c9fd90f3dd05521']:null;
 const localCalendar183Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.183';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['8eddeafaa13c8c5af2216c0e0ed6f5f4c4d0a18a']:null;
 const localExport184Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.184';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['df81c5be29930bf2c278d4a2e7ee3cca0630abfb']:null;
-const localApri194Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-14\.194';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['e1581707df94989db895d1f333fde545c4f51e77']:null;
+const localApri194Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-(?:14|17)\.194';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['e1581707df94989db895d1f333fde545c4f51e77']:null;
 const localApri193Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-14\.193';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['e1581707df94989db895d1f333fde545c4f51e77']:null;
 const localApri192Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-14\.192';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['e1581707df94989db895d1f333fde545c4f51e77']:null;
 const localApri191Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-14\.191';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['e1581707df94989db895d1f333fde545c4f51e77']:null;
@@ -44,9 +44,12 @@ const localApri189Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-13\.1
 const localApri188Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-12\.188';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1']:null;
 const localCompare186Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-12\.(?:186|187)';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['94f90d5767d543288ebc3c5ce36be8731d768267']:null;
 const localExport185Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.185';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['ced6be69ea5adc969a67eddba9181e4a7a67a732']:null;
-const SOURCE_CALL_CONTRACT=SOURCE_CALL_CONTRACTS[runtimeSourceSha]||localApri194Contract||localApri193Contract||localApri192Contract||localApri191Contract||localApri190Contract||localApri189Contract||localApri188Contract||localCompare186Contract||localExport185Contract||localExport184Contract||localCalendar183Contract||localMaxBackground182Contract||localImage181Contract||localDynamax180Contract||localFavorites179Contract||localCompact178Contract||localAudit177Contract||localBackgroundContract||localCatalogueContract||localRecoveryContract||localControlContract||defaultSourceCallContract;
 const {collectReadSites,reconcileReadSites,expressionKey}=require('./lib/firebase-read-sites.cjs');
 const actualReadSites=collectReadSites(root);
+const releaseMarker=/\bconst RELEASE_ID='([0-9.-]+)';/.exec(readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'))?.[1];
+const linking=require('./lib/apri-195-reads.cjs').releaseContract(runtimeSourceSha,releaseMarker,SOURCE_CALL_CONTRACTS['67974fd07787b14c75223e3a5fb77fabdcd5cbba']);
+const SOURCE_CALL_CONTRACT=SOURCE_CALL_CONTRACTS[runtimeSourceSha]||linking||localApri194Contract||localApri193Contract||localApri192Contract||localApri191Contract||localApri190Contract||localApri189Contract||localApri188Contract||localCompare186Contract||localExport185Contract||localExport184Contract||localCalendar183Contract||localMaxBackground182Contract||localImage181Contract||localDynamax180Contract||localFavorites179Contract||localCompact178Contract||localAudit177Contract||localBackgroundContract||localCatalogueContract||localRecoveryContract||localControlContract||defaultSourceCallContract;
+const READ_SURFACES=Object.freeze([...releaseSurfaces,...(linking?.localSurfaces||[])]);
 const inventory=reconcileReadSites(actualReadSites,SOURCE_CALL_CONTRACT.directReadSites,SOURCE_CALL_CONTRACT.readHandlerHashes);
 const repositoryInventory=collectReadSites(root,{repository:true});
 assert.deepEqual(repositoryInventory.map(site=>[site.file,expressionKey(site.expression)]),
@@ -186,7 +189,7 @@ assert.ok(indexSource.includes('managedSessionCache.writeQueue(syncQueue||{})'),
 assert.ok(!indexSource.includes("const SYNC_QUEUE_KEY='pogoSyncQueue_v1';"),
   'The unowned legacy sync queue must not remain active');
 // These exact contracts use the reviewed bundled adapter, including its byte-for-byte prelude check.
-const backgroundBundle=!!localBackgroundContract||[SOURCE_CALL_CONTRACTS['8384284d4483a4abcebcc9756e9ecaf92c2893d7'],
+const backgroundBundle=!!linking||!!localBackgroundContract||[SOURCE_CALL_CONTRACTS['8384284d4483a4abcebcc9756e9ecaf92c2893d7'],
   SOURCE_CALL_CONTRACTS['8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1'],
   SOURCE_CALL_CONTRACTS['88a7ba3016432fd61a43489caaed99b4063c8fe0']].includes(SOURCE_CALL_CONTRACT);
 if(backgroundBundle){

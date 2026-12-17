@@ -11,6 +11,8 @@ test('privacy notice is standalone, responsive, and skips Firebase startup',asyn
   await expect(page).toHaveTitle('Privacy notice - PoGo Trades');
   await expect(page.locator('#privacy-pg')).toBeVisible();
   await expect(page.locator('#privacy-title')).toHaveText('Privacy notice');
+  await expect(page.locator('.privacy-brand')).toHaveAccessibleName('Return to Apri');
+  await expect(page.locator('.privacy-page-intro')).toContainText('Apri (PoGo Trades)');
   await expect(page.locator('#login-pg')).toBeHidden();
   await expect(page.locator('#config-pg')).toBeHidden();
   await expect(page.locator('#app')).toBeHidden();

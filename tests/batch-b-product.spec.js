@@ -38,24 +38,42 @@ async function screenshot(page,name){
 }
 
 test('dense My List keeps editing progressive and reorder explicit',async({page},testInfo)=>{
-  await openFixture(page);
-  await expect(page.locator('#mylist-out .myrow')).toHaveCount(4);
-  await expect(page.locator('#mylist-out .drag-handle')).toHaveCount(0);
-  await expect(page.locator('#mylist-out .myrow-priority-editor')).toHaveCount(0);
-  const firstRow=page.locator('#mylist-out .myrow').first();
-  const movedName=await firstRow.getAttribute('data-name');
-  const box=await firstRow.boundingBox();expect(box.height).toBeGreaterThanOrEqual(54);expect(box.height).toBeLessThanOrEqual(68);
-  const quick=firstRow.locator('.myrow-priority-quick');
-  if(testInfo.project.name==='mobile')await expect(quick).toBeHidden();else await expect(quick).toBeVisible();
-  await firstRow.locator('.myrow-edit').click();
-  await expect(firstRow.locator('.myrow-priority-editor button')).toHaveCount(3);
-  await firstRow.locator('.myrow-priority-editor button').nth(1).click();
-  await expect(page.locator(`#mylist-out .myrow[data-name="${movedName}"]`)).toHaveAttribute('data-priority','M');
-  await page.locator('#mylist-reorder-toggle').click();
-  await expect(page.locator('#mylist-reorder-toggle')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#mylist-out .drag-handle')).toHaveCount(4);
-  await page.locator('#mylist-reorder-toggle').click();
-  await expect(page.locator('#mylist-out .drag-handle')).toHaveCount(0);
+  const {install,priority,settled,entities}=require('./helpers/want-editor-application.cjs');
+  const saved=require('./helpers/special-trades.cjs').original();
+  const special=['Mewtwo','Rayquaza','Groudon'];
+  saved.wishlist.LocalTrainer={Pikachu:'H',Bulbasaur:'H[lucky]',Charizard:'M[shiny]',Snorlax:'L',Dragonite:'M',
+    ...Object.fromEntries(special.map(name=>[name,'H']))};
+  await install(page,saved);
+  await page.locator('#wants-layout').click();
+  const rows=page.locator('#combined-list .wants-row');
+  await expect(rows).toHaveCount(8);
+  await expect(page.locator('#combined-list .drag-handle,#combined-list .myrow-priority-editor')).toHaveCount(0);
+  await expect(rows.locator('button.myrow-edit:visible')).toHaveCount(8);
+  await expect(page.locator('#combined-list .wants-row:not([data-wants-section=SHINY])')).toHaveCount(4);
+  const pikachu=page.locator('#combined-list .wants-row[data-name="Pikachu"]');
+  const box=await pikachu.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(54);expect(box.height).toBeLessThanOrEqual(68);
+  await expect(pikachu.locator('input[type=radio]')).toHaveCount(0);
+  await expect(pikachu).toHaveAttribute('data-priority','H');
+  await pikachu.locator('.myrow-edit').click();
+  const options=page.locator('#combined-priorities input');
+  for(const value of ['H','M','L'])await expect(options.and(page.locator('[value="'+value+'"]'))).toBeVisible();
+  await priority(page,'M');await page.locator('#combined-save').click();
+  await expect(page.locator('#combined-editor-modal')).toBeHidden();await settled(page);
+  await expect(pikachu).toHaveAttribute('data-priority','M');
+  const afterEdit=await entities(page);
+  // Only Special trades has a custom order. Check all four controls and
+  // ensure opening and cancelling cannot change the other priorities.
+  const opener=page.locator('#combined-list .order-open');
+  await expect(opener).toHaveCount(1);await expect(page.locator('#special-order')).toBeHidden();
+  await opener.click();
+  const handles=page.locator('#special-order .rank-grid button');
+  await expect(handles).toHaveCount(4);
+  expect((await handles.locator('.rank-name').allTextContents()).sort()).toEqual([...special,'✦ Charizard'].sort());
+  await page.locator('[data-rank=cancel]').click();
+  await expect(page.locator('#special-order')).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(await entities(page)).toEqual(afterEdit);
   await screenshot(page,`${testInfo.project.name}-my-list`);
 });
 

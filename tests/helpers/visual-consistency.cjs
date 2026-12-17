@@ -1,5 +1,14 @@
 const {expect}=require('@playwright/test');
 const HIGH_NAMES=['Arrokuda','Flittle','Unown (Z)','Unown (M)','Shedinja','P-Tauros (Aqua)','P-Tauros (Blaze)','P-Tauros (Combat)','H-Typhlosion','Spinda (Form 7)','Spinda (Form 1)','Spinda (Form 2)','Spinda (Form 6)','Relicanth','Rotom','Rotom (Frost)','Rotom (Fan)','Rotom (Heat)','Rotom (Wash)','A-Raichu','G-Yamask','Galarian Articuno','Pikachu','Raichu','Eevee','Mewtwo','Snorlax','Bulbasaur','Charmander','Squirtle','Pidgey','Rattata','Sandshrew','Nidoran-F','Nidoran-M','Vulpix','Zubat','Oddish','Diglett','Psyduck','Growlithe','Abra','Machop','Geodude','Slowpoke','Magnemite','Gastly'];
+const LEGENDS=['Galarian Articuno','Mewtwo'];
+// Keep the deliberately unsorted seed independent of expected dex order.
+const ORDINARY=[
+  'Bulbasaur','Charmander','Squirtle','Pidgey','Rattata','Pikachu','A-Raichu','Raichu','Sandshrew','Nidoran-F','Nidoran-M',
+  'Vulpix','Zubat','Oddish','Diglett','Psyduck','Growlithe','Abra','Machop','Geodude','Slowpoke','Magnemite','Gastly',
+  'P-Tauros (Aqua)','P-Tauros (Blaze)','P-Tauros (Combat)','Eevee','Snorlax','H-Typhlosion','Unown (M)','Unown (Z)',
+  'Shedinja','Spinda (Form 1)','Spinda (Form 2)','Spinda (Form 6)','Spinda (Form 7)','Relicanth','Rotom','Rotom (Fan)',
+  'Rotom (Frost)','Rotom (Heat)','Rotom (Wash)','G-Yamask','Arrokuda','Flittle'
+];
 async function installVisualFixture(page){
   const origin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
   await page.route('**/*',route=>new URL(route.request().url()).origin===origin||route.request().resourceType()==='image'?route.continue():route.abort());
@@ -26,9 +35,13 @@ async function installVisualFixture(page){
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__visualCopied=value;}}});
     window.__visualBefore=JSON.stringify(allData);
   },HIGH_NAMES);
-  await expect(page.locator('[data-wants-section="H"] .wants-row')).toHaveCount(47);
+  await expect(page.locator('#combined-list .wants-row')).toHaveCount(53);
+  await expect(page.locator('[data-wants-section="H"] .wants-row')).toHaveCount(45);
+  for(const name of LEGENDS)await expect(page.locator('[data-wants-section="SHINY"] [data-name="'+name+'"]')).toHaveCount(1);
+  // Exercise the two-column row layout and real edit and remove buttons.
+  await page.locator('#wants-layout').click();
   await page.locator('#combined-list img').evaluateAll(images=>images.forEach(image=>image.loading='eager'));
-  await expect.poll(()=>page.locator('[data-wants-section="H"] img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>1)),{timeout:20000}).toBe(true);
+  await expect.poll(()=>page.locator('#combined-list img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>1)),{timeout:20000}).toBe(true);
   await expect.poll(()=>page.locator('[data-wants-section="H"] .wants-row').first().evaluate(row=>getComputedStyle(row).opacity)).toBe('1');
 }
-module.exports={installVisualFixture,HIGH_NAMES};
+module.exports={installVisualFixture,ORDINARY};

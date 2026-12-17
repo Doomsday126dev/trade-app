@@ -16,15 +16,19 @@ function section(start,end){
 test('normal trainer suggestions combine deduplicated legacy and canonical provider handles',()=>{
   const directory=section('function providerTrainerDirectorySession','function trainerSuggestionOptions');
   const ranking=section('function rankedTrainerSuggestions','function trainerSuggestionHtml');
-  const keyboard=section('async function trainerSearchKeydown','function trainerViewedText');
+  const keyboard=section('function trainerSearchKeydown','function trainerViewedText');
+  const open=section('async function openTrainerPublicShare','async function readShare(requestId)');
   assert.match(directory,/listDirectory\(\{query:normalized,cursor,pageSize:25\}\)/);
   assert.match(directory,/Object\.keys\(allData\.loginDirectory\|\|\{\}\)/);
   assert.match(directory,/providerTrainerDirectory\.forEach/);
   assert.match(directory,/new Map\(\)/);
   assert.match(ranking,/combinedTrainerDirectoryNames\(\)/);
   assert.doesNotMatch(ranking,/Object\.keys\(allData\.loginDirectory/);
-  assert.match(keyboard,/searchParams\.get\(['"]view['"]\)/);
-  assert.match(keyboard,/ensureProviderTrainerDirectory\(lookup\)/);
+  // An Enter key and a click must use the same guarded lookup, even for a URL.
+  assert.match(keyboard,/return openTrainerPublicShare\(selected\?selected\.name:query\)/);
+  assert.doesNotMatch(keyboard,/ensureProviderTrainerDirectory\(/);
+  assert.match(open,/searchParams\.get\(['"]view['"]\)/);
+  assert.equal(open.match(/await ensureProviderTrainerDirectory\(lookup\)/g)?.length,1);
 });
 
 test('Favorite migration and creation use canonical Firestore identity with an exact pre-provider legacy fallback',()=>{
@@ -47,7 +51,8 @@ test('Favorite cards and Find by Pokemon validate an existing UID before public-
   assert.match(cacheFactory,/resolveFavoriteIdentityForSession\(displayName,targetUid\)/);
   assert.match(cacheFactory,/provider\?\.status!==['"]not_found['"]/);
   assert.match(open,/resolveFavoriteIdentityForSession\(favorite\.displayName,favorite\.targetUid\)/);
-  assert.match(app,/if\(action===['"]open['"]\)openFavoriteTrainerByName\(username\)/);
+  assert.match(app,/if\(action===['"]open['"]\)openFavoriteTrainerByName\(username,control\)/);
+  assert.match(open,/if\(!identity\)\{[^}]*\}[^;]*;return;\}\s*return openTrainerByName\(identity\.canonicalTrainerName,trigger\)/);
 });
 
 test('anonymous public-share app remains Auth-free and cannot invoke the Favorite resolver',()=>{

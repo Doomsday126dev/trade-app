@@ -1,8 +1,6 @@
 # Asset and Data Provenance
 
-Costume workflow and accepted-source audit: 2026-09-06. Other source decisions remain from the 2026-08-30 policy review unless noted.
-
-This document records the source boundary for data and visual assets used by PoGo Trades. It is an engineering policy record, not legal advice.
+This record covers Apri (PoGo Trades). The original policy review dates from August 30, 2026. Source decisions below include later, bounded additions. The December 15 review describes local candidate files. A reviewer still needs to check reuse rights before any publication.
 
 Following a source site's reuse or hosting instructions does not create a blanket license to Pokémon intellectual property. Pokémon Support's current public answer asks projects not to use or associate Pokémon characters, names, or designs with a project. There is therefore no zero-risk way to promise complete costume artwork while also claiming universal rights-holder permission. This repository's controls are a conservative provenance and source-site-compliance boundary, not a representation of legal authorization.
 
@@ -46,31 +44,28 @@ Researching names, dates, eligibility, or catalog mappings is different from cop
 ### Repository-owned interface assets
 
 - URLs: local files under `assets/`, including `assets/max-cloud.svg`.
-- Use: interface decoration and fallback cloud treatment. Backgrounds are outside the active product; this policy does not authorize re-enabling them.
-- Copy/serve/reference: created and served by this repository; no third-party Pokémon GO background artwork is embedded and no generated pattern is presented as a real background.
+- These files provide interface decoration and the fallback cloud treatment. Third-party Pokémon imagery has separate source records below.
 - Stated position: project-authored interface treatment. It may describe Pokémon-related concepts without copying or imitating official background artwork.
 - Underlying IP: Pokémon names and related marks remain with their respective owners.
 - Decision: **KEEP**.
 
-## Research-Only Sources
+## Reviewed local artwork
+
+Backgrounds are active for qualified wants. The candidate's [art manifest](../data/background-art-manifest.json) records a URL and digest for every local file. The 275 unique background images comprise **234 from PokeMiners**, **24 from Dittobase** and **17 from Serebii**. Multiple forms can share one image. Check each form and its release evidence separately. [Background maintenance](POKEMON-GO-BACKGROUNDS.md) explains the review and rollback steps.
 
 ### PokeMiners Pokémon GO assets
 
-- URLs: https://github.com/PokeMiners/pogo_assets ; https://github.com/PokeMiners/pogo_assets/tree/master/Images/LocationCards ; https://raw.githubusercontent.com/PokeMiners/pogo_assets/master/README.md
-- Use: machine-oriented signal for possible background additions/removals and historical catalog research.
-- Copy/serve/reference: reference only. No mined image, sound, or raw game asset is copied or served.
-- Stated position: the repository says it is for educational use only and that the material belongs to The Pokémon Company and Niantic; no reusable asset license is supplied.
-- Underlying IP: The Pokémon Company, Niantic/Scopely, and other applicable rights holders.
-- Decision: **REFERENCE ONLY**. Any former runtime PokeMiners sprite fallback is removed and blocked by the runtime allowlist.
+The [LocationCards directory](https://github.com/PokeMiners/pogo_assets/tree/master/Images/LocationCards) is a discovery source. The app contains reviewed local background files and the separate [Thailand costume record](../data/pokeminers-thailand-costume-assets.json). An image in this repository alone cannot establish availability in the game. The project describes educational use. Keep the general remote fallback blocked.
 
 ### Serebii
 
-- URLs: https://www.serebii.net/pokemongo/backgrounds.shtml ; https://www.serebii.net/copyright.shtml
-- Use: normalized event/location/availability/eligible-Pokémon research for `data/backgrounds.json`.
-- Copy/serve/reference: reference only. The app retains normalized facts and stable local IDs; it does not serve Serebii artwork, page text, or layout.
-- Stated position: Serebii marks its site content as copyrighted and does not publish a general reuse license for republishing its material.
-- Underlying IP: Serebii's original site content belongs to Serebii; Pokémon material belongs to its respective rights holders.
-- Decision: **REFERENCE ONLY**. Any former runtime Serebii image fallback is removed and blocked by the runtime allowlist.
+The [background index](https://www.serebii.net/pokemongo/backgrounds.shtml) supports roster, timing and eligibility research. The candidate also includes selected local images with source records, including [costume assets](../data/serebii-reviewed-costume-assets.json), [starter sprites](../data/starter-costume-shiny-assets.json) and background art. Review [Serebii's copyright notice](https://www.serebii.net/copyright.shtml) before redistribution. The app has no general remote Serebii image fallback.
+
+### Dittobase
+
+See the [background index](https://www.dittobase.com/pokemon-go/backgrounds), the art manifest, [costume assets](../data/dittobase-reviewed-costume-assets.json) and the individual review records below. The candidate includes local copies. Provider IDs are cross-references. A provider rename must preserve saved Apri IDs.
+
+## Research-only sources
 
 ### Pokémon GO Hub
 
@@ -96,11 +91,11 @@ Researching names, dates, eligibility, or catalog mappings is different from cop
 - `js/domain/publicPokemonDex.js` is generated from the public catalog labels and contains only normalized names and dex numbers. It lets anonymous shares select CORS-readable base-species art without loading account-oriented `data.js` or any trainer fields.
 - `isApprovedRuntimeSpriteUrl()` accepts only exact approved hosts and path prefixes, reviewed local `assets/sprites/go/*.png`, plus repository-owned `assets/max-cloud.svg`.
 - The weserv proxy target is decoded and independently checked against the Pokémon Database sprite path.
-- `sw.js` lazily caches reviewed local sprites and sprite requests from the approved runtime hosts; the 462 local files are not added to startup precache.
-- Known costumes without exact reviewed art are excluded from active selectors in .95. Historical rows remain readable with honest unavailable artwork, never base-species substitution. Unknown ordinary species/forms may still use the approved base/form fallback chain.
-- `.github/workflows/sprite-catalog-freshness.yml` performs a weekly, bounded, read-only source comparison with an actionable run summary. It checks additions/removals/labels, candidate matches, local integrity, reviewed release identities missing from the catalog and stale reviews. It never downloads or publishes artwork automatically. Release discovery is deliberately semi-automated: a maintainer reviews official announcements and maintains a small evidence register, whose review date expires after seven days.
-- The two confirmed 2026 identities, `PIKACHU_PXP_2026` (Cosmog-themed spacesuit) and `PIKACHU_WCS_2026` (World Championships 2026), remain unsupported. The accepted source lists neither exact outfit. Individual blockers and the promotion checklist are in [Pending Costume Artwork](PENDING-COSTUME-ARTWORK.md).
-- Backgrounds remain out of active product surfaces. No background artwork or identity migration is part of the costume freshness workflow.
+- `sw.js` caches approved artwork on demand. A catalog addition does not put the whole gallery into the startup download.
+- Known costumes without exact art stay out of active selectors. Older rows remain readable. The [pending review](PENDING-COSTUME-ARTWORK.md) tracks the ambiguous and unverified identities. Older status snapshots in this file reflect their dates.
+- The [daily catalog workflow](../.github/workflows/sprite-catalog-freshness.yml) runs two read-only checks. Offline validation also runs on matching pull requests. Reviewers get job summaries and artifacts. Live jobs compare upstream evidence, and a maintainer reviews any proposed additions and their exact files. The workflow has no release or repository-write permissions.
+- Preserve source digests, exact normal and Shiny mappings, form IDs and user-saved IDs when regenerating files. Verify identity and release separately from artwork. Do not treat a mined asset or similar costume as proof.
+- October 29 and 30 in the runtime catalog refer to the initial capture and review. The later supplements have their own dates and digests in the art manifest.
 
 ## Targeted Pokemod costume source decision — 2026-10-26 (local candidate)
 

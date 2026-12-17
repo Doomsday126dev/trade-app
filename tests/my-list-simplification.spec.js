@@ -9,7 +9,19 @@ async function find(page){await toolsMenu(page).click();await page.locator('#wan
 
 test('48 variant-heavy High wants have direct copies and optional tools at desktop, mobile and narrow widths',async({page})=>{
   await installSimplificationFixture(page);
+  const medium=section(page,'M');
+  // All five species have catalogue numbers. A real omission requires an
+  // unresolved record, which can still arrive on an older saved board.
+  const query='!4*&!traded&!shiny&CP-2500&!shadow&!purified&!background&25,133,149,854,872';
+  await expect(medium.locator('.wants-row')).toHaveCount(5);
+  await expect(medium.locator('[data-contextual-copy]')).toHaveAttribute('data-contextual-copy',query);
+  await expect(medium.locator('.contextual-details')).toBeHidden();
+  await page.evaluate(()=>{
+    allData.users[cur].specialTradeBoard.lf.push({name:'Uncatalogued variant',no:null,p:'M'});
+    renderMyList();
+  });
   for(const width of [1440,390,320]){
+    await expect(medium.locator('.wants-row')).toHaveCount(6);
     await page.setViewportSize({width,height:900});
     await expect(page.locator('#combined-filter')).toBeHidden();
     await expect(page.locator('#wants-select-toggle')).toBeVisible();
@@ -17,6 +29,11 @@ test('48 variant-heavy High wants have direct copies and optional tools at deskt
     await expect(section(page,'H').locator('[data-contextual-copy]')).toBeVisible();
     await expect(page.locator('[data-manual-check-count],.contextual-manual-review,#legacy-list-tools')).toHaveCount(0);
     await expect(section(page,'H').locator('.contextual-details:visible')).toHaveCount(0);await expect(section(page,'M').locator('.contextual-details summary')).toHaveText('1 not included');
+    await expect(medium.locator('summary')).toBeVisible();
+    await expect(medium.locator('[data-contextual-copy]')).toHaveAttribute('data-contextual-copy',query);
+    await medium.locator('summary').click();
+    await expect(medium.locator('.contextual-details')).toContainText('Uncatalogued variant');
+    await medium.locator('summary').click();
     await toolsMenu(page).click();
     await expect(page.locator('#wants-list-tools .wants-list-menu > button')).toHaveCount(3);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

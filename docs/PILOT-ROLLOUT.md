@@ -190,7 +190,7 @@ All items must be confirmed in order before flipping
       checks passed."
 - [ ] `npm run check:domain` → "Domain helper checks passed."
 - [ ] Latest deployed smoke is 18/18 against current HEAD
-      (`PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`).
+      (`PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`).
 - [ ] `MULTI_COMMUNITY_ENABLED=false` is still the literal in
       `index.html` immediately before the flag flip.
 - [ ] New Jersey community has been prepared in production via the
@@ -286,7 +286,7 @@ are not performed by landing this doc.
    `curl -s https://doomsday126dev.github.io/trade-app/index.html | grep 'MULTI_COMMUNITY_ENABLED'`
    should show `true`.
 9. Run the deployed smoke:
-   `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+   `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
    Expect 18 passed, 0 failed, 0 skipped.
 10. Notify pilot users that the switcher is live and that the pilot
     is officially in progress. Link them to a short summary of what

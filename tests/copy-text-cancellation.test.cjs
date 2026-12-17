@@ -44,3 +44,16 @@ for(const fallback of [true,false])test(`current operation preserves normal fall
   if(fallback)await pending;else await assert.rejects(pending,/Copy command failed/);
   assert.deepEqual(fixture.counts(),{fallbackAttempts:1,removed:1});
 });
+test('a rejected fallback wipes the temporary field inside the active dialog',async()=>{
+  const {context,rejectPrimary}=harness();
+  let mounted,removed;
+  const scope={appendChild(node){mounted=node;},removeChild(node){removed=node;}};
+  context.document.querySelector=selector=>selector==='dialog[open]'?scope:null;
+  context.document.execCommand=()=>{throw new Error('copy unavailable');};
+  const pending=vm.runInContext("copyText('demo details')",context);
+  rejectPrimary(new Error('direct denied'));
+  await assert.rejects(pending,/copy unavailable/);
+  assert.ok(mounted);
+  assert.equal(mounted,removed);
+  assert.equal(removed.value,'');
+});

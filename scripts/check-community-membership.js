@@ -73,8 +73,8 @@ function assertSourceIncludes(source, snippet, message) {
 }
 
 function runSourceWiringChecks() {
-  const approveRequest = extractFunctionSource('approveRequest');
-  const createMemberNow = extractFunctionSource('createMemberNow');
+  const admissionReviewCard = extractFunctionSource('admissionReviewCard');
+  const decideMemberRequest = extractFunctionSource('decideMemberRequest');
   const repairMemberAccount = extractFunctionSource('repairMemberAccount');
   const defaultCommunityMembershipUpdates = extractFunctionSource('defaultCommunityMembershipUpdates');
   const targetedCommunityMembershipUpdates = extractFunctionSource('targetedCommunityMembershipUpdates');
@@ -118,15 +118,15 @@ function runSourceWiringChecks() {
   const renderMemberCommunitySwitcher = extractFunctionSource('renderMemberCommunitySwitcher');
 
   assertSourceIncludes(
-    approveRequest,
-    'await createMemberNow(username,pin,false,reqId);',
-    'approveRequest must use the current member-approval path without retired community picker state'
+    admissionReviewCard,
+    'await decideMemberRequest(uid,row,status,session);',
+    'admissionReviewCard must use the current member-approval path without retired community picker state'
   );
 
   assertSourceIncludes(
-    createMemberNow,
+    decideMemberRequest,
     'targetedCommunityMembershipUpdates(username,user,targetCommunityIds,user.joined)',
-    'createMemberNow must retain the dormant targeted community write helper behind its feature gate'
+    'decideMemberRequest must retain the dormant targeted community write helper behind its feature gate'
   );
 
   assertSourceIncludes(
@@ -152,14 +152,14 @@ function runSourceWiringChecks() {
   );
 
   assertSourceIncludes(
-    createMemberNow,
+    decideMemberRequest,
     'communities/${id}/memberUsernames/${username}',
-    'createMemberNow must verify every selected community memberUsernames index after the atomic write'
+    'decideMemberRequest must verify every selected community memberUsernames index after the atomic write'
   );
   assertSourceIncludes(
-    createMemberNow,
-    '!communityMembershipOk',
-    'createMemberNow must fail verification if any selected community membership index did not land'
+    decideMemberRequest,
+    "if(!communitySnap.exists()||communitySnap.val()!==true)throw",
+    'decideMemberRequest must fail verification if any selected community membership index did not land'
   );
 
   assertSourceIncludes(
@@ -530,29 +530,24 @@ function runSourceWiringChecks() {
 
   // Owner-selected onboarding community — Phase 1 source wiring.
   assertSourceIncludes(
-    createMemberNow,
+    decideMemberRequest,
     'opts={}',
-    'createMemberNow must accept an opts object so the owner approval flow can pass a community selection'
+    'decideMemberRequest must accept an opts object so the owner approval flow can pass a community selection'
   );
   assertSourceIncludes(
-    createMemberNow,
+    decideMemberRequest,
     'MULTI_COMMUNITY_ENABLED&&Array.isArray(opts.communityIds)',
-    'createMemberNow must reject dormant community targeting unless the feature gate is explicitly enabled'
+    'decideMemberRequest must reject dormant community targeting unless the feature gate is explicitly enabled'
   );
   assertSourceIncludes(
-    createMemberNow,
-    'targetedCommunityMembershipUpdates(username,user,targetCommunityIds,user.joined)',
-    'createMemberNow must build community writes via targetedCommunityMembershipUpdates so the picker drives the batch'
-  );
-  assertSourceIncludes(
-    createMemberNow,
+    decideMemberRequest,
     'applyTargetedCommunityMembershipLocal(s,username,user,targetCommunityIds,user.joined)',
-    'createMemberNow must mirror the targeted community writes into the local cache so the UI reflects the chosen memberships'
+    'decideMemberRequest must mirror the targeted community writes into the local cache so the UI reflects the chosen memberships'
   );
   assertSourceIncludes(
-    createMemberNow,
-    'const targetCommunityIds=requestedCommunityIds||[];',
-    'createMemberNow must not silently enroll current approvals into a retired default community'
+    decideMemberRequest,
+    "const targetCommunityIds=MULTI_COMMUNITY_ENABLED&&Array.isArray(opts.communityIds)&&status==='approved'?opts.communityIds:[];",
+    'decideMemberRequest must not silently enroll current approvals into a retired default community'
   );
   assertSourceIncludes(
     targetedCommunityMembershipUpdates,
@@ -565,7 +560,7 @@ function runSourceWiringChecks() {
     'targetedCommunityMembershipUpdates must skip validation for DEFAULT_COMMUNITY_ID (NYC is always allowed)'
   );
   assert(
-    !approveRequest.includes('approve-community-')&&!approveRequest.includes('opts.communityIds'),
+    !admissionReviewCard.includes('approve-community-')&&!admissionReviewCard.includes('opts.communityIds'),
     'current approval action must not read or forward retired community-picker state'
   );
   assert(
@@ -679,7 +674,6 @@ function runBehaviorChecks() {
     renderCommunityMigrationPanel() {},
     renderMemberCommunitySwitcher() {},
     renderActiveTab() {},
-    refreshBadgesAndLightChrome() {},
     renderBrowse() {},
     renderStrings() {},
     renderSchedule() {},

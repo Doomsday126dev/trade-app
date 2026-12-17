@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const {readSource}=require('./assets/source.cjs');
 
 const fs=require('node:fs');
 const path=require('node:path');
@@ -186,20 +187,20 @@ function buildReport({catalog,pending,releases,snapshot,observed=snapshot,now=ne
   const needsReview=problems.length||staleReviews.length||missingIdentities.length||changed.length||candidates.some(row=>row.unreviewed.length);
   return {status:needsReview?'review-required':online?'no-new-findings':'offline-check-passed',checkedAt:now.toISOString(),mode:online?'live-source':'offline',counts:{canonical:catalog.entries.length,exact:catalog.entries.filter(row=>row.status==='exact').length,unsupported:catalog.entries.filter(row=>row.status==='unavailable').length},coverage:{pages:observed.pages.length,releaseEvidenceEntries:releases.entries.length,releaseDiscovery:'Semi-automated: manually reviewed official announcements, not an exhaustive release feed',snapshotCapturedAt:snapshot.capturedAt},problems,missingIdentities,upcomingIdentities,staleReviews,changed,candidates};
 }
-async function observe(snapshot,{fetchImpl=fetch,delayMs=250,timeoutMs=10000,deadlineMs=600000}={}){
+async function observe(snapshot,{fetchImpl=fetch,wait,delayMs=250,timeoutMs=10000,deadlineMs=600000}={}){
   validateSnapshot(snapshot);
-  const pages=[],errors=[];
+  const pages=[],errors=[],retriedPages=[];
   const deadline=Date.now()+deadlineMs;
   for(const page of snapshot.pages){
     if(Date.now()>=deadline){errors.push({url:page.url,error:'Overall source-check deadline exceeded'});break;}
     try{
-      const response=await fetchImpl(page.url,{redirect:'error',signal:AbortSignal.timeout(Math.min(timeoutMs,Math.max(1,deadline-Date.now()))),headers:{'user-agent':'PoGo-Trades weekly read-only costume review'}});
-      if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      pages.push({...page,files:parseFiles(await response.text())});
-    }catch(error){errors.push({url:page.url,error:error.message});}
+      const {bytes,attempts}=await readSource(page.url,{fetchImpl,timeoutMs,deadline,wait,limit:3000000});
+      if(attempts>1)retriedPages.push(page.url);
+      pages.push({...page,files:parseFiles(bytes.toString('utf8'))});
+    }catch(error){errors.push({url:page.url,error:error.message,attempts:error.attempts||1});}
     if(delayMs)await new Promise(resolve=>setTimeout(resolve,delayMs));
   }
-  return {snapshot:{...snapshot,capturedAt:new Date().toISOString(),pages},errors};
+  return {snapshot:{...snapshot,capturedAt:new Date().toISOString(),pages},errors,retriedPages};
 }
 async function main(args=process.argv.slice(2)){
   const allowed=new Set(['--offline','--report','--capture','--summary']);
@@ -217,9 +218,9 @@ async function main(args=process.argv.slice(2)){
   let report=baseline;
   if(!options['--offline']){
     const result=await observe(snapshot);
-    if(result.errors.length)report={...baseline,status:'source-check-failed',mode:'live-source',sourceErrors:result.errors,completedPages:result.snapshot.pages.length};
+    if(result.errors.length)report={...baseline,status:'source-check-failed',mode:'live-source',sourceErrors:result.errors,completedPages:result.snapshot.pages.length,retriedPages:result.retriedPages};
     else{
-      report=buildReport({...inputs,observed:result.snapshot,online:true});
+      report={...buildReport({...inputs,observed:result.snapshot,online:true}),retriedPages:result.retriedPages};
       if(options['--capture']){
         const target=path.resolve(options['--capture']);
         if(target===path.join(root,'data/costume-sprite-upstream-snapshot.json'))throw new Error('Capture to a candidate file; never overwrite the reviewed baseline automatically');

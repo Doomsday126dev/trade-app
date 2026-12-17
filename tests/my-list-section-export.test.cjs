@@ -8,7 +8,7 @@ const root=path.join(__dirname,'..');
 function imageHarness(locale='en'){
   const drawn=[],artRequests=[],window={};
   const context=vm.createContext({window,Date,Promise,Intl});
-  for(const file of ['js/i18n/locales/en.js',`js/i18n/locales/${locale}.js`,'js/domain/priorityValues.js','js/domain/publicPokemonDex.js']){
+  for(const file of ['js/i18n/locales/en.js',`js/i18n/locales/${locale}.js`,'js/domain/priorityValues.js','js/domain/publicPokemonDex.js','js/domain/pokemonSearchTerms.js','js/domain/pokemonEntryRules.js']){
     vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
   }
   const ctx={font:'',fillStyle:'',strokeStyle:'',lineWidth:1,textAlign:'left',scale(){},fillRect(){},strokeRect(){},measureText(text){return{width:String(text).length*6};},fillText(text,x,y){drawn.push({text:String(text),x,y});}};
@@ -16,6 +16,7 @@ function imageHarness(locale='en'){
   const t=(key,values={})=>String(window.PogoLocales[locale][key]||key).replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
   Object.assign(context,{
     PogoDomain:window.PogoDomain,productShareBackgroundSelections:new Map(),
+    maxTypeForEntry:window.PogoDomain.pokemonEntryRules.maxTypeForEntry,
     i18nCore:{t,getLocale:()=>locale},
     document:{createElement(){return canvas;}},
     entrySpriteUrl(entry,name,gender){artRequests.push({name,gender,catalogId:entry.catalogId});return entry.spriteUrl||name;},
@@ -122,4 +123,47 @@ test('oversized full list keeps all entries and renders within the mobile pixel 
   assert.ok(canvas.renderedWidth*canvas.renderedHeight<=12000000);
   assert.equal(drawn.filter(x=>/^Entry [0-9]+$/.test(x.text)).length,480);
   assert.equal(canvas.width,0);
+});
+
+test('sparse export fills each section and retains Max form words after shortening the name',async()=>{
+  const {context,drawn,canvas}=imageHarness();
+  const entries=[
+    entry('Bulbasaur (Dynamax)',{p:'M',category:'dynamax'}),
+    entry('Charizard (Gigantamax)',{category:'gmax'}),
+    entry('Spinda (Form 7)',{shiny:true,note:'First line\u2028Second line'}),
+    entry('Pikachu',{shiny:true})
+  ];
+  context.loadCanvasImage=async()=>null;
+  await context.renderProductShareImage(entries,'Fixture');
+  assert.equal(canvas.renderedWidth,944);
+  const lines=drawn.filter(row=>row.text).map(row=>row.text);
+  for(const value of ['Bulbasaur','Dynamax','Charizard','Gigantamax','First line','Second line']){
+    assert.equal(lines.filter(line=>line===value).length,1,value);
+  }
+  const geometry=context.layoutProductShareImage(entries,canvas.getContext('2d'));
+  for(const row of geometry.rows){
+    const end=row.items.at(-1).x+row.cellWidth;
+    assert.equal(end,geometry.width-geometry.padding);
+    assert.ok(row.items.every(item=>item.top+item.height<=geometry.height));
+  }
+});
+
+test('over-budget exports stop before any artwork lookup',async()=>{
+  const {context,artRequests,canvas}=imageHarness();
+  const entries=Array.from({length:2000},(_,i)=>entry('Entry '+i,{p:'H',note:'Notes '.repeat(25)}));
+  await assert.rejects(context.renderProductShareImage(entries,'Fixture'),/export.imageTooLarge/);
+  assert.deepEqual(artRequests,[]);
+  assert.equal(canvas.renderedWidth,undefined);
+});
+
+test('legacy category markers survive PNG export while the same plain species stays unmarked',async()=>{
+  const {context,drawn}=imageHarness();
+  const entries=[entry('Bulbasaur',{p:'M'}),entry('Bulbasaur',{p:'H',category:'dynamax'}),entry('Charizard',{p:'H',category:'gmax'})];
+  const copy=structuredClone(entries);
+  context.loadCanvasImage=async name=>({name});
+  await context.renderProductShareImage(entries,'Local fixture');
+  assert.deepEqual(drawn.filter(r=>r.image?.endsWith('.png')).map(r=>r.image).sort(),[
+    'assets/dynamax-symbol.png','assets/gigantamax-symbol.png'
+  ]);
+  assert.deepEqual(entries,copy);
 });

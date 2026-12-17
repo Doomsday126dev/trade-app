@@ -14,8 +14,8 @@
     const scope=container.querySelector('[data-safe-transfer-scope]'),status=container.querySelector('[data-safe-transfer-status]'),commands=container.querySelector('[data-safe-transfer-commands]');
     function render(state){
       container.dataset.phase=state.phase;
-      const selected=state.plan?.scope?.selected||state.request?.selection||[];
-      scope.textContent=t('scope',{trainers:selected.map(item=>item.label).join(', ')});
+      const selected=state.plan?.scope?.selected||state.request?.scope?.selected||state.request?.selection||[];
+      scope.textContent=t('scope',{trainers:selected.map(item=>item.label||item.displayName).filter(Boolean).join(', ')});
       commands.replaceChildren();
       if(state.phase==='loading'){status.textContent=t('loading');return;}
       if(state.phase==='blocked'||state.phase==='invalidated'){status.textContent=t(state.plan?.status==='empty_candidates'?'empty':'blocked');return;}

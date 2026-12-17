@@ -48,7 +48,7 @@ test('real search controls copy one compatible string per section in every suppo
     const entry={intent:'lf',name:'Pikachu',dn:'Pikachu',no:25,p:'H',type:'wishlist',members:[{key:'friend',displayName:'Friend',priorities:['H']}]};
     ensureTrainerHistoryStore=()=>({read:()=>({favorites:[{key:'friend',displayName:'Friend',tagIds:[]}],tags:{}})});
     favoriteLookupModel=()=>({entries:[entry],variants:[],exact:false,members:[{key:'friend',displayName:'Friend',status:'available',groups:[],updatedAt:1,fetchedAt:Date.now()}]});
-    favoriteBrowseState.selected={name:'Pikachu',dn:'Pikachu',no:25};favoriteBrowseState.busy=false;favoriteBrowseState.expanded=true;
+    favoriteBrowseState.selected={name:'Pikachu',dn:'Pikachu',no:25};favoriteBrowseState.busy=false;
     changePokemonGoSearchLocale('en');renderFavoriteBrowseResults();
     const before=document.querySelector('#favorite-browse-results [data-contextual-copy]').dataset.contextualCopy;
     changePokemonGoSearchLocale('de');

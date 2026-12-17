@@ -6,17 +6,17 @@ const modal='#combined-editor-modal';
 const ids=['lc-go-fest-2026-chicago','lc-go-fest-2026-copenhagen','lc-go-fest-2026-tokyo'];
 const choice=(page,id)=>page.locator(`#combined-background-options input[value="${id}"]`);
 async function setup(page){await install(page,null,{backgroundRollout:false});await enableLocalBackgrounds(page);}
-async function batch(page){await addDialog(page,'Groudon');await page.locator('#combined-shiny').check();await page.locator('#combined-preferences summary').click();await page.locator('#combined-background-batch-toggle').click();}
+async function batch(page){await addDialog(page,'Groudon');await expect(page.locator('.combined-priority-field')).toBeHidden();await page.locator('#combined-shiny').check();await page.locator('#combined-preferences summary').click();await page.locator('#combined-background-batch-toggle').click();}
 async function rows(page){return page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().entries);}
 
 test('adds three shiny backgrounds together, preserving shared preferences with one revision',async({page})=>{
- await setup(page);await batch(page);await priority(page,'H');
+ await setup(page);await batch(page);
  await page.locator('#combined-lucky').check();await page.locator('#combined-mod').fill('Best friend');await page.locator('#combined-note').fill('Trade at event');
  for(const id of ids)await choice(page,id).check();
  await expect(page.locator('#combined-save')).toHaveText('Add 3 backgrounds');
  await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  const saved=await rows(page);expect(saved.map(r=>r.backgroundId)).toEqual(ids);
- for(const row of saved)expect(row).toMatchObject({shiny:true,lucky:true,priority:'H',variant:'Best friend',note:'Trade at event',quantity:1});
+ for(const row of saved)expect(row).toMatchObject({shiny:true,lucky:true,priority:'',variant:'Best friend',note:'Trade at event',quantity:1});
  expect(await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().head)).toBe(1);
  await expect(page.locator('.wants-row[data-name="Groudon"]')).toHaveCount(3);
 });
@@ -34,8 +34,26 @@ test('marks exact variants already added without hiding other shiny or variant r
 test('batch controls remain reachable on a narrow screen, clear safely, and single edit stays single',async({page})=>{
  await page.setViewportSize({width:320,height:740});await setup(page);await batch(page);
  await page.locator('#combined-background-select-all').click();await expect(page.locator('#combined-save')).toBeEnabled();
- await page.locator('#combined-background-clear').click();await expect(page.locator('#combined-save')).toBeDisabled();
- await choice(page,ids[0]).focus();await page.keyboard.press('Space');await expect(choice(page,ids[0])).toBeChecked();
+ const clear=page.locator('#combined-background-clear');
+ const box=await clear.boundingBox();
+ expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+ expect(box.x+box.width).toBeLessThanOrEqual(320);
+ await clear.click();await expect(page.locator('#combined-save')).toBeDisabled();
+ const target=choice(page,ids[0]);
+ const chicago=await target.locator('..').locator('img').evaluate(async image=>{
+  await image.decode();
+  return {file:image.getAttribute('src'),height:image.naturalHeight};
+ });
+ expect(chicago.file).toBe(require('../data/background-runtime-catalog.json').records.find(r=>r.id===ids[0]&&r.shiny&&r.catalogId==='pokemon:383:standard:legacy:Groudon').url);
+ expect(chicago.height).toBeGreaterThan(0);
+ await target.focus();await page.keyboard.press('Space');await expect(target).toBeChecked();await expect(target).toBeFocused();
+ await expect(page.locator('#combined-identity-art')).toHaveCSS('background-image','none');
+ await page.locator('#combined-background-batch-toggle').click();
+ await expect(page.locator('#combined-background')).toHaveValue(ids[0]);
+ await expect(page.locator('#combined-identity-art')).toHaveCSS('background-image','url("'+new URL(chicago.file,page.url()).href+'")');
+ await page.locator('#combined-background-batch-toggle').click();
+ await expect(target).toBeChecked();
+ await expect(page.locator('#combined-identity-art')).toHaveCSS('background-image','none');
  const bounds=await page.locator('#combined-background-options').boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
  await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  await edit(page,'Groudon');await page.locator('#combined-preferences summary').click();await expect(page.locator('#combined-background-batch-toggle')).toBeHidden();await expect(page.locator('#combined-background')).toBeVisible();
@@ -43,11 +61,12 @@ test('batch controls remain reachable on a narrow screen, clear safely, and sing
 
 for(const failure of ['offline','lost acknowledgement']){
  test(`whole batch survives ${failure}, reload and one retry without partial entries or duplicates`,async({page})=>{
-  await setup(page);await batch(page);await priority(page,'M');for(const id of ids)await choice(page,id).check();
+  await setup(page);await batch(page);for(const id of ids)await choice(page,id).check();
   await page.evaluate(failure=>{__localBackgroundTransport[failure==='offline'?'failWrites':'loseAcknowledgement']=true;},failure);
   await page.locator('#combined-save').click();await expect(page.locator('#combined-error')).not.toBeEmpty();
   const before=await page.evaluate(()=>({state:backgroundOwnerRuntime.repository.snapshot(),store:__localBackgroundStore,account:__editorFixture.remote}));
   expect(before.state.entries).toHaveLength(0);expect(before.state.pending.entries).toHaveLength(3);
+  expect(before.state.pending.entries.every(e=>e.priority===''&&e.shiny)).toBe(true);
   await expect(page.locator('#combined-background-options input:checked')).toHaveCount(3);
   // Recreate only the synthetic server transport. The browser's real durable
   // journal remains intact across the actual navigation/reload.
@@ -68,6 +87,8 @@ test('successful batch reloads as three exact saved requests and can add the rem
  await install(page,saved.account,{backgroundRollout:false});await enableLocalBackgrounds(page,saved.background);
  expect(await rows(page)).toHaveLength(3);await batch(page);for(const id of ids)await expect(choice(page,id)).toBeDisabled();
  await page.locator('#combined-background-select-all').click();const count=await page.locator('#combined-background-options input:checked').count();expect(count).toBeGreaterThan(0);
+ await expect(page.locator('#combined-background-options .background-batch-option.is-selected')).toHaveCount(count);
+ await expect(page.locator('#combined-background-options .background-batch-option.is-selected input:disabled')).toHaveCount(0);
  await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();expect(await rows(page)).toHaveLength(3+count);
  expect(await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().head)).toBe(2);
 });
@@ -87,7 +108,9 @@ test('changing Pokémon clears batch selections instead of adding an unintended 
  await setup(page);await batch(page);await choice(page,ids[0]).check();
  await page.locator('#combined-change').click();await page.locator('#combined-name').fill('Psyduck');await page.locator('#combined-name').press('Escape');
  await expect(page.locator('#combined-background-options input:checked')).toHaveCount(0);await expect(page.locator('#combined-save')).toBeDisabled();
- await page.locator('#combined-background-batch-toggle').click();await expect(page.locator('#combined-save')).toHaveText('Add to list');
+ await page.locator('#combined-background-batch-toggle').click();
+ await expect(page.locator('#combined-save')).toHaveText('Add Psyduck');
+ expect(await rows(page)).toEqual([]);
 });
 
 test('localized batch picker fits narrow touch and enlarged-text layouts',async({page},info)=>{
@@ -95,6 +118,10 @@ test('localized batch picker fits narrow touch and enlarged-text layouts',async(
  const fs=require('node:fs'),path=require('node:path'),out=process.env.BACKGROUND_BATCH_OUTPUT_DIR||info.outputPath('review');fs.mkdirSync(out,{recursive:true});
  for(const locale of ['en','ja','es','de']){
   await page.evaluate(async locale=>{await changeInterfaceLocale(locale);applyTheme('dark');},locale);await expect(page.locator('#toast')).toBeHidden();await batch(page);for(const id of ids)await choice(page,id).check();
+  const change=page.locator('#combined-change');
+  await expect(change).toBeVisible();
+  const hit=await change.boundingBox();
+  expect(Math.min(hit.width,hit.height),locale+' change target').toBeGreaterThanOrEqual(44);
   await page.locator('#combined-background-options').scrollIntoViewIfNeeded();
   const metric=await page.evaluate(()=>{const m=document.querySelector('#combined-editor-modal .modal');const overflow=[...m.querySelectorAll('label,button')].filter(e=>e.offsetParent).filter(e=>{const rect=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);const text=range.getBoundingClientRect();return text.right>rect.right+1||text.left<rect.left-1;}).map(e=>e.id||e.textContent);return{pageOverflow:document.documentElement.scrollWidth>innerWidth,overflow};});
   expect(metric.pageOverflow).toBe(false);expect(metric.overflow).toEqual([]);
@@ -109,12 +136,12 @@ test('localized batch picker fits narrow touch and enlarged-text layouts',async(
 
 test('non-shiny Groudon backgrounds add alongside shiny copies and existing non-shiny backgrounds',async({page})=>{
  await setup(page);await batch(page);await page.locator('#combined-background-select-all').click();const shinyCount=await page.locator('#combined-background-options input:checked').count();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
- // Explicit priorities remain unchanged when adding non-shiny copies.
- await batch(page);await page.locator('#combined-shiny').uncheck();await priority(page,'H');for(const id of ids)await choice(page,id).check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
+ // Legendary wants always use Special trades order, including ordinary colors.
+ await batch(page);await page.locator('#combined-shiny').uncheck();await expect(page.locator('.combined-priority-field')).toBeHidden();for(const id of ids)await choice(page,id).check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  expect((await rows(page)).filter(row=>row.shiny)).toHaveLength(shinyCount);expect((await rows(page)).filter(row=>!row.shiny)).toHaveLength(3);
- await batch(page);await page.locator('#combined-shiny').uncheck();await priority(page,'L');for(const id of ids)await expect(choice(page,id)).toBeDisabled();
+ await batch(page);await page.locator('#combined-shiny').uncheck();await expect(page.locator('.combined-priority-field')).toBeHidden();for(const id of ids)await expect(choice(page,id)).toBeDisabled();
  await page.locator('#combined-background-select-all').click();const remaining=await page.locator('#combined-background-options input:checked').count();expect(remaining).toBeGreaterThan(0);await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
- const all=await rows(page);expect(all.filter(row=>row.shiny)).toHaveLength(shinyCount);expect(all.filter(row=>!row.shiny)).toHaveLength(3+remaining);expect(all.filter(row=>!row.shiny&&ids.includes(row.backgroundId)).every(row=>row.priority==='H')).toBe(true);
+ const all=await rows(page);expect(all.filter(row=>row.shiny)).toHaveLength(shinyCount);expect(all.filter(row=>!row.shiny)).toHaveLength(3+remaining);expect(all.every(row=>row.priority==='')).toBe(true);
 });
 
 test('non-shiny legendary background saves with no priority and keeps its normal-color identity',async({page})=>{
@@ -128,21 +155,24 @@ test('batch controls and styles stay out of the startup shell and initialize onl
  await expect(page.locator('#combined-background-batch-toggle')).toHaveCount(1);await expect(page.locator('#combined-background-batch-style')).toHaveCount(1);await choice(page,ids[0]).check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
 });
 
-test('regular backgrounds save without a priority beside shiny copies, retain exact identity after reload, and render in dex order',async({page})=>{
+test('regular backgrounds save without a priority beside shiny copies, retain exact identity after reload, and keep the user’s Special trades order',async({page})=>{
  await setup(page);await batch(page);await choice(page,ids[0]).check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  await addDialog(page,'Groudon');await page.locator('#combined-preferences summary').click();await page.locator('#combined-background-batch-toggle').click();
  for(const id of ids)await choice(page,id).check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  let saved=await rows(page);expect(saved).toHaveLength(4);expect(saved.filter(r=>r.shiny)).toHaveLength(1);expect(saved.filter(r=>!r.shiny).map(r=>r.backgroundId)).toEqual(ids);
  await expect(page.locator('[data-wants-section="SHINY"] .wants-section-title')).toHaveText('Special trades');
  await addDialog(page,'Charmander');await page.locator('#combined-shiny').check();await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
- await expect(page.locator('.wants-row[data-wants-section="SHINY"]').first()).toHaveAttribute('data-name','Charmander');
+ const order=()=>page.locator('.wants-row[data-wants-section="SHINY"]').evaluateAll(rows=>rows.map(row=>row.dataset.name));
+ const expectedOrder=['Groudon','Groudon','Groudon','Groudon','Charmander'];
+ await expect.poll(order).toEqual(expectedOrder);
  const snapshot=await page.evaluate(()=>({background:__localBackgroundStore,account:__editorFixture.remote}));
  await install(page,snapshot.account,{backgroundRollout:false});await enableLocalBackgrounds(page,snapshot.background);
+ await expect.poll(order).toEqual(expectedOrder);
  saved=await rows(page);expect(saved).toHaveLength(4);expect(saved.filter(r=>!r.shiny)).toHaveLength(3);
  await addDialog(page,'Groudon');await page.locator('#combined-preferences summary').click();await page.locator('#combined-background-batch-toggle').click();
  for(const id of ids)await expect(choice(page,id)).toBeDisabled();await page.locator('#combined-shiny').check();await expect(choice(page,ids[0])).toBeDisabled();await expect(choice(page,ids[1])).toBeEnabled();
  await page.locator('#combined-close').click();
- await page.locator('.wants-row[data-name="Groudon"]').filter({hasNot:page.locator('.myrow-trait.shiny')}).first().locator('.myrow-edit').click();
+ await page.locator('.wants-row[data-name="Groudon"]').filter({hasNot:page.locator('.myrow-trait.shiny')}).first().locator('.wants-name').click();
  await expect(page.locator('#combined-shiny')).not.toBeChecked();await page.locator('#combined-preferences summary').click();await page.locator('#combined-note').fill('Regular background request');await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();
  saved=await rows(page);expect(saved).toHaveLength(4);expect(saved.filter(r=>r.note==='Regular background request')).toHaveLength(1);expect(saved.filter(r=>r.shiny)).toHaveLength(1);
 });
@@ -174,4 +204,167 @@ for(const shiny of [false,true])test(`Edit can add multiple ${shiny?'shiny':'reg
  expect(await rows(page)).toEqual(saved);await edit(page,'Groudon');await page.locator('#combined-background-add-more').click();
  for(const id of ids)await expect(choice(page,id)).toBeDisabled();
  await page.locator('#combined-shiny').setChecked(!shiny);for(const id of ids)await expect(choice(page,id)).toBeEnabled();
+});
+
+// Exercise priorities through an ordinary species, where the controls are
+// available before selecting backgrounds. Keep earlier batches immutable.
+test('a new background batch cannot replace previously chosen High, Medium or Low',async({page})=>{
+  await setup(page);
+  const groups=[
+    ['H',['lc-nationaltrust-angleseyabbey','lc-nationaltrust-attinghampark']],
+    ['M',['lc-nationaltrust-beltonestate']],
+    ['L',['lc-nationaltrust-calkeabbey','lc-nationaltrust-chirk']]
+  ];
+  const expected=[];
+  for(const [rank,locations] of groups){
+    await addDialog(page,'Treecko');
+    await expect(page.locator('.combined-priority-field')).toBeVisible();
+    if(rank==='H')await priority(page,'L');
+    await priority(page,rank);
+    await page.locator('#combined-preferences summary').click();
+    await page.locator('#combined-background-batch-toggle').click();
+    for(const {backgroundId} of expected)await expect(choice(page,backgroundId)).toBeDisabled();
+    for(const backgroundId of locations){
+      await choice(page,backgroundId).check();
+      expected.push({backgroundId,priority:rank});
+    }
+    await page.locator('#combined-save').click();
+    await expect(page.locator(modal)).toBeHidden();
+    expect((await rows(page)).map(({backgroundId,priority})=>({backgroundId,priority}))).toEqual(expected);
+  }
+});
+
+for(const action of ['Back','reload'])test('Add more keeps both the edit and batch after '+action,async({page})=>{
+ // Go through PIN sign-in to retain the same synthetic UID after reload.
+ await require('./helpers/login-transport.cjs').signInLocally(page);
+ await enableLocalBackgrounds(page);
+ await addDialog(page,'Groudon');
+ await page.locator('#combined-background').selectOption(ids[0]);
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ const saved=await rows(page);
+ expect(saved).toHaveLength(1);
+ await page.locator('.wants-row[data-name="Groudon"] .myrow-name').click();
+ await page.locator('#combined-preferences summary').click();
+ await page.locator('#combined-note').fill('My original paused edit');
+ await page.locator('input[name=combined-size][value=xxs]').check();
+ await page.locator('#combined-background-add-more').click();
+ await choice(page,ids[1]).check();
+ await choice(page,ids[2]).check();
+ await page.locator('#combined-note').fill('Different notes for new backgrounds');
+ await page.locator('input[name=combined-size][value=xxl]').check();
+ if(action==='Back')await page.goBack();
+ else{
+  const snapshot=await page.evaluate(()=>__localBackgroundStore);
+  await page.reload();
+  await expect(page.locator('#app')).toBeVisible();
+  await enableLocalBackgrounds(page,snapshot);
+ }
+ await expect(page.locator('#resume-drafts [data-draft-action=resume]')).toHaveCount(1);
+ await page.locator('#resume-drafts [data-draft-action=resume]').click();
+ await expect(page.locator('#combined-close')).toHaveText('Back to editing');
+ await expect(page.locator('#combined-change')).toBeHidden();
+ await expect(page.locator('#combined-note')).toHaveValue('Different notes for new backgrounds');
+ await expect(page.locator('input[name=combined-size][value=xxl]')).toBeChecked();
+ await expect(page.locator('#combined-save')).toHaveText('Add 2 backgrounds');
+ await expect(choice(page,ids[1])).toBeChecked();
+ await expect(choice(page,ids[2])).toBeChecked();
+ await page.locator('#combined-close').click();
+ await expect(page.locator('#combined-note')).toHaveValue('My original paused edit');
+ await expect(page.locator('input[name=combined-size][value=xxs]')).toBeChecked();
+ await expect(page.locator('#combined-xxs')).toBeChecked();
+ await expect(page.locator('#combined-xxl')).not.toBeChecked();
+ await expect(page.locator('#combined-background')).toHaveValue(ids[0]);
+ await expect(page.locator('#combined-save')).toHaveText('Save changes');
+ await expect(page.locator('#wants-remove')).toBeVisible();
+ expect(await rows(page)).toEqual(saved);
+ await page.locator('#combined-close').click();
+ await expect(page.locator('#resume-drafts')).toBeHidden();
+});
+
+test('a newer edit blocks both layers of a paused batch and retains their text',async({page})=>{
+ await setup(page);
+ await addDialog(page,'Groudon');
+ await page.locator('#combined-background').selectOption(ids[0]);
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ await edit(page,'Groudon');
+ await page.locator('#combined-preferences summary').click();
+ await page.locator('#combined-note').fill('First paused note');
+ await page.locator('#combined-background-add-more').click();
+ await choice(page,ids[2]).check();
+ await page.locator('#combined-note').fill('Different new note');
+ await page.goBack();
+ const action=page.locator('#resume-drafts [data-draft-action=resume]');
+ await expect(action).toBeVisible();
+ await edit(page,'Groudon');
+ await page.locator('#combined-preferences summary').click();
+ await page.locator('#combined-note').fill('Later revision');
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ const saved=await rows(page);
+ expect(saved).toHaveLength(1);
+ expect(saved[0].note).toBe('Later revision');
+ await action.click();
+ const note=page.locator('#resume-drafts pre');
+ await expect(note).toBeFocused();
+ for(const text of ['First paused note','Different new note',ids[2]])await expect(note).toContainText(text);
+ await expect(note).not.toContainText('[object Object]');
+ await expect(page.locator(modal)).toBeHidden();
+ expect(await rows(page)).toEqual(saved);
+});
+
+test('saving new backgrounds retains a paused original only when its fields changed',async({page})=>{
+ await setup(page);
+ await addDialog(page,'Groudon');
+ await page.locator('#combined-background').selectOption(ids[0]);
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ const first=(await rows(page))[0];
+ const resume=page.locator('#resume-drafts [data-draft-action=resume]');
+ for(const dirty of [false,true]){
+  await edit(page,'Groudon');
+  await page.locator('#combined-preferences summary').click();
+  if(dirty)await page.locator('#combined-note').fill('Only for the original');
+  await page.locator('#combined-background-add-more').click();
+  await choice(page,ids[dirty?2:1]).check();
+  await page.locator('#combined-note').fill('Added separately');
+  await page.locator('#combined-save').click();
+  await expect(page.locator(modal)).toBeHidden();
+  await expect(resume).toHaveCount(dirty?1:0);
+  expect((await rows(page))[0]).toEqual(first);
+ }
+ await resume.click();
+ await expect(page.locator('#combined-background')).toHaveValue(ids[0]);
+ await expect(page.locator('#combined-note')).toHaveValue('Only for the original');
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ expect((await rows(page)).map(row=>row.note)).toEqual(['Only for the original','Added separately','Added separately']);
+ await expect(resume).toHaveCount(0);
+});
+
+test('a failed catalog on reload cannot turn a saved background selection into a plain request',async({page})=>{
+ await require('./helpers/login-transport.cjs').signInLocally(page);
+ await enableLocalBackgrounds(page);
+ await addDialog(page,'Groudon');
+ await page.locator('#combined-background').selectOption(ids[1]);
+ await page.locator('#combined-preferences summary').click();
+ await page.locator('#combined-note').fill('Only for Copenhagen');
+ const catalog='**/data/background-runtime-catalog.json*';
+ let requests=0;
+ await page.route(catalog,route=>{requests++;return route.fulfill({status:503});});
+ await page.reload();
+ await expect(page.locator('#app')).toBeVisible();
+ const resume=page.locator('#resume-drafts [data-draft-action=resume]');
+ await resume.click();
+ await expect(page.locator(modal)).toBeHidden();
+ await expect(page.locator('#resume-drafts pre')).toContainText('Only for Copenhagen');
+ await expect(page.locator('#resume-drafts pre')).toContainText('Resume');
+ expect(requests).toBeGreaterThan(0);
+ await page.unroute(catalog);
+ await resume.click();
+ await expect(page.locator('#combined-background')).toHaveValue(ids[1]);
+ await expect(page.locator('#combined-note')).toHaveValue('Only for Copenhagen');
+ await page.locator('#combined-close').click();
+ await expect(page.locator('.wants-row[data-name="Groudon"]')).toHaveCount(0);
 });

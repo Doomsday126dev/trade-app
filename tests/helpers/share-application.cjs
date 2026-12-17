@@ -43,7 +43,8 @@ async function installShareApplication(page,{gmaxName='Charizard (Gigantamax)',a
     }}});
     document.execCommand=()=>{__shareTest.fallbacks++;return false;};
     document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';
-    document.getElementById('my-un').textContent='LocalTrainer';document.getElementById('my-av').textContent='L';document.getElementById('top-un').textContent='LocalTrainer';
+    for(const id of ['my-un','top-un','account-menu-name','settings-account-name'])document.getElementById(id).textContent=cur;
+    refreshOwnedAvatarChrome();setSyncStatus('online');
     applyTheme('dark');switchTab('mylist',{render:false});renderMyList();updateFcDisplay();
     window.__shareTest.before=JSON.stringify(allData);
   },gmaxName);

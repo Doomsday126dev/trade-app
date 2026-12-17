@@ -1,0 +1,1255 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-15T22:23:49.977Z",
+  "sources": [
+    {
+      "url": "https://www.serebii.net/pokemongo/backgrounds.shtml",
+      "sha256": "48de2eb486e90cddb2f39e3dabfbd18bd5d69a7963cbfec9bc0b91e7f4df6aae"
+    },
+    {
+      "url": "https://www.dittobase.com/pokemon-go/backgrounds",
+      "sha256": "db56088519b91aad1728e03e5291ef6124a7cfa5ef2c355048663d62a8f34028"
+    },
+    {
+      "url": "https://api.github.com/repos/PokeMiners/pogo_assets/commits/master",
+      "sha256": "ee1046303126a92e2fa590292579533bb1ff7422a80518fd966aeecfa684d8d2"
+    },
+    {
+      "url": "https://api.github.com/repos/PokeMiners/pogo_assets/contents/Images/LocationCards?ref=db10df75d6f6f92018d9786af0aecc238fecc4ef",
+      "sha256": "7ebcbe6606b39e30c8309c745f6b4e689655ed9cb335c148baa6760f7ff8db7f"
+    },
+    {
+      "url": "https://pokemongo.com/news",
+      "sha256": "16f1121ec1bba763fdd78b7bff9b2b348f8d6f2b19cd842c21c5113430fd09f4"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news",
+      "sha256": "3d91ce744e922a8251cfdb1fa3b025f1c6fbcf178f0e307cb14298d62131fd0f"
+    }
+  ],
+  "corroboration": {
+    "treecko": {
+      "url": "https://pokemongo.com/news/communitydayclassic-treecko-jan-2027",
+      "at": "2026-12-15T04:49:46.034Z",
+      "sha256": "5fa28a6d9920aad50161da97935a16f92f60f3ddb836f65f1bb3b3ce3bef42ee"
+    },
+    "january": {
+      "url": "https://pokemongo.com/news/monthly-content-update-jan2027",
+      "at": "2026-12-15T04:49:45.490Z",
+      "sha256": "06d92938b4e5ee3093297a6027d72904aa5d155df9d81c06c2afb801f746f01a"
+    },
+    "dia": {
+      "url": "https://pokemongo.com/news/dia-de-muertos-2026",
+      "at": "2026-12-15T04:59:03.916Z",
+      "sha256": "c94a6af5d3f7b389705b6f36035348e5d0004929592dd0edc009d40dde462788"
+    },
+    "serebii": {
+      "url": "https://www.serebii.net/pokemongo/backgrounds.shtml",
+      "at": "2026-12-15T04:49:41.431Z",
+      "sha256": "48de2eb486e90cddb2f39e3dabfbd18bd5d69a7963cbfec9bc0b91e7f4df6aae"
+    },
+    "worlds": {
+      "url": "https://pokemongo.com/news/world-championships-event-2026",
+      "at": "2026-12-15T04:49:40.832Z",
+      "sha256": "25e5e4ce2103b5eec0bd97882dd37e8668d25515a441ba08a5b59ddc0aa102f2"
+    },
+    "apac": {
+      "url": "https://pokemongo.com/news/event-apac-stamp-rally-2026",
+      "at": "2026-12-15T04:59:11.491Z",
+      "sha256": "c8fe3c6b362adaa10d01a1688790deac4ca3288efb997e697b511ec7ce574aff"
+    },
+    "esa": {
+      "url": "https://pokemongo.com/news/european-space-agency-event",
+      "at": "2026-12-15T04:49:40.263Z",
+      "sha256": "11bdc9780f4f618953f2457882f889f97b9d0f7e3f53c7a7cbd98e3e9c02e439"
+    },
+    "rally": {
+      "url": "https://pokemongo.com/news/forever-stamp-rally-go-wild-area-2026",
+      "at": "2026-12-15T04:59:06.278Z",
+      "sha256": "f5956da615b05fa3dea32d178e7167c798452e6d6ef05ac5caf029f2cb8eadf6"
+    },
+    "mexico": {
+      "url": "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+      "at": "2026-12-15T04:49:38.067Z",
+      "sha256": "27f407d58e433fc9d4f0ec2b0d18014798f2c33f38b48e1aa5299f40bc698290"
+    },
+    "sendai": {
+      "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+      "at": "2026-12-15T04:49:38.914Z",
+      "sha256": "74cf7d4e43612ece27598e8da5dcd934a116cc8517dc99117b6d95b77f18a54b"
+    },
+    "blue": {
+      "url": "https://pokemongo.com/news/2026_ana_blue",
+      "at": "2026-12-15T05:01:38.823Z",
+      "sha256": "6a4d0baeba7981595e07bb6b81f2fdc9052d89cd07252706b93e1fa1639358b8"
+    },
+    "green": {
+      "url": "https://pokemongo.com/news/2026_ana_green",
+      "at": "2026-12-15T05:01:38.147Z",
+      "sha256": "c7d74ea501304de437b86328dd9c6b1190ee818a6752a81356071ed622e42174"
+    },
+    "red": {
+      "url": "https://pokemongo.com/news/2026_ana_red",
+      "at": "2026-12-15T05:01:37.598Z",
+      "sha256": "04c8d21cb0a023af1c841ff1ade0e4e0519a3282e93e204711feb04d169065f1"
+    },
+    "duo": {
+      "url": "https://pokemongo.com/news/duolingo-2026",
+      "at": "2026-12-15T05:01:40.076Z",
+      "sha256": "6f88ce307ea709a2d9f3fa2c5af23a226d94d2cbebc0cb6fdfd8484d645baef3"
+    },
+    "diwali": {
+      "url": "https://pokemongo.com/en/news/festival-of-lights-2026",
+      "at": "2026-12-15T05:20:05.075Z",
+      "sha256": "ce66cce488657a24ecbd94381a2115da8e29f8c11b3fde36fe21e83cc48090e2"
+    },
+    "spec": {
+      "url": "https://pokeradar.app/dex/special-backgrounds",
+      "at": "2026-12-15T05:13:14.218Z",
+      "sha256": "fe0c0716d97480e3fdedf03c960249c93f1880e50b10cb3387b8ad912af9be65"
+    },
+    "wild": {
+      "url": "https://pokemongo.com/gowildarea/global",
+      "at": "2026-12-15T04:49:39.661Z",
+      "sha256": "a53c90ff7c4b6cfe8303df749c2eb94df86bb879f534f589b6e23ab42815e8ac"
+    },
+    "pattern": {
+      "url": "https://pokemongo.com/news/patterns-of-the-wild-2026",
+      "at": "2026-12-15T05:01:39.464Z",
+      "sha256": "9daccac7d8bf3f0d6b00fa0f3f84816c2807a0b0ced6827436c8f6f0febae422"
+    },
+    "sf": {
+      "url": "https://leekduck.com/events/pokemon-world-championships-2026-san-francisco/",
+      "at": "2026-12-15T05:05:55.120Z",
+      "sha256": "86cefb8361ff771a37b95363f42279a8181aa0f0e83e287af2576322c6aef738"
+    },
+    "radar": {
+      "url": "https://pokeradar.app/dex/location-backgrounds",
+      "at": "2026-12-15T05:01:45.244Z",
+      "sha256": "5b9b1ada4120df1eef804db834b36b1cf7819406143748a3ddbba6c7356668e0"
+    },
+    "dia2022": {
+      "url": "https://pokemongo.com/news/dia-de-muertos-2022",
+      "at": "2026-12-15T05:07:46.131Z",
+      "sha256": "5c5e86c4a4a38c9bcb21ec89261de134397a2f846093e2b7898032dac37e31e4"
+    },
+    "lab": {
+      "url": "https://pokemongo.com/news/assistant_pikachu",
+      "at": "2026-12-15T05:05:56.460Z",
+      "sha256": "5edd51ca1a4840a79b01781209800ba31a1ff07e9293161d2ef342cddbbece5d"
+    },
+    "trails": {
+      "url": "https://pokemongo.com/en/news/dynamax-trails-eternamax-eternatus-2026",
+      "at": "2026-12-15T05:20:05.758Z",
+      "sha256": "67a89165c5ccf078e9189f3040e781a9a1c884691347d075f720d2e60f056f63"
+    },
+    "labShop": {
+      "url": "https://shop.pokemon.co.jp/ja/shop/common/events/202610/000604.html?shop=pokemoncenter-megatokyo",
+      "at": "2026-12-15T18:43:24.303Z",
+      "sha256": "d24e9324b387cf2614c5e4515e076ae4820b0b1de71ed430748d95bee13d5e5e"
+    },
+    "labGuide": {
+      "url": "https://pokemongo-raku.com/post164497",
+      "at": "2026-12-15T18:43:26.610Z",
+      "sha256": "ad2b2066f049f922e153c5d84e9be8b344fbb73693a2bda60b622ffb4ef5e492"
+    },
+    "charcadet": {
+      "url": "https://pokemongo.com/news/communityday-january-2027-charcadet",
+      "at": "2026-12-15T18:43:27.050Z",
+      "sha256": "476fd0c7655270b22054f3e592782b032a9766c01d13de87cb364901e77bf546"
+    },
+    "marathon": {
+      "url": "https://pokemongo.com/news/winter-marathon-warming-up-2027",
+      "at": "2026-12-15T22:24:14.674Z",
+      "sha256": "a88b707f33c12e02db17af3228870fce166b7c1a7a88169e9916739981546f30"
+    },
+    "marathonKo": {
+      "url": "https://pokemongo.com/ko/news/winter-marathon-warming-up-2027",
+      "at": "2026-12-15T22:24:14.915Z",
+      "sha256": "65cf735f81ea7971c3a0ee02fdb5b6aaad55c9c549a65c0b43196eb05a063477"
+    }
+  },
+  "decisions": [
+    {
+      "kind": "announcement",
+      "key": "communitydayclassic-treecko-jan-2027",
+      "status": "held",
+      "detail": "January 2, 2027 Classic announced. Await an exact, released design and eligible route. Do not reuse Community Days 2026.",
+      "citations": [
+        "treecko"
+      ]
+    },
+    {
+      "kind": "announcement",
+      "key": "monthly-content-update-jan2027",
+      "status": "no-qualification",
+      "detail": "The January schedule identifies no new exact form and background pairing.",
+      "citations": [
+        "january"
+      ]
+    },
+    {
+      "kind": "art-added",
+      "key": "sb_black.png",
+      "status": "no-qualification",
+      "detail": "32 by 32 solid black texture. No released card or mapped artwork."
+    },
+    {
+      "kind": "art-added",
+      "key": "sb_DiaDeMuertos_2026.png",
+      "status": "already-present",
+      "runtimeId": "sb-dia-de-muertos-2026",
+      "detail": "Texture layer only. The packaged composition includes the complete design.",
+      "citations": [
+        "dia"
+      ]
+    },
+    {
+      "kind": "art-added",
+      "key": "sb_MidAutumn.png",
+      "status": "already-present",
+      "runtimeId": "sb-moonlight-2026",
+      "detail": "Texture layer only. Retain the full Moonlight composition."
+    },
+    {
+      "kind": "index-unmapped",
+      "key": "lc-busanfireworksfestival-2025",
+      "status": "held",
+      "detail": "Busan Fireworks has an image, no indexed event and no eligible forms. The baseball stadium is a separate event.",
+      "citations": [
+        "serebii"
+      ]
+    },
+    {
+      "kind": "index-unmapped",
+      "key": "sb-worldspecial-blue",
+      "status": "already-present",
+      "runtimeId": "serebii:pokemonworldchampionships2026",
+      "detail": "The blue Timed Research design maps to the existing Worlds Tinkaton reward. No separate blue ID and no automatic Shiny variant.",
+      "citations": [
+        "worlds"
+      ]
+    },
+    {
+      "kind": "possible-rename",
+      "key": "location-pokexcitingphilippines",
+      "preserveId": "location-pokexcitingphippines",
+      "observed": {
+        "assetKey": "pokexcitingphilippines",
+        "title": "PokéXciting Philippines",
+        "availability": "September 12th 2026 - January 24th 2027",
+        "pokemon": [
+          "Pikachu (PokéXciting Philippines)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-tpc30th-philippines",
+      "detail": "PokéXciting stamp eligibility is separate from the short in-person event. Use the regional rally window. Preserve the original local spelling as an ID and alias after the provider correction.",
+      "citations": [
+        "apac"
+      ],
+      "availability": "2026-09-12 to 2029-09-11"
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citedel",
+      "observed": {
+        "assetKey": "citedel",
+        "title": "Cite de l'Espace",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-esa-cite-de-espace",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-boston",
+      "observed": {
+        "assetKey": "citysafari-boston",
+        "title": "City Safari - Boston",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-city-safari-2026-boston",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-brisbane",
+      "observed": {
+        "assetKey": "citysafari-brisbane",
+        "title": "City Safari - Brisbane",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-city-safari-2026-brisbane",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-lisbon",
+      "observed": {
+        "assetKey": "citysafari-lisbon",
+        "title": "City Safari - Lisbon",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-city-safari-2026-lisbon",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-marseille",
+      "observed": {
+        "assetKey": "citysafari-marseille",
+        "title": "City Safari - Marseille",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-citysafari2026-marseille",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-munich",
+      "observed": {
+        "assetKey": "citysafari-munich",
+        "title": "City Safari - Munich",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-city-safari-2026-munich",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-citysafari-riodejaneiro",
+      "observed": {
+        "assetKey": "citysafari-riodejaneiro",
+        "title": "City Safari - Rio de Janeiro",
+        "availability": "September 26th - September 27th 2026",
+        "pokemon": [
+          "Eevee (Explorer Hat)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-citysafari2026-rio",
+      "detail": "The Explorer Hat Eevee event and its evolutions already use this city design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-ciutatdelesarts",
+      "observed": {
+        "assetKey": "ciutatdelesarts",
+        "title": "Ciutat de les Arts",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-esa-ciudaddelasartes",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-eurospacecenter",
+      "observed": {
+        "assetKey": "eurospacecenter",
+        "title": "Euro Space Center",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "esa-euro-space-center",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-fcseoul",
+      "observed": {
+        "assetKey": "fcseoul",
+        "title": "FC Seoul",
+        "availability": "October 24th 2026",
+        "pokemon": [
+          "Charmander",
+          "Charizard"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-fc-seoul-2026",
+      "detail": "Charmander, Charmeleon and Charizard already have the FC Seoul design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-germanyspacecenter",
+      "observed": {
+        "assetKey": "germanyspacecenter",
+        "title": "Germany Space Center",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-esa-space-center-germany",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-gowildarea2026mexicocity",
+      "observed": {
+        "assetKey": "gowildarea2026mexicocity",
+        "title": "GO Wild Area 2026 Mexico City",
+        "availability": "November 6th - 8th 2026",
+        "pokemon": [
+          "Machamp (Modern Jacket)",
+          "Dialga",
+          "Palkia",
+          "Zacian",
+          "Zamazenta",
+          "Duraludon",
+          "Lapras",
+          "Exeggutor (Alola Form)",
+          "Kingdra",
+          "Flygon",
+          "Bastiodon",
+          "Metagross",
+          "Empoleon",
+          "Magnezone",
+          "Hydreigon",
+          "Goodra",
+          "Kommo-o",
+          "Tinkaton"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-wild-area-mexico-city-2026",
+      "detail": "Modern Jacket Machamp in both variants. Correct the reversed city stamp encounter to Hawlucha. Retain the existing Dynamax Dialga and Palkia and Gigantamax Duraludon. No Hisuian substitution for the regular Goodra reward.",
+      "citations": [
+        "rally",
+        "mexico"
+      ],
+      "exclude": [
+        "Lapras"
+      ],
+      "include": [
+        "Hawlucha"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-gowildarea2026sendaitohoku",
+      "observed": {
+        "assetKey": "gowildarea2026sendaitohoku",
+        "title": "GO Wild Area 2026 Sendai Tohoku",
+        "availability": "November 6th - 8th 2026",
+        "pokemon": [
+          "Machamp (Modern Jacket)",
+          "Dialga",
+          "Palkia",
+          "Zacian",
+          "Zamazenta",
+          "Duraludon",
+          "Hawlucha",
+          "Exeggutor (Alola Form)",
+          "Kingdra",
+          "Flygon",
+          "Bastiodon",
+          "Metagross",
+          "Empoleon",
+          "Magnezone",
+          "Hydreigon",
+          "Goodra",
+          "Kommo-o",
+          "Tinkaton"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-wild-area-sendai-2026",
+      "detail": "Modern Jacket Machamp in both variants. Correct the reversed city stamp encounter to Lapras. Retain the existing Dynamax Dialga and Palkia and Gigantamax Duraludon. No Hisuian substitution for the regular Goodra reward.",
+      "citations": [
+        "rally",
+        "sendai"
+      ],
+      "exclude": [
+        "Hawlucha"
+      ],
+      "include": [
+        "Lapras"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-londonsciencemuseum",
+      "observed": {
+        "assetKey": "londonsciencemuseum",
+        "title": "London Science Museum",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-esa-science-museum-london",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-netherlandsspaceexpo",
+      "observed": {
+        "assetKey": "netherlandsspaceexpo",
+        "title": "Netherlands Space Expo",
+        "availability": "October 4th 2026 - April 30th 2027",
+        "pokemon": [
+          "Pikachu (Astronaut)",
+          "Pikachu",
+          "Clefairy",
+          "Magnemite",
+          "Starmie",
+          "Lunatone",
+          "Blipbug"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-esa-spaceexpo-nl",
+      "detail": "The museum design is registered. Add Lunatone. Keep Blipbug and its evolutions normal-only. The broader wild roster does not establish card eligibility.",
+      "citations": [
+        "esa"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-nflcardinals2026",
+      "observed": {
+        "assetKey": "nflcardinals2026",
+        "title": "NFL Cardinals 2026",
+        "availability": "October 11th 2026",
+        "pokemon": [
+          "Pikachu"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-nfl-cardinals-2026",
+      "detail": "The 2026 Pikachu reward already has its own year-specific artwork."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-nightout-london",
+      "observed": {
+        "assetKey": "nightout-london",
+        "title": "Night Out - London",
+        "availability": "November 10th 2026",
+        "pokemon": [
+          "Pikachu",
+          "Gengar",
+          "Toxtricity (Amped Form)",
+          "Toxtricity (Low Key Form)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-pokemon-night-out-london-2026",
+      "detail": "Pikachu, Gengar and both Toxtricity forms are mapped to this concert venue."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-nightout-losangeles",
+      "observed": {
+        "assetKey": "nightout-losangeles",
+        "title": "Night Out - Los Angeles",
+        "availability": "October 24th 2026",
+        "pokemon": [
+          "Pikachu",
+          "Gengar",
+          "Toxtricity (Amped Form)",
+          "Toxtricity (Low Key Form)"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-pokemon-night-out-la-2026",
+      "detail": "Pikachu, Gengar and both Toxtricity forms are mapped to this concert venue."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-philipsstadion",
+      "observed": {
+        "assetKey": "philipsstadion",
+        "title": "Philips Stadion",
+        "availability": "2026",
+        "pokemon": []
+      },
+      "status": "held",
+      "detail": "Philips Stadion has an image but no published eligible roster or confirmed reward. Do not infer a form from a stadium."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-pokelidgunma",
+      "observed": {
+        "assetKey": "pokelidgunma",
+        "title": "Pokelid Gunma",
+        "availability": "2026",
+        "pokemon": [
+          "Pikachu"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-pokelid-gunma",
+      "detail": "The verified Pikachu and Raichu pair is present. Sources disagree on the first day. Keep year precision."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-pokelidnagano",
+      "observed": {
+        "assetKey": "pokelidnagano",
+        "title": "Pokelid Nagano",
+        "availability": "2026",
+        "pokemon": [
+          "Pikachu"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-pokelid-nagano",
+      "detail": "Pikachu and its evolution already have the Nagano design. Keep year precision."
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-pokemonjetblue",
+      "observed": {
+        "assetKey": "pokemonjetblue",
+        "title": "Pokémon Jet Blue",
+        "availability": "December 11th - August 31st 2027",
+        "pokemon": [
+          "Squirtle"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-2026-jp-jetblue",
+      "detail": "The start falls in 2026 and the raid period ends in 2027. Keep each starter family on its own aircraft.",
+      "citations": [
+        "blue"
+      ],
+      "availability": "2026-12-11 to 2027-08-31"
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-pokemonjetgreen",
+      "observed": {
+        "assetKey": "pokemonjetgreen",
+        "title": "Pokémon Jet Green",
+        "availability": "September 8th - August 31st 2027",
+        "pokemon": [
+          "Bulbasaur"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-2026-jp-jetgreen",
+      "detail": "The start falls in 2026 and the raid period ends in 2027. Keep each starter family on its own aircraft.",
+      "citations": [
+        "green"
+      ],
+      "availability": "2026-09-18 to 2027-08-31"
+    },
+    {
+      "kind": "roster-added",
+      "key": "location-sandiegocomicconmalaga",
+      "observed": {
+        "assetKey": "sandiegocomicconmalaga",
+        "title": "San Diego Comic Con Malaga",
+        "availability": "2026",
+        "pokemon": [
+          "Pikachu"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "lc-2026-comiccon-malaga",
+      "detail": "Pikachu is registered on the Málaga card. No new costume."
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-diademuertos2026",
+      "observed": {
+        "assetKey": "diademuertos2026",
+        "title": "Dia de Muertos 2026",
+        "availability": "October 27th - November 5th 2026",
+        "pokemon": [
+          "Cubone (Cempasúchil Crown)",
+          "Duskull (Cempasúchil Crown)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "sb-dia-de-muertos-2026",
+      "detail": "Crowned Cubone and its evolution have the special design. Crowned Duskull is a separate Mexico City location reward.",
+      "citations": [
+        "dia"
+      ],
+      "exclude": [
+        "Duskull (Cempasúchil Crown)"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-duolingo",
+      "observed": {
+        "assetKey": "duolingo",
+        "title": "Duolingo",
+        "availability": "November 17th - ??? 2026",
+        "pokemon": [
+          "Pikachu",
+          "Meowth",
+          "Chatot",
+          "Lucario"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "sb-duolingo-2026",
+      "detail": "Join by December 21. Complete by December 29. Redeem by December 31. Existing partner and evolution mappings are retained.",
+      "citations": [
+        "duo"
+      ],
+      "availability": "2026-11-17 to 2026-12-31"
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-festivaloflights",
+      "observed": {
+        "assetKey": "festivaloflights",
+        "title": "Festival of Lights",
+        "availability": "November 1st - November 5th 2026",
+        "pokemon": [
+          "Pikachu (Kurta)",
+          "Pikachu (Saree)"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "serebii:festivaloflights",
+      "detail": "The branched reward starts November 1. The main event is November 6–8. Kurta and Saree Pikachu each have an explicit Shiny chance on the guaranteed card. This artwork differs from March.",
+      "citations": [
+        "diwali",
+        "spec"
+      ],
+      "availability": "2026-11-01 to 2026-11-08"
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-gowildarea2026",
+      "observed": {
+        "assetKey": "gowildarea2026",
+        "title": "GO Wild Area 2026",
+        "availability": "November 9th - November 15th 2026",
+        "pokemon": [
+          "Machamp (Modern Jacket)",
+          "Registeel",
+          "Latias",
+          "Latios",
+          "Dialga",
+          "Palkia",
+          "Reshiram",
+          "Zekrom",
+          "Kyurem",
+          "Duraludon",
+          "Zacian",
+          "Zamazenta",
+          "Regidrago"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "sb-wild-area-global-2026",
+      "detail": "Add Modern Jacket Machamp on the November 14–15 weekend. Do not join its details to the November 9–13 lead-in encounters.",
+      "citations": [
+        "wild"
+      ]
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-moonlight",
+      "observed": {
+        "assetKey": "moonlight",
+        "title": "Moonlight",
+        "availability": "September 23rd - September 27th 2026",
+        "pokemon": [
+          "Clefairy"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "sb-moonlight-2026",
+      "detail": "Clefairy and Clefable already have the full composition."
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-patternofthewild",
+      "observed": {
+        "assetKey": "patternofthewild",
+        "title": "Pattern of the Wild",
+        "availability": "September 28th - September 27th 2026",
+        "pokemon": [
+          "Pikachu (Batik Shirt)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "sb-patternwild",
+      "detail": "The publisher gives an October 2 event within the wider Timed Research window. Keep the Batik Shirt mapping.",
+      "citations": [
+        "pattern"
+      ],
+      "availability": "2026-09-28 to 2026-10-10"
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-pokemonchampions",
+      "observed": {
+        "assetKey": "pokemonchampions",
+        "title": "Pokémon Champions",
+        "availability": "December 8th - December 14th 2026",
+        "pokemon": [
+          "Raichu",
+          "Bagon",
+          "Latias",
+          "Latios",
+          "Garchomp",
+          "Heatran",
+          "Cobalion",
+          "Terrakion",
+          "Virizion",
+          "Litten",
+          "Rillaboom",
+          "Regieleki",
+          "Regidrago",
+          "Frigibax"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "sb-champions-2026",
+      "detail": "All fourteen catches and six reviewed evolutions are present. This is separate from the Ancients designs."
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-pokemonhorizons",
+      "observed": {
+        "assetKey": "pokemonhorizons",
+        "title": "Pokémon Horizons",
+        "availability": "September 16th - September 22nd 2026",
+        "pokemon": [
+          "Charmander (Friede's Goggles)",
+          "Charizard (Friede's Goggles)",
+          "Pikachu (Captain Pikachu)",
+          "Meowscarada",
+          "Skeledirge",
+          "Quaquaval"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "sb-s24-sep-2026",
+      "detail": "Captain Pikachu, Friede’s goggle family and three Paldea partners use the September design."
+    },
+    {
+      "kind": "roster-added",
+      "key": "special-pokemonworldchampionships2026",
+      "observed": {
+        "assetKey": "pokemonworldchampionships2026",
+        "title": "Pokémon World Championships 2026",
+        "availability": "August 28th 2026 - August 30th 2026",
+        "pokemon": [
+          "Tinkaton"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "serebii:pokemonworldchampionships2026",
+      "detail": "The blue Timed Research design maps to the existing Worlds Tinkaton reward. No separate blue ID and no automatic Shiny variant.",
+      "citations": [
+        "worlds"
+      ]
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-2026pokemonworldchampionships",
+      "observed": {
+        "assetKey": "2026pokemonworldchampionships",
+        "title": "2026 Pokémon World Championships",
+        "availability": "August 28th - 30th 2026",
+        "pokemon": [
+          "Pikachu (Cosmog Spacesuit)",
+          "Pikachu (World Championships 2026)",
+          "Dewgong",
+          "Kingler",
+          "Exeggutor (Alola Form)",
+          "Zigzagoon",
+          "Rayquaza",
+          "Duraludon",
+          "Fuecoco",
+          "Mewtwo",
+          "Raichu",
+          "Alakazam",
+          "Victreebel",
+          "Slowbro",
+          "Gengar",
+          "Starmie",
+          "Pinsir",
+          "Dragonite",
+          "Ampharos",
+          "Steelix",
+          "Skarmory",
+          "Houndoom",
+          "Aggron",
+          "Medicham",
+          "Manectric",
+          "Sharpedo",
+          "Camerupt",
+          "Banette",
+          "Glalie",
+          "Latias",
+          "Latios",
+          "Lopunny",
+          "Abomasnow",
+          "Malamar",
+          "Falinks"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-wcs-2026-san-francisco",
+      "detail": "The reported roster is covered. Cross-checking the location indexes also confirms Altaria, Beedrill and Gyarados.",
+      "citations": [
+        "worlds",
+        "sf",
+        "radar"
+      ],
+      "include": [
+        "Altaria",
+        "Beedrill",
+        "Gyarados"
+      ]
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-citysafarimexicocity",
+      "observed": {
+        "assetKey": "citysafarimexicocity",
+        "title": "City Safari Mexico City",
+        "availability": "November 4th - 5th 2023",
+        "pokemon": [
+          "Eevee (Explorer Hat)",
+          "Gengar",
+          "Duskull (Cempasúchil Crown)"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-city-safari-2023-mexico-city",
+      "detail": "A later location event uses the same design. Add crowned Duskull and its evolutions and Gigantamax Gengar. Preserve Explorer Hat Eevee and the original 2023 period.",
+      "citations": [
+        "dia",
+        "dia2022"
+      ],
+      "availability": "2023-11-04 to 2023-11-05, 2026-10-31 to 2026-11-05",
+      "exclude": [
+        "Gengar"
+      ],
+      "include": [
+        "Gengar (Gigantamax)"
+      ]
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-pokemoncentergolab",
+      "observed": {
+        "assetKey": "pokemoncentergolab",
+        "title": "Pokémon Center GO Lab",
+        "availability": "July 1st 2026 - August 31st 2027",
+        "pokemon": [
+          "Pikachu",
+          "Pikachu (Professor Willow's Assistant)"
+        ]
+      },
+      "status": "added",
+      "runtimeId": "lc-pokecenter-golab",
+      "detail": "The normal Assistant already has this card. Add only the Shiny Assistant from GO Lab Timed Research. Ordinary Pikachu and Raichu are unchanged.",
+      "citations": [
+        "lab",
+        "labShop",
+        "labGuide"
+      ]
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-pokemonjetred",
+      "observed": {
+        "assetKey": "pokemonjetred",
+        "title": "Pokémon Jet Red",
+        "availability": "July 28th - August 31st 2027",
+        "pokemon": [
+          "Charmander"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-2026-jp-jetred",
+      "detail": "The start falls in 2026 and the raid period ends in 2027. Keep each starter family on its own aircraft.",
+      "citations": [
+        "red"
+      ],
+      "availability": "2026-07-28 to 2027-08-31"
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-pokexcitingmalaysia",
+      "observed": {
+        "assetKey": "pokexcitingmalaysia",
+        "title": "PokéXciting Malaysia",
+        "availability": "September 12th - January 24th 2027",
+        "pokemon": [
+          "Pikachu (PokéXciting Malaysia)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-tpc30th-malaysia",
+      "detail": "PokéXciting stamp eligibility is separate from the short in-person event. Use the regional rally window.",
+      "citations": [
+        "apac"
+      ],
+      "availability": "2026-09-12 to 2029-09-11"
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-pokexcitingsingapore",
+      "observed": {
+        "assetKey": "pokexcitingsingapore",
+        "title": "PokéXciting Singapore",
+        "availability": "September 12th - January 24th 2027",
+        "pokemon": [
+          "Pikachu (PokéXciting Singapore)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-tpc30th-singapore",
+      "detail": "PokéXciting stamp eligibility is separate from the short in-person event. Use the regional rally window.",
+      "citations": [
+        "apac"
+      ],
+      "availability": "2026-09-12 to 2029-09-11"
+    },
+    {
+      "kind": "roster-changed",
+      "key": "location-pokexcitingtaiwan",
+      "observed": {
+        "assetKey": "pokexcitingtaiwan",
+        "title": "PokéXciting Taiwan",
+        "availability": "September 12th - January 24th 2027",
+        "pokemon": [
+          "Pikachu (PokéXciting Taiwan)"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "lc-tpc30th-taiwan",
+      "detail": "PokéXciting stamp eligibility is separate from the short in-person event. Use the regional rally window.",
+      "citations": [
+        "apac"
+      ],
+      "availability": "2026-09-12 to 2029-09-11"
+    },
+    {
+      "kind": "roster-changed",
+      "key": "special-communityday2026",
+      "observed": {
+        "assetKey": "communityday2026",
+        "title": "Community Day 2026",
+        "availability": "January 2026 - December 2026",
+        "pokemon": [
+          "Piplup",
+          "Grookey",
+          "Vulpix",
+          "Vulpix (Alola Form)",
+          "Scorbunny",
+          "Tinkatink",
+          "Lechonk",
+          "Deino",
+          "Frigibax",
+          "Sobble",
+          "Nickit",
+          "Gible",
+          "Zorua",
+          "Pawniard"
+        ]
+      },
+      "status": "already-present",
+      "runtimeId": "sb-community-days-2026",
+      "detail": "Includes regional Vulpix and the exact seasonal families. January 2027 is not included."
+    },
+    {
+      "kind": "roster-changed",
+      "key": "special-darkskies",
+      "observed": {
+        "assetKey": "darkskies",
+        "title": "Dark Skies",
+        "availability": "August 18th - 24th 2025",
+        "pokemon": [
+          "Bulbasaur",
+          "Venusaur",
+          "Charmander",
+          "Charizard",
+          "Squirtle",
+          "Blastoise",
+          "Caterpie",
+          "Butterfree",
+          "Pikachu",
+          "Growlithe",
+          "Abra",
+          "Machop",
+          "Machamp",
+          "Gastly",
+          "Gengar",
+          "Krabby",
+          "Kingler",
+          "Hitmonlee",
+          "Hitmonchan",
+          "Rhyhorn",
+          "Chansey",
+          "Electabuzz",
+          "Lapras",
+          "Eevee",
+          "Omanyte",
+          "Kabuto",
+          "Snorlax",
+          "Articuno",
+          "Zapdos",
+          "Moltres",
+          "Hoothoot",
+          "Shuckle",
+          "Hitmontop",
+          "Raikou",
+          "Entei",
+          "Suicune",
+          "Ralts",
+          "Sableye",
+          "Wailmer",
+          "Trapinch",
+          "Beldum",
+          "Latias",
+          "Latios",
+          "Combee",
+          "Pidove",
+          "Roggenrola",
+          "Woobat",
+          "Drilbur",
+          "Darumaka",
+          "Trubbish",
+          "Cryogonal",
+          "Deino",
+          "Inkay",
+          "Bounsweet",
+          "Passimian",
+          "Drampa",
+          "Grookey",
+          "Rillaboom",
+          "Scorbunny",
+          "Cinderace",
+          "Sobble",
+          "Inteleon",
+          "Skwovet",
+          "Rookidee",
+          "Wooloo",
+          "Toxel",
+          "Toxtricity",
+          "Toxtricity (Low Key Form)",
+          "Sizzlipede",
+          "Hatenna",
+          "Hattrem",
+          "Falinks",
+          "Duraludon",
+          "Magmar"
+        ]
+      },
+      "status": "corrected",
+      "runtimeId": "sb-go-fest-2025-dark-skies",
+      "detail": "The artwork returned for Dynamax Trails in November 2026. Retain the earlier Amped Toxtricity and the separate Low Key, Dynamax and Gigantamax identities.",
+      "citations": [
+        "trails"
+      ],
+      "availability": "2025-08-18 to 2025-08-24, 2026-11-16 to 2026-11-23",
+      "include": [
+        "Toxtricity (Amped Form)"
+      ]
+    },
+    {
+      "kind": "announcement",
+      "key": "communityday-january-2027-charcadet",
+      "status": "held",
+      "detail": "Announced for January 16, 2027. Wait for release and exact artwork. Do not assume a joint Shiny background or reuse a 2026 design.",
+      "citations": [
+        "charcadet"
+      ]
+    },
+    {
+      "kind": "announcement",
+      "key": "winter-marathon-warming-up-2027",
+      "status": "no-qualification",
+      "detail": "The January 5–11 Winter Marathon names a returning marathon visor Pikachu and the upcoming Shiny Clobbopus debut. Neither language announces an exact background reward.",
+      "citations": [
+        "marathon",
+        "marathonKo"
+      ]
+    }
+  ]
+}

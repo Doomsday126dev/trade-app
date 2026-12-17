@@ -14,15 +14,15 @@ const markup=`<main style="max-width:600px;padding:20px"><button id="before">Sta
 <textarea id="note-field" class="field-control" aria-label="Note"></textarea>
 <select id="gender-field" class="field-control" aria-label="Gender"><option>Any gender</option></select>
 <button id="after">Done</button></main>`;
-function contrast(a,b){const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),l=s=>rgb(s).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),x=l(a),y=l(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+const {contrast}=require('./helpers/contrast.cjs');
+const {expectFieldFocus}=require('./helpers/field-focus.cjs');
 for(const theme of ['dark','light'])test(`all text controls share one thin high-contrast focus edge in ${theme}`,async({page},info)=>{
   await page.emulateMedia({colorScheme:theme});
   await page.setContent(`<html data-theme="${theme}"><head><style>${css}</style></head><body>${markup}</body></html>`);
   for(const selector of fields){
-    const field=page.locator(selector);const before=await field.boundingBox();await field.focus();
-    await expect(field).toHaveCSS('outline-width','2px');await expect(field).toHaveCSS('outline-offset','-1px');await expect(field).toHaveCSS('box-shadow','none');
-    const style=await field.evaluate(n=>{const s=getComputedStyle(n);return{outline:s.outlineColor,bg:s.backgroundColor,canvas:getComputedStyle(document.body).backgroundColor}});
-    expect(contrast(style.outline,style.bg),selector).toBeGreaterThanOrEqual(3);
+    const field=page.locator(selector);const before=await field.boundingBox();
+    await expectFieldFocus(field);
+    const style=await field.evaluate(n=>({outline:getComputedStyle(n).outlineColor,canvas:getComputedStyle(document.body).backgroundColor}));
     expect(contrast(style.outline,style.canvas),selector).toBeGreaterThanOrEqual(3);
     const after=await field.boundingBox();expect(after.width).toBe(before.width);expect(after.height).toBe(before.height);
   }
@@ -35,7 +35,7 @@ test('actual request editor uses the shared focus edge for variant, gender and n
   await install(page);await addDialog(page,'Groudon');
   await page.locator('#combined-preferences').evaluate(el=>el.open=true);
   await page.locator('#combined-mod').focus();await page.keyboard.press('Tab');await expect(page.locator('#combined-gender')).toBeFocused();
-  for(const id of ['combined-mod','combined-gender','combined-note']){await page.locator('#'+id).focus();await expect(page.locator('#'+id)).toHaveCSS('outline-width','2px');await expect(page.locator('#'+id)).toHaveCSS('outline-offset','-1px');await expect(page.locator('#'+id)).toHaveCSS('box-shadow','none');}
+  for(const id of ['combined-mod','combined-gender','combined-note'])await expectFieldFocus(page.locator('#'+id));
   await page.locator('#combined-gender').focus();await page.screenshot({path:info.outputPath('editor-focus.png')});
   await page.locator('#combined-editor-modal button').filter({hasText:'Cancel'}).click();await expect(page.locator('#combined-editor-modal')).not.toHaveClass(/open/);
 });

@@ -116,21 +116,20 @@
     document.getElementById('preauth-pg')?.setAttribute('hidden','');
     document.getElementById('share-view')?.classList.add('active');
   }
-  function publicError(message,detail=t('share.publicTryAgain')){
+  function publicError(message,detail='share.publicTryAgain'){
     document.getElementById('aw-browse')?.remove();
     state.snapshot=null;state.backgroundRows=[];document.getElementById('share-list-tabs')?.replaceChildren();
-    const header=document.getElementById('share-hdr');if(header)header.textContent=t('share.listTitle',{username:state.request?.username||''});
+    wants.shareNoticeHeader(state.request?.username||'',false);
     const out=document.getElementById('share-list-out');
-    if(out)out.innerHTML=`<div class="empty public-share-empty" role="status"><div class="empty-icon" aria-hidden="true">🔗</div><h3>${esc(message)}</h3><p>${esc(detail)}</p><button type="button" class="btn btn-secondary" data-public-share-action="retry">${esc(t('share.publicRetry'))}</button></div>`;
+    if(out)out.innerHTML=`<div class="empty empty-state public-share-empty" role="status"><div class="empty-i" aria-hidden="true"></div><h3 data-i18n="${attr(message)}">${esc(t(message))}</h3><p data-i18n="${attr(detail)}">${esc(t(detail))}</p><button type="button" class="btn btn-secondary" data-i18n="share.publicRetry" data-public-share-action="retry">${esc(t('share.publicRetry'))}</button></div>`;
   }
   function loadingShell(username){
     document.getElementById('aw-browse')?.remove();
     hidePrivateShell();translate(document);
-    const header=document.getElementById('share-hdr');
-    if(header)header.innerHTML=`<div class="share-loading-avatar" aria-hidden="true">${esc(initials(username))}</div><div class="share-hdr-info"><div class="share-hdr-name" role="heading" aria-level="1">${esc(t('share.listTitle',{username}))}</div><div class="share-hdr-meta"><span class="meta-item">${esc(t('trainer.profileLoading'))}</span></div></div>`;
+    wants.shareNoticeHeader(username,true);
     const tabs=document.getElementById('share-list-tabs');if(tabs)tabs.replaceChildren();
     const out=document.getElementById('share-list-out');
-    if(out)out.innerHTML=`<div class="empty public-share-empty" role="status"><div class="empty-icon public-share-spinner" aria-hidden="true">◌</div><h3>${esc(t('trainer.profileLoading'))}</h3><p>${esc(t('trainer.profileLoadingHelp'))}</p></div>`;
+    if(out)out.innerHTML=`<div class="empty public-share-empty" role="status"><div class="empty-icon public-share-spinner" aria-hidden="true">◌</div><h3 data-i18n="trainer.profileLoading">${esc(t('trainer.profileLoading'))}</h3><p data-i18n="trainer.profileLoadingHelp">${esc(t('trainer.profileLoadingHelp'))}</p></div>`;
     const back=document.querySelector('#share-view .share-back-link');
     if(back){back.href=new URL('./',location.href).href;back.textContent=t('share.backToApp');}
   }
@@ -185,9 +184,10 @@
   }
 
 
-  function spriteHtml(name,gender,shiny=false,displayedName=name,backgroundArt=null){
+  function spriteHtml(name,gender,shiny=false,displayedName=name,backgroundArt=null,category=''){
     const sprites=global.PogoDomain.spriteSlugs;
-    const urls=sprites.publicSpriteUrls(name,gender,sprites.publicSpriteDex(name),shiny);
+    name=sprites.reviewedGmaxName(name,0,category)||name;
+    const urls=sprites.publicSpriteUrls(name,gender,sprites.publicSpriteDex(name),shiny,category);
     const reviewed=global.PogoDomain.costumeSpriteCatalog.resolution({name,gender,shiny});
     const background=backgroundArt?`<img class="share-pcard-background" src="${attr(backgroundArt.url)}" alt="" loading="lazy" decoding="async">`:'';
     if(!urls.length){const label=reviewed.reason==='invalid-gender'?t('costume.genderUnsupported',{name:displayedName}):t('sprite.artUnavailable',{name:displayedName});return`<div class="share-pcard-sprite-wrap">${background}<div class="public-share-pokemon-mark ${reviewed.knownVariant?'known-unavailable':''}" role="img" aria-label="${attr(label)}" title="${attr(label)}">?</div></div>`;}
@@ -202,13 +202,13 @@
     const flags=[
       gender==='f'?`<span class="share-pcard-flag gender-f" title="${attr(t('share.flagFemale'))}">♀</span>`:'',
       gender==='m'?`<span class="share-pcard-flag gender-m" title="${attr(t('share.flagMale'))}">♂</span>`:'',
-      model.lucky&&!sectionFlags.includes('lucky')?`<span class="share-pcard-flag lucky" title="${attr(t('share.flagLucky'))}">⚡</span>`:'',
+      model.lucky&&!sectionFlags.includes('lucky')?`<span class="share-pcard-flag lucky">${esc(t('share.flagLucky'))}</span>`:'',
       model.shiny?`<span class="share-pcard-flag shiny">${esc(t('share.flagShiny'))}</span>`:'',
       model.xxl&&!sectionFlags.includes('xxl')?`<span class="share-pcard-flag xxl" title="${attr(t('share.flagXxl'))}">XXL</span>`:'',
       model.xxs&&!sectionFlags.includes('xxs')?`<span class="share-pcard-flag xxs" title="${attr(t('share.flagXxs'))}">XXS</span>`:'',
     ].filter(Boolean).join('');
     const note=global.PogoDomain.publicSharePublication.publicNoteForDisplay(value?.note);
-    return`<article class="share-pcard card-row">${spriteHtml(name,gender,model.shiny,displayedName,value?.backgroundArt||null)}<div class="share-pcard-info"><span class="share-pcard-name">${esc(displayedName)}</span>${value?.backgroundArt?`<span class="share-pcard-background-label">${esc(value.backgroundArt.label)}</span>`:''}${cleanMod||flags?`<div class="share-pcard-meta">${cleanMod?`<span class="share-pcard-mod">${esc(cleanMod)}</span>`:''}${flags}</div>`:''}${note?`<p class="share-pcard-mod share-pcard-note">${esc(note)}</p>`:''}</div></article>`;
+    return`<article class="share-pcard card-row"${global.PogoUi.stringHtml.shareCardTint(global.PogoDomain.spriteSlugs.publicSpriteDex(name))}>${spriteHtml(name,gender,model.shiny,displayedName,value?.backgroundArt||null,value?.category)}<div class="share-pcard-info"><span class="share-pcard-name">${global.PogoUi.stringHtml.pokemonLabelHtml(displayedName)}</span>${value?.backgroundArt?`<span class="share-pcard-background-label">${esc(value.backgroundArt.label)}</span>`:''}${cleanMod||flags?`<div class="share-pcard-meta">${cleanMod?`<span class="share-pcard-mod">${esc(cleanMod)}</span>`:''}${flags}</div>`:''}${note?`<p class="share-pcard-mod share-pcard-note">${esc(note)}</p>`:''}</div></article>`;
   }
   function updatedLabel(timestamp){
     const value=Number(timestamp);
@@ -324,7 +324,7 @@
     const request=state.request;
     if(!request?.valid){
       hidePrivateShell();translate(document);
-      publicError(t('share.publicInvalid'),t('share.publicInvalidHelp'));
+      publicError('share.publicInvalid','share.publicInvalidHelp');
       global.__pogoShellReady=true;global.__pogoBootComplete=true;
       clearTimeout(global.__pogoBootWatch);
       return;
@@ -372,7 +372,7 @@
     const projection=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(snapshot.exists()?snapshot.val():null,{username:request.username});
     if(!projection.ok){
       const key={not_published:'trainer.notPublished',projection_incomplete:'trainer.shareNeedsRepublishing',projection_unsupported:'trainer.sharedMalformed'}[projection.status]||'trainer.sharedUnavailable';
-      publicError(t(key),t('trainer.publicHint'));return;
+      publicError(key,'trainer.publicHint');return;
     }
     const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database);
     if(generation!==publicReadGeneration)return;
@@ -385,7 +385,7 @@
       const stop=databaseSdk.onValue(databaseSdk.ref(database,path),value=>{
         if(generation!==publicReadGeneration)return;
         const next=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(value.exists()?value.val():null,{username:request.username});
-        if(!next.ok){updateSerial++;publicError(t('trainer.notPublished'),t('trainer.publicHint'));publicUpdatesStatus('share.unavailableCopy');return;}
+        if(!next.ok){updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;}
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
@@ -394,9 +394,9 @@
           state.snapshot=next.snapshot;state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          publicError(t('trainer.sharedReadFailed'));publicUpdatesStatus('share.unavailableCopy');
+          publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');
         });
-      },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError(t('trainer.sharedReadFailed'));publicUpdatesStatus('share.unavailableCopy');});
+      },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');});
       if(generation===publicReadGeneration)unsubscribePublic=stop;else stop();
     }
     global.__pogoShellReady=true;global.__pogoBootComplete=true;
@@ -406,21 +406,27 @@
   async function retry(){
     const generation=publicReadGeneration+1;
     try{state.status='loading';await readProjection();}
-    catch(error){if(generation!==publicReadGeneration)return;state.status='error';console.warn('Public share read failed',String(error?.code||'public-share/read-failed'));publicError(t('trainer.sharedReadFailed'));}
+    catch(error){if(generation!==publicReadGeneration)return;state.status='error';console.warn('Public share read failed');publicError('trainer.sharedReadFailed');}
   }
   function openLanguage(){
     const modal=document.getElementById('settings-modal'),layout=document.getElementById('settings-layout');
     if(!modal||!layout)return;
     layout.classList.add('settings-public','public-share-language-only');
+    modal.classList.add('settings-language-panel','share-language-panel');
+    // The shared-link bootstrap has no account settings controller.
+    layout.querySelectorAll('.settings-account-only').forEach(node=>{node.hidden=true;});
     layout.querySelectorAll('[data-settings-section]').forEach(section=>{section.hidden=section.dataset.settingsSection!=='language';});
     const select=document.getElementById('settings-language');if(select)select.value=core().getLocale();
-    const title=document.getElementById('settings-title');if(title)title.textContent=t('settings.languageTitle');
-    const description=document.getElementById('settings-description');if(description)description.textContent=t('settings.languageDescription');
-    modal.classList.add('open');document.body.classList.add('modal-open');
+    // Keep the public labels when a locale change translates the document.
+    for(const [id,key] of [['settings-title','settings.languageTitle'],['settings-description','settings.languageDescription']]){
+      const node=document.getElementById(id);
+      if(node){node.dataset.i18n=key;node.textContent=t(key);}
+    }
+    modal.classList.add('open');
     requestAnimationFrame(()=>{if(modal.classList.contains('open')&&!modal.contains(document.activeElement))select?.focus();});
   }
   function closeModal(id){
-    document.getElementById(id)?.classList.remove('open');document.body.classList.remove('modal-open');
+    document.getElementById(id)?.classList.remove('open');
     document.getElementById('share-language-trigger')?.focus();
   }
   function handleModalKey(event){
@@ -439,6 +445,7 @@
     const modal=document.getElementById('settings-modal'),focused=document.activeElement,restore=modal?.classList.contains('open')&&modal.contains(focused);
     core().setLocale(locale);translate(document);
     if(state.snapshot)render();
+    else wants.shareNoticeHeader(state.request?.username||'',!!document.querySelector('#share-list-out .public-share-spinner'));
     const status=document.getElementById('public-updates-status');
     if(status)publicUpdatesStatus(status.dataset.statusKey);
     const select=document.getElementById('settings-language');if(select)select.value=core().getLocale();
@@ -450,13 +457,14 @@
     if(control.dataset.publicShareAction==='copy-search')void copySearch(control);
     if(['toggle-section','more-section'].includes(control.dataset.publicShareAction)){
       const stateKey=`${state.type}:${control.dataset.sectionKey}`;
+      const previousCount=control.dataset.publicShareAction==='more-section'?control.closest('.share-section').querySelectorAll('.share-pcard').length:-1;
       if(control.dataset.publicShareAction==='toggle-section'){
         if(state.collapsedSections.has(stateKey))state.collapsedSections.delete(stateKey);else state.collapsedSections.add(stateKey);
       }else state.sectionLimits[stateKey]=(state.sectionLimits[stateKey]||SECTION_PAGE_SIZE)+SECTION_PAGE_SIZE;
-      const sectionKey=control.dataset.sectionKey,action=control.dataset.publicShareAction;
+      const sectionKey=control.dataset.sectionKey;
       renderList(state.snapshot);
       const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
-      (section?.querySelector(`[data-public-share-action="${action}"]`)||section?.querySelector('[data-public-share-action="toggle-section"]'))?.focus();
+      wants.focusSharedSection(section,previousCount);
     }
     if(control.dataset.publicShareAction==='list'&&LIST_TYPES.includes(control.dataset.listType)&&state.snapshot){
       state.type=control.dataset.listType;
@@ -497,7 +505,7 @@
     Object.assign(global,{openSettingsPanel:openLanguage,closeModal,changeInterfaceLocale:changeLocale,exitShareView:()=>{location.href=new URL('./',location.href).href;}});
     const generation=publicReadGeneration+1;
     try{await readProjection();}
-    catch(error){if(generation!==publicReadGeneration)return;state.status='error';console.warn('Public share read failed',String(error?.code||'public-share/read-failed'));publicError(t('trainer.sharedReadFailed'));}
+    catch(error){if(generation!==publicReadGeneration)return;state.status='error';console.warn('Public share read failed');publicError('trainer.sharedReadFailed');}
   }
 
   global.__pogoStartPublicShare=start;

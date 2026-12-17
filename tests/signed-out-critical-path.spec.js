@@ -1,5 +1,10 @@
 const {test,expect}=require('@playwright/test');
 
+// This suite delays and fails SDK responses at the page routing boundary.
+// A controlling worker can bypass those routes in WebKit and load the real
+// SDK. Worker installation and upgrades have their own browser coverage.
+test.use({serviceWorkers:'block'});
+
 const restoredIdentity=Object.freeze({uid:'uid-restored-startup',username:'RestoredStartup'});
 
 async function installRestoredFirebaseScenario(page,{appCheck='success'}={}){
@@ -63,10 +68,9 @@ async function installRestoredFirebaseScenario(page,{appCheck='success'}={}){
 }
 
 test.describe('signed-out critical path',()=>{
-  test.beforeEach(async({page})=>{
-    await page.route('https://fonts.googleapis.com/**',route=>route.abort());
-    await page.route('https://fonts.gstatic.com/**',route=>route.abort());
-    await page.route('https://www.gstatic.com/firebasejs/**',route=>route.abort());
+  test.beforeEach(async({page,baseURL})=>{
+    const origin=new URL(baseURL).origin;
+    await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.fallback():route.abort());
   });
 
   test('meaningful pre-auth status paints while Auth state is still pending',async({page})=>{
@@ -233,7 +237,7 @@ test.describe('signed-out critical path',()=>{
     await page.goto(`./?localized-preauth=${Date.now()}`,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__pogoShellReady===true);
     expect(await page.evaluate(()=>document.documentElement.lang)).toBe('de');
-    await expect(page.locator('#login-user')).toHaveAttribute('placeholder','Trainername eingeben oder auswählen…');
+    await expect(page.locator('#login-user')).toHaveAttribute('placeholder','Name wählen oder tippen…');
     expect(await page.evaluate(()=>window.__pogoStartup.catalogsReadyAt)).toBeNull();
     expect(await page.evaluate(()=>typeof window.PogoI18n?.core)).toBe('undefined');
   });

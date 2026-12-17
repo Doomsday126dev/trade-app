@@ -95,7 +95,7 @@
     }
     return{lists,rejectionCounts};
   }
-  function publicShareProjectionStatus(snapshot,{username}={}){
+  function publicShareProjectionStatus(snapshot,{username,requirePublishedTypes=false}={}){
     if(snapshot===null||snapshot===undefined)return{ok:false,status:'not_published'};
     const expectedUsername=String(username||'').trim();
     const snapshotUsername=String(snapshot?.username||'').trim();
@@ -105,7 +105,9 @@
     }
     const source=projectionLists(snapshot);
     const publishedTypes=normalizedPublishedTypes(snapshot.publishedListTypes);
-    if(!source&&publishedTypes.length!==REQUIRED_LIST_SURFACES.length){
+    // A legacy link may have readable lists without markers. Such a record
+    // cannot verify that a new publication included every required list.
+    if((requirePublishedTypes||!source)&&publishedTypes.length!==REQUIRED_LIST_SURFACES.length){
       return{ok:false,status:'projection_incomplete',rejectionCounts:{missing_list_projection:1}};
     }
     if(snapshot.version!==1&&snapshot.version!==2&&snapshot.version!==3&&source?.shape!=='legacy'){

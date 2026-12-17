@@ -12,9 +12,11 @@ vm.runInContext(readFileSync(path.join(root,'js/domain/requestAccess.js'),'utf8'
 const contract=context.window.PogoDomain.requestAccess;
 const plain=value=>JSON.parse(JSON.stringify(value));
 
-test('active Request Access writer uses one canonical builder and one existing Firebase path',()=>{
-  assert.match(html,/requestAccess\.build\(\{rawUsername,rawNote,canonicalize:canonicalUsernameInput\}\)/);
-  assert.equal((html.match(/set\(ref\(db,`requests\/\$\{submission.id\}`\),submission.payload\)/g)||[]).length,1);
+test('active Request Access writer uses one canonical builder and one Google UID-bound Firebase path',()=>{
+  assert.match(html,/requestAccess\.build\(\{rawUsername,rawNote\}\)/);
+  assert.equal((html.match(/set\(ref\(db,`googleAdmission\/requests\/\$\{identity.uid\}`\),value\)/g)||[]).length,1);
+  assert.match(html,/googleAdmission\.acceptsName\(username\)/);
+  assert.doesNotMatch(html,/set\(ref\(db,`requests\/\$\{submission|createMemberNow|approveRequest\(/);
   for(const key of ['request.nameTooLong','request.noteTooLong'])assert.match(html,new RegExp(key.replace('.','\\.'),'u'));
   assert.doesNotMatch(html,/const reqData=\{username,note:/);
   assert.doesNotMatch(html,/requests\/\$\{reqId\}.*(?:admin|isAdmin)/);

@@ -127,7 +127,19 @@ test('search-language override is device-local and regenerates every visible str
   assert.doesNotMatch(block,/renderMyStrings\(/);
   assert.match(block,/renderDiffModal\(\)/);
   assert.match(block,/renderSafeTransferOutput\(\)/);
-  assert.match(block,/renderShareView\(_activeShareView\.username,_activeShareView\.type\)/);
+  // Exercise the actual search-language entry point. An interrupted share
+  // must retain its action, while an open list needs the new copy syntax.
+  const calls=[];
+  const context=vm.createContext({cur:null,renderShareView:(...args)=>calls.push(['list',...args]),
+    wantsView:{shareNoticeHeader:(...args)=>calls.push(['notice',...args])},
+    document:{getElementById:()=>null}});
+  vm.runInContext(block.slice(block.indexOf('function rerenderPokemonGoSearchLanguageSurfaces()'),
+    block.indexOf('function changePokemonGoSearchLocale(')),context);
+  for(const notice of [undefined,'unavailable','loading']){
+    context._activeShareView=Object.freeze({username:'River',type:'costumes',notice});
+    context.rerenderPokemonGoSearchLanguageSurfaces();
+  }
+  assert.deepEqual(calls,[['list','River','costumes'],['notice','River',false],['notice','River',true]]);
   assert.doesNotMatch(block,/userPreferences|trainerPreferences|firebase|queueSync|set\s*\(\s*ref|update\s*\(\s*ref|fetch\s*\(/i);
 });
 

@@ -1,7 +1,8 @@
+const {install}=require('./helpers/normal-sync.cjs');
 const {test,expect}=require('@playwright/test');
 test.use({serviceWorkers:'block'});
-const fs=require('fs');const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');
-const source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8');const install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');
+const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');
+
 test('unspecified gender remains optional even when costume artwork is female-only',async({page})=>{
  await normalFixture(page);
  for(const name of ['Eevee','Pikachu (Orange Hanbok)']){

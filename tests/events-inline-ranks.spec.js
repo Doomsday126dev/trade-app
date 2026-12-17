@@ -19,3 +19,43 @@ for(const width of [390,1440])for(const locale of ['en','ja'])test(`GO Pass rank
  await expect(detail.locator('p.event-benefit-scope')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
 });
+
+test('multi-day start and end times stay separate and verified limits remain legible at 320',async({page})=>{
+  await page.setViewportSize({width:320,height:680});
+  await page.clock.setFixedTime(new Date('2026-10-25T12:00:00Z'));
+  await fixture(page);
+  await page.evaluate(events=>{
+    _eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';
+    eventCalendarDate='2026-10-25';
+  },events);
+  await page.locator('#nav-events').click();
+  const card=page.locator('.event-card[data-event-id=season-24-twilight-trails]');
+  const more=card.locator('.event-benefits > button');
+  const time=page.locator('#event-detail-body .event-detail-hours'),terms=page.locator('#event-detail-body [role=note]');
+  for(const locale of ['en','es','de','ja']){
+    await page.evaluate(lang=>changeInterfaceLocale(lang),locale);
+    await expect(more).toBeVisible();
+    expect((await more.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await more.click();
+    const times=await page.evaluate(locale=>{
+      const event=_eventData.events.find(entry=>entry.eventID==='season-24-twilight-trails');
+      const t=eventPresentationDomain.eventTiming(event,{locale});
+      return [t.startTimeLabel,t.endTimeLabel];
+    },locale);
+    await expect(time).toBeInViewport({ratio:1});
+    await expect(time.locator('span')).toHaveCount(2);
+    const labels=await time.locator('small').allInnerTexts();
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).not.toBe(labels[1]);
+    for(const [i,expected] of times.entries()){
+      const boundary=time.locator('span').nth(i);
+      expect(expected).toBeTruthy();
+      await expect(boundary).toContainText(expected);
+      expect(await boundary.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    }
+    await expect(terms).toContainText('not unconditional');
+    expect(await terms.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13);
+    expect(await time.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.keyboard.press('Escape');await expect(more).toBeFocused();
+  }
+});

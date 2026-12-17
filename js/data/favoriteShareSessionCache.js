@@ -61,11 +61,15 @@
       return true;
     }
     function requireActive(){if(!activeIdentity)throw new Error('Favorite-share cache session is inactive');}
+    function requireCurrent(token){
+      if(token!==generation)throw Object.assign(new Error('Favorite-share cache session changed'),{code:'favorite-cache/session-changed'});
+    }
+    function dropCandidate(key){
+      records.delete(key);inflight.delete(key);physicalReads.delete(key);
+      candidateBindings.delete(key);readEpochs.delete(key);
+    }
     function bindCandidate(key,targetUid){
-      if(candidateBindings.has(key)&&candidateBindings.get(key)!==targetUid){
-        records.delete(key);inflight.delete(key);physicalReads.delete(key);
-        readEpochs.set(key,(readEpochs.get(key)||0)+1);
-      }
+      if(candidateBindings.has(key)&&candidateBindings.get(key)!==targetUid)dropCandidate(key);
       candidateBindings.set(key,targetUid);
     }
     function syncFavorites(favorites=[]){
@@ -77,8 +81,7 @@
       }
       if(unique.size>maxFavorites)throw new RangeError(`Favorite-share cache supports at most ${maxFavorites} candidates`);
       candidateKeys=new Set(unique.keys());
-      for(const key of records.keys())if(!candidateKeys.has(key))records.delete(key);
-      for(const key of candidateBindings.keys())if(!candidateKeys.has(key))candidateBindings.delete(key);
+      for(const key of candidateBindings.keys())if(!candidateKeys.has(key))dropCandidate(key);
       for(const favorite of unique.values())bindCandidate(favorite.key,favorite.targetUid);
       return[...unique.values()];
     }
@@ -151,28 +154,31 @@
       if(!physical)physical=physicalRead(normalized,{replacement:force&&!retrying});
       const epoch=readEpochs.get(normalized.key)||0;
       const pending=boundedPhysicalResult(normalized,physical).then(result=>projectFavorite(normalized,result)).then(record=>{
-        if(token!==generation)throw Object.assign(new Error('Favorite-share cache session changed'),{code:'favorite-cache/session-changed'});
-        if(epoch===(readEpochs.get(normalized.key)||0)&&candidateKeys.has(normalized.key))records.set(normalized.key,record);
+        requireCurrent(token);
+        // Removal and re-addition can reuse both a name and a numeric epoch.
+        // Only the pending request for the current binding may publish here.
+        if(inflight.get(normalized.key)===pending&&epoch===(readEpochs.get(normalized.key)||0)&&candidateKeys.has(normalized.key))records.set(normalized.key,record);
         return record;
       }).finally(()=>{if(inflight.get(normalized.key)===pending)inflight.delete(normalized.key);});
       inflight.set(normalized.key,pending);return pending;
     }
-    async function hydrate(favorites=[],{force=false,onProgress}={}){
-      const candidates=syncFavorites(favorites),total=candidates.length;
+    async function readBatch(favorites,{force=false,onProgress,onlyKeys}={},retry=false){
+      const token=generation,roster=syncFavorites(favorites);
+      const candidates=retry?roster.filter(item=>(!onlyKeys||onlyKeys.has(item.key))&&records.get(item.key)?.retryable):roster;
       let completed=0;
-      const hydrated=await Promise.all(candidates.map(favorite=>readFavorite(favorite,{force}).then(record=>{
-        completed++;onProgress?.({completed,total,record});return record;
+      const hydrated=await Promise.all(candidates.map(favorite=>readFavorite(favorite,{force:retry||force}).then(record=>{
+        requireCurrent(token);
+        completed++;
+        onProgress?.({completed,total:candidates.length,record});
+        return record;
       })));
-      return Object.freeze({records:Object.freeze(hydrated),summary:summary(candidates)});
+      requireCurrent(token);
+      // A roster edit can finish while this batch is waiting. Reading a
+      // summary must never resync that earlier roster over the current one.
+      return Object.freeze({records:Object.freeze(hydrated),summary:summary(roster)});
     }
-    async function retryUnavailable(favorites=[],options={}){
-      const candidates=syncFavorites(favorites).filter(item=>records.get(item.key)?.retryable);
-      let completed=0;const total=candidates.length;
-      const hydrated=await Promise.all(candidates.map(favorite=>readFavorite(favorite,{force:true}).then(record=>{
-        completed++;options.onProgress?.({completed,total,record});return record;
-      })));
-      return Object.freeze({records:Object.freeze(hydrated),summary:summary(syncFavorites(favorites))});
-    }
+    function hydrate(favorites=[],options){return readBatch(favorites,options);}
+    function retryUnavailable(favorites=[],options){return readBatch(favorites,options,true);}
     function summary(favorites=[]){
       const candidates=(favorites||[]).map(item=>({key:trainerKey(item.key||item.displayName),displayName:item.displayName,targetUid:normalizedText(item?.targetUid)}));
       const values=candidates.map(item=>records.get(item.key)).filter(Boolean);

@@ -3,20 +3,19 @@
 const crypto=require('node:crypto');
 
 const SCHEMA_VERSION=1;
-const CATALOG_AS_OF='2026-08-26';
 const SEREBII_URL='https://www.serebii.net/pokemongo/backgrounds.shtml';
 const POKEMINERS_REPOSITORY='PokeMiners/pogo_assets';
 const POKEMINERS_PATH='Images/LocationCards';
 const VALID_TYPES=new Set(['location','special']);
 const VALID_STATUSES=new Set(['released','candidate','retired']);
 const ID_RE=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MONTHS=Object.freeze({january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,octboer:9,november:10,december:11});
 
 const TITLE_CORRECTIONS=Object.freeze({
   'PokeXciting Malaysia':'PokéXciting Malaysia',
   'PokeXciting Taiwan':'PokéXciting Taiwan',
   'PokeXciting Singapore':'PokéXciting Singapore',
   'PokeXciting Phippines':'PokéXciting Philippines',
+  'PokeXciting Philippines':'PokéXciting Philippines',
   'Pokemon Jet Red':'Pokémon Jet Red',
   '2026 Pokemon World Championships':'2026 Pokémon World Championships'
 });
@@ -42,33 +41,6 @@ function normalizePokemonName(value){return String(value||'').replace(/\s*\(\s*\
 function yearFromAvailability(value){
   const years=[...String(value||'').matchAll(/\b(20\d{2})\b/g)].map(match=>Number(match[1]));
   return years.length?Math.min(...years):null;
-}
-
-function availabilityEnd(value){
-  const text=String(value||'').toLowerCase();
-  const years=[...text.matchAll(/\b(20\d{2})\b/g)].map(match=>Number(match[1]));
-  const year=years.length?Math.max(...years):null;if(!year)return null;
-  const monthMatches=[...text.matchAll(new RegExp(`\\b(${Object.keys(MONTHS).join('|')})\\b`,'g'))];
-  const dayMatches=[...text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\b/g)].map(match=>Number(match[1])).filter(day=>day>=1&&day<=31);
-  if(!monthMatches.length||!dayMatches.length)return null;
-  const month=MONTHS[monthMatches.at(-1)[1]];
-  const day=dayMatches.at(-1);
-  const date=new Date(Date.UTC(year,month,day,23,59,59,999));
-  return Number.isNaN(date.getTime())?null:date;
-}
-
-function availabilityStart(value){
-  const text=String(value||'').toLowerCase(),year=yearFromAvailability(text);if(!year)return null;
-  const month=text.match(new RegExp(`\\b(${Object.keys(MONTHS).join('|')})\\b`));
-  const day=text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/);
-  if(!month||!day)return null;
-  const date=new Date(Date.UTC(year,MONTHS[month[1]],Number(day[1])));
-  return Number.isNaN(date.getTime())?null:date;
-}
-
-function releasedStatus(availability,asOf=CATALOG_AS_OF){
-  const start=availabilityStart(availability),boundary=new Date(`${asOf}T23:59:59.999Z`);
-  return start&&start>boundary?'candidate':'released';
 }
 
 function eventAndLocation(displayName,type){
@@ -108,6 +80,10 @@ function parseSection(html,type,startLabel,endLabel){
   const end=endLabel?html.indexOf(endLabel,start+startLabel.length):html.length;
   const section=html.slice(start,end<0?html.length:end);
   const cells=[...section.matchAll(/<td class="(fooevo|cen|fooinfo)"[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>({className:match[1].toLowerCase(),html:match[2]}));
+  // Each source block presents N titles, N images, N dates and N rosters.
+  // Matching global column totals alone can pair a later form with earlier art.
+  const sequence=cells.map(c=>c.className==='fooevo'?'T':c.className==='fooinfo'?'P':/locationcard\/th\//i.test(c.html)?'A':'D').join('');
+  if(!/^(?:TTTAAADDDPPP|TTAADDPP|TADP)+$/.test(sequence))throw Error('Malformed '+type+' background column group');
   const titles=cells.filter(cell=>cell.className==='fooevo').map(cell=>decodeHtml(cell.html));
   const assetCells=cells.filter(cell=>cell.className==='cen'&&/locationcard\/th\//i.test(cell.html));
   const dateCells=cells.filter(cell=>cell.className==='cen'&&!/locationcard\/th\//i.test(cell.html));
@@ -135,25 +111,30 @@ function parseSerebiiCatalog(html){
   ];
 }
 
-function normalizeRows(rows,{existingCatalog=null,asOf=CATALOG_AS_OF,retrievedAt=asOf}={}){
+function normalizeRows(rows,{existingCatalog=null,asOf,retrievedAt=asOf}={}){
+  if(!/^20\d{2}-\d{2}-\d{2}$/.test(asOf||''))throw Error('Observation date required');
   const existingBySource=new Map((existingCatalog?.backgrounds||[]).map(record=>[`${record.type}:${record.source?.assetKey}`,record]));
-  const seenSources=new Set(),seenIds=new Set(),backgrounds=[];
+  const seenSources=new Map(),seenIds=new Set(),backgrounds=[];
   for(const row of rows){
     const sourceKey=`${row.type}:${row.assetKey}`;
-    if(seenSources.has(sourceKey))continue;
-    seenSources.add(sourceKey);
+    const signature=JSON.stringify([row.sourceTitle,row.availability,[...new Set(row.pokemon)].sort()]);
+    if(seenSources.has(sourceKey)){
+      if(seenSources.get(sourceKey)!==signature)throw Error('Conflicting source rows: '+sourceKey);
+      continue;
+    }
+    seenSources.set(sourceKey,signature);
     const displayName=TITLE_CORRECTIONS[row.sourceTitle]||row.sourceTitle.replace(/\bPokemon\b/g,'Pokémon');
     const year=yearFromAvailability(row.availability);
     const{event,location}=eventAndLocation(displayName,row.type);
     const prior=existingBySource.get(sourceKey);
     let id=prior?.id||`${row.type}-${slugify(row.assetKey)}`;
     if(!ID_RE.test(id))throw new Error(`Invalid generated background ID: ${id}`);
-    if(seenIds.has(id))id=`${id}-${slugify(row.type)}`;
+    if(seenIds.has(id))throw Error('Colliding background ID: '+id);
     seenIds.add(id);
     const record={
       id,displayName,shortName:compactName(displayName,year,location),type:row.type,
       event,location,year,aliases:[],pokemon:[...new Set(row.pokemon)],
-      availability:row.availability,status:releasedStatus(row.availability,asOf),
+      availability:row.availability,status:prior?.status||'candidate',
       source:{catalogId:'serebii-backgrounds',assetKey:row.assetKey,retrievedAt}
     };
     record.aliases=aliasesFor(record,row.assetKey);
@@ -213,12 +194,8 @@ function mappingReviewCandidates(catalog){
     .map(record=>({id:record.id,reason:'eligible-pokemon-unmapped'}));
 }
 
-function buildSnapshot({commit,files,retrievedAt=CATALOG_AS_OF}){
-  return{schemaVersion:1,source:{repository:POKEMINERS_REPOSITORY,path:POKEMINERS_PATH},sourceCommit:commit,retrievedAt,files:[...new Set(files)].sort()};
-}
-
 module.exports={
-  SCHEMA_VERSION,CATALOG_AS_OF,SEREBII_URL,POKEMINERS_REPOSITORY,POKEMINERS_PATH,ID_RE,
-  decodeHtml,slugify,normalizePokemonName,yearFromAvailability,availabilityStart,availabilityEnd,releasedStatus,parseSerebiiCatalog,
-  normalizeRows,validateCatalog,detectUpstreamChanges,mappingReviewCandidates,buildSnapshot,canonicalString,sha256
+  SCHEMA_VERSION,SEREBII_URL,POKEMINERS_REPOSITORY,POKEMINERS_PATH,ID_RE,
+  decodeHtml,slugify,normalizePokemonName,yearFromAvailability,parseSerebiiCatalog,
+  normalizeRows,validateCatalog,detectUpstreamChanges,mappingReviewCandidates,canonicalString,sha256
 };

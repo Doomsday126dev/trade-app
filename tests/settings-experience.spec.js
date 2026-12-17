@@ -46,8 +46,15 @@ test('PIN reveal, validation, reauthentication failure and cancellation use actu
   await expect(page.locator('#pin-err')).toHaveText('Sign out and sign back in before changing your PIN.');expect(await page.evaluate(()=>__passwordCalls)).toBe(1);
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
   await capture(page,'pin-reauth');
-  await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=security]')).toBeFocused();
   const emptyFields=()=>page.evaluate(()=>['np1','np2'].map(id=>document.getElementById(id).value===''));
+  const mobile=await page.locator('.settings-mobile-back').isVisible();
+  await page.keyboard.press('Escape');
+  if(mobile){
+    await expect(page.locator('[data-settings-target="security"]')).toBeFocused();
+    expect(await emptyFields(),'leaving the PIN section clears both fields').toEqual([true,true]);
+    await page.keyboard.press('Escape');
+  }
+  await expect(page.locator('.more-entry[onclick*=security]')).toBeFocused();
   expect.soft(await emptyFields(),'Escape clears both fields').toEqual([true,true]);
   await open(page,'security');expect.soft(await emptyFields(),'Reopen starts empty').toEqual([true,true]);await page.locator('#np1').fill('123456');
   await page.locator('.settings-modal-close').click();await expect(page.locator('.more-entry[onclick*=security]')).toBeFocused();
@@ -62,8 +69,21 @@ test('provider-only account cannot reveal PIN; capability and collision presenta
   for(const selector of ['#settings-security-pin-panel','#np1','#np2','#settings-pin-save'])await expect(page.locator(selector)).toBeHidden();
   await page.evaluate(()=>renderConnectedAccounts());
   await expect(page.locator('#settings-security-pin-panel')).toHaveJSProperty('hidden',true);
-  const collision=await page.evaluate(()=>googleProviderPresentation({state:'not-connected',linked:false},{providerKey:'google',code:'provider-link/collision',status:'needs-attention'}));
-  expect(collision.disabled).toBe(true);expect(collision.state).toBe('needs-attention');
+  await expect(page.locator('[data-provider="google"] [data-provider-action]')).toBeHidden();
+  const {linked,unlinked,unresolved}=await page.evaluate(()=>{
+    const collision={providerKey:'google',code:'provider-link/collision',status:'needs-attention'};
+    return {
+      linked:googleProviderPresentation({state:'connected',linked:true},collision),
+      unlinked:googleProviderPresentation({state:'not-connected',linked:false},collision),
+      unresolved:googleProviderPresentation({state:'collision',linked:false},null)
+    };
+  });
+  expect(linked).toMatchObject({disabled:true,state:'needs-attention',labelKey:'security.googleCollision'});
+  expect(unresolved).toMatchObject({disabled:true,state:'collision'});
+  // Only an unlinked trainer with a recognized conflict can choose another
+  // account. This action does not mutate or transfer the conflicting identity.
+  expect(unlinked).toMatchObject({disabled:false,state:'needs-attention',labelKey:'security.googleCollision',
+    detailKey:'security.googleCollisionHelp',action:'choose',actionKey:'join.useDifferent'});
   expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(writes);
 });
 
@@ -112,16 +132,26 @@ test('Help installation reflects unavailable, browser-offered and standalone cap
   await page.keyboard.press('Escape');await expect(page.locator('#legal-dialog')).toBeHidden();await expect(legal).toBeFocused();
 });
 
-for(const width of [1440,390,320])for(const locale of ['en','ja','es','de'])test(`Settings actual controls ${locale} ${width}px reflow and keyboard`,async({page})=>{
+for(const width of [1440,390,320])for(const locale of ['en','ja','es','de'])test(`Settings actual controls ${locale} ${width}px reflow and keyboard`,async({page,browserName})=>{
   await page.setViewportSize({width,height:900});await install(page);await pinAccount(page);await open(page,'language');
   await page.locator('#settings-language').selectOption(locale);await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe(locale);
   await expect(page.locator('.settings-modal-close')).toHaveAccessibleName(await page.evaluate(()=>i18nCore.t('account.closeSettings')));
-  await expect(page.locator('.settings-modal-close svg use')).toHaveAttribute('href','#ui-icon-chevron-left');
+  await expect(page.locator('.settings-modal-close svg use')).toHaveAttribute('href','#ui-icon-close');
+  const back=page.locator('.settings-mobile-back');
+  if(width<768){
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAccessibleName(await page.evaluate(()=>i18nCore.t('settings.backToSections')));
+  }else await expect(back).toBeHidden();
   for(const section of ['language','security','data']){
     if(width<768&&section!=='language')await page.locator('.settings-mobile-back').click();
     if(section!=='language'){await page.locator(`[data-settings-target="${section}"]`).click();await expect(page.locator(`[data-settings-section="${section}"] h2`)).toBeFocused();}
     if(section==='security'){
-      const copy={'en': 'Your existing sign-in remains connected to this Firebase account.', 'ja': '現在のログイン方法は同じ Firebase アカウントに連携されています。', 'es': 'Tu inicio de sesión actual permanece conectado a esta misma cuenta de Firebase.', 'de': 'Deine bestehende Anmeldung bleibt mit demselben Firebase-Konto verknüpft.'};
+      const copy={
+        en:'Existing trainers can keep using their PIN.',
+        ja:'引き続き PIN でログインできます。',
+        es:'Si ya tienes PIN, puedes seguir usándolo.',
+        de:'Deine bisherige PIN bleibt gültig.'
+      };
       await expect(page.locator('[data-provider="username-pin"] [data-provider-detail]')).toHaveText(copy[locale]);
     }
     if(section==='language'){
@@ -136,7 +166,9 @@ for(const width of [1440,390,320])for(const locale of ['en','ja','es','de'])test
   }
   await page.locator('.settings-modal-close').focus();await page.keyboard.press('Shift+Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#settings-modal'))).toBe(true);
   await page.locator('.settings-modal-close').click();await expect(page.locator('.more-entry[onclick*=language]')).toBeFocused();
-  await page.locator('.more-entry[onclick*=openLegalAcknowledgements]').focus();await page.keyboard.press('Tab');
+  await page.locator('.more-entry[onclick*=openLegalAcknowledgements]').focus();
+  // Use WebKit's all-controls traversal so native links participate on macOS.
+  await page.keyboard.press(browserName==='webkit'?'Alt+Tab':'Tab');
   await expect(page.locator('a.more-entry')).toBeFocused();
   await open(page,'tools');await page.locator('#settings-shortcuts').press('Enter');
   await expect(page.locator('#shortcuts-modal .mact button')).toBeFocused();await expect(page.locator('#shortcuts-modal .mact button')).toBeInViewport();
@@ -207,11 +239,105 @@ test('mobile detail Back and Close settings have distinct labels, history and dr
   expect(await page.evaluate(()=>allData.users[cur].bio||'')).toBe('');
 });
 
-test('German enlarged text and short mobile viewport retain PIN actions and one scrolling detail',async({page})=>{
+for(const [section,id] of [['security','np1'],['profile','prof-discord']]){
+  test(`a shorter viewport keeps the focused ${section} field inside Settings before typing`,async({page,hasTouch})=>{
+    await page.setViewportSize({width:320,height:640});await install(page);await pinAccount(page);
+    await open(page,section);
+    const field=page.locator('#'+id);
+    const visible=()=>field.evaluate(input=>{
+      const box=input.getBoundingClientRect(),panel=input.closest('#settings-detail').getBoundingClientRect();
+      const x=box.left+box.width/2;
+      return document.activeElement===input&&box.top>=Math.max(0,panel.top)&&box.bottom<=Math.min(innerHeight,panel.bottom)
+        &&[box.top+2,box.bottom-2].every(y=>document.elementFromPoint(x,y)===input);
+    });
+    if(hasTouch)await field.tap();
+    else await field.click();
+    await expect(field).toBeFocused();
+    await page.setViewportSize({width:320,height:308});
+    await expect.poll(visible).toBe(true);
+    await expect(field).toHaveValue('');
+    await page.keyboard.type(id==='np1'?'12':'a');
+    await expect(field).toHaveValue(id==='np1'?'12':'a');
+    if(id==='np1'){
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#np2')).toBeFocused();
+      await expect(page.locator('#np2')).toBeInViewport({ratio:1});
+    }
+    await expect(page.locator('.settings-modal-close')).toBeInViewport({ratio:1});
+    await page.locator('.settings-modal-close').click();
+    await expect(page.locator('#settings-modal')).toBeHidden();
+  });
+}
+
+test('German enlarged text and short mobile viewport retain PIN actions and one scrolling detail',async({page,browserName})=>{
   await page.setViewportSize({width:320,height:500});await install(page);await pinAccount(page);await open(page,'language');await page.locator('#settings-language').selectOption('de');
   await page.addStyleTag({content:'#settings-modal{font-size:200%}#settings-modal button,#settings-modal input,#settings-modal select,#settings-modal label,#settings-modal p,#settings-modal strong,#settings-modal span{font-size:inherit}'});
   await page.locator('.settings-mobile-back').click();await page.locator('[data-settings-target="security"]').click();await expect(page.locator('#settings-security-pin-panel')).toBeVisible();
-  await page.locator('#np1').press('Tab');await expect(page.locator('#np2')).toBeFocused();await page.keyboard.press('Tab');
+  await page.locator('#np1').press('Tab');await expect(page.locator('#np2')).toBeFocused();await page.keyboard.press(browserName==='webkit'?'Alt+Tab':'Tab');
   await expect(page.locator('#settings-pin-save')).toBeFocused();await expect(page.locator('#settings-pin-save')).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await capture(page,'security-de-320-enlarged-short');
+});
+
+for(const width of [320,1440])test(`leaving the security panel clears both PINs immediately at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:720});await install(page);await pinAccount(page);await open(page,'security');
+  const fields=page.locator('#np1,#np2');
+  for(const field of await fields.all())await field.fill('345');
+  const before=await page.evaluate(()=>__editorFixture.writes);
+  if(width===320){
+    await page.locator('.settings-mobile-back').click();
+    await expect(page.locator('[data-settings-target="security"]')).toBeFocused();
+  }else{
+    await page.locator('[data-settings-target="language"]').click();
+    await expect(page.locator('[data-settings-section="language"] h2')).toBeFocused();
+  }
+  expect(await fields.evaluateAll(inputs=>inputs.map(i=>i.value.length))).toEqual([0,0]);
+  await page.locator('[data-settings-target="security"]').click();
+  await expect(page.locator('#np1')).toHaveValue('');
+  await expect(page.locator('#np2')).toHaveValue('');
+  expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(before);
+});
+
+test('narrow Profile reopens at its focused heading after reaching the last field',async({page})=>{
+  await page.setViewportSize({width:320,height:640});await install(page);
+  await open(page,'profile');
+  await page.locator('#prof-discord').click();
+  await expect(page.locator('#settings-profile-heading')).not.toBeInViewport();
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('#settings-modal')).toBeHidden();
+  await open(page,'profile');
+  await expect(page.locator('#settings-profile-heading')).toBeInViewport({ratio:1});
+  await expect(page.locator('.settings-mobile-back')).toBeInViewport({ratio:1});
+});
+
+test('shortcut help shows the start and dismiss action together, with keyboard access to the end',async({page})=>{
+  await page.setViewportSize({width:320,height:568});await install(page);
+  await page.locator('#nav-mylist').click();await page.keyboard.press('?');
+  const close=page.locator('#shortcuts-modal .bpri');
+  await expect(close).toBeFocused();
+  await expect(close).toBeInViewport({ratio:1});
+  await expect(page.locator('#shortcuts-title')).toBeInViewport({ratio:1});
+  const first=page.locator('.shortcut-row').first();
+  await expect(first).toBeInViewport({ratio:1});
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.shortcut-grid')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.locator('.shortcut-row').last()).toBeInViewport({ratio:1});
+  await page.keyboard.press('Escape');await expect(close).toBeHidden();
+  await page.keyboard.press('?');await expect(close).toBeFocused();
+  await expect(first).toBeInViewport({ratio:1});
+});
+
+test('connection recovery belongs to the current trainer session',async({page})=>{
+  await install(page);
+  const actual=await page.evaluate(()=>{
+    const read=()=>document.getElementById('toast')?.textContent;
+    const recovery=i18nCore.t('saveStatus.backOnline');
+    setSyncStatus('offline');
+    resetSessionTransientUi('session_boundary');
+    setSyncStatus('online');
+    const crossed=read()===recovery;
+    setSyncStatus('localOnly');setSyncStatus('syncing');
+    return {crossed,recovered:read()===recovery};
+  });
+  expect(actual).toEqual({crossed:false,recovered:true});
 });

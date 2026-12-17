@@ -24,7 +24,26 @@ test('visual avatar picker uses the canonical catalog lazily and keeps string pe
 test('legacy and unknown avatar values retain safe compatibility behavior',()=>{
   const lookup=html.slice(html.indexOf('function avatarEntryForName'),html.indexOf('function openAvatarPicker'));
   assert.match(lookup,/pokemonCatalogDomain\.resolveLegacyKey\(name\)/);assert.match(lookup,/legacyAliases/);assert.match(lookup,/spriteSourceIndex\(\)\.get\(norm\)\|\|null/);
-  assert.match(lookup,/prev\.innerHTML=\(cur\|\|'\?'\)\.slice\(0,2\)\.toUpperCase\(\)/);
+  assert.equal(lookup.match(/prev\.textContent=\(cur\|\|'\?'\)\.slice\(0,2\)\.toUpperCase\(\)/g)?.length,2);
+  assert.doesNotMatch(lookup,/prev\.innerHTML=\(cur/);
+  const user=html.slice(html.indexOf('function userAvatarHtml('),html.indexOf('const DIFF_SNAPSHOT_KEY='));
+  assert.match(user,/escHtml\(username\.slice\(0,2\)\.toUpperCase\(\)\)/);
+});
+
+test('the community preview presents trainer and qualifier punctuation as text',()=>{
+  const vm=require('node:vm'),window={};
+  for(const file of ['js/utils/textSafety.js','js/domain/priorities.js','js/domain/relativeTime.js'])
+    vm.runInNewContext(readFileSync(path.join(root,file),'utf8'),{window});
+  const start=html.indexOf('function userBadge(');
+  assert.notEqual(start,-1);
+  const user='River & Leaf',mod='King’s Rock "Blue" & Green';
+  const badge=vm.runInNewContext(html.slice(start,html.indexOf('\n}',start)+2)+'\nuserBadge(entry)',{
+    ...window.PogoUtils.textSafety,...window.PogoDomain.priorities,...window.PogoDomain.relativeTime,
+    allData:{users:{}},entry:{user,mod,p:'H',shiny:true}
+  });
+  assert.ok(badge.includes('title="River &amp; Leaf · High priority · ✨ shiny only · Updated Never"'));
+  assert.ok(badge.includes('class="prio-mark">H</span>River &amp; Leaf'));
+  assert.ok(badge.includes('class="mod"> King’s Rock &quot;Blue&quot; &amp; Green</span>'));
 });
 
 test('legal acknowledgements are a compact link-free footer surface, not a primary setting',()=>{
@@ -35,8 +54,9 @@ test('legal acknowledgements are a compact link-free footer surface, not a prima
   const start=index.indexOf('<dialog class="legal-dialog"'),end=index.indexOf('</dialog>',start);
   const legal=index.slice(start,end);
   assert.match(legal,/PokéAPI provides species, form, and sprite-repository inputs/);
-  assert.match(legal,/their artwork is not served by PoGo Trades/);
-  assert.doesNotMatch(legal,/legal\.backgroundUse/);
+  assert.match(legal,/includes selected sprites and backgrounds from PokeMiners, Serebii, Dittobase/);
+  assert.match(legal,/legal\.backgroundUse/);
+  assert.doesNotMatch(legal,/their artwork is not served/);
   assert.match(legal,/not affiliated with, endorsed by, or sponsored by the rights holders/);
   assert.doesNotMatch(legal,/<a\b|href=|https?:\/\//i);
   assert.doesNotMatch(legal,/licensed|authorized|fair use|official partner/i);
@@ -46,10 +66,14 @@ test('legal acknowledgements are a compact link-free footer surface, not a prima
 test('internal provenance distinguishes served assets from research-only sources',()=>{
   assert.match(provenance,/Attribution does not substitute for permission/);
   for(const source of ['PokéAPI','Pokémon Database','PokeMiners','Serebii','Pokémon GO Hub','Official Pokémon GO and Pokémon sources'])assert.match(provenance,new RegExp(source));
-  assert.match(provenance,/PokeMiners[\s\S]*\*\*REFERENCE ONLY\*\*/);
-  assert.match(provenance,/Serebii[\s\S]*\*\*REFERENCE ONLY\*\*/);
+  const art=JSON.parse(readFileSync(path.join(root,'data/background-art-manifest.json'),'utf8'));
+  for(const [host,source]of [['raw.githubusercontent.com','PokeMiners'],['www.serebii.net','Serebii'],['assets.dittobase.com','Dittobase']]){
+    const count=art.assets.filter(a=>new URL(a.sourceUrl).hostname===host).length;
+    assert.ok(count>0&&provenance.includes(count+' from '+source),source);
+  }
   assert.match(provenance,/Pokémon GO Hub[\s\S]*\*\*REMOVE \/ DO NOT SERVE\*\*/);
-  assert.match(provenance,/Backgrounds remain out of active product surfaces/);
+  assert.match(provenance,/Backgrounds are active/);
+  assert.doesNotMatch(provenance,/Backgrounds remain out of active product surfaces/);
 });
 
 test('unified wanted rows expose identity, selection and an explicit edit action',()=>{
@@ -66,12 +90,13 @@ test('combined priority edits preserve explicit removal and session-bound mutati
   const edit=html.slice(html.indexOf('async function saveCombinedEditor'),html.indexOf('let boardHiddenKeys'));
   assert.match(edit,/remove=false/);assert.match(edit,/draft\.owner!==cur\|\|draft\.uid!==auth\?\.currentUser\?\.uid/);
   assert.match(edit,/applyAccountSyncTradeMutations/);assert.match(edit,/wantsCollapsedSections\.delete/);
-  assert.match(index,/id="wants-remove"[^>]+onclick="saveCombinedEditor\(true\)"/);
+  assert.match(index,/id="wants-remove"[^>]+onclick="wantDecision\.remove\(\)"/);
+  assert.match(html,/button\('confirm-want-remove','myList\.remove',[\s\S]{0,200}saveCombinedEditor\(true\)/);
   assert.match(index,/id="combined-priority"/);
 });
 
 test('reorder persists explicit within-priority order without rewriting Firebase list data',()=>{
-  const drop=html.slice(html.indexOf('function dragDrop'),html.indexOf('function announceMyListAction'));
+  const drop=html.slice(html.indexOf('async function reorderMyListEntry('),html.indexOf('function announceMyListAction'));
   assert.match(drop,/sourcePriority!==targetPriority/);assert.match(drop,/myList\.reorderWithinPriority/);assert.match(drop,/names\.splice\(si,1\);names\.splice\(ti,0,srcName\)/);assert.match(drop,/persistMyListOrder\(model,myListType,session\.username\)/);assert.doesNotMatch(drop,/writeList\(myListType,cur/);
 });
 

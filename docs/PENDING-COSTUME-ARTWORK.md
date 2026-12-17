@@ -1,6 +1,61 @@
-# Pending Costume Artwork
+# Costume artwork review
 
-## October 19, 2026 freshness review
+## Review built from .194 · December 15, 2026
+
+The candidate adds one exact identity, **Machamp (Modern Jacket)**, with separate normal and Shiny files. Its release and Shiny evidence covers [Mexico City](https://pokemongo.com/gowildarea/mexico-city/gameplay), [Sendai](https://pokemongo.com/gowildarea/sendai/gameplay) and [Global](https://pokemongo.com/gowildarea/global). The provider and file hashes are recorded in the [sprite catalog](../data/costume-sprite-catalog.json). See the [background review](POKEMON-GO-BACKGROUNDS.md) for the six corresponding choices.
+
+The candidate has **397 exact identities out of 404** in that register. This is a count of catalog identities. It does not guarantee every gender or Shiny route. The candidate freshness check covered all 128 registered PokémonDB galleries and 27 release evidence entries. The separate release queue still needs human review.
+
+### Why seven old names stay off the picker
+
+Keep the saved keys and show the unavailable-art treatment. Do not infer missing details from a favorite, adjacent form, location name or picture. The [seven records](../data/pending-costume-artwork.json) and [previous evidence](verification/costume-gap-review-2026-12-12.md) identify the gallery candidates. File counts below include gender variants.
+
+| Old label | Candidate files | Decision and evidence needed |
+| --- | ---: | --- |
+| Pikachu (Gloria) | 0 | No exact GO encounter or matching outfit established in the [gallery](https://pokemondb.net/sprites/pikachu) or [GO form list](https://www.serebii.net/pokemongo/pokemon/025.shtml). Require a GO release and exact matching art. |
+| Pikachu (Victor) | 0 | Same two sources. No reliable GO release and no matching image for this label. Avoid inferring an outfit from another Pokémon title. |
+| Pikachu (GO Fest 2023) | 10 | Five named gem crowns have distinct art. The year does not choose a crown. Require the crown identity. See [amethyst example](https://pokemongo.com/news/special-anniversary-pikachu-celebration). |
+| Pikachu (GO Fest 2024) | 4 | Sun and Moon have separate entries and gender art. Require the specific crown. |
+| Pikachu (Jeju) | 4 | [Pokémon Korea](https://pokemongo.com/ko/news/ko-jeju-stamp-rally-event) identifies the citrus shirt. Shirt and orange balloons already have distinct routes. Require evidence for which was saved. |
+| Slakoth (Night Cap) | 1 | The [publisher](https://pokemongo.com/news/slumbering-sands-2024) names a visor for Slakoth and a nightcap for Snorlax. The [visor](https://pokemondb.net/sprites/slakoth) already has its own entry. Require a distinct release and exact artwork. |
+| Pumpkaboo (Spooky) | 4 | The [event costume](https://pokemongo.com/news/halloween-2022-event-details-part-2) has [four sizes](https://pokemondb.net/sprites/pumpkaboo). Require small, average, large or super for a unique match. |
+
+### Maintenance
+
+[Sprite catalog freshness](../.github/workflows/sprite-catalog-freshness.yml) runs daily at 09:17 UTC and on manual dispatch. Matching pull requests use offline checks. The sprite and background jobs produce separate summaries and artifacts, `costume-maintenance-review` and `background-maintenance-review`. A maintainer reviews the workflow results. Repository notification preferences determine who receives failure mail. There is no additional notification service here.
+
+1. Check the source status and individual step outcomes. A failed, partial or stale capture leaves the previous reviewed files in place. Re-run after the source recovers. A clean gallery diff can coexist with new announcement leads or unresolved identities.
+2. Match announcement, event window, species, exact form, gender, normal and Shiny eligibility independently. Use the [release register](../data/costume-release-evidence.json) and record the supporting URLs. The announcement review expires after seven days. Snapshot and pending reviews expire after fourteen days. Advance dates only after reviewing the evidence.
+3. Review the complete capture and each filename or label change before refreshing the snapshot. A mined image alone cannot establish release. Recorded candidate files document inspection only. Remote artwork checks in release discovery compare the preferred sprite URL with the archived decode receipt. They do not download each image on every run. Any identity, route, or palette conflict requires review.
+4. Follow the promotion checklist. Run the commands from a disposable checkout. Confirm the generated diff contains only the intended records and files. If validation fails, keep the last reviewed source and generated files together and rebuild from that pair.
+
+```sh
+node scripts/check-release-discovery.cjs --offline --report-only
+node scripts/check-costume-sprite-freshness.cjs --offline
+node scripts/check-deployed-costume-catalog.cjs --candidate-only
+npm run check:costume-sprites
+node --test tests/costume-sprite-freshness.test.cjs tests/catalogue-reconciliation.test.cjs tests/asset-*.test.cjs
+```
+
+Use `node scripts/check-costume-sprite-freshness.cjs --report /tmp/costume-review.json --summary /tmp/costume-review.md --capture /tmp/costume-observation.json` for a fresh public gallery observation. Inspect [reuse and provenance](ASSET-DATA-PROVENANCE.md) separately before publication.
+
+## Promotion Checklist
+
+1. Confirm the existing canonical identity, species, form, event/year, size and gender against authoritative evidence. An ambiguous legacy identity stays excluded; any compatibility/migration decision is a separate task.
+2. Verify the source's current reuse/hosting position against [provenance policy](ASSET-DATA-PROVENANCE.md). For a new source, obtain and record the permission decision before downloading product assets.
+3. Find the actual GO sprite file in the accepted gallery. Visually inspect the normal sprite and any female variant against the identity evidence. Record reviewer, date, evidence URL, exact source page/file/label/URL and the mapping rationale in the catalog record (not merely a substring match).
+4. Save only the reviewed PNGs under `assets/sprites/go/`; record each local path and SHA-256 in `data/costume-sprite-catalog.json`. Reuse an existing reviewed local asset only with an explicit identity-to-art rationale. Add new local files to `scripts/pages/frontend-files.json`; keep them lazy, out of startup precache.
+5. Remove the promoted identity from the pending register, retain its release evidence, update inventory counts and focused expectations, and run `npm run generate:costume-sprites`. Check `npm run check:costume-sprites`, the freshness tests and `--offline`; digest/source-path/generation failures block promotion.
+6. Run the signed-in and anonymous costume browser checks on desktop/mobile; inspect the new art and verify unresolved variants still cannot fall through to base art. Use the normal reviewed PR, release gates and deployment controls for a runtime release.
+
+## Historical evidence
+
+<details>
+<summary>September and October decisions, including the original 21 holds</summary>
+
+These counts, runtime references and catalog status describe those dates. See the seven current entries above for outstanding work.
+
+### October 19, 2026 freshness review
 
 The scheduled run [39285537441](https://github.com/Doomsday126dev/trade-app/actions/runs/39285537441) required maintenance: September 22 reviews had expired, and Astronaut Pikachu's October 4 debut was no longer upcoming. All 128 accepted galleries were retrieved and compared; no filenames or labels changed, and all 25 prior candidate dispositions remain valid. The source snapshot and pending review dates now reflect that completed review.
 
@@ -10,6 +65,7 @@ Public News discovery also queued the October 27 Halloween debuts: Pikachu weari
 
 Review discovery expires after seven days and artwork/pending reviews after fourteen days. Future alerts still require actual review; no threshold or workflow failure behavior was relaxed. The older sections below retain historical review context.
 
+### September 6, 2026 baseline
 
 Reviewed 2026-09-06 against production `2026-09-06.95`, main `1521b742819c574a12b346a6b9f7e3d1f4f04543`.
 
@@ -17,7 +73,7 @@ Before and after this audit: **376 canonical records, 355 exact, 21 unsupported*
 
 The machine-readable review inventory is [pending-costume-artwork.json](../data/pending-costume-artwork.json). Every excluded identity now has a specific blocker, accepted source page, search terms, candidate disposition, next action and review date. The old .80/.86 comparison and claims that all gaps were valid, newly announced costumes were obsolete.
 
-## Root Cause
+### Root Cause
 
 - The accepted source itself has gaps: live comparison of all 127 captured species galleries found no new filenames compared with August 30. Pikachu's gallery reaches Worlds 2025 but not Worlds 2026. A release announcement does not mean accepted sprite publication.
 - The old check ran monthly, compared filenames only, and reported "current" even when reviews were old. It had no fetch timeout, empty-parser guard, label diff, pending-candidate crosswalk or release-identity queue.
@@ -27,7 +83,7 @@ The machine-readable review inventory is [pending-costume-artwork.json](../data/
 
 The complete September 6 observation also exposed 260 label-format differences across 15 pages: gender caption order/case and duplicate gender tokens in the old normalized snapshot. Review found no changed costume meaning and no added or removed files. The snapshot is rebaselined to the actual parser output, with a fresh capture timestamp; none of these label-only changes authorizes new artwork.
 
-## Source Decision
+### Source Decision
 
 [Pokémon Database's Pikachu gallery](https://pokemondb.net/sprites/pikachu) continues to permit saving sprite files to one's own hosting. Retain the existing individually reviewed, self-hosted GO sprite boundary; do not copy its prose or layouts. This is source-site compliance, not a blanket license from the Pokémon rights holders.
 
@@ -37,7 +93,7 @@ The complete September 6 observation also exposed 260 label-format differences a
 
 Worlds 2026 and Cosmog Spacesuit are distinct costumes confirmed in [the official August 25 announcement](https://www.pokemon.com/uk/news/pokemon-gos-2026-pokemon-world-championships-event). Both remain unsupported: the accepted gallery has neither exact costume, and official/mined artwork cannot be copied under the current policy. Do not map either to Worlds 2025, World Cap or each other.
 
-## Remaining Inventory
+### Remaining Inventory
 
 14 accepted-source gaps, four ambiguous identities, three unverified legacy identities.
 
@@ -65,7 +121,7 @@ Worlds 2026 and Cosmog Spacesuit are distinct costumes confirmed in [the officia
 | Noivern Headband | The accepted Noivern GO gallery contains only noivern.png, without a headband. Noibat's headband image cannot stand in for its evolution. | Review exact Noivern headband artwork from an accepted source. |
 | Ursaluna Witch Hat | The accepted Ursaluna GO gallery contains only ursaluna.png, without a witch hat. Neither base Ursaluna nor an earlier evolution's costume is exact. | Review exact Ursaluna witch-hat artwork from an accepted source. |
 
-## Identity Evidence
+### Identity Evidence
 
 - Nine confirmed 2026 gaps have individual URLs and availability dates in [costume-release-evidence.json](../data/costume-release-evidence.json), including Worlds, Cosmog, Excavator, team hats, marathon visor, Willow's assistant and Galarian Corsola.
 - [Halloween 2025 Part II](https://pokemongo.com/news/halloween-part-2-2025?hl=en) names the Teddiursa/Ursaring/Ursaluna witch hats and Noibat/Noivern headbands.
@@ -75,31 +131,4 @@ Worlds 2026 and Cosmog Spacesuit are distinct costumes confirmed in [the officia
 
 The September 6 [official News review](https://pokemongo.com/news) found four **upcoming**, not yet released identities missing from the catalog: [Turquoise PokeXciting Pikachu](https://pokemongo.com/news/event-kuala-lumpur-30th-anniversary-2026) on September 12 and [Charmander, Charmeleon and Charizard wearing Friede's goggles](https://pokemongo.com/news/pokemon-horizons-celebration-event-2026) on September 16. All four are in the evidence queue; none is added to product identity data. Their accepted galleries currently have no exact files. Reports show them as upcoming now and flag missing catalog entries on their release dates. Further regional PokeXciting colours require local announcement details; do not guess those identities.
 
-## Lightweight Review Workflow
-
-The existing GitHub Actions workflow now runs **weekly on Monday at 09:17 UTC**, or manually. It stays read-only, needs no new credentials or service, and publishes the actionable report in the run summary, including failed-source status. Pull requests affecting the catalog/check run deterministic fixture tests plus offline integrity; they do not fetch external pages.
-
-```sh
-node --test tests/costume-sprite-freshness.test.cjs
-node scripts/check-costume-sprite-freshness.cjs --offline
-node scripts/check-costume-sprite-freshness.cjs --report /tmp/costume-review.json --summary /tmp/costume-review.md --capture /tmp/costume-upstream-candidate.json
-node_modules/.bin/playwright test tests/costume-art.spec.js tests/anonymous-public-share.spec.js --grep 'reviewed costume art and excluded|costume art stays exact' --workers=1
-```
-
-A nonzero exit means review is required or a source check failed. `no-new-findings` means no newly actionable changes, not complete costume support. Known rejected/ambiguous candidates remain visible without generating a fresh alert on every run. Failed or empty parses do not create a candidate snapshot. Requests have 10-second timeouts, a 10-minute overall budget and a 250 ms inter-page pause; no artwork is downloaded.
-
-1. **Discover:** the maintainer reviews official News and Events weekly, appends each confirmed new costume to the release-evidence register with exact species/name, source URL and availability date, then updates its review date. This is intentionally semi-automated, seeded with nine pending and four upcoming 2026 identities, not an exhaustive announcement scraper. The check flags those released names if missing from the catalog. A discovery review older than seven days is actionable; no unattended process claims to have reviewed announcements.
-2. **Inspect:** review new/removed/relabeled source files and candidate matches. Matching uses species plus explicit token groups, not a guessed runtime filename. Every new source file also appears in the general diff even when no pending alias matches. Add a reviewed species page to the source snapshot when a release introduces a species not yet monitored; do not assume the existing 127 pages cover every future costume.
-3. **Record:** update the pending reason, evidence and next action. For rejected candidates, record their exact filenames in `reviewedCandidateFiles`; this acknowledges inspection, not approval. Refresh the accepted snapshot from the complete candidate only after reviewing its diff. Do not merely bump timestamps to silence alerts. Source snapshot and per-identity reviews expire after 14 days.
-4. **Promote:** follow the checklist below. The check never changes runtime status, publishes artwork, migrates an identity or updates a reviewed baseline automatically.
-
-## Promotion Checklist
-
-1. Confirm the existing canonical identity, species, form, event/year, size and gender against authoritative evidence. An ambiguous legacy identity stays excluded; any compatibility/migration decision is a separate task.
-2. Verify the source's current reuse/hosting position against [provenance policy](ASSET-DATA-PROVENANCE.md). For a new source, obtain and record the permission decision before downloading product assets.
-3. Find the actual GO sprite file in the accepted gallery. Visually inspect the normal sprite and any female variant against the identity evidence. Record reviewer, date, evidence URL, exact source page/file/label/URL and the mapping rationale in the catalog record (not merely a substring match).
-4. Save only the reviewed PNGs under `assets/sprites/go/`; record each local path and SHA-256 in `data/costume-sprite-catalog.json`. Reuse an existing reviewed local asset only with an explicit identity-to-art rationale. Add new local files to `scripts/pages/frontend-files.json`; keep them lazy, out of startup precache.
-5. Remove the promoted identity from the pending register, retain its release evidence, update inventory counts and focused expectations, and run `npm run generate:costume-sprites`. Check `npm run check:costume-sprites`, the freshness tests and `--offline`; digest/source-path/generation failures block promotion.
-6. Run the signed-in and anonymous costume browser checks on desktop/mobile; inspect the new art and verify unresolved variants still cannot fall through to base art. Use the normal reviewed PR, release gates and deployment controls for a runtime release.
-
-This audit changes maintenance tooling and documentation only. Production remains .95; there is no reason to deploy an unchanged runtime or weaken provenance merely to reduce the unsupported count.
+</details>

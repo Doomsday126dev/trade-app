@@ -14,40 +14,61 @@
   function wordPrefix(text,query){
     return text.split(' ').some(word=>word.startsWith(query));
   }
-  function acMatchScore(e,rawQuery){
+  // The combobox and the ranker use the same normalized number for e.g.
+  // “#0025”. A digit in a name is not a standalone Dex search.
+  function acDexNumber(query){
+    const match=query.match(/^(?:(?:pokedex|dex|no|nr|n|図鑑(?:番号)?) ?)?(\d+)$/);
+    return match?match[1].replace(/^0+(?=\d)/,''):'';
+  }
+  function searchTerms(query,tokens=query.split(' ')){
+    return {query,tokens,numbers:tokens.filter(token=>/^\d+$/.test(token))};
+  }
+  function autocompleteScorer(rawQuery){
     const q=normalizeAcText(rawQuery);
-    if(!q)return-1;
-    const text=e.search||acItemSearchText(e);
-    const display=normalizeAcText(e.dn||e.displayName||e.name)||text;
-    const aliases=[...(e.legacyAliases||[]),...(e.searchAliases||[]),...(e.aliases||[])]
-      .map(normalizeAcText).filter(Boolean);
-    const no=String(e.no||'');
-    // Pure-digit query: prioritize dex number matches (lower score = better)
-    const isPureDigits=/^\d+$/.test(q);
-    if(isPureDigits&&no){
-      if(no===q)return 0;                  // exact dex hit (Pikachu for "25")
-      if(no.startsWith(q))return 1;        // dex prefix (matches "2" → 2,20,25,...)
-      // For pure digits, demote non-dex matches strongly
-      if(text.includes(q))return 50;       // some text contains digits but isn't a dex hit
-      return -1;
-    }
-    if(no&&q===no)return 0;
-    if(display===q)return 1;
-    if(aliases.includes(q))return 2;
-    if(display.startsWith(q))return 3;
-    if(aliases.some(alias=>alias.startsWith(q)))return 4;
-    if(wordPrefix(display,q)||aliases.some(alias=>wordPrefix(alias,q)))return 5;
-    if(display.includes(q)||aliases.some(alias=>alias.includes(q)))return 6;
-    const tokens=q.split(' ').filter(Boolean);
-    if(tokens.length&&tokens.every(t=>text.includes(t)))return 10+tokens.length;
-    const digits=q.replace(/[^0-9]/g,'');
-    if(no&&digits&&no.startsWith(digits))return 20;
-    return -1;
+    if(!q)return ()=>-1;
+    const number=acDexNumber(q);
+    // Allow “25 Pikachu” and “Pikachu #25”, but still require the name.
+    // For other species the number is part of the requested form or name.
+    const pair=!number&&q.match(/^(\d+) ?([^\d ].*)$|^(.*?[^\d ]) ?(\d+)$/);
+    const pairedNo=pair&&(pair[1]||pair[4]).replace(/^0+(?=\d)/,'');
+    const named=pair&&searchTerms(pair[2]||pair[3]);
+    const all=searchTerms(q,named?[...named.tokens,pairedNo]:undefined);
+    return e=>{
+      const no=String(e.no||'');
+      if(number&&no){
+        if(no===number)return 0;
+        if(no.startsWith(number))return 1;
+        return (e.search||acItemSearchText(e)).includes(number)?50:-1;
+      }
+      const {query,tokens,numbers}=no===pairedNo?named:all;
+      const display=normalizeAcText(e.dn||e.displayName||e.name)||e.search||acItemSearchText(e);
+      if(display===query)return 1;
+      const aliases=[...(e.legacyAliases||[]),...(e.searchAliases||[]),...(e.aliases||[])]
+        .map(normalizeAcText).filter(Boolean);
+      if(aliases.includes(query))return 2;
+      if(display.startsWith(query))return 3;
+      if(aliases.some(alias=>alias.startsWith(query)))return 4;
+      if(wordPrefix(display,query)||aliases.some(alias=>wordPrefix(alias,query)))return 5;
+      if(display.includes(query)||aliases.some(alias=>alias.includes(query)))return 6;
+      const text=e.search||acItemSearchText(e);
+      if(!tokens.every(t=>text.includes(t)))return -1;
+      if(numbers.length){
+        // “Spinda 2” must match Form 2, not every card indexed with #327.
+        const values=text.match(/\d+/g)||[];
+        if(!numbers.every(n=>values.includes(n)))return -1;
+      }
+      return 10+tokens.length;
+    };
+  }
+  function acMatchScore(e,rawQuery){
+    return autocompleteScorer(rawQuery)(e);
   }
 
   root.autocompleteMatching=Object.freeze({
     AC_RESULT_LIMIT,
     acItemSearchText,
+    acDexNumber,
+    autocompleteScorer,
     acMatchScore
   });
 })(window);

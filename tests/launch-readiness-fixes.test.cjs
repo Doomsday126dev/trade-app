@@ -22,7 +22,7 @@ test('UX-01 order metadata is explicit, account-partitioned, and Firebase-schema
   assert.match(order,/currentListEntries\(type\)\.forEach/);
   assert.match(order,/\['H','M','L','U'\]/);
   assert.doesNotMatch(order,/writeList|queueSync|Firebase|ref\(db/);
-  const priority=between('function movePriority','function dragEnd');
+  const priority=between('function movePriority','async function setPri(');
   assert.match(priority,/model\.priorities\[sourceKey\].*filter/);
   assert.match(priority,/model\.priorities\[targetKey\]\.push\(name\)/);
 });
@@ -34,7 +34,8 @@ test('UX-01 wants rows offer named edit and direct/dialog removal without drag-o
   const rows=between('function renderCombinedList(','function toggleWantsSection(');
   assert.match(rows,/class="myrow-edit"[^>]+onclick="openCombinedEditor\(this\.dataset\.group,\{returnFocus:this\}\)"/);
   assert.match(html,/_modalPrevFocus=options\.returnFocus\|\|document\.activeElement/);
-  assert.match(rows,/class="myrow-remove wants-remove-direct"/);assert.match(html,/id="wants-remove"[^>]*onclick="saveCombinedEditor\(true\)"/);
+  assert.match(rows,/class="myrow-remove wants-remove-direct"/);assert.match(html,/id="wants-remove"[^>]*onclick="wantDecision\.remove\(\)"/);
+  assert.match(html,/button\('confirm-want-remove','myList\.remove',[\s\S]{0,200}saveCombinedEditor\(true\)/);
   assert.match(rows,/aria-label=.*myList\.openMoreFor/);
   assert.match(html,/setAttribute\('aria-label',i18nCore.t\('myList.removeEntry'/);
   assert.doesNotMatch(rows,/draggable=|onpointerdown=|drag-handle/);
@@ -132,4 +133,27 @@ test('a burst of failed sprites preserves declared sizes without reading layout'
     assert.equal(replacement.style.height,`${size+1}px`);
     assert.equal(replacement['aria-label'],'Artwork unavailable');
   }
+});
+
+test('PERF-02 keeps cached sprite sizing and avoids blocked Pokémon Database sizing requests',async()=>{
+  const harness=spriteHarness();
+  const {context,instances}=harness;
+  const url='https://img.pokemondb.net/sprites/home/normal/pikipek.png';
+  context.url=url;
+  const pending=vm.runInContext('detectSpriteScale(url)',context);
+  await tick();
+  const requested=instances.length;
+  for(const instance of instances)instance.fail();
+  const profile=await pending;
+  assert.equal(requested,0);
+  assert.deepEqual([profile.scale,profile.cx,profile.cy],[1.1,0.5,0.5]);
+  assert.equal(vm.runInContext('Object.hasOwn(spriteScaleCache,url)',context),false);
+  const remembered=vm.runInContext('spriteScaleCache[url]={scale:1.3,cx:0.45,cy:0.48,t:123}',context);
+  assert.equal(await vm.runInContext('detectSpriteScale(url)',context),remembered);
+  const other=vm.runInContext("detectSpriteScale('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/731.png')",context);
+  await tick();
+  assert.equal(instances.length,1);
+  assert.match(instances[0]._src,/^https:\/\/images\.weserv\.nl\/\?url=raw\.githubusercontent\.com%2F/);
+  instances[0].fail();
+  await other;
 });

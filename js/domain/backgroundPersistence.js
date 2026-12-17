@@ -41,7 +41,11 @@ function createProtocol({db,token,isEligible,bounded=false}){
  if(typeof isEligible!=="function")throw Error("eligibility-required");
  if(!/^bgs_[a-z0-9]{32}$/.test(token))throw Error('invalid-token');
  const path='backgroundStores/'+token;
- function validate(entries){if(!Array.isArray(entries)||entries.length>1000)throw Error('invalid-records');const fields=['catalogId','backgroundId','priority','note','gender','variant','shiny','lucky','xxl','xxs','quantity'].sort().join(','),seen=new Set();for(const r of entries){if(!r||Object.keys(r).filter(k=>!['mirror','sortOrder','plainIdentity'].includes(k)).sort().join(',')!==fields||r.mirror!==undefined&&typeof r.mirror!=='boolean'||r.sortOrder!==undefined&&(!Number.isSafeInteger(r.sortOrder)||r.sortOrder<0)||r.plainIdentity!==undefined&&(!r.plainIdentity||!['my-list','special-board'].includes(r.plainIdentity.surface)||!['wishlist','dynamax','gmax','costumes','looking-for','for-trade'].includes(r.plainIdentity.lane)||r.plainIdentity.catalogId!==r.catalogId||Object.keys(r.plainIdentity).sort().join(',')!=='catalogId,lane,surface')||typeof r.catalogId!=='string'||r.catalogId.length>256||typeof r.backgroundId!=='string'||r.backgroundId.length>160||!['','H','M','L'].includes(r.priority)||typeof r.note!=='string'||r.note.length>500||!['','m','f'].includes(r.gender)||typeof r.variant!=='string'||r.variant.length>160||['shiny','lucky','xxl','xxs'].some(f=>typeof r[f]!=='boolean')||!Number.isSafeInteger(r.quantity)||r.quantity<1||r.quantity>999||!isEligible(r))throw Error('invalid-record');const key=JSON.stringify([r.catalogId,r.backgroundId,r.shiny,r.gender,r.variant,r.lucky,r.xxl,r.xxs]);if(seen.has(key))throw Error('duplicate');seen.add(key);}return entries;}
+ function validate(entries){if(!Array.isArray(entries)||entries.length>1000)throw Error('invalid-records');const fields=['catalogId','backgroundId','priority','note','gender','variant','shiny','lucky','xxl','xxs','quantity'].sort().join(','),seen=new Set();for(const r of entries){if(!r||Object.keys(r).filter(k=>!['mirror','sortOrder','plainIdentity'].includes(k)).sort().join(',')!==fields||r.mirror!==undefined&&typeof r.mirror!=='boolean'||r.sortOrder!==undefined&&(!Number.isSafeInteger(r.sortOrder)||r.sortOrder<0)||r.plainIdentity!==undefined&&(!r.plainIdentity||!['my-list','special-board'].includes(r.plainIdentity.surface)||!['wishlist','dynamax','gmax','costumes','looking-for','for-trade'].includes(r.plainIdentity.lane)||r.plainIdentity.catalogId!==r.catalogId||Object.keys(r.plainIdentity).sort().join(',')!=='catalogId,lane,surface')||typeof r.catalogId!=='string'||r.catalogId.length>256||typeof r.backgroundId!=='string'||r.backgroundId.length>160||!['','H','M','L'].includes(r.priority)||typeof r.note!=='string'||r.note.length>500||!['','m','f'].includes(r.gender)||typeof r.variant!=='string'||r.variant.length>160||['shiny','lucky','xxl','xxs'].some(f=>typeof r[f]!=='boolean')||!Number.isSafeInteger(r.quantity)||r.quantity<1||r.quantity>999||!isEligible(r))throw Error('invalid-record');const key=JSON.stringify([r.catalogId,r.backgroundId,r.shiny,r.gender,r.variant,r.lucky,r.xxl,r.xxs]);if(seen.has(key))throw Error('duplicate');seen.add(key);}
+  // Match the stored entriesJson limit before creating a pending journal record.
+  if(bounded&&JSON.stringify(entries).length>200000)throw Error('snapshot-too-large');
+  return entries;
+ }
 
  return Object.freeze({
  operationIds:bounded,
@@ -78,7 +82,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={createProtocol,st
 
 (function(){
 'use strict';
-// Local integration module; not loaded by the production app.
+// Owner-scoped journal shared by the live editor and the synthetic fixtures.
 function createRepository({uid,token,protocol,readHead,storage,currentSession}){
  const session=currentSession(),key='background-journal-v1:'+uid+':'+token;
  const current=()=>{const s=currentSession();return s.uid===uid&&s.generation===session.generation;};
@@ -87,7 +91,17 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
  let mutationVersion=0,hydrationGeneration=0;
  const persist=()=>{mutationVersion++;storage.setItem(key,JSON.stringify(state));};
  const copy=v=>structuredClone(v);
- async function flush(){check();if(!state.pending)return {ok:true};const op=copy(state.pending);
+ // Retry joins the in-flight attempt. A cloud read cannot discard an operation
+ // that may still be accepted, even when the network has yet to acknowledge it.
+ let saving=null;
+ async function flush(){
+  check();
+  if(!state.pending)return {ok:true};
+  if(!saving)saving=sendPending().finally(()=>{saving=null;});
+  return saving;
+ }
+ async function sendPending(){
+  const op=copy(state.pending);
   // Save intent is durable before dispatch. Failed/uncertain outcomes retain it.
   const remote=await readHead();check();
   if(remote===op.base+1){const rows=await protocol.read('r'+remote);const receipt=protocol.receipt?await protocol.receipt('r'+remote):null;check();if((!op.opId||receipt?.opId===op.opId)&&JSON.stringify(rows)===JSON.stringify(op.entries)){state={head:remote,entries:rows,pending:null};persist();return{ok:true,recovered:true};}}
@@ -95,14 +109,27 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
   let result;try{result=await protocol.save(op.base,op.entries,op.opId);}catch(error){return{ok:false,code:'transport-unknown',pending:true};}check();
   if(!result.ok)return{ok:false,code:result.code,pending:true};state={head:op.base+1,entries:op.entries,pending:null};persist();return{ok:true};
  }
+ function mergedImport(text){
+  check();
+  if(state.pending)throw Error('pending-intent');
+  const value=JSON.parse(text);
+  if(!value||value.schemaVersion!==1||Object.keys(value).sort().join(',')!=='backgroundRequests,schemaVersion'||
+     !Array.isArray(value.backgroundRequests)||!value.backgroundRequests.length)throw Error('invalid-import');
+  return state.entries.concat(value.backgroundRequests);
+ }
  return Object.freeze({
   snapshot:()=>copy(state),
   validate(entries){check();return protocol.validate(entries);},
   async hydrate(){check();if(state.pending)return{ok:false,code:'pending-intent'};const version=mutationVersion,generation=++hydrationGeneration;const head=await readHead();check();const rows=head?await protocol.read('r'+head):[];check();if(state.pending)return{ok:false,code:'pending-intent'};if(version!==mutationVersion||generation!==hydrationGeneration||head<state.head)return{ok:false,code:'stale-hydration'};state={head,entries:rows,pending:null};persist();return{ok:true};},
   async replace(entries,{operationId}={}){check();if(operationId!==undefined&&!/^[a-zA-Z0-9_-]{1,80}$/.test(operationId))throw Error('invalid-operation-id');if(state.pending)throw Error('pending-intent');protocol.validate(entries);state.pending={base:state.head,entries:copy(entries),...(protocol.operationIds?{opId:operationId||globalThis.crypto.randomUUID()}:{})};persist();return flush();},flush,
   exportData({includePending=false}={}){check();return JSON.stringify({schemaVersion:1,backgroundRequests:includePending&&state.pending?state.pending.entries:state.entries});},
-  async keepRemote(){check();const version=mutationVersion;const head=await readHead();check();const entries=head?await protocol.read('r'+head):[];check();if(version!==mutationVersion||head<state.head)return{ok:false,code:'state-changed'};state={head,entries,pending:null};persist();return{ok:true};},
-  async importData(text){check();const value=JSON.parse(text);if(value.schemaVersion!==1||Object.keys(value).sort().join(',')!=='backgroundRequests,schemaVersion'||!Array.isArray(value.backgroundRequests))throw Error('invalid-import');return this.replace([...state.entries,...value.backgroundRequests]);},
+  async keepRemote(){check();if(saving)return{ok:false,code:'save-in-flight'};const version=mutationVersion;const head=await readHead();check();const entries=head?await protocol.read('r'+head):[];check();if(saving||version!==mutationVersion||head<state.head)return{ok:false,code:'state-changed'};state={head,entries,pending:null};persist();return{ok:true};},
+  previewImport(text){
+   const rows=mergedImport(text);
+   protocol.validate(rows);
+   return rows.length-state.entries.length;
+  },
+  async importData(text){return this.replace(mergedImport(text));},
   async shareReference(){check();if(state.pending)throw Error('pending-intent');const revision='r'+state.head;const result=await protocol.publish(revision);check();if(result.status!==200)throw Error('publication-failed');return{backgroundRef:token,backgroundRevision:revision};}
  });
 }

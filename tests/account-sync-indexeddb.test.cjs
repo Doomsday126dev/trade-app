@@ -141,12 +141,16 @@ test('the real IndexedDB journal resolves only the exact recovery review set in 
   const prepared=await page.evaluate(async databaseName=>{
     const journal=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-owner',databaseName}),ids=['a','b','c'].map(value=>`candidate_${value.repeat(64)}`);
     for(const [index,candidateId] of ids.entries())await journal.putRecoveryCandidate({schemaVersion:1,ownerUid:'uid-owner',candidateId,reason:'historical-device-value',entityType:'tradeEntry',entityId:`unresolved:${index}`,identity:{unresolved:true},values:{index},source:'owner-review',createdAt:10+index,resolved:false});
-    let incompleteCode='',duplicateName='';
+    let incompleteCode='',duplicateName='',changedCode='',targetCode='';
+    try{await journal.resolveRecoveryCandidates(ids,{only:ids[1],confirm:()=>false});}catch(error){changedCode=error.code||'';}
+    try{await journal.resolveRecoveryCandidates(ids,{only:'different',confirm:()=>true});}catch(error){targetCode=error.code||'';}
     try{await journal.resolveRecoveryCandidates(ids.slice(0,2));}catch(error){incompleteCode=error.code||'';}
     try{await journal.resolveRecoveryCandidates([ids[0],ids[0],ids[2]]);}catch(error){duplicateName=error.name;}
     const afterRejected=await journal.listRecoveryCandidates({unresolvedOnly:false}),resolved=await journal.resolveRecoveryCandidates(ids),after=await journal.listRecoveryCandidates({unresolvedOnly:false}),snapshot=await journal.snapshot();
-    await journal.close();return{ids,incompleteCode,duplicateName,afterRejected,resolved,after,snapshot};
+    await journal.close();return{ids,incompleteCode,duplicateName,changedCode,targetCode,afterRejected,resolved,after,snapshot};
   },databaseName);
+  assert.equal(prepared.changedCode,'account-sync/recovery-review-changed');
+  assert.equal(prepared.targetCode,'account-sync/recovery-review-changed');
   assert.equal(prepared.incompleteCode,'account-sync/recovery-review-changed');assert.equal(prepared.duplicateName,'TypeError');assert.ok(prepared.afterRejected.every(item=>item.resolved!==true));
   assert.equal(prepared.resolved,3);assert.equal(prepared.snapshot.recoveryCandidateCount,0);assert.ok(prepared.after.every(item=>item.resolved===true));assert.equal(new Set(prepared.after.map(item=>item.resolvedAt)).size,1);
 

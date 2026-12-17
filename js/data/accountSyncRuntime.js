@@ -63,12 +63,24 @@
     let inFlight=null,attempts=0;
     function publish(value){try{onProgress(Object.freeze(value));}catch{}}
     function result(ok,status,plan,attempt,extra={}){return Object.freeze({ok,status,action:plan.action,category:plan.category,attempt,...extra,code:diagnosticCode(extra.code||plan.code)});}
-    function recover(){
-      if(inFlight)return inFlight;
+    function recover(){return begin(false);}
+    function recoverJournalWrite(){return begin(true);}
+    function begin(journalOnly){
+      // An explicit editor retry can refresh its baseline. It never joins
+      // account-wide recovery or authorizes replay of any retained intent.
+      if(inFlight)return journalOnly
+        ?Promise.resolve(result(false,'unavailable',{action:'none',category:'pending-sync',code:'account-sync/pending'},0))
+        :inFlight;
       const work=(async()=>{
         let context,plan,attempt=0,retried=0;
         try{
           context=await capture();plan=recoveryPlan(context);
+          if(journalOnly&&!(plan.action==='restart-runtime'&&plan.category==='journal'&&
+            plan.code==='account-sync/journal-write-failed'&&context.runtimePresent&&context.projectionReady&&
+            context.snapshot.state==='sync-error'&&context.snapshot.active===true&&context.snapshot.listenerHealthy===true&&
+            !plan.pendingCount&&!plan.blockedCount&&!plan.conflictCount&&!plan.reviewCount)){
+            return result(false,'unavailable',plan,attempt);
+          }
           if(plan.action==='review-conflict')return result(false,'review',plan,attempt,{code:'account-sync/conflict'});
           if(plan.action==='none')return result(false,'unavailable',plan,attempt);
           attempt=++attempts;publish({status:'running',attempt,action:plan.action,category:plan.category});
@@ -85,7 +97,7 @@
             context=await restart(context);
             if(!isCurrent(context))return result(false,'failed',plan,attempt,{code:'account-sync/session-changed',retried});
             context=await recapture(context);const afterRestart=recoveryPlan(context);
-            if(afterRestart.action==='retry-blocked'){
+            if(!journalOnly&&afterRestart.action==='retry-blocked'){
               const retriedResult=await retryBlocked(context);retried=count(retriedResult?.retried);
               if(!retriedResult?.ok||!retried)return result(false,'failed',afterRestart,attempt,{code:retriedResult?.error?.code||'account-sync/retry-empty',retried});
             }
@@ -99,7 +111,7 @@
       inFlight=work.then(value=>{publish({status:value.status,attempt:value.attempt,action:value.action,category:value.category,code:value.code});return value;}).finally(()=>{inFlight=null;});
       return inFlight;
     }
-    return Object.freeze({recover,get active(){return!!inFlight;}});
+    return Object.freeze({recover,recoverJournalWrite,get active(){return!!inFlight;}});
   }
 
   function migrationRecord(account,deviceMigrationId){return account?.migrations?.[deviceMigrationId]||null;}
@@ -586,10 +598,17 @@
       return putCandidate({schemaVersion:model.SCHEMA_VERSION,ownerUid:owner,candidateId:`candidate_${digest}`,reason:String(reason||'runtime-unresolved').slice(0,64),entityType,entityId:String(entityId||'unresolved').slice(0,700),identity:identity||{unresolved:true},values:values||{unresolved:true},source:String(source||'runtime').slice(0,64),createdAt,resolved:false});
     }
     async function listRecoveryCandidates(options){requireRunning();return Object.freeze(await journal.listRecoveryCandidates(options));}
-    async function completeRecoveryReview(candidateId){
+    async function completeRecoveryReview(candidateId,{confirm}={}){
       requireRunning();const candidates=await journal.listRecoveryCandidates({unresolvedOnly:false}),evidence=await recoveryReviewEvidence(candidates),unresolved=candidates.filter(value=>value.resolved!==true);
+      if(confirm){
+        const state=await controller.snapshot();requireRunning();
+        if(!evidence||!projectionReady||!state.active||!state.listenerHealthy||!state.controllerHealthy||state.state!=='review-required'||state.pendingCount||state.blockedCount||state.conflictCount||state.recoveryCandidateCount!==unresolved.length||!unresolved.some(c=>c.candidateId===candidateId)||confirm(unresolved)!==true)
+          return model.failure('account-sync/recovery-review-changed','The saved entry or earlier change is no longer current');
+      }
       if(evidence&&unresolved.length===1&&unresolved[0].candidateId===candidateId)await persistRecoveryReviewAcceptance(evidence);
-      requireRunning();const resolved=await journal.resolveRecoveryCandidate(candidateId);requireRunning();notifyState(await controller.snapshot());
+      requireRunning();
+      const resolved=confirm?await journal.resolveRecoveryCandidates(unresolved.map(c=>c.candidateId),{only:candidateId,confirm}):await journal.resolveRecoveryCandidate(candidateId);
+      requireRunning();notifyState(await controller.snapshot());
       return Object.freeze({ok:true,status:resolved?'resolved':'not_found'});
     }
     async function completeRecoveryReviews(candidateIds){

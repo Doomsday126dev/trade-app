@@ -1,4 +1,87 @@
-const {test,expect}=require('@playwright/test');const fs=require('fs');const{fixture,normalFixture,settled}=require('./helpers/usability-fixture.cjs');const proof=require('../data/dittobase-reviewed-costume-assets.json');const names=proof.records.map(r=>r.names[0]);
-test('all published variants decode; unverified female art never falls through to male',async({page})=>{await fixture(page);const report=await page.evaluate(async names=>{const out=[];for(const name of names)for(const gender of ['m','f'])for(const shiny of [false,true]){const r=costumeSpriteCatalogDomain.resolution({name,gender,shiny}),urls=Array.from(r.urls);const chain=spriteFallbackChain(25,name,gender,'','',shiny);if(urls.length){const img=new Image();img.src=urls[0];await img.decode();if(img.naturalWidth<32||img.naturalHeight<32)throw Error('Invalid art '+name)}out.push({name,gender,shiny,urls,chain,canvas:exportSpriteFallbackUrls({name,no:25,gender,shiny})})}return out},names);expect(report.filter(r=>r.urls.length)).toHaveLength(18);expect(new Set(report.flatMap(r=>r.urls)).size).toBe(18);for(const r of report){expect(r.chain).toEqual(r.urls);expect(r.canvas).toEqual(r.urls);if(r.gender==='f'&&['Pikachu (Astronaut)','Pikachu (Cosmog Spacesuit)','Pikachu (Worlds 2026)'].includes(r.name))expect(r.urls).toEqual([])}});
-test('six exact identities save, reopen and retain exact Shiny art with synthetic transport',async({page,context})=>{await normalFixture(page);for(const name of names){await page.evaluate(()=>openCombinedEditor());await page.locator('#combined-name').fill(name);await page.locator('#combined-shiny').check();await page.locator('#combined-save').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();await settled(page)}const remote=await page.evaluate(()=>structuredClone(__normal.remote));for(const name of names)expect(remote.publicShares.NormalProduct.declarations.some(r=>r.name===name&&r.shiny)).toBe(true);await page.evaluate(()=>stopAccountSyncRuntime());await page.close();const next=await context.newPage();const source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8');const install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');await install(next,remote);await settled(next);const rows=await next.evaluate(()=>productDeclarations().entries);for(const name of names)expect(rows.some(r=>r.name===name&&r.shiny)).toBe(true);await next.evaluate(()=>renderCombinedList());const srcs=await next.locator('.myrow img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));for(const row of proof.records)expect(srcs).toContain(row.assets.shiny);await next.evaluate(()=>stopAccountSyncRuntime());});
-test('anonymous share distinguishes all 18 exact images and six unavailable female requests',async({page})=>{const text=fs.readFileSync(require.resolve('./anonymous-public-share.spec.js'),'utf8');const install=eval('('+text.slice(text.indexOf('async function installPublicFirebase('),text.indexOf('\nasync function assertPublicPrivacy'))+')');const declarations=names.flatMap(name=>['m','f'].flatMap(gender=>[false,true].map(shiny=>({intent:'lf',name,category:'wishlist',p:'H',mod:gender==='f'?'female':'male',gender,shiny,lucky:false,xxl:false,xxs:false,backgroundId:'',note:''}))));const projection={version:2,username:'PublicTrainer',profile:{friendCode:'',bio:'',discord:'',avatarPokemon:'',lastUpdated:1788000000000},lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:1788000000000,declarations,declarationCount:24};await install(page,{projection,realSprites:true});await page.goto('/?view=PublicTrainer&list=wishlist');await expect(page.locator('.share-pcard')).toHaveCount(24);expect(await page.locator('.share-pcard .known-unavailable').count()).toBe(6);const srcs=await page.locator('.share-pcard img').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()));return imgs.map(i=>i.getAttribute('src'))});expect(new Set(srcs).size).toBe(18);for(const row of proof.records)for(const asset of Object.values(row.assets))expect(srcs).toContain(asset);});
+const {test,expect}=require('@playwright/test');
+const {install}=require('./helpers/normal-sync.cjs');
+const {addDialog}=require('./helpers/want-editor-application.cjs');
+const {installPublicFirebase,assertPublicPrivacy}=require('./helpers/anonymous-reader.cjs');
+const {fixture,normalFixture,settled}=require('./helpers/usability-fixture.cjs');
+
+// Keep the original six identities and include the later reviewed additions.
+// Cosmog's corrected female-only model supersedes the original provider row.
+const cosmog=require('../data/serebii-reviewed-costume-assets.json').records.find(r=>r.names[0]==='Pikachu (Cosmog Spacesuit)');
+const records=require('../data/dittobase-reviewed-costume-assets.json').records.map(r=>r.names[0]===cosmog.names[0]?cosmog:r);
+const variants=records.flatMap(({no,names,assets,availableGenders})=>{
+  const requests=availableGenders?.length===0?['m','f','']:['m','f'];
+  return requests.flatMap(gender=>[false,true].map(shiny=>{
+    const key=gender==='f'?(shiny?'femaleShiny':'female'):(shiny?'shiny':'default');
+    const url=gender&&availableGenders&&!availableGenders.includes(gender)?null:assets[key];
+    return {no,name:names[0],gender,shiny,url};
+  }));
+});
+test.use({serviceWorkers:'block'});
+
+test('all reviewed costume variants decode and unsupported gender requests never substitute another model',async({page})=>{
+  await fixture(page);
+  expect(records.map(r=>r.names[0])).toEqual(expect.arrayContaining([
+    'Pikachu (Astronaut)','Pikachu (Cosmog Spacesuit)','Pikachu (Worlds 2026)',
+    "Pikachu (Professor Willow's Assistant)",'Pikachu (PokeXciting Turquoise)','Pikachu (PokeXciting Blue)'
+  ]));
+  expect(variants).toHaveLength(50);
+  expect(variants.filter(r=>r.url)).toHaveLength(40);
+  expect(new Set(variants.map(r=>r.url).filter(Boolean)).size).toBe(38);
+  const report=await page.evaluate(async variants=>Promise.all(variants.map(async ({name,no,gender,shiny})=>{
+    const result=costumeSpriteCatalogDomain.resolution({name,gender,shiny}),urls=Array.from(result.urls);
+    if(urls.length){
+      const img=new Image();img.src=urls[0];await img.decode();
+      if(img.naturalWidth<32||img.naturalHeight<32)throw Error('Invalid art '+name);
+    }
+    return {urls,chain:spriteFallbackChain(no,name,gender,'','',shiny),canvas:exportSpriteFallbackUrls({name,no,gender,shiny})};
+  })),variants);
+  for(const [i,r] of report.entries()){
+    const v=variants[i],urls=v.url?[v.url]:[];
+    expect(r,JSON.stringify(v)).toEqual({urls,chain:urls,canvas:urls});
+  }
+});
+
+test('twelve exact identities save, reopen and retain exact Shiny art with synthetic transport',async({page,context})=>{
+  await normalFixture(page);
+  for(const r of records){
+    await addDialog(page,r.names[0]);
+    await page.locator('#combined-shiny').check();
+    await page.locator('#combined-save').click();
+    await expect(page.locator('#combined-editor-modal')).toBeHidden();
+    await settled(page);
+  }
+  const remote=await page.evaluate(()=>structuredClone(__normal.remote));
+  for(const r of records)expect(remote.publicShares.NormalProduct.declarations.some(d=>d.name===r.names[0]&&d.shiny)).toBe(true);
+  await page.evaluate(()=>stopAccountSyncRuntime());
+  await page.close();
+  const next=await context.newPage();
+  await install(next,remote);await settled(next);
+  const rows=await next.evaluate(()=>productDeclarations().entries);
+  for(const r of records){
+    const name=r.names[0];
+    expect(rows.filter(d=>d.name===name&&d.shiny)).toHaveLength(1);
+    await expect(next.locator('.wants-row[data-name='+JSON.stringify(name)+'] img.myrow-sprite')).toHaveAttribute('src',r.assets.shiny);
+  }
+  await next.evaluate(()=>stopAccountSyncRuntime());
+});
+
+test('anonymous share renders the reviewed costume set with ten explicit unavailable requests',async({page})=>{
+  const declarations=variants.map(({name,gender,shiny})=>({
+    intent:'lf',name,category:'wishlist',p:'H',mod:gender==='f'?'female':gender?'male':'',
+    gender,shiny,lucky:false,xxl:false,xxs:false,backgroundId:'',note:''
+  }));
+  const projection={version:2,username:'PublicTrainer',
+    profile:{friendCode:'',bio:'',discord:'',avatarPokemon:'',lastUpdated:1788000000000},
+    lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],
+    updatedAt:1788000000000,declarations,declarationCount:declarations.length};
+  await installPublicFirebase(page,{projection,realSprites:true});
+  await page.goto('/?view=PublicTrainer&list=wishlist');
+  await assertPublicPrivacy(page);
+  await expect(page.locator('.share-pcard')).toHaveCount(50);
+  await expect(page.locator('.share-pcard .known-unavailable')).toHaveCount(10);
+  const srcs=await page.locator('.share-pcard img').evaluateAll(async imgs=>{
+    await Promise.all(imgs.map(i=>{i.loading='eager';return i.decode();}));
+    return imgs.map(i=>i.getAttribute('src'));
+  });
+  expect(srcs.sort()).toEqual(variants.map(v=>v.url).filter(Boolean).sort());
+});

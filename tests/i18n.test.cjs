@@ -16,6 +16,39 @@ function load({languages=['en-US'],storedLocale=''}={}){
   return{core:window.PogoI18n.core,catalogs:window.PogoLocales,values};
 }
 
+test('the current update lists every new reviewed background choice in every locale',()=>{
+  // The current review retains the complete .194 prefix, including its stable IDs.
+  const added=require('../data/background-runtime-catalog.json').records.length-3749;
+  const {catalogs}=load();
+  assert.ok(added>0);
+  for(const locale of ['en','de','ja','es']){
+    const text=catalogs[locale]['updates.choices'];
+    assert.deepEqual(text.match(/\d+/g),[String(added)],locale);
+  }
+});
+
+test('background recovery, destructive prompts and backup actions resolve without a fallback',()=>{
+  // These names also drive action buttons and asynchronous status messages.
+  const keys=[
+    'title','draft','help','retry','retryRead','export',
+    'useCloud','discardPrompt','discard','keep','cloudSaved','retryError',
+    'saved','transition','moveHelp','original','both','pause',
+    'paused','resume','unpublish','unpublishPrompt','unpublished','unpublishFailed','exit','exitPrompt',
+    'transfer','reviewFirst','import','preview','add','duplicate',
+    'invalid','limit','stale','working','busy','rescue',
+    'reviewNote'
+  ];
+  const {catalogs}=load();
+  for(const locale of ['en','de','es','ja']){
+    for(const name of keys){
+      const key='requests.'+name;
+      const value=catalogs[locale][key];
+      assert.ok(typeof value==='string'&&value.trim(),locale+' '+key);
+      assert.deepEqual(value.match(/\{\w+\}/g)||[],name==='preview'?['{count}']:[],locale+' '+key);
+    }
+  }
+});
+
 test('English fallback works for future and region-specific locales',()=>{
   const {createTranslator}=load().core;
   const translator=createTranslator({catalogs:{en:{hello:'Hello'},ja:{hello:'こんにちは'}},locale:'ja-JP'});
@@ -109,15 +142,20 @@ test('fieldless account-sync conflict recovery is complete in every supported lo
 test('Browse Favorites states are complete and localized',()=>{
   const {catalogs}=load();
   const required=[
-    'favoriteBrowse.title','favoriteBrowse.disclosureHint','favoriteBrowse.description','favoriteBrowse.placeholder','favoriteBrowse.loading',
-    'favoriteBrowse.results.one','favoriteBrowse.results.other','favoriteBrowse.noFavoritesTitle',
-    'favoriteBrowse.noSharedTitle','favoriteBrowse.noMatchBody','favoriteBrowse.refresh',
-    'favoriteBrowse.retry','favoriteBrowse.partial','favoriteBrowse.priority.H','favoriteBrowse.priority.none',
-    'favoriteBrowse.category.dynamax','favoriteBrowse.category.gmax','favoriteBrowse.category.costumes'
+    'favoriteBrowse.title','favoriteBrowse.placeholder','favoriteBrowse.loading','favoriteBrowse.clear',
+    'favoriteBrowse.suggestionsLabel','favoriteBrowse.noFavoritesTitle','favoriteBrowse.noFavoritesBody',
+    'favoriteBrowse.retry','favoriteBrowse.partial','who.checkFailed','who.unconfirmed','favoriteBrowse.priority.none',
+    'who.scope','who.variant','who.broad','who.broadNote','who.exact','who.missing','who.noMatch','who.search'
   ];
   for(const key of required){
     for(const locale of ['en','ja','es','de'])assert.ok(String(catalogs[locale][key]||'').trim(),`${locale}:${key}`);
-    if(!key.startsWith('favoriteBrowse.category.'))for(const locale of ['ja','es','de'])assert.notEqual(catalogs[locale][key],catalogs.en[key],`${locale}:${key}`);
+    for(const locale of ['ja','es','de'])assert.notEqual(catalogs[locale][key],catalogs.en[key],`${locale}:${key}`);
+  }
+  for(const locale of ['en','ja','es','de']){
+    const keys=Object.keys(catalogs[locale]).filter(key=>key.startsWith('favoriteBrowse.'));
+    assert.deepEqual(keys.sort(),required.filter(key=>key.startsWith('favoriteBrowse.')).sort());
+    assert.match(catalogs[locale]['favoriteBrowse.partial'],/\{failed\}/);
+    assert.match(catalogs[locale]['favoriteBrowse.partial'],/\{total\}/);
   }
 });
 
@@ -167,7 +205,7 @@ test('active setup, Admin, profile, import, export, and safety surfaces use cata
   for(const marker of [
     'data-i18n="setup.title"','data-i18n="request.title"','data-i18n="admin.pendingRequests"',
     'data-i18n="settings.sectionProfile"','data-i18n="health.title"','data-i18n="import.title"',
-    'data-i18n="safeTransfer.title"','data-i18n="product.board"','data-i18n="shortcuts.title"'
+    'data-i18n="safeTransfer.title"','data-i18n="product.board"','data-i18n="specialBoard.description"','data-i18n="shortcuts.title"'
   ])assert.match(html,new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
 });
 
@@ -179,7 +217,8 @@ test('active runtime feedback does not expose raw Firebase errors',()=>{
     assert.match(block,/i18nCore\.t\(/);
     assert.doesNotMatch(block,/textContent\s*=\s*['"`]❌?\s*['"`]\s*\+\s*e\.message/);
   }
-  assert.match(html,/console\.warn\('Firebase setup failed',e\)/);
+  assert.match(setupBlock,/console\.warn\('Firebase setup failed'\);/);
+  assert.doesNotMatch(setupBlock,/console\.warn\('Firebase setup failed',/);
 });
 
 test('covered active runtime surfaces use locale keys instead of English-only feedback',()=>{
@@ -194,11 +233,29 @@ test('covered active runtime surfaces use locale keys instead of English-only fe
   for(const key of [
     'common.noResults','myList.queueAdded','browse.noMatches','strings.noSearchStrings',
     'backup.downloaded','health.clearCacheConfirm',
-    'specialBoard.clearConfirm','install.unavailable','myList.addAllVariantsTitle',
+    'specialBoard.emptyExport','removal.confirm','install.unavailable','myList.addAllVariantsTitle',
     'compare.pickAnother','voice.requiresHttps'
   ])assert.ok(html.includes(`i18nCore.t('${key}'`)||html.includes(`i18nCore.t(\`${key}\``),key);
+  assert.doesNotMatch(html,/specialBoard\.(?:clearConfirm|bulkInventory|forTrade|pickPokemon)/);
   assert.doesNotMatch(html,/i18nCore\.t\(['"`]backup\.restore/);
-  assert.match(html,/i18nCore\.t\(`saveStatus\.\$\{s\}Help`\)/);
+  assert.match(html,/pill\.title=detail/);
+  assert.match(html,/toast\(saveStatusDetail\(/);
+});
+
+test('save help selects the localized idle or queued detail for each connection state',()=>{
+  const source=applicationSource.slice(applicationSource.indexOf('function saveStatusDetail('),applicationSource.indexOf('function refreshSyncUi('));
+  const queued={online:'syncing',syncing:'syncing',offline:'offline',localOnly:'localOnly'};
+  for(const storedLocale of ['en','es','de','ja']){
+    const {core,catalogs}=load({storedLocale});
+    const detail=vm.runInNewContext('('+source+')',{i18nCore:core});
+    for(const [status,pending]of Object.entries(queued)){
+      for(const [count,key]of [[0,'saveStatus.'+status+'Help'],[12,'saveStatus.'+pending+'Detail']]){
+        assert.ok(catalogs[storedLocale][key],storedLocale+' '+key);
+        assert.equal(detail(status,count),core.t(key,{count:core.formatNumber(count)}),storedLocale+' '+key);
+      }
+    }
+    assert.equal(detail('waiting',0),core.t('saveStatus.unknownDetail',{status:'waiting'}));
+  }
 });
 
 test('canonical and private values remain outside interface translation',()=>{
@@ -242,7 +299,7 @@ test('Intl date, number, and relative-time formatting follow the active locale',
 
 test('active Japanese, Spanish, and German labels are natural overrides rather than Pokemon-name data',()=>{
   const {catalogs}=load();
-  assert.equal(catalogs.ja['trainer.findTitle'],'トレーナー検索');
+  assert.equal(catalogs.ja['trainer.findTitle'],'トレーナーを探す');
   assert.equal(catalogs.es['settings.languageTitle'],'Idioma');
   assert.equal(catalogs.de['myList.addTitle'],'Pokémon hinzufügen');
   assert.equal(catalogs.ja['account.openMenu'],'アカウントメニューを開く');
@@ -332,5 +389,23 @@ test('Members last-known summaries retain translations after the English fallbac
     assert.equal(core.t('admin.earlierUpdateUnknown'),unknown);
     assert.equal(core.t('admin.legacyUpdated',{time:'時刻'}),updated);
     assert.notEqual(core.t('admin.canonicalEntries',{count:2}),'2 wants');
+  }
+});
+
+test('login, recovery, import and order translations survive registration of the English fallback',()=>{
+  const {core,catalogs}=load();
+  const tokens=s=>Array.from(s.matchAll(/\{\w+\}/g),m=>m[0]).sort();
+  const keys=['login.needPin','login.interrupted','want.removeTitle','want.blocked','want.reviewScope','order.keys','order.position','order.saved','apri.updateReady','apri.draftTitle','apri.scanHelp','apri.importRetry',
+    ...Object.keys(catalogs.en).filter(key=>/^(apri|removal|favoriteAdd|favoritePicker)\./.test(key)
+      ||/^(accountSync\.(edit|preservedFavorites|favorite)|organizer\.(view|filter|saved|favoriteScope))/.test(key)),
+  ];
+  for(const locale of ['de','es','ja']){
+    core.setLocale(locale,{persist:false});
+    for(const key of new Set(keys)){
+      const message=core.t(key,{name:'Ray',position:2,total:10});
+      assert.ok(message&&message!==key,locale+' '+key);
+      assert.notEqual(catalogs[locale][key],catalogs.en[key],locale+' '+key);
+      assert.deepEqual(tokens(catalogs[locale][key]),tokens(catalogs.en[key]),locale+' '+key);
+    }
   }
 });

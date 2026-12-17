@@ -14,7 +14,7 @@ test('quiet X is accessible, cancel is inert, confirmed single removal preserves
  page.once('dialog',dialog=>dialog.dismiss());await button.click();await expect(row(page,'Pikachu')).toHaveCount(1);
  page.once('dialog',async dialog=>{expect(dialog.message()).toContain('list entries (1)');expect(dialog.message()).toContain('Pikachu');await dialog.accept();});await button.focus();await button.press('Enter');
  await expect(row(page,'Pikachu')).toHaveCount(0);await expect(row(page,'Rotom')).toHaveCount(1);await expect(row(page,'Psyduck')).toHaveCount(1);await expect(page.locator('#wants-removal-status')).toContainText('Removal saved on this device');
- await expect(row(page,'Rotom').locator('.wants-remove-direct')).toBeFocused();await settled(page);await page.screenshot({path:'outputs/removal-single-'+test.info().project.name+'.png',fullPage:true,animations:'disabled'});
+ await expect(row(page,'Rotom').locator('.wants-remove-direct')).toBeFocused();await settled(page);await page.screenshot({path:test.info().outputPath('removal-single-'+test.info().project.name+'.png'),fullPage:true,animations:'disabled'});
 });
 test('select all matching respects filter, and bulk removal preserves unmatched entries',async({page})=>{
  await setup(page);await page.evaluate(()=>{document.getElementById('combined-filter').value='P';startWantsSelection();renderMyList();});
@@ -53,7 +53,7 @@ test('Done can be cancelled before committing a single exact want',async({page})
  await pika.locator('.prep-done').click();
  await page.locator('#prep-pending button').click();
  await expect(pika).toHaveCount(1);
- await page.screenshot({path:'/tmp/done-'+page.viewportSize().width+'.png'});
+ await page.screenshot({path:test.info().outputPath('done-'+page.viewportSize().width+'.png')});
  await pika.locator('.prep-done').click();
  await expect(pika).toHaveCount(0,{timeout:11000});
  await expect(row(page,'Rotom')).toHaveCount(1);

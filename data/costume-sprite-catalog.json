@@ -27038,6 +27038,84 @@
           "bytes": 26953
         }
       }
+    },
+    {
+      "no": 68,
+      "names": [
+        "Machamp (Modern Jacket)"
+      ],
+      "status": "exact",
+      "identityStatus": "released",
+      "sourceProvider": "dittobase-reviewed",
+      "sourceFile": "68-machamp-modern-jacket.png",
+      "sourceLabel": "Modern Jacket",
+      "sourcePage": "https://www.dittobase.com/pokemon-go/pokedex/machamp-modern-jacket",
+      "sourceUrl": "https://assets.dittobase.com/go/pokemon-unpadded/68-machamp-modern-jacket.png",
+      "sourceFiles": {
+        "default": "68-machamp-modern-jacket.png",
+        "female": "68-machamp-modern-jacket.png",
+        "shiny": "68-machamp-modern-jacket-shiny.png",
+        "femaleShiny": "68-machamp-modern-jacket-shiny.png"
+      },
+      "assets": {
+        "default": "assets/sprites/go/dittobase-68-machamp-modern-jacket.png",
+        "female": "assets/sprites/go/dittobase-68-machamp-modern-jacket.png",
+        "shiny": "assets/sprites/go/dittobase-68-machamp-modern-jacket-shiny.png",
+        "femaleShiny": "assets/sprites/go/dittobase-68-machamp-modern-jacket-shiny.png"
+      },
+      "sha256": {
+        "default": "24a2ebf0cb3d5d9ab0f786862e70e1e13a1323b53d050302087d501f5da8db60",
+        "female": "24a2ebf0cb3d5d9ab0f786862e70e1e13a1323b53d050302087d501f5da8db60",
+        "shiny": "78a9aabb48e0271da44d654da8272c13c3825e4affbd6aa4cad563fb28ac0ada",
+        "femaleShiny": "78a9aabb48e0271da44d654da8272c13c3825e4affbd6aa4cad563fb28ac0ada"
+      },
+      "reviewIdentityId": "pokemon:68:costume:modern-jacket-2026",
+      "shinyAvailability": "released",
+      "reviewedAt": "2026-12-15T04:49:36.545Z",
+      "identityEvidence": [
+        "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://pokemongo.com/gowildarea/global"
+      ],
+      "shinyEvidence": [
+        "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://pokemongo.com/gowildarea/global"
+      ],
+      "genderQualification": "Both published jacket images are gender neutral. The exact form model declares hasGenderDifferences false and gender null on both images.",
+      "pixelReview": "Both original PNGs show the open white jacket with gold trim, orange lining, black gloves and belt. The normal blue and Shiny green sprites have distinct digests. The normal design matches the independently published Serebii sprite.",
+      "evidence": {
+        "model": {
+          "url": "https://www.dittobase.com/pokemon-go/pokedex/machamp-modern-jacket",
+          "retrievedAt": "2026-12-15T04:49:36.545Z",
+          "sha256": "c344ad4a3195628d25423e0f9041e9405895b6132b3f735e221339a8742dd363",
+          "bytes": 1028295
+        },
+        "reference": {
+          "url": "https://www.serebii.net/pokemongo/pokemon/068.shtml",
+          "retrievedAt": "2026-12-15T04:49:37.173Z",
+          "sha256": "4f5fdeb6f85cc9e77dbe24966e83cfc1fab602be3a82814d3007f8b851390a1e",
+          "bytes": 136039
+        },
+        "referenceImage": {
+          "url": "https://www.serebii.net/pokemongo/pokemon/068-jacket.png",
+          "retrievedAt": "2026-12-15T04:49:52.917Z",
+          "sha256": "2e66f0397e2ad1c4f5f39fa15b36b342f5536268e84a109e4684280517b8ac97",
+          "bytes": 21307
+        },
+        "normal": {
+          "url": "https://assets.dittobase.com/go/pokemon-unpadded/68-machamp-modern-jacket.png",
+          "retrievedAt": "2026-12-15T04:49:51.785Z",
+          "sha256": "24a2ebf0cb3d5d9ab0f786862e70e1e13a1323b53d050302087d501f5da8db60",
+          "bytes": 24338
+        },
+        "shiny": {
+          "url": "https://assets.dittobase.com/go/pokemon-unpadded/68-machamp-modern-jacket-shiny.png",
+          "retrievedAt": "2026-12-15T04:49:52.337Z",
+          "sha256": "78a9aabb48e0271da44d654da8272c13c3825e4affbd6aa4cad563fb28ac0ada",
+          "bytes": 24270
+        }
+      }
     }
   ]
 }

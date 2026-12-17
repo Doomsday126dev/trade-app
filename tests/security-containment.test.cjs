@@ -13,22 +13,33 @@ function between(startMarker,endMarker){
 }
 
 test('SEC-01 anonymous requests render through text nodes and bound listeners',()=>{
-  const render=between('function renderPendingRequests()','async function approveRequest(');
+  const render=between('function renderPendingRequests()','function showFirstLogin(');
   assert.match(render,/listEl\.replaceChildren/);
-  assert.match(render,/name\.append\('🎮 ',username\)/);
+  assert.match(render,/name\.textContent=username/);
   assert.match(render,/note\.textContent=/);
-  assert.match(render,/approve\.addEventListener\('click',\(\)=>approveRequest\(id,username\)\)/);
+  assert.doesNotMatch(render,/approveRequest|createMemberNow|'admin\.approve'/);
+  const queue=between('function admissionReviewCard(','function renderPendingRequests()');
+  assert.match(queue,/node\.textContent=text/);
+  assert.match(queue,/element\('h4',row\.username/);
+  assert.match(queue,/element\('p',row\.note/);
+  assert.match(queue,/control\.addEventListener\('click',handle\)/);
+  assert.match(queue,/await decideMemberRequest\(uid,row,status,session\)/);
+  assert.doesNotMatch(queue,/innerHTML|insertAdjacentHTML|onclick|onerror|onload/);
   assert.match(render,/deny\.addEventListener\('click',\(\)=>denyRequest\(id\)\)/);
   assert.doesNotMatch(render,/innerHTML|insertAdjacentHTML|onclick|onerror|onload/);
 });
 
-test('SEC-01 approved-login result keeps persisted identity values out of HTML',()=>{
-  const approve=between('async function approveRequest(','async function copyApprovedLogin(');
-  assert.match(approve,/card\.replaceChildren\(\)/);
-  assert.match(approve,/strong\.textContent=username/);
+test('SEC-01 existing member recovery result keeps persisted identity values out of HTML',()=>{
+  const approve=between('function showFirstLogin(','async function copyApprovedLogin(');
+  const sheet=between('function pinSheet(','function pinAction(');
+  assert.match(sheet,/dialog\.replaceChildren\(\).*dialog\.remove\(\)/);
+  assert.match(sheet,/title\.textContent=heading/);
+  assert.match(approve,/pinSheet\('member-login-dialog',i18nCore\.t\('admin\.firstLogin',\{trainer:username\}\),/);
+  assert.doesNotMatch(sheet+approve,/innerHTML|insertAdjacentHTML|onclick=|onerror|onload/);
+  assert.match(approve,/pinValue\.textContent='••••••'/);
   assert.match(approve,/pinValue\.textContent=pin/);
   assert.match(approve,/copy\.addEventListener\('click',\(\)=>copyApprovedLogin\(username,pin\)\)/);
-  assert.doesNotMatch(approve,/card\.innerHTML|onclick=/);
+  assert.doesNotMatch(approve,/copyText\(/);
 });
 
 test('SEC-03 active trainer and Admin actions do not interpolate identity data into JavaScript',()=>{

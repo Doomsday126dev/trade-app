@@ -94,3 +94,36 @@ test('every renderer retains identity when art is unavailable or exhausted',()=>
   assert.match(application,/const drawableBoard=\{lf:\[\.\.\.sourceBoard\.lf\],ft:\[\.\.\.sourceBoard\.ft\]\}/);
   assert.match(application,/if\(img\)drawImageContain\(ctx,img,sx,sy,gridSprSize,gridSprSize\);[\s\S]*else drawSpriteFallback\(ctx,e,sx,sy,gridSprSize\)/);
 });
+
+test('Gigantamax prefix labels use only exact catalog forms and never guess a Strike style',()=>{
+  const host={};
+  for(const file of ['data.js','js/domain/publicPokemonDex.js','js/domain/costumeSpriteCatalog.js','js/domain/spriteSlugs.js']){
+    vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),{window:host,URL});
+  }
+  const {publicSpriteUrls,publicSpriteDex,reviewedGmaxName}=host.PogoDomain.spriteSlugs;
+  const catalog=host.POGO_TRADE_DB.gmax;
+  assert.ok(catalog.length>=33);
+  for(const {name,no} of catalog){
+    const prefix='Gigantamax '+name.replace(/ \(Gigantamax\)$/,'');
+    assert.equal(publicSpriteDex(prefix),no,prefix);
+    for(const shiny of [false,true])for(const gender of ['','f','m']){
+      const urls=publicSpriteUrls(prefix,gender,0,shiny);
+      assert.deepEqual(urls,publicSpriteUrls(name,gender,no,shiny),prefix);
+      const bare=prefix.slice('Gigantamax '.length);
+      assert.deepEqual(publicSpriteUrls(bare,gender,no,shiny,'gmax'),urls,bare);
+    }
+  }
+  assert.equal(publicSpriteDex('Gigantamax Cleffa'),0);
+  assert.equal(reviewedGmaxName('Gigantamax Charizard',25),'');
+  assert.equal(publicSpriteUrls('Pikachu','',25,false,'gmax')[0],'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/10199.png');
+  assert.equal(publicSpriteUrls('Charizard','',25,false,'gmax').length,0);
+  assert.equal(publicSpriteUrls('Cleffa','',0,false,'gmax').length,0);
+  assert.equal(publicSpriteUrls('Charizard (Party Hat)','',6,false,'gmax').length,0);
+  assert.notDeepEqual(publicSpriteUrls('Charizard','',6,false,'gmax'),publicSpriteUrls('Charizard','',6,false,'wishlist'));
+  assert.equal(reviewedGmaxName('Gigantamax Cleffa'),'');
+  assert.equal(reviewedGmaxName('Gigantamax Charizard (Party Hat)'),'');
+  assert.equal(publicSpriteUrls('Gigantamax Urshifu').length,0);
+  assert.equal(publicSpriteUrls('Urshifu (Gigantamax)').length,0);
+  assert.notDeepEqual(publicSpriteUrls('Gigantamax Urshifu (Single Strike Style)'),publicSpriteUrls('Gigantamax Urshifu (Rapid Strike Style)'));
+  assert.equal(publicSpriteUrls('Gigantamax Charizard','',0,true)[0],'assets/sprites/go/reviewed-charizard-shiny.png');
+});

@@ -17,95 +17,7 @@ async function capture(page,name){
   await page.screenshot({path:path.join(screenshotDir,`${name}.png`),fullPage:false});
 }
 
-async function loadFullApp(page,reason){
-  await page.waitForFunction(()=>typeof window.__pogoEnsureFullApp==='function');
-  await page.evaluate(value=>window.__pogoEnsureFullApp(value),reason);
-  await page.waitForFunction(()=>(
-    typeof renderMyList==='function'&&
-    typeof renderShareView==='function'&&
-    typeof openSpecialTradeBoard==='function'&&
-    window.__pogoStartup?.authStateKnownAt!==null&&
-    window.__pogoStartup?.firebaseStartupSettledAt!==null
-  ));
-}
-
-async function installTrustedFixture(page){
-  await loadFullApp(page,'trusted-readiness');
-  await page.evaluate(()=>{
-    managedSubscriptions?.unsubscribeByKey?.('public:loginDirectory');
-    managedListenerLifecycle?.deactivateSession?.('trusted_readiness_fixture');
-    managedListenerLifecycle?.clearSelectedTrainer?.('trusted_readiness_fixture');
-    managedOwnedDataCoordinator?.reset?.();
-    db=null;fbOn=false;managedFirebaseClient=null;
-    cur='TrustedTester';auth={currentUser:{uid:'uid-trusted-tester',providerData:[{providerId:'password'}]}};
-    accountSyncUiState=null;managedAccountSyncRuntime=null;accountSyncEligibleUid='';
-    localStorage.clear();sessionStorage.clear();trainerHistoryStore=null;favoriteShareSessionCache=null;
-    const nyc='location-gofestnewyorkcity';
-    allData=normalizeData({
-      users:{
-        TrustedTester:{authUid:'uid-trusted-tester',pin:'123456',isOwner:true,specialTradeBoard:{lf:[{name:'Pikachu',dn:'Pikachu',no:25,backgroundId:nyc,shiny:true,mirror:false}],ft:[{name:'Eevee',dn:'Eevee',no:133,backgroundId:'',shiny:false,mirror:false,qty:2}]}},
-        Mazer:{specialTradeBoard:{lf:[],ft:[]}},
-        RecentTrainer:{specialTradeBoard:{lf:[],ft:[]}}
-      },
-      loginDirectory:{Mazer:{ready:true},RecentTrainer:{ready:true}},
-      have:{TrustedTester:{Eevee:{qty:2}},Mazer:{Pikachu:{qty:1}}},
-      wishlist:{
-        TrustedTester:{Pikachu:`H[shiny][bg:${nyc}]`,Eevee:'M',Bulbasaur:'L',Mew:'H'},
-        Mazer:{Pikachu:`H[shiny][bg:${nyc}]`,Charmander:'M',Mew:'H'}
-      },
-      dynamax:{TrustedTester:{}},gmax:{TrustedTester:{}},costumes:{TrustedTester:{}}
-    });
-    _pathLoadState={have:'loaded',wishlist:'loaded',dynamax:'loaded',gmax:'loaded',costumes:'loaded'};
-    const publication=managedPublicSharePublication.activate({uid:auth.currentUser.uid,username:cur});activePublicShareHydrationToken=publication.token;
-    for(const surface of ['profile','wishlist','dynamax','gmax','costumes'])managedPublicSharePublication.markLoaded(publication.token,surface);
-    const save=(type,username,list)=>{
-      if(!allData[type])allData[type]={};
-      allData[type][username]={...(list||{})};
-      window.__trustedWrites=(window.__trustedWrites||[]).concat({kind:'list',type,username});
-      renderMyList();
-      return true;
-    };
-    writeList=async(type,username,list)=>save(type,username,list);
-    writeListItem=async(type,username,name,value)=>{
-      const list={...(allData[type]?.[username]||{})};
-      if(value==null)delete list[name];else list[name]=value;
-      window.__trustedWrites=(window.__trustedWrites||[]).concat({kind:'entity',type,username,name,value});
-      return save(type,username,list);
-    };
-    requireOwnedListHydration=()=>true;
-    writeSpecialBoard=async board=>{allData.users[cur].specialTradeBoard=structuredClone(board);renderSpecialBoard();return true;};
-    accountSyncCanonicalEntities=[];
-    const controller={mutateBatch:async mutations=>{
-      for(const mutation of mutations){
-        let entity=accountSyncCanonicalEntities.find(item=>item.entityId===mutation.entityId);
-        if(mutation.kind==='add'){
-          entity={entityType:'tradeEntry',entityId:mutation.entityId,identity:mutation.identity,values:structuredClone(mutation.patch),deleted:false};
-          accountSyncCanonicalEntities.push(entity);
-        }else if(mutation.kind==='patch')Object.assign(entity.values,mutation.patch);
-        else if(mutation.kind==='delete')entity.deleted=true;
-      }
-      const projection=accountSyncProduct.projectTradeEntities({entities:accountSyncCanonicalEntities,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
-      allData.users[cur].intentDeclarations=structuredClone(projection.intentDeclarations);
-      return{ok:true};
-    }};
-    accountSyncMutationAuthority=async()=>({mode:'canonical',uid:auth.currentUser.uid,username:cur,controller});
-    accountSyncAuthorityCurrent=()=>true;
-    document.getElementById('login-pg').style.display='none';
-    document.getElementById('app').style.display='flex';
-    document.getElementById('my-un').textContent='TrustedTesterWithALongTrainerName';
-    document.getElementById('share-view').classList.remove('active');
-    switchTab('mylist',{render:false});
-    const store=PogoData.trainerHistoryStore.createTrainerHistoryStore({storage:localStorage,identity:{uid:'uid-trusted-tester',username:'TrustedTester'}});
-    store.clear();store.toggleFavorite('Mazer');store.toggleFavorite('RecentTrainer');
-    store.rememberOpened('Mazer',{lists:{wishlist:{}}},Date.now()-60_000);
-    store.rememberOpened('RecentTrainer',{lists:{wishlist:{}}},Date.now()-120_000);
-    renderMyList();setSyncStatus('online');
-  });
-  await expect(page.locator('#app')).toBeVisible();
-  await expect(page.locator('#slbl')).toContainText(/Saved/i);
-  await expect(page.locator('#nav-mylist')).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('#toast')).toBeHidden({timeout:5_000});
-}
+const {installTrustedFixture}=require('./helpers/trusted-account.cjs');
 
 async function expectNoOverflow(page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -253,19 +165,19 @@ test('safe owner journey covers the pre-trusted product contract',async({page,ba
   await expect.poll(()=>page.evaluate(()=>productDeclarations().entries.find(entry=>entry.name==='Squirtle').p)).toBe('M');
 
   await page.locator('.myrow[data-name="Squirtle"] .myrow-edit').click();
-  await page.locator('#wants-remove').click();
+  await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();
   await expect(page.locator('.myrow[data-name="Squirtle"]')).toHaveCount(0);
   expect(await page.evaluate(id=>accountSyncCanonicalEntities.find(entry=>entry.entityId===id)?.deleted,addedId)).toBe(true);
   expect(await page.evaluate(()=>window.__trustedWrites||[])).toEqual([]);
 
   await page.evaluate(()=>{switchTab('find',{render:false});renderFindTrainer();});
-  await expect(page.locator('#find-trainer-title')).toHaveText('Find Trainer');
+  await expect(page.locator('#find-trainer-title')).toHaveText('Find a trainer');
   await expect(page.locator('#trainer-favorites-preview .trainer-favorites-preview-row')).toHaveCount(2);
   await page.locator('[data-discovery-mode="favorites"]').click();
   await expect(page.locator('#find-trainer-title')).toHaveText('Favorites');
   await expect(page.locator('#favorite-trainers-list .favorite-card-shell')).toHaveCount(2);
   await page.locator('[data-discovery-mode="pokemon"]').click();
-  await page.locator('.compare-back').click();
+  await expect(page.locator('[data-discovery-mode="pokemon"]')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#find-trainer-title')).toHaveText('Who wants this?');
   await expect(page.locator('#favorite-browse-input')).toBeFocused();
   await capture(page,'trusted-journey-discovery-1440x900');
@@ -364,7 +276,7 @@ test('priority surfaces preserve geometry at every supported viewport',async({pa
     await expect(page.locator('#trainer-panel-favorites')).toBeVisible();
     await capture(page,`trusted-favorites-${viewport.width}x${viewport.height}`);
     await page.locator('[data-discovery-mode="pokemon"]').click();
-    await page.locator('.compare-back').click();
+    await expect(page.locator('[data-discovery-mode="pokemon"]')).toHaveAttribute('aria-selected','true');
     await expect(page.locator('#trainer-panel-pokemon')).toBeVisible();
     await expectNoOverflow(page);
     await capture(page,`trusted-find-pokemon-${viewport.width}x${viewport.height}`);

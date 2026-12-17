@@ -21,3 +21,7 @@ test('compact timing keeps local, fixed and unconfirmed venue semantics distinct
  vm.runInContext(source.slice(source.indexOf('function eventTimeBasisLabel('),source.indexOf('function eventBonusText(')),ctx);
  assert.equal(ctx.eventTimeBasisLabel({basis:'local'},{compact:true}),'events.localTimeShort');assert.equal(ctx.eventTimeBasisLabel({basis:'fixed'},{compact:true}),'events.yourTimeShort');assert.equal(ctx.eventTimeBasisLabel({basis:'venue-unknown'},{compact:true}),'events.venueTimeShort');assert.equal(ctx.eventTimeBasisLabel({basis:'fixed'}),'events.fixedTime');
 });
+test('consecutive unscoped bonuses remain separate bullet points',()=>{
+  const awards=['Double XP','Triple Stardust'];
+  assert.deepEqual(Array.from(groups(awards),item=>[item.scope,...item.items]),[['',awards[0]],['',awards[1]]]);
+});

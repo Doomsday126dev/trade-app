@@ -80,15 +80,20 @@ for(const operation of ['add','edit','remove']){
     else{
       await seedBackground(page);
       await edit(page,'Groudon');
-      if(operation==='edit')await priority(page,'L');
+      if(operation==='edit'){
+        await expect(page.locator('.combined-priority-field')).toBeHidden();
+        await page.locator('#combined-preferences summary').click();
+        await page.locator('#combined-note').fill('Sunday only');
+      }
     }
     await holdPublicationRead(page);
     await page.locator(operation==='remove'?'#wants-remove':'#combined-save').click();
+    if(operation==='remove')await page.locator('#confirm-want-remove').click();
     await held(page);
     const state=await backgroundState(page);
     expect(state.pending).toBe(null);
     expect(state.entries).toHaveLength(operation==='remove'?0:1);
-    if(operation==='edit')expect(state.entries[0].priority).toBe('L');
+    if(operation==='edit')expect(state.entries[0]).toMatchObject({note:'Sunday only',priority:'',shiny:true,backgroundId:groudonBackground});
     try{
       await expect(page.locator(modal)).toBeHidden({timeout:1500});
       await expect(page.locator('.wants-row[data-name="Groudon"]')).toHaveCount(operation==='remove'?0:1);

@@ -66,7 +66,19 @@
       return run(async()=>{
         const auth=authInstance(),user=currentUser(),uid=user.uid;
         if(providerIds(user).includes(PROVIDER_ID))return sanitizedResult(user,'already-linked');
-        const result=await linkWithPopup(user,googleProvider());
+        let result;
+        try{result=await linkWithPopup(user,googleProvider());}
+        catch(error){
+          // A lost response can follow a successful server-side link. Read
+          // the same Firebase user once before offering another popup.
+          if(!['auth/network-request-failed','auth/provider-already-linked'].includes(error?.code)||
+            typeof user.reload!=='function')throw error;
+          if(auth.currentUser!==user||user.uid!==uid)throw failure('provider-link/uid-changed');
+          await user.reload();
+          if(auth.currentUser!==user||user.uid!==uid)throw failure('provider-link/uid-changed');
+          if(providerIds(user).includes(PROVIDER_ID))return sanitizedResult(user,'already-linked');
+          throw failure('provider-link/network-failed');
+        }
         if(auth.currentUser?.uid!==uid||result?.user?.uid!==uid)throw failure('provider-link/uid-changed');
         return sanitizedResult(result.user,'linked');
       });

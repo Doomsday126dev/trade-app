@@ -1,5 +1,50 @@
 const {test,expect}=require('@playwright/test');
 test.use({serviceWorkers:'block'});
+test('slow sign-in keeps the brand clear and offers a localized way back without exposing account data',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.emulateMedia({colorScheme:'light'});
+  await page.addInitScript(()=>{
+    localStorage.setItem('pogoTheme',JSON.stringify('dark'));
+    localStorage.setItem('pogoUiLocale:v1','de');
+  });
+  await require('./helpers/login-transport.cjs').installLoginTransport(page);
+  let resume;
+  const release=new Promise(resolve=>{resume=resolve});
+  await page.route('**/firebase-auth.js',async route=>{await release;await route.abort()});
+  try{
+    await page.goto('./?slow-sign-in',{waitUntil:'domcontentloaded'});
+    const status=page.locator('#preauth-pg'),detail=page.locator('#preauth-detail');
+    await expect(status).toBeVisible();
+    await expect(page.locator('#login-user')).toBeDisabled();
+    await expect(page.locator('#app')).toBeHidden();
+    await expect(page.locator('#preauth-title')).toHaveText('Deine Tauschliste wird vorbereitet');
+    const layout=()=>page.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      const wait=box('#preauth-pg');
+      return {
+        belowLogo:wait.top>=box('#login-pg .llogo').bottom,
+        aboveForm:wait.bottom<=box('#login-pg .login-user-field').top,
+        fits:wait.left>=0&&wait.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth,
+        readable:parseFloat(getComputedStyle(document.querySelector('#preauth-title')).fontSize)>=12
+      };
+    });
+    const fits={belowLogo:true,aboveForm:true,fits:true,readable:true};
+    expect.soft(await layout()).toEqual(fits);
+    await expect.soft(page.locator('html')).toHaveAttribute('data-theme','dark',{timeout:1000});
+    await expect(status).toHaveAttribute('aria-busy','false');
+    await expect.soft(detail).toContainText('neu laden',{timeout:1000});
+    expect.soft((await detail.boundingBox()).height).toBeGreaterThan(12);
+    expect.soft(await layout()).toEqual(fits);
+    await expect(page.locator('#login-btn')).toBeDisabled();
+    await expect(page.locator('#app')).toBeHidden();
+  }finally{resume()}
+  await expect(page.locator('#preauth-pg')).toBeHidden();
+  await expect(page.locator('#login-err')).toContainText('erneut',{timeout:3000});
+  await expect(page.locator('#login-btn')).toBeEnabled();
+  await expect(page.locator('#app')).toBeHidden();
+  expect(await page.evaluate(()=>localStorage.getItem('pogoTheme'))).toBe(JSON.stringify('dark'));
+});
+
 test('public sign-in help and request flow work with keyboard at phone width',async({page,baseURL})=>{
   await page.setViewportSize({width:390,height:844});
   // Synthetic, fully isolated browser: the app can read only this local checkout.
@@ -9,7 +54,7 @@ test('public sign-in help and request flow work with keyboard at phone width',as
   await page.waitForFunction(()=>typeof window.__pogoEnsureFullApp==='function');
   await page.evaluate(()=>window.__pogoEnsureFullApp('public-help-test'));
   await page.waitForFunction(()=>window.__pogoStartup?.firebaseStartupSettledAt!=null);
-  const request=page.getByRole('button',{name:'Request access to join'}),help=page.getByRole('button',{name:'Having trouble signing in?'});
+  const request=page.getByRole('button',{name:'New to Apri?',exact:true}),help=page.getByRole('button',{name:'Having trouble signing in?'});
   await expect(page.getByRole('heading',{name:'Apri',exact:true})).toBeVisible();
   await request.focus();await request.press('Enter');await expect(page.locator('#request-heading')).toBeFocused();
   await page.locator('.req-back').click();await expect(request).toBeFocused();

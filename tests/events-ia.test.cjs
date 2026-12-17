@@ -45,6 +45,17 @@ test('relative precision is low cost and appropriate to the remaining interval',
   assert.doesNotMatch(html,/setInterval\([^)]*event|requestAnimationFrame\([^)]*event/i);
 });
 
+test('a live countdown rounds once to the next minute, keeping whole-hour labels stable',()=>{
+  const events=loadDomain(),minute=60000;
+  const split=value=>({...events.relativeDuration(value)});
+  assert.deepEqual(split(90*minute),{value:1,unit:'hour',minutes:30});
+  assert.deepEqual(split(135*minute),{value:2,unit:'hour',minutes:15});
+  assert.deepEqual(split(135*minute-1),{value:2,unit:'hour',minutes:15});
+  assert.deepEqual(split(120*minute+1),{value:2,unit:'hour',minutes:1});
+  assert.deepEqual(split(120*minute-1),{value:2,unit:'hour'});
+  assert.deepEqual(split(36*60*minute),{value:2,unit:'day'});
+});
+
 test('timeline keeps one chronological column beside the calendar and Up next overview',()=>{
   const render=html.slice(html.indexOf('function setEventTypeFilter'),html.indexOf('function renderSchedule'));
   assert.match(render,/class="events-layout"/);
@@ -65,9 +76,12 @@ test('timeline keeps one chronological column beside the calendar and Up next ov
   assert.match(html,/\.event-card\{[^}]*display:grid[^}]*grid-template-columns:minmax\(0,1fr\) 86px/);
   assert.match(html,/\.event-card-cue\{[^}]*width:86px/);
   assert.match(html,/\.event-card\{[^}]*min-height:92px/);
-  assert.match(html,/\.events-layout\{display:grid;grid-template-columns:minmax\(0,860px\) minmax\(270px,320px\)/);
-  assert.match(html,/@media\(max-width:1080px\)\{\.events-layout\{grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(html,/@media\(max-width:767px\)\{\.events-layout\{gap:22px\}\.events-timeline\{grid-row:1\}\.events-context-rail\{grid-row:2/);
+  // The calendar needs seven touch targets. Keep its column until the agenda stacks.
+  assert.match(html,/\.events-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) 336px/);
+  assert.match(html,/@media\(max-width:850px\)\{\.events-layout\{grid-template-columns:minmax\(0,1fr\)\}\.events-context-rail\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(html,/@media\(max-width:767px\)\{\.events-context-rail\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(render,/class="events-layout"><div class="events-timeline">[^\n]*renderEventsRail\(events\)/);
+  assert.doesNotMatch(html,/\.events-(?:timeline|context-rail)\{[^}]*grid-row:/);
   assert.match(html,/\.event-calendar-desktop\{display:none\}/);
   assert.match(html,/\.event-calendar-disclosure\{display:block/);
 });

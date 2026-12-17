@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-const {install,settled}=require('./helpers/more-application.cjs');
+const {install,settled,transferFixture,openTransfer}=require('./helpers/more-application.cjs');
 test.use({serviceWorkers:'block'});
 const oneModal=async page=>expect(page.locator('.ov.open')).toHaveCount(1);
 const snapshot=page=>page.evaluate(()=>({entities:structuredClone(accountSyncCanonicalEntities),writes:[...__editorFixture.writes],data:structuredClone(allData),seen:[localStorage.getItem('pogoTourSeen'),localStorage.getItem('pogoWhatsNewSeen')]}));
@@ -102,40 +102,28 @@ test('empty import entry needs complete owned data, not an empty filter or pendi
   await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);await expect(page.locator('#wants-result')).toContainText('No matches');await expect(page.locator('#combined-list > .empty')).toHaveCount(0);
 });
 
-test('More native Tab order, focus ring and repeated Help dismissal stay on the active surface',async({page})=>{
+test('More native Tab order, focus ring and repeated Help dismissal stay on the active surface',async({page,browserName})=>{
+  const tab=browserName==='webkit'?'Alt+Tab':'Tab';
   await install(page);await page.locator('.more-profile').focus();
   for(const selector of ['[onclick*=security]','[onclick*=appearance]','[onclick*=language]','[onclick*=tools]','[onclick*=data]','#more-updates','[onclick*=openSyncDetail]','[onclick*=openLegalAcknowledgements]','[href="?legal=privacy"]']){
     const entry=page.locator('.more-entry'+selector);
-    await page.keyboard.press('Tab');await expect(entry).toBeFocused();
+    await page.keyboard.press(tab);await expect(entry).toBeFocused();
     expect(await entry.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
   }
   for(let i=0;i<3;i++){
     await page.locator('.more-entry[onclick*=tools]').press('Enter');await page.locator('#settings-shortcuts').press('Enter');
     await expect(page.locator('#shortcuts-modal')).toBeVisible();
     await expect(page.locator('#shortcuts-modal .bpri')).toBeFocused();
-    await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#shortcuts-modal'))).toBe(true);
+    await page.keyboard.press(tab);expect(await page.evaluate(()=>!!document.activeElement.closest('#shortcuts-modal'))).toBe(true);
     await page.keyboard.press('Escape');await expect(page.locator('#account-trigger')).toBeFocused();
     await page.goBack();
   }
   expect(await page.evaluate(()=>managedSubscriptions.snapshot().filter(s=>s.scope==='legacyAdmin'))).toEqual([]);
 });
 
-async function openTransfer(page){
-  await page.locator('.more-entry[onclick*=tools]').click();
-  await page.locator('.settings-tool[onclick*=safe-transfer]').click();await oneModal(page);
-}
-async function transferFixture(page){
-  await install(page);await page.evaluate(()=>{
-    const user=auth.currentUser,generation=_sessionTransientGeneration,username=cur;
-    const current=()=>auth.currentUser===user&&cur===username&&generation===_sessionTransientGeneration;
-    const resolve=async handles=>handles.map(handle=>({handle,status:'resolved',canonicalHandle:handle,targetUid:'synthetic-'+handle}));
-    favoriteIdentityResolverSession={current,queue:PogoServices.favoriteResolverClient.createSessionIdentityQueue({resolve,sessionCurrent:current})};
-    managedProviderPublicShareClient={read:async()=>({ok:false,status:'not_found'})};
-    lsSet(safeTransferPreferenceKey(SAFE_TRANSFER_DEFAULT_KEY),['ada','retired']);
-  });
-}
+
 test('transfer entry restores only active saved trainers; exact zero, one and multiple selections and origin are retained',async({page})=>{
-  await transferFixture(page);await openTransfer(page);await expect(page.locator('.stb-trainer-chip')).toHaveCount(2);
+  await transferFixture(page);await openTransfer(page);await oneModal(page);await expect(page.locator('.stb-trainer-chip')).toHaveCount(2);
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
   await expect(page.locator('.stb-trainer-chip.on')).toHaveText(['Ada']);
   expect(await page.evaluate(()=>__discovery.reads)).toEqual(['publicShares/Ada']);
@@ -149,14 +137,14 @@ test('transfer entry restores only active saved trainers; exact zero, one and mu
   await page.locator('[data-safe-transfer-trainer="bert"]').click();await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');
   expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Ada','Bert']);
   await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
-  await page.locator('#nav-find').click();await page.locator('#trainer-mode-favorites').click();await page.locator('#nav-more').click();await openTransfer(page);
+  await page.locator('#nav-find').click();await page.locator('#trainer-mode-favorites').click();await page.locator('#nav-more').click();await openTransfer(page);await oneModal(page);
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');await page.locator('[data-safe-transfer-trainer="ada"]').click();
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','ready');expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.scope.selected.map(x=>x.label))).toEqual(['Bert']);
   await page.keyboard.press('Escape');await expect(page.locator('.more-entry[onclick*=tools]')).toBeFocused();
 });
 
 test('changed selection, unavailable/stale source and account boundary remain fail-closed in the real controller',async({page})=>{
-  await transferFixture(page);await page.evaluate(()=>{__discovery.defer=true;});await openTransfer(page);
+  await transferFixture(page);await page.evaluate(()=>{__discovery.defer=true;});await openTransfer(page);await oneModal(page);
   await page.waitForFunction(()=>__discovery.waiters.length===1);
   await expect(page.locator('#stb-candidate')).toHaveAttribute('data-phase','loading');
   await page.locator('[data-safe-transfer-trainer="bert"]').click();await page.locator('[data-safe-transfer-trainer="ada"]').click();

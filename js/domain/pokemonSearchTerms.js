@@ -25,6 +25,18 @@ function regionTermFromDex(dex){
   if(n<=905)return'hisui';
   return'paldea';
 }
+// Import filters apply even when the catalog contains a single form. Legacy
+// rows can use K for both Kalos and Kanto, or a display name for region.
+// Derive the base region from the Dex number, never from that field.
+function importRegionTerm(entry){
+  const form=regionalFormTerm(entry.name);
+  if(form)return form;
+  const longForm=String(entry.name||'').match(/(?:^|\()(Alolan|Galarian|Hisuian|Paldean)\b/);
+  if(longForm)return REGIONAL_FORM_TERMS[longForm[1][0]];
+  // Keep Meltan and Melmetal available by number without inferring a region.
+  if([808,809].includes(Number(entry.no)))return'';
+  return regionTermFromDex(entry.no);
+}
 function dexRegionTerm(entry,dexHasRegional){
   const regional=regionalFormTerm(entry?.name);
   if(regional)return regional;
@@ -107,6 +119,7 @@ function parseImportTokens(raw){
     regionalFormPrefix,
     regionalFormTerm,
     regionTermFromDex,
+    importRegionTerm,
     dexRegionTerm,
     dexSearchTerm,
     castformTypeFilter,

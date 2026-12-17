@@ -16,12 +16,12 @@ vm.runInNewContext(runtime,{window,Object,Map});
 const resolver=window.PogoDomain.costumeSpriteCatalog;
 
 test('reviewed catalog has complete local integrity evidence',()=>{
-  assert.equal(catalog.entries.length,403);
+  assert.equal(catalog.entries.length,404);
   assert.equal(require('../data/pending-costume-artwork.json').maintenanceCandidate.canonicalRecords,catalog.entries.length);
-  assert.equal(catalog.entries.filter(entry=>entry.status==='exact').length,396);
+  assert.equal(catalog.entries.filter(entry=>entry.status==='exact').length,397);
   assert.equal(catalog.entries.filter(entry=>entry.status==='unavailable').length,7);
   const assets=[...new Set(catalog.entries.flatMap(entry=>Object.values(entry.assets||{})))];
-  assert.equal(assets.length,1038);
+  assert.equal(assets.length,1040);
   for(const asset of assets)assert.ok(frontend.assetFiles.includes(asset),asset);
   assert.equal(runtime,runtimeSource(catalog));
   assert.doesNotMatch(runtime,/https?:\/\/(?:[^/]*\.)?(?:img\.pokemondb\.net|pokeminers|serebii\.net|cdn08)/i);
@@ -84,7 +84,7 @@ test('every selectable costume is reviewed before runtime fallback can reach bas
     assert.equal(result.knownVariant,true,`${entry.name} could fall through to base-species art`);
     statusCounts[result.status]++;
   }
-  assert.deepEqual(statusCounts,{exact:406,unavailable:7});
+  assert.deepEqual(statusCounts,{exact:407,unavailable:7});
 });
 
 test('reviewed event aliases resolve to their exact visual identity',()=>{
@@ -176,7 +176,35 @@ test('Pokemod source is pinned and every exact Shiny/gender variant is mandatory
 });
 
 test('reviewed Dittobase identities retain exact pixels and gender boundaries',()=>{
- const rows=catalog.entries.filter(r=>r.sourceProvider==='dittobase-reviewed');assert.equal(rows.length,10);const urls=[];for(const row of rows){assert.match(row.reviewIdentityId,/^(announcement:|pokemon:)/);for(const gender of row.availableGenders||['m','f'])for(const shiny of [false,true]){const r=resolver.resolution({name:row.names[0],gender,shiny}),key=shiny?(gender==='f'?'femaleShiny':'shiny'):(gender==='f'?'female':'default');const allowed=!row.availableGenders||row.availableGenders.includes(gender);assert.deepEqual(Array.from(r.urls),allowed&&row.assets[key]?[row.assets[key]]:[]);urls.push(...r.urls);}}
- assert.equal(new Set(urls).size,32);assert.equal(rows.filter(r=>r.femaleArtworkUnavailable).length,0);
+ const rows=catalog.entries.filter(r=>r.sourceProvider==='dittobase-reviewed');assert.equal(rows.length,11);const urls=[];for(const row of rows){assert.match(row.reviewIdentityId,/^(announcement:|pokemon:)/);for(const gender of row.availableGenders||['m','f'])for(const shiny of [false,true]){const r=resolver.resolution({name:row.names[0],gender,shiny}),key=shiny?(gender==='f'?'femaleShiny':'shiny'):(gender==='f'?'female':'default');const allowed=!row.availableGenders||row.availableGenders.includes(gender);assert.deepEqual(Array.from(r.urls),allowed&&row.assets[key]?[row.assets[key]]:[]);urls.push(...r.urls);}}
+ assert.equal(new Set(urls).size,34);assert.equal(rows.filter(r=>r.femaleArtworkUnavailable).length,0);
  for(const mutate of [r=>r.sourceUrl='https://example.com/wrong.png',r=>r.sourceFiles.default='25-pikachu.png',r=>r.assets.default=rows[1].assets.default,r=>r.femaleArtworkUnavailable=!r.femaleArtworkUnavailable]){const changed=structuredClone(catalog);mutate(changed.entries.find(r=>r.sourceProvider==='dittobase-reviewed'));assert.throws(()=>validateCatalog(changed,root),/Dittobase|digest/);}
+});
+
+test('Modern Jacket adds one released identity without renaming any .194 picker entry or changing legacy sprites',()=>{
+  const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const rows=require('../scripts/reconcile-catalogue.cjs').loadIdentities().all;
+  const id='pokemon:68:costume:modern-jacket-2026';
+  const {previousCount,additions}=require('./helpers/catalogue-snapshot.cjs');
+  const names=rows.filter(row=>!Object.hasOwn(additions,row.catalogId)).map(row=>[row.catalogId,row.name]).sort();
+  assert.equal(names.length,previousCount);
+  assert.deepEqual(Array.from(rows.filter(row=>Object.hasOwn(additions,row.catalogId)),row=>[row.catalogId,row.name]).sort(),Object.entries(additions).sort());
+  assert.equal(hash(names),'792ca596e0c9f09ab0013fd4efdf6239a73ec0cb88ba5acf9779f63d846edb01');
+  assert.equal(hash(catalog.entries.slice(0,403)),'48c025f3bbaded7c7a8f3a2866a39ba4a83faa4c1d64348989cff41ba0cedbd7');
+  assert.deepEqual(Array.from(rows.filter(r=>r.catalogId===id),r=>r.name),['Machamp (Modern Jacket)']);
+  const row=catalog.entries.find(e=>e.reviewIdentityId===id);
+  assert.equal(row.sha256.default,'24a2ebf0cb3d5d9ab0f786862e70e1e13a1323b53d050302087d501f5da8db60');
+  assert.equal(row.sha256.shiny,'78a9aabb48e0271da44d654da8272c13c3825e4affbd6aa4cad563fb28ac0ada');
+  assert.equal(row.assets.female,row.assets.default);
+  assert.equal(row.assets.femaleShiny,row.assets.shiny);
+  const release=require('../data/costume-release-evidence.json').entries.find(e=>e.id===id);
+  assert.equal(release.lifecycleStatus,'released');
+  assert.equal(release.releaseDate,'2026-11-06');
+  assert.deepEqual(row.identityEvidence,[release.evidenceUrl,...release.corroboratingEvidence.map(s=>s.url)]);
+  for(const mutate of [r=>r.assets.shiny=r.assets.default,r=>r.sourceFiles.femaleShiny=r.sourceFiles.default,
+    r=>r.sha256.femaleShiny=r.sha256.default,r=>r.reviewIdentityId='pokemon:68:standard:legacy:Machamp']){
+    const changed=structuredClone(catalog);
+    mutate(changed.entries.find(e=>e.reviewIdentityId===id));
+    assert.throws(()=>validateCatalog(changed,root),/jacket|Dittobase/);
+  }
 });

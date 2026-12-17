@@ -1,8 +1,9 @@
 (function(global){
   const root=global.PogoDomain=global.PogoDomain||{};
 
+  const collator=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
   function alphaCompare(a,b){
-    return String(a||'').localeCompare(String(b||''),undefined,{sensitivity:'base',numeric:true});
+    return collator.compare(String(a||''),String(b||''));
   }
 
   root.username=Object.freeze({

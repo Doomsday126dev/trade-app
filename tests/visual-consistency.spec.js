@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
 const path=require('node:path');
-const {installVisualFixture,HIGH_NAMES}=require('./helpers/visual-consistency.cjs');
+const {installVisualFixture,ORDINARY}=require('./helpers/visual-consistency.cjs');
 const {installReviewFixture,showReviewSurface,installPublicReview}=require('./helpers/ui-review-fixture.cjs');
 test.use({serviceWorkers:'block'});
 const output=process.env.VISUAL_CONSISTENCY_OUTPUT_DIR;
@@ -33,13 +33,20 @@ test('same fixture wide comparison and measured responsive columns',async({page}
       expect(measured.contentWidth).toBe(1056);
       expect(measured.cardWidth).toBeGreaterThanOrEqual(500);
       expect(measured.cardWidth).toBeLessThanOrEqual(540);
-      for(const surface of Object.values(measured.surfaces)){
+      const {heading,add,toolbar,section,grid}=measured.surfaces;
+      // The three controls now share a 3/5/4 desktop grid. Check the
+      // outer edges, both internal gutters and the full-width rows below.
+      expect(Math.abs(heading.left-grid.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(toolbar.right-grid.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(add.left-heading.right-12)).toBeLessThanOrEqual(1);
+      expect(Math.abs(toolbar.left-add.right-12)).toBeLessThanOrEqual(1);
+      for(const surface of [section,grid]){
         expect(surface).not.toBeNull();
         expect(Math.abs(surface.left-measured.surfaces.grid.left)).toBeLessThanOrEqual(1);
         expect(Math.abs(surface.right-measured.surfaces.grid.right)).toBeLessThanOrEqual(1);
       }
     }
-    expect(await page.locator('[data-wants-section="H"] .myrow-name').allTextContents()).toEqual(HIGH_NAMES);
+    expect(await page.locator('[data-wants-section="H"] .myrow-name').allTextContents()).toEqual(ORDINARY);
     if([1440,1024,390,320].includes(width))await capture(page,`${baseline?'before':'after'}-my-list-${width}`);
   }
   if(output)fs.writeFileSync(path.join(output,`${baseline?'before':'after'}-measurements.json`),JSON.stringify(measurements,null,2));
@@ -67,7 +74,7 @@ test('compact cards wrap long localized labels beside selection and actions',asy
     expect(layout.row.width).toBeLessThanOrEqual(540);
     expect(layout.textRects.length).toBeGreaterThanOrEqual(2);
     expect(layout.whiteSpace).toBe('normal');expect(layout.overflow).toBe('visible');expect(layout.fontSize).toBe('14px');
-    expect(layout.sprite.width).toBe(42);expect(layout.targets).toHaveLength(1);
+    expect(layout.sprite.width).toBe(42);expect(layout.targets).toHaveLength(2);
     for(const target of layout.targets){expect(target.width).toBeGreaterThanOrEqual(40);expect(target.height).toBeGreaterThanOrEqual(44);}
     expect(layout.sprite.right).toBeLessThanOrEqual(layout.name.left+1);
     expect(layout.name.right).toBeLessThanOrEqual(layout.actions.left+1);
@@ -156,7 +163,7 @@ test('copy feedback occupies the same footprint in every locale and failures exp
   await capture(page,'copy-error-320');
 });
 
-test('long real catalog labels, selection, order, focus and zoom retain usable row geometry',async({page})=>{
+test('long real catalog labels, selection, order, focus and zoom retain usable row geometry',async({page,browserName})=>{
   test.skip(baseline);await installVisualFixture(page);
   await page.evaluate(()=>{
     const costumes=[...listSource('costumes')].sort((a,b)=>b.name.length-a.name.length).slice(0,3);
@@ -185,7 +192,10 @@ test('long real catalog labels, selection, order, focus and zoom retain usable r
   }
   await page.setViewportSize({width:1440,height:900});
   const row=page.locator('#combined-list .wants-row').first();
-  await row.locator('.wants-name').focus();await page.keyboard.press('Tab');await expect(row.locator('.myrow-edit')).toBeFocused();
+  const tab=browserName==='webkit'?'Alt+Tab':'Tab';
+  await row.locator('.wants-name').focus();
+  await page.keyboard.press(tab);await expect(row.locator('.prep-done')).toBeFocused();
+  await page.keyboard.press(tab);await expect(row.locator('.myrow-edit')).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('#wants-remove')).toBeVisible();await page.keyboard.press('Escape');await expect(row.locator('.myrow-edit')).toBeFocused();
   expect(await page.evaluate(()=>{
     const row=document.querySelector('#combined-list .wants-row'),focused=document.activeElement;

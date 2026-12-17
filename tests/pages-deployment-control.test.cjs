@@ -206,14 +206,26 @@ const DECEMBER_2026_BACKGROUND_FILES=[
   'assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg',
   'assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg',
 ];
-const includesDecemberCatalog=['2026-12-13.189','2026-12-14.190','2026-12-14.191','2026-12-14.192','2026-12-14.193','2026-12-14.194'].includes(RELEASE_ID);
+const includesDecemberCatalog=['2026-12-13.189','2026-12-14.190','2026-12-14.191','2026-12-14.192','2026-12-14.193','2026-12-14.194','2026-12-17.194','2026-12-17.195'].includes(RELEASE_ID);
 const includesWildArea=includesDecemberCatalog||['2026-11-29.184','2026-11-29.185','2026-12-12.186','2026-12-12.187','2026-12-12.188'].includes(RELEASE_ID);
-const expectedFrontendFileCount=(includesWildArea?1614:1613)+(includesDecemberCatalog?5:0);
+const MODERN_JACKET_FILES=['assets/sprites/go/dittobase-68-machamp-modern-jacket.png','assets/sprites/go/dittobase-68-machamp-modern-jacket-shiny.png'];
+const FESTIVAL_OF_LIGHTS='assets/backgrounds/48906c26ec4b3f6ac9f50f9c2ce2d6971e83342cc8d6eca7f4615bf71cbccdc1.jpg';
+const REVIEWED_ADDITIONS=[...MODERN_JACKET_FILES,FESTIVAL_OF_LIGHTS];
+const includesReview=includesDecemberCatalog&&RELEASE_ID!=='2026-12-17.194'&&![
+  'e1581707df94989db895d1f333fde545c4f51e77',
+  '99b0db3387b8eb8aab7c8b743d20aa45b4c3940f',
+  '3d7668a87de252afe2709d9ff563dc636c42e47a',
+  'a0555616417f92dc80fe41046b24d7d7b4a2d58b',
+  '4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce',
+  '67974fd07787b14c75223e3a5fb77fabdcd5cbba',
+].includes(RUNTIME_SHA);
+const expectedFrontendFileCount=(includesWildArea?1614:1613)+(includesDecemberCatalog?5:0)+(includesReview?3:0);
 
 test('reviewed frontend allowlist stays exact and excludes control/private trees',()=>{
   const result=validator.validateReleaseCoherence(root,{expectedReleaseId:RELEASE_ID});
   assert.equal(result.files.length,expectedFrontendFileCount);assert.equal(result.scriptCount,90);
   if(includesWildArea)assert.ok(result.files.includes(WILD_AREA_2026_BACKGROUND));
+  for(const file of REVIEWED_ADDITIONS)assert.equal(result.files.includes(file),includesReview,file);
   for(const file of DECEMBER_2026_BACKGROUND_FILES)assert.equal(result.files.includes(file),includesDecemberCatalog,file);
   assert.equal(result.allowlist.hostedOnlyScriptFiles.length,6);
   assert.equal(result.allowlist.scriptFiles[0],'js/services/traffic.js');
@@ -233,6 +245,22 @@ test('runtime identity and digest come from the selected runtime rather than the
   assert.equal(git(root,['rev-parse','HEAD']),RUNTIME_SHA);
   assert.match(ARTIFACT_DIGEST,/^[0-9a-f]{64}$/);
   if(process.env.PAGES_EXPECTED_RUNTIME_DIGEST)assert.equal(ARTIFACT_DIGEST,process.env.PAGES_EXPECTED_RUNTIME_DIGEST);
+});
+
+test('December releases keep the exact .194 assets without the new jacket files',t=>{
+  const dir=tempDir();t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const sha='67974fd07787b14c75223e3a5fb77fabdcd5cbba';
+  copyRuntime(controlRoot,dir);
+  for(const file of ['index.html','js/domain/costumeSpriteCatalog.js']){
+    const copy=spawnSync('git',['show',sha+':'+file],{cwd:runtimeRoot});
+    assert.equal(copy.status,0);fs.writeFileSync(path.join(dir,file),copy.stdout);
+  }
+  const current=validator.loadFrontendManifest(dir,{runtimeSourceSha:sha});
+  assert.equal(current.files.length,1619);
+  assert.deepEqual(current.assetFiles,JSON.parse(git(runtimeRoot,['show',sha+':scripts/pages/frontend-files.json'])).featureOverrides['js/domain/backgroundPersistence.js'].assetFiles);
+  assert.throws(()=>validator.loadFrontendManifest(dir,{runtimeSourceSha:'a'.repeat(40)}),/exact reviewed runtime SHA/);
+  fs.appendFileSync(path.join(dir,'js/domain/costumeSpriteCatalog.js'),' ');
+  assert.throws(()=>validator.loadFrontendManifest(dir,{runtimeSourceSha:sha}),/exact reviewed runtime SHA/);
 });
 
 test('the exact .184 rollback retains the same reviewed inventory as .185 through .188',t=>{
@@ -269,8 +297,12 @@ test('synthetic future runtime release validates and builds without changing tru
   if(includesWildArea&&!includesDecemberCatalog)for(const file of DECEMBER_2026_BACKGROUND_FILES){
     fs.copyFileSync(path.join(controlRoot,file),path.join(fixture,file),fs.constants.COPYFILE_EXCL);
   }
+  if(includesWildArea&&!includesReview)for(const file of REVIEWED_ADDITIONS){
+    fs.copyFileSync(path.join(controlRoot,file),path.join(fixture,file),fs.constants.COPYFILE_EXCL);
+  }
   const future=validator.validateReleaseCoherence(fixture,{expectedReleaseId:futureId});
-  if(includesWildArea)assert.equal(future.files.length,1619);
+  if(includesWildArea)assert.equal(future.files.length,1622);
+  if(includesWildArea)for(const file of REVIEWED_ADDITIONS)assert.ok(future.files.includes(file),file);
   const first=builder.buildArtifact({source:fixture,output,runtimeSourceSha:futureSha,runtimeReleaseId:futureId,runtimeReleaseTag:futureTag,controlSelectorTag:SELECTOR,dispatcherSha:DISPATCHER_SHA,githubRunId:RUN_ID,controlWorkflowSha:CONTROL_SHA});
   const secondOutput=tempDir(),second=builder.buildArtifact({source:fixture,output:secondOutput,runtimeSourceSha:futureSha,runtimeReleaseId:futureId,runtimeReleaseTag:futureTag,controlSelectorTag:SELECTOR,dispatcherSha:DISPATCHER_SHA,githubRunId:RUN_ID,controlWorkflowSha:CONTROL_SHA});
   assert.equal(future.releaseId,futureId);assert.equal(first.release_id,futureId);assert.equal(first.artifact_digest,second.artifact_digest);

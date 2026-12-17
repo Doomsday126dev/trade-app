@@ -573,6 +573,38 @@
         "shiny": "not established by this review",
         "trade": "not assessed"
       }
+    },
+    {
+      "id": "pokemon:68:costume:modern-jacket-2026",
+      "catalogName": "Machamp (Modern Jacket)",
+      "dex": 68,
+      "releaseDate": "2026-11-06",
+      "evidenceUrl": "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+      "lifecycleStatus": "released",
+      "artworkStatus": "exact-reviewed",
+      "lastVerifiedAt": "2026-12-15T04:49:36.545Z",
+      "artReview": "data/dittobase-reviewed-costume-assets.json",
+      "evidenceRetrieval": {
+        "url": "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+        "retrievedAt": "2026-12-15T04:49:38.067Z",
+        "sha256": "27f407d58e433fc9d4f0ec2b0d18014798f2c33f38b48e1aa5299f40bc698290",
+        "bytes": 217050
+      },
+      "corroboratingEvidence": [
+        {
+          "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+          "retrievedAt": "2026-12-15T04:49:38.914Z",
+          "sha256": "74cf7d4e43612ece27598e8da5dcd934a116cc8517dc99117b6d95b77f18a54b",
+          "bytes": 217242
+        },
+        {
+          "url": "https://pokemongo.com/gowildarea/global",
+          "retrievedAt": "2026-12-15T04:49:39.661Z",
+          "sha256": "a53c90ff7c4b6cfe8303df749c2eb94df86bb879f534f589b6e23ab42815e8ac",
+          "bytes": 248207
+        }
+      ],
+      "qualification": "Mexico City and Sendai, then Global, explicitly name the jacket in raids and include the Shiny marker. The first event began November 6 in local time."
     }
   ],
   "followUpEvidence": [
@@ -930,6 +962,34 @@
         "Holiday Tangela, Tangrowth, Paldean Wooper, Clodsire and Shiny Rolycoly are future until the official December 22 event.",
         "The Dec 5 first Shiny Gigantamax Inteleon encounter window is official; independent art review remains open.",
         "Keep Shiny Hisuian Zoroark and Alolan Raticate optional female unresolved."
+      ]
+    },
+    {
+      "reviewedAt": "2026-12-15T04:49:52.337Z",
+      "scope": "Modern Jacket Machamp only. Reviewed the release and Shiny marker for both in-person raids and Global.",
+      "articlesReviewed": 3,
+      "ids": [
+        "pokemon:68:costume:modern-jacket-2026"
+      ],
+      "sources": [
+        {
+          "url": "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+          "status": 200,
+          "retrievedAt": "2026-12-15T04:49:38.067Z",
+          "sha256": "27f407d58e433fc9d4f0ec2b0d18014798f2c33f38b48e1aa5299f40bc698290"
+        },
+        {
+          "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+          "status": 200,
+          "retrievedAt": "2026-12-15T04:49:38.914Z",
+          "sha256": "74cf7d4e43612ece27598e8da5dcd934a116cc8517dc99117b6d95b77f18a54b"
+        },
+        {
+          "url": "https://pokemongo.com/gowildarea/global",
+          "status": 200,
+          "retrievedAt": "2026-12-15T04:49:39.661Z",
+          "sha256": "a53c90ff7c4b6cfe8303df749c2eb94df86bb879f534f589b6e23ab42815e8ac"
+        }
       ]
     }
   ]

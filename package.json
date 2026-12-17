@@ -22,7 +22,7 @@
     "test:trusted-readiness": "node --test tests/trainer-favorites-recents-ia.test.cjs tests/my-list-sync-safety.test.cjs && playwright test tests/trusted-readiness.spec.js --project=desktop --workers=1",
     "check:pages-release": "node scripts/pages/validate-release.cjs --local && npm run test:pages-release && node scripts/check-domain-helpers.js && node scripts/check-community-membership.js && node scripts/check-global-identity-contract.js",
     "generate:pokemon-names": "node scripts/generate-pokemon-name-catalog.cjs",
-    "generate:costume-sprites": "node scripts/generate-costume-sprite-runtime.cjs && node scripts/generate-public-sprite-dex.cjs",
+    "generate:costume-sprites": "node scripts/generate-costume-sprite-runtime.cjs --with-public",
     "check:costume-sprites": "node scripts/generate-costume-sprite-runtime.cjs --check && node scripts/generate-public-sprite-dex.cjs --check && node --test tests/costume-sprite-catalog.test.cjs tests/sprite-resolution.test.cjs",
     "check:costume-sprite-freshness": "node scripts/check-costume-sprite-freshness.cjs",
     "check:background-catalog": "node scripts/check-background-catalog.cjs && node --test tests/background-catalog.test.cjs",

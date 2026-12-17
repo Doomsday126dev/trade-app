@@ -12,13 +12,21 @@ function projection(names,updatedAt){return{version:2,username:trainer,profile:{
 function url(){return`${database}/publicShares/${trainer}.json?ns=${encodeURIComponent(namespace)}`;}
 async function write(value){const response=await fetch(url(),{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer owner'},body:JSON.stringify(value)});expect(response.status).toBe(200);}
 
-test('actual SDK warm cache cannot qualify initial generation or copy-time revalidation',async({page})=>{
-  await page.context().grantPermissions(['local-network-access'],{origin:'http://127.0.0.1:4190'}).catch(()=>{});
+test('actual SDK warm cache cannot qualify initial generation or copy-time revalidation',async({page,browserName,baseURL})=>{
+  expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  if(browserName==='chromium')await page.context().grantPermissions(['local-network-access'],{origin:baseURL});
   let blockFresh=false;
-  await page.route(`${database}/publicShares/**`,route=>blockFresh?route.abort('internetdisconnected'):route.continue());
+  const freshReads=[];
+  await page.route(`${database}/publicShares/**`,route=>{
+    const request=route.request();
+    expect(request.method()).toBe('GET');
+    expect(request.url()).toBe(url());
+    freshReads.push(blockFresh?'offline':'online');
+    return blockFresh?route.abort('internetdisconnected'):route.continue();
+  });
   await write(projection(['Pikachu'],1));
-  await page.goto('./?safe-transfer-warm-cache');
-  for(const file of ['js/domain/pokemonGoSearchSyntax.js','js/domain/safeTransferRestoration.js','js/domain/publicSharePublication.js','js/services/firebaseClient.js','js/data/publicShareRepository.js'])await page.addScriptTag({url:`/${file}`});
+  await page.goto('/');
+  await expect(page).toHaveTitle('Local transfer freshness check');
   await page.evaluate(async({project,namespace,database,trainer})=>{
     const appSdk=await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js');
     const dbSdk=await import('https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js');
@@ -54,10 +62,14 @@ test('actual SDK warm cache cannot qualify initial generation or copy-time reval
   expect(staleCache).toEqual({ok:true,names:['Pikachu']});
   const blockedInitial=await page.evaluate(async()=>{await __warm.controller.start(__warm.request);const state=__warm.controller.snapshot();return{phase:state.phase,code:state.error.code,copies:__copied.length};});
   expect(blockedInitial.phase).toBe('blocked');expect(blockedInitial.copies).toBe(0);
+  expect(freshReads).toEqual(['offline']);
 
   blockFresh=false;await page.evaluate(()=>__warm.dbSdk.goOnline(__warm.db));
   const refreshed=await page.evaluate(async()=>{await __warm.controller.start(__warm.request);const state=__warm.controller.snapshot();return{phase:state.phase,protectedSpecies:state.plan.protectedSpecies,evidence:__lastWarmSource.readEvidence.transport};});
   expect(refreshed).toEqual({phase:'ready',protectedSpecies:[25,133],evidence:'rtdb-rest'});
+  // The SDK listener and the independent REST read reconnect in either order.
+  // Require version 2 in the SDK cache before simulating the next interruption.
+  await expect.poll(()=>page.evaluate(()=>window.__warmListenerValue?.updatedAt)).toBe(2);
 
   await page.evaluate(()=>__warm.dbSdk.goOffline(__warm.db));await write(projection(['Bulbasaur','Pikachu','Eevee'],3));blockFresh=true;
   const staleBeforeCopy=await page.evaluate(async()=>{const result=await __warm.repo.read('WarmCacheTrainer');return result.value.declarations.map(item=>item.name);});
@@ -68,4 +80,5 @@ test('actual SDK warm cache cannot qualify initial generation or copy-time reval
   blockFresh=false;await page.evaluate(()=>__warm.dbSdk.goOnline(__warm.db));
   const recovered=await page.evaluate(async()=>{await __warm.controller.start(__warm.request);const before=__warm.controller.snapshot().plan.protectedSpecies;const copied=await __warm.controller.copyPart(0);return{before,status:copied.status,copies:__copied.length};});
   expect(recovered).toEqual({before:[1,25,133],status:'copied',copies:1});
+  expect(freshReads).toEqual(['offline','online','offline','online','online']);
 });

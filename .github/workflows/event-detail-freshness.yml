@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - name: Verify parser and fallback invariants
         run: python3 tests/events-source-pipeline.test.py
       - if: github.event_name == 'pull_request'

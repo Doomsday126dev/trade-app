@@ -20,3 +20,41 @@ test('authenticated background cases require the real local emulator on precisel
  assert.equal(p.cases.length,188);assert.deepEqual(validateResults(p,results(p)),{discovered:188,executed:188,shards:4});
  assert.throws(()=>requiresBackgroundEmulator(p,0),/Invalid browser shard/);
 });
+
+test('long browser jobs retain fixed parallelism and require the original case set exactly once',()=>{
+ const {batchPlans,validateBatchResults}=require('../scripts/ci/product-browser-shards.cjs');
+ const p=plan(),batches=batchPlans(p);
+ // The fixture has 187 tests in one family, all estimated at 40 seconds.
+ assert.equal(batches.length,4);
+ assert.deepEqual(batches,batchPlans(p));
+ const all=batches.flatMap(results);
+ assert.deepEqual(validateBatchResults(p,all),{discovered:187,executed:187,shards:16,batches:4});
+ for(const shard of p.shards){
+   const parts=batches.map(b=>b.shards.find(s=>s.index===shard.index));
+   assert.deepEqual(parts.flatMap(s=>s.cases).sort(),shard.cases);
+   assert.ok(parts.every(job=>job.estimatedSeconds<=480));
+ }
+ for(const mutate of [
+   runs=>runs.pop(),
+   runs=>runs.push({...runs[0]}),
+   runs=>runs.push(...results(p)),
+   runs=>{runs[0].planDigest=runs[4].planDigest;},
+   runs=>{runs[0].sourceSha='c'.repeat(40);},
+   runs=>{runs[0].code=1;},
+   runs=>{runs[0].cases[0].results[0].retry=1;},
+   runs=>{[runs[4].cases[0],runs[0].cases[0]]=[runs[0].cases[0],runs[4].cases[0]];}
+ ]){
+   const copy=structuredClone(all);mutate(copy);
+   assert.throws(()=>validateBatchResults(p,copy));
+ }
+});
+test('ordinary changes keep the four original jobs, including small selections',()=>{
+ const {batchPlans,validateBatchResults}=require('../scripts/ci/product-browser-shards.cjs');
+ for(const count of [0,1,2,3,4,16,160]){
+  const p=makePlan(rows.slice(0,count),{sourceSha:sha,base,files:['tests/sample.spec.js']});
+  assert.deepEqual(batchPlans(p),[p]);
+  const runs=count?results(p):[];
+  assert.deepEqual(validateBatchResults(p,runs),{discovered:count,executed:count,shards:count?4:0,batches:1});
+  if(count>0){runs.find(r=>r.cases.length).cases=[];assert.throws(()=>validateBatchResults(p,runs));}
+ }
+});

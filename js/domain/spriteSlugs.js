@@ -115,9 +115,18 @@
     // artwork differs. Neither style may be guessed from the species number.
     // Generic Spinda also omits its GO pattern; main-series spot art is not
     // a verified substitute. Keep the want/ID and use the existing placeholder.
-    return Number(no)===892&&normalizeSpriteKey(name)==='urshifu gigantamax'||Number(no)===327&&normalizeSpriteKey(name)==='spinda';
+    return (!no||Number(no)===892)&&normalizeSpriteKey(name)==='urshifu gigantamax'||Number(no)===327&&normalizeSpriteKey(name)==='spinda';
+  }
+  // Only these reviewed regional models override Kanto gender dimorphism.
+  // See regional-species-coverage.json, sharedGenderArtwork.
+  const sharedAlolanSpecies=new Map([[10091,19],[10092,20],[10100,26]]);
+  function sharedAlolanModel(name,no){
+    const model=PUBLIC_EXACT_FORM_IDS[normalizeSpriteKey(name)];
+    return sharedAlolanSpecies.get(model)===Number(no)?model:0;
   }
   function verifiedEquivalentSpriteUrl(name='',no=0,gender='',shiny=false){
+    const regional=sharedAlolanModel(name,no);
+    if(regional)return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/'+(shiny?'shiny/':'')+regional+'.png';
     if(Number(no)===664&&scatterbugEquivalentNames.has(normalizeSpriteKey(name)))return shiny?SCATTERBUG_EQUIVALENT_URL.replace('/home/','/home/shiny/'):SCATTERBUG_EQUIVALENT_URL;
     // Own-Tempo Rockruff is a distinct trade/evolution identity, not a
     // different-looking Rockruff stage.
@@ -158,13 +167,12 @@
   const genderDistinctSpeciesLookup=new Set(GENDER_DISTINCT_SPECIES_IDS);
   function spriteSemanticIdentity(name='',gender='',no=0){
     const display=publicSpriteDisplayName(name),base=publicSpriteBaseName(display);
-    const explicitForm=normalizeSpriteKey(display)!==normalizeSpriteKey(base);
+    const shared=sharedAlolanModel(display,no);
+    const explicitForm=!!shared||normalizeSpriteKey(display)!==normalizeSpriteKey(base);
     const normalizedGender=gender==='f'?'f':gender==='m'?'m':'';
-    const genderDistinct=normalizedGender==='f'&&genderDistinctSpeciesLookup.has(Number.parseInt(no,10));
+    const genderDistinct=normalizedGender==='f'&&!shared&&genderDistinctSpeciesLookup.has(Number.parseInt(no,10));
     return Object.freeze({display,base,gender:normalizedGender,genderDistinct,genderEquivalent:normalizedGender==='f'&&!genderDistinct,explicitForm,exactRequired:explicitForm||genderDistinct});
   }
-  // Same exact form IDs used by the normal renderer; shared by Shiny and anonymous paths.
-  // These are artwork identities, not a release-eligibility allowlist.
   // Same exact form IDs used by the normal renderer; shared by Shiny and anonymous paths.
   // These are artwork identities, not a release-eligibility allowlist.
   const PUBLIC_EXACT_FORM_IDS=Object.freeze({
@@ -492,7 +500,21 @@
     "gimmighoul roaming form": 10263
 });
   let publicDexDatabase=null,publicDexLookup=null;
+  // Older shared names can put the battle type first. Resolve them only
+  // for artwork, never in the saved keys or the public declarations.
+  // Early saves could encode Gigantamax in the list category alone. A
+  // bare name is eligible only in that category, with a verified Dex match.
+  function reviewedGmaxName(name,no=0,category=''){
+    if(typeof name!=='string'||!name)return '';
+    const prefix=name.startsWith('Gigantamax ');
+    if(!prefix&&category!=='gmax')return '';
+    const base=prefix?name.slice('Gigantamax '.length):name;
+    const candidate=base.endsWith(' (Gigantamax)')?base:base+' (Gigantamax)';
+    const dex=root.publicPokemonDex?.dex?.(candidate);
+    return dex&&(!no||Number(no)===dex)?candidate:'';
+  }
   function publicSpriteDex(name='',database=global.POGO_TRADE_DB){
+    name=reviewedGmaxName(name)||name;
     const generated=root.publicPokemonDex?.dex?.(name)||0;
     if(generated)return generated;
     if(database!==publicDexDatabase||!publicDexLookup){
@@ -515,7 +537,10 @@
     return id?`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${shiny?'shiny/':''}${id}.png`:'';
   }
   function reviewedPreferredForm(name='',no=0){return !!reviewedPreferredFormUrl(name,no);}
-  function publicSpriteUrls(name='',gender='',no=0,shiny=false){
+  function publicSpriteUrls(name='',gender='',no=0,shiny=false,category=''){
+    const form=reviewedGmaxName(name,no,category);
+    if(category==='gmax'&&!form)return Object.freeze([]);
+    if(form){name=form;no=publicSpriteDex(form);}
     // Confirmed return-year aliases must use the same exact outfit route for saved and anonymous records.
     if(/^(?:Pikachu \((?:Holiday 202[24]|Halloween 202[24])\)|Gengar \(Halloween 2024\))$/.test(name))name=root.pokemonCatalog?.resolveLegacyKey(name)?.canonicalKey||name;
     const plainSize=reviewedPreferredFormUrl(name,no,shiny);if(plainSize)return Object.freeze([plainSize]);
@@ -572,6 +597,7 @@
     pokemondbSlug,
     PUBLIC_VIVILLON_PATTERNS,
     SCATTERBUG_VISUAL_EQUIVALENTS,
+    reviewedGmaxName,
     reviewedDynamaxBase,
     isAmbiguousVisibleForm,
     verifiedEquivalentSpriteUrl,

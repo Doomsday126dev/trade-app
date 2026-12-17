@@ -206,6 +206,8 @@ test('both login branches converge on syncOwnAuthIndex and ensureFirebaseIdentit
   assert.ok(identityAt >= 0 && identityAt < syncAt && syncAt < sessionAt);
   assert.equal((loginSource.match(/syncOwnAuthIndex\(/g) || []).length, 1);
   assert.ok(!ensureSource.includes('authIndex/'));
-  assert.ok(ensureSource.includes('createUserWithEmailAndPassword'));
-  assert.ok(ensureSource.includes('bindAuthUserNow(username,authUpdate)'));
+  assert.doesNotMatch(ensureSource,/createUserWithEmailAndPassword|bindAuthUserNow|provisionFresh/);
+  assert.match(ensureSource,/!ud\?\.authUid\|\|ud\.loginMethod==='google'/);
+  assert.match(ensureSource,/signInWithEmailAndPassword\(auth,email,pin\)/);
+  assert.match(ensureSource,/cred\.user\.uid!==ud\.authUid\|\|auth\.currentUser\?\.uid!==ud\.authUid/);
 });

@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
+const {appFunction}=require('./helpers/application-source.cjs');
 
 const root=path.join(__dirname,'..');
 const html=require('../scripts/lib/frontend-source.cjs').readFrontendSource(root);
@@ -36,13 +37,13 @@ test('contextual wants guidance lives beside the affected actions without a forc
   assert.match(list,/workflow\.aboutSearches/);assert.match(list,/workflow\.searchHelp/);assert.match(list,/id="wants-about-searches" hidden/);
   assert.match(list,/wantEditor\.options/);assert.match(list,/submitWantsAdd\(\)/);assert.match(html,/openWantsAddEditor\(button\)/);assert.match(html,/workflow\.needsPriorityHelp/);
   assert.doesNotMatch(html,/id="mylist-guidance-title"|id="find-guidance-title"/);
-  const tour=block('function maybeStartTour','// ── EXPOSE');assert.match(tour,/if\(TRAINER_FIRST_INTERIM_ENABLED\)return/);
+  assert.doesNotMatch(html,/\b(?:maybeStartTour|startTour|TOUR_STEPS|pogoTourSeen)\b|id="tour-modal"/);
 });
 
 test('Inventory is removed from Settings and navigation while old links resolve safely',()=>{
   const tabs=block('<div class="tabs" role="tablist"','<!-- BROWSE -->');assert.doesNotMatch(tabs,/data-tab="have"|Legacy Inventory/);
   assert.doesNotMatch(html,/id="account-legacy-inventory-action"|onclick="openSettingsTool\('inventory'\)"|id="tab-have"/);
-  const switcher=block('function switchTab(','let productShareScope=');assert.match(switcher,/if\(t==='have'\)t='mylist'/);
+  const switcher=appFunction('switchTab');assert.match(switcher,/if\(t==='have'\)t='mylist'/);
   assert.equal(manifest.shortcuts.some(item=>item.url.includes('action=have')),false);
 });
 
@@ -72,8 +73,11 @@ test('locale changes rerender only the active heavy surface',()=>{
   for(const name of ['mylist','find','schedule','admin'])assert.match(source,new RegExp(`active==='${name}'`));
   assert.doesNotMatch(source,/renderBrowse\(\)|active==='have'/);
   assert.match(source,/settings-modal.*renderSettings\(\)/s);
-  assert.match(source,/_activeShareView\?\.username.*renderShareView/s);
-  assert.doesNotMatch(source,/fetchPogoEvents|Firebase|queueSync|writeList/);
+  // The exact request and rendering guard is covered in public-share-localization.
+  // Include the shared helper in the side-effect check as well as the entry point.
+  assert.match(source,/refreshSharedLanguage\(\);/);
+  const share=block('function refreshSharedLanguage(){','function changePokemonGoSearchLocale');
+  assert.doesNotMatch(source+share,/fetchPogoEvents|Firebase|queueSync|writeList|loadPublicShareData/);
 });
 
 test('Find Trainer no-result recovery stays deterministic',()=>{

@@ -43,7 +43,7 @@ test('A11Y-04 Login and request access use associated labels and urgent error an
   assert.match(html,/id="login-err" role="alert" aria-live="assertive" aria-atomic="true"/);
   assert.match(html,/id="req-err" role="alert" aria-live="assertive" aria-atomic="true"/);
   assert.match(html,/id="req-sent-status"[^>]*role="status" aria-live="polite"/);
-  assert.match(html,/id="login-user-option-\$\{i\}" role="option" aria-selected=/);
+  assert.match(html,/id="login-user-option-\$\{i\}" role="option" tabindex="-1" aria-selected=/);
   assert.match(html,/function renderLoginUserSuggestions\(open=true\)[\s\S]*aria-expanded[\s\S]*aria-activedescendant/);
   assert.match(html,/function hideLoginUserSuggestions\(\)[\s\S]*aria-expanded','false'[\s\S]*removeAttribute\('aria-activedescendant'\)/);
 });
@@ -79,13 +79,20 @@ test('compact feedback is bounded, safe-area aware, nonblocking, and reduced-mot
   assert.match(html,/\.undo-btn\{[^}]*pointer-events:auto/);
   assert.match(html,/@media\(max-height:600px\)\{\.feedback-stack\{[^}]*bottom:calc\(8px \+ env\(safe-area-inset-bottom\)\)[^}]*max-height:calc\(100dvh/);
   assert.match(html,/@media\(prefers-reduced-motion:reduce\)/);
-  assert.match(html,/\.update-banner\{[^}]*env\(safe-area-inset-bottom\)/);
+  // Updates live under More. Keep the shared admin notification and theme controls.
+  assert.doesNotMatch(html,/ui-icon-bell|\.bell-btn/);
+  assert.match(html,/id="more-updates"[^>]+onclick="openUpdates\(\)"/);
+  assert.match(html,/class="notif-badge" id="admin-notif"/);
+  assert.match(html,/id="theme-toggle"[^>]+onclick="toggleTheme\(\)"/);
+  // The update notice is in normal page flow, above the safe-area padded navigation.
+  assert.match(html,/\.app-legal-footer\{padding-bottom:calc\(12px \+ var\(--product-nav-height\) \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html,/scroll-padding-block:[^}]*env\(safe-area-inset-bottom\)/);
   assert.match(html,/\.update-banner-btn\{[^}]*min-height:48px/);
   assert.match(html,/\.update-banner-dismiss\{[^}]*width:48px[^}]*height:48px/);
   assert.match(html,/\.sync-banner-btn\{[^}]*min-height:48px/);
   assert.match(html,/\.sync-banner-dismiss\{[^}]*width:48px[^}]*height:48px/);
   assert.match(html,/\.feedback-stack\{[^}]*flex-direction:column-reverse[^}]*gap:8px[^}]*pointer-events:none/);
-  assert.match(html,/#update-banner\{position:relative[^}]*z-index:auto[^}]*pointer-events:auto/);
+  assert.doesNotMatch(html,/#update-banner(?:,\.draft-notice)?\{[^}]*(?:position:(?:absolute|fixed|sticky)|pointer-events:none)/);
   assert.match(html,/\.trainer-sync-recovery\{[^}]*min-height:48px/);
   assert.match(html,/function showUpdateBanner\(\)[\s\S]*announceFeedback\(banner\.querySelector\('strong'\)\?\.textContent\)/);
   assert.match(html,/tabs\.after\(banner\)/);

@@ -80,7 +80,10 @@ test('favorite group access remains direct, single-scope, keyboard-native, and n
   assert.match(render,/requestedTagIds\.length===1&&state\.tags/);
   assert.match(render,/const toolbar=state\.favorites\.length\?/);
   assert.doesNotMatch(render,/groupWantsAvailable|selectOneGroupWants/);
-  assert.match(html,/function openFavoriteGroupWants[\s\S]*openTrainerGroup\(id\)[\s\S]*data-contextual-copy/);
+  const direct=html.slice(html.indexOf('function openFavoriteGroupWants'),html.indexOf('async function renderPreservedFavoriteEvidence'));
+  const view=html.slice(html.indexOf('async function viewFavoriteGroup'),html.indexOf('function openFavoriteGroupWants'));
+  assert.match(direct,/if\(ids\.length>1\)return;[\s\S]*ids\[0\]\|\|'favorites'[\s\S]*return viewFavoriteGroup\(id,true\)/);
+  assert.match(view,/openTrainerGroup\(id\)[\s\S]*await loading;[\s\S]*direct&&token===trainerGroupState\.generation[\s\S]*data-contextual-copy/);
   assert.match(html,/scrollIntoView\(\{block:'nearest',inline:'nearest'\}\)/);
   assert.match(html,/\.favorite-filter-chip\{[^}]*min-height:48px/);
   assert.match(html,/\.favorite-filter-chip-surface\{[^}]*min-height:30px/);
@@ -148,8 +151,14 @@ test('Favorite cards stay local while current share state remains behind explici
   assert.doesNotMatch(render,/trainer\.listUnavailable|trainer-change-counts|favoriteStatus|readFavorite|managedPublicShareRepository/);
   assert.match(render,/favoriteTagChips\(item,state\)/);
   assert.match(render,/trainerViewedText\(item\.openedAt\)/);
-  assert.match(html,/function openTrainerByName\(username\)[\s\S]*openTrainerPublicShare\(username\)/);
-  assert.match(html,/async function openTrainerPublicShare[\s\S]*loadPublicShareData\(req\.username,\{requestGeneration\}\)/);
+  assert.match(html,/function openTrainerByName\(username,trigger\)\{\s*return openTrainerPublicShare\(username,null,trigger\);/);
+  const open=html.slice(html.indexOf('async function openTrainerPublicShare'),html.indexOf('function renderSettings()',html.indexOf('async function openTrainerPublicShare')));
+  // Only the selected public username is read. Each retry must be owned by a
+  // fresh request and cannot fall through to a second, unguarded read.
+  assert.equal(open.match(/loadPublicShareData\(/g)?.length,1);
+  assert.match(open,/async function readShare\(requestId\)[\s\S]*requestId===_publicShareRequestGeneration[\s\S]*loadPublicShareData\(req\.username,\{requestGeneration:requestId\}\)/);
+  assert.match(open,/const requestGeneration=\+\+_publicShareRequestGeneration;[\s\S]*return readShare\(requestGeneration\);/);
+  assert.match(open,/return readShare\(\+\+_publicShareRequestGeneration\);/);
   assert.match(html,/trainer\.viewedJustNow/);
   assert.match(html,/trainer\.viewedDate/);
 });

@@ -65,20 +65,102 @@ function validateResults(plan,results){
  }
  if(results.length&&!equal(indices,[1,2,3,4]))fail('Duplicate/missing completed browser shard');if(!equal(all,plan.cases.map(r=>r.id))||new Set(all).size!==all.length)fail('Executed browser union does not match discovery');return{discovered:plan.cases.length,executed:all.length,shards:results.length};
 }
+// Leave seven minutes of the 15-minute job for setup, emulator startup,
+// evidence capture and timing variance. Four runners are still the ceiling.
+function batchPlans(plan){
+ validatePlan(plan);
+ const longest=Math.max(...plan.shards.map(s=>s.estimatedSeconds));
+ const count=Math.max(1,Math.min(8,Math.ceil(longest/480),...plan.shards.map(s=>s.cases.length)));
+ if(!Number.isInteger(count))fail('Invalid browser estimates');
+ if(count===1)return [plan];
+ const byId=new Map(plan.cases.map(row=>[row.id,row]));
+ const batches=Array.from({length:count},(_,i)=>({
+  schemaVersion:1,sourceSha:plan.sourceSha,base:plan.base,files:plan.files,
+  parentDigest:plan.planDigest,batch:i+1,cases:[],shards:[]
+ }));
+ // Within each original shard, put the next longest case in its lightest job.
+ for(const shard of plan.shards){
+  const slots=batches.map(batch=>{
+   const slot={index:shard.index,estimatedSeconds:0,cases:[]};
+   batch.shards.push(slot);
+   return {batch,slot};
+  });
+  const rows=shard.cases.map(id=>byId.get(id)).sort((a,b)=>b.estimatedSeconds-a.estimatedSeconds);
+  for(const row of rows){
+   const {batch,slot}=slots.reduce((a,b)=>a.slot.estimatedSeconds<=b.slot.estimatedSeconds?a:b);
+   batch.cases.push(row);slot.cases.push(row.id);slot.estimatedSeconds+=row.estimatedSeconds;
+  }
+ }
+ if(!equal(batches.flatMap(b=>b.cases.map(r=>r.id)),plan.cases.map(r=>r.id)))fail('Batch union differs from discovery');
+ for(const batch of batches){
+  batch.planDigest=digest(batch);
+  validatePlan(batch);
+ }
+ return batches;
+}
+function validateBatchResults(plan,results){
+ const batches=batchPlans(plan);
+ let executed=0,shards=0;
+ for(const batch of batches){
+  const part=validateResults(batch,results.filter(result=>result.planDigest===batch.planDigest));
+  executed+=part.executed;shards+=part.shards;
+ }
+ if(results.length!==shards||executed!==plan.cases.length)fail('Unexpected or incomplete browser batch results');
+ return {discovered:plan.cases.length,executed,shards,batches:batches.length};
+}
+function readBatch(){
+ const n=process.env.PRODUCT_BROWSER_BATCH||'1';
+ if(!/^[1-8]$/.test(n))fail('Invalid browser batch');
+ const plan=batchPlans(JSON.parse(fs.readFileSync(path.join(PLAN_DIR,'inventory.json'))))[Number(n)-1];
+ if(!plan||plan.sourceSha!==gitSha())fail('Browser plan checkout or batch mismatch');
+ return plan;
+}
+const listPath=(plan,index)=>path.join(PLAN_DIR,'batch-'+(plan.batch||1)+'-shard-'+index+'.txt');
 const gitSha=()=>cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 function filesNamed(dir,name){if(!fs.existsSync(dir))return[];return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?filesNamed(path.join(dir,e.name),name):e.isFile()&&e.name===name?[path.join(dir,e.name)]:[]);}
 function main(){
  const mode=process.argv[2];
  if(mode==='plan'){
-  const base=reviewBase(process.env.PRODUCT_BASE_SHA);if(!/^[a-f0-9]{40}$/.test(base||''))fail('Exact comparison base required');const files=select(changedFiles(base)).browser,rows=discover(files),timings=JSON.parse(fs.readFileSync(path.join(__dirname,'product-browser-timings.json'))),plan=makePlan(rows,{sourceSha:gitSha(),base,files,timings});fs.mkdirSync(PLAN_DIR,{recursive:true});fs.writeFileSync(path.join(PLAN_DIR,'inventory.json'),JSON.stringify(plan,null,2)+'\n');for(const s of plan.shards)fs.writeFileSync(path.join(PLAN_DIR,`shard-${s.index}.txt`),testListLines(plan,s).join('\n')+'\n');console.log(JSON.stringify({source:plan.sourceSha,count:rows.length,shards:plan.shards.map(s=>({index:s.index,cases:s.cases.length,estimatedSeconds:s.estimatedSeconds}))}));
+  const base=reviewBase(process.env.PRODUCT_BASE_SHA);if(!/^[a-f0-9]{40}$/.test(base||''))fail('Exact comparison base required');const files=select(changedFiles(base)).browser,rows=discover(files),timings=JSON.parse(fs.readFileSync(path.join(__dirname,'product-browser-timings.json'))),plan=makePlan(rows,{sourceSha:gitSha(),base,files,timings});
+  const batches=batchPlans(plan);
+  fs.mkdirSync(PLAN_DIR,{recursive:true});
+  fs.writeFileSync(path.join(PLAN_DIR,'inventory.json'),JSON.stringify(plan,null,2)+'\n');
+  for(const batch of batches)for(const s of batch.shards){
+   fs.writeFileSync(listPath(batch,s.index),testListLines(batch,s).join('\n')+'\n');
+  }
+  if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'batches='+JSON.stringify(batches.map(b=>b.batch||1))+'\n');
+  console.log(JSON.stringify({source:plan.sourceSha,count:rows.length,batches:batches.map(b=>b.shards.map(s=>({index:s.index,cases:s.cases.length,estimatedSeconds:s.estimatedSeconds})))}));
  }else if(mode==='requires-background-emulator'){
-  const plan=validatePlan(JSON.parse(fs.readFileSync(path.join(PLAN_DIR,'inventory.json'))));if(plan.sourceSha!==gitSha())fail('Browser plan checkout mismatch');console.log(requiresBackgroundEmulator(plan,Number(process.argv[3]))?'true':'false');
+  console.log(requiresBackgroundEmulator(readBatch(),Number(process.argv[3]))?'true':'false');
  }else if(mode==='run'){
-  const index=Number(process.argv[3]),plan=validatePlan(JSON.parse(fs.readFileSync(path.join(PLAN_DIR,'inventory.json'))));if(plan.sourceSha!==gitSha())fail('Browser plan checkout mismatch');const shard=plan.shards.find(s=>s.index===index);if(!shard||!shard.cases.length)fail('Invalid/empty browser shard');const listFile=path.join(PLAN_DIR,`shard-${index}.txt`);if(!equal(fs.readFileSync(listFile,'utf8').trim().split('\n'),testListLines(plan,shard)))fail('Changed shard test list');const collected=discover(plan.files,{listFile});if(!equal(collected.map(r=>r.id),shard.cases))fail('Playwright test-list selection differs from planned cases');
-  fs.mkdirSync(RESULT_DIR,{recursive:true});const args=['node_modules/@playwright/test/cli.js','test',...plan.files,'--project=desktop','--workers=1','--test-list',listFile];const execution=cp.spawnSync(process.execPath,args,{stdio:'inherit',env:{...process.env,PRODUCT_CI_EVIDENCE:'1'}});let cases=[],error='';try{cases=reportCases(JSON.parse(fs.readFileSync(path.join(RESULT_DIR,'browser-results.json'))));}catch(e){error=e.message;}const result={schemaVersion:1,index,sourceSha:plan.sourceSha,planDigest:plan.planDigest,code:execution.status??1,error,cases};fs.writeFileSync(path.join(RESULT_DIR,'shard-result.json'),JSON.stringify(result,null,2)+'\n');if(error||!equal(cases.map(r=>r.id),shard.cases))fail('Incomplete browser shard execution evidence');process.exitCode=result.code;
+  const index=Number(process.argv[3]),plan=readBatch();
+  const shard=plan.shards.find(s=>s.index===index);
+  if(!shard||!plan.cases.length)fail('Invalid/empty browser shard');
+  const listFile=listPath(plan,index);
+  const text=fs.readFileSync(listFile,'utf8').trim();
+  if(!equal(text?text.split('\n'):[],testListLines(plan,shard)))fail('Changed shard test list');
+  fs.mkdirSync(RESULT_DIR,{recursive:true});
+  const write=result=>fs.writeFileSync(path.join(RESULT_DIR,'shard-result.json'),JSON.stringify({
+   schemaVersion:1,index,sourceSha:plan.sourceSha,planDigest:plan.planDigest,...result
+  },null,2)+'\n');
+  if(!shard.cases.length){
+   // With fewer cases than runners, never pass an empty list to Playwright.
+   if(plan.cases.length>=SHARDS)fail('Unexpected empty browser shard');
+   console.log('No selected cases for shard '+index);
+   return write({code:0,error:'',cases:[],empty:true});
+  }
+  const collected=discover(plan.files,{listFile});
+  if(!equal(collected.map(r=>r.id),shard.cases))fail('Playwright test-list selection differs from planned cases');
+  const args=['node_modules/@playwright/test/cli.js','test',...plan.files,'--project=desktop','--workers=1','--test-list',listFile];
+  const execution=cp.spawnSync(process.execPath,args,{stdio:'inherit',env:{...process.env,PRODUCT_CI_EVIDENCE:'1'}});
+  let cases=[],error='';
+  try{cases=reportCases(JSON.parse(fs.readFileSync(path.join(RESULT_DIR,'browser-results.json'))));}catch(e){error=e.message;}
+  write({code:execution.status??1,error,cases});
+  if(error||!equal(cases.map(r=>r.id),shard.cases))fail('Incomplete browser shard execution evidence');
+  process.exitCode=execution.status??1;
  }else if(mode==='verify'){
-  const plan=validatePlan(JSON.parse(fs.readFileSync(path.join(PLAN_DIR,'inventory.json'))));if(plan.sourceSha!==gitSha())fail('Aggregate checkout mismatch');if(process.env.NODE_RESULT&&process.env.NODE_RESULT!=='success')fail('Node contracts did not pass');if(process.env.BROWSER_RESULT&&process.env.BROWSER_RESULT!==(plan.cases.length?'success':'skipped'))fail('Browser matrix did not pass');if(!equal(discover(plan.files).map(r=>r.id),plan.cases.map(r=>r.id)))fail('Discovery differs at aggregate');const results=filesNamed(process.argv[3]||'product-browser-evidence','shard-result.json').map(f=>JSON.parse(fs.readFileSync(f)));console.log(JSON.stringify(validateResults(plan,results)));
+  const plan=validatePlan(JSON.parse(fs.readFileSync(path.join(PLAN_DIR,'inventory.json'))));if(plan.sourceSha!==gitSha())fail('Aggregate checkout mismatch');if(process.env.NODE_RESULT&&process.env.NODE_RESULT!=='success')fail('Node contracts did not pass');if(process.env.BROWSER_RESULT&&process.env.BROWSER_RESULT!==(plan.cases.length?'success':'skipped'))fail('Browser matrix did not pass');if(!equal(discover(plan.files).map(r=>r.id),plan.cases.map(r=>r.id)))fail('Discovery differs at aggregate');const results=filesNamed(process.argv[3]||'product-browser-evidence','shard-result.json').map(f=>JSON.parse(fs.readFileSync(f)));console.log(JSON.stringify(validateBatchResults(plan,results)));
  }else fail('Expected plan, run or verify');
 }
 if(require.main===module)try{main();}catch(e){console.error(e.message);process.exitCode=1;}
-module.exports={requiresBackgroundEmulator,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};
+module.exports={batchPlans,validateBatchResults,requiresBackgroundEmulator,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};

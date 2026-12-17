@@ -148,3 +148,82 @@ test('a failed native-share attempt does not download after Share is closed',asy
   await page.waitForFunction(()=>__nativeCheck.finished===2);
   expect(await page.evaluate(()=>__nativeCheck.downloads)).toBe(1);
 });
+
+const {createHash}=require('node:crypto');
+const {captureImageExport}=require('./helpers/capture-image-export.cjs');
+
+async function openImageFormat(page){
+  await installShareApplication(page,{allowRemoteArtwork:false});
+  // Observe the original object, including in WebKit where fetch(blob:) is
+  // intentionally outside the app's network policy.
+  await page.evaluate(()=>{
+    const create=URL.createObjectURL,revoke=URL.revokeObjectURL;
+    window.__previewFiles=new Map();window.__revoked=[];
+    URL.createObjectURL=blob=>{const url=create(blob);__previewFiles.set(url,blob);return url;};
+    URL.revokeObjectURL=url=>{__revoked.push(url);revoke(url);};
+  });
+  await page.locator('.wants-list-toolbar button[onclick="openProductShare()"]').click();
+  await page.locator('#product-share-format').selectOption('image');
+  await expect(page.locator('.share-image-preview')).toHaveCount(0);
+}
+
+async function previewIdentity(page){
+  const preview=page.locator('#product-share-preview img.share-image-preview');
+  await expect(preview).toBeVisible();
+  return preview.evaluate(async img=>{
+    await img.decode();
+    const blob=__previewFiles.get(img.src);
+    const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+    return {url:img.src,width:img.naturalWidth,height:img.naturalHeight,
+      hash:Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('')};
+  });
+}
+
+test('image preview is opt-in, is the delivered PNG and expires on scope, format and session changes',async({page})=>{
+  await openImageFormat(page);
+  const disclosure=page.locator('#product-share-preview-wrap summary');
+  await disclosure.click();
+  const full=await previewIdentity(page);
+  expect(full.width).toBe(944);expect(full.height).toBeGreaterThan(1000);
+  const button=page.locator('#product-share-image button');
+  const {bytes}=await captureImageExport(page,button);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(full.hash);
+  await page.locator('#product-share-scope').selectOption('top');
+  const top=await previewIdentity(page);
+  expect(top.hash).not.toEqual(full.hash);
+  expect(top.height).toBeLessThan(full.height);
+  await expect(page.locator('#product-share-preview li')).toHaveCount(2);
+  await expect(page.locator('#product-share-preview')).not.toContainText('Pikachu');
+  await page.locator('#product-share-format').selectOption('text');
+  await expect(page.locator('.share-image-preview')).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>__revoked)).toEqual(expect.arrayContaining([full.url,top.url]));
+  await page.locator('#product-share-format').selectOption('image');
+  await disclosure.click();const next=await previewIdentity(page);
+  await page.evaluate(()=>resetSessionTransientUi());
+  await expect(page.locator('#product-share-preview')).toBeEmpty();
+  await expect(page.locator('#share-background-choices')).toBeEmpty();
+  expect(await page.evaluate(()=>__revoked)).toContain(next.url);
+  expect(await page.evaluate(()=>__shareTest.writes.length)).toBe(0);
+});
+
+test('a failed preview explains the failure and a fresh user action retries the same wants',async({page})=>{
+  await openImageFormat(page);
+  await page.evaluate(()=>{
+    const render=renderProductShareImage;
+    window.__renderCounts=[];
+    renderProductShareImage=async(...args)=>{
+      __renderCounts.push(args[0].length);
+      if(__renderCounts.length===1)throw Error('export.imageBackgroundUnavailable');
+      return render(...args);
+    };
+  });
+  await page.locator('#product-share-preview-wrap summary').click();
+  await expect(page.locator('#share-image-status')).toContainText('A background could not be loaded');
+  await expect(page.locator('.share-image-preview')).toHaveCount(0);
+  const button=page.locator('#product-share-image button');
+  await expect(button).toHaveAttribute('aria-busy','false');
+  const {bytes}=await captureImageExport(page,button);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe((await previewIdentity(page)).hash);
+  expect(await page.evaluate(()=>__renderCounts)).toEqual([9,9]);
+  await expect(page.locator('#share-image-status')).toHaveText('Image exported.');
+});

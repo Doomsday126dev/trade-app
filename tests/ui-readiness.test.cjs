@@ -47,7 +47,7 @@ test('Settings is removed from primary navigation and uses routed desktop plus d
   assert.match(html,/id="account-trigger"[^>]+aria-expanded="false"[^>]+aria-controls="account-popover"/);
   assert.match(html,/id="account-popover"[^>]+hidden/);
   assert.match(html,/id="account-settings-action" onclick="openSettingsPanel\('account'\)"/);
-  assert.match(html,/id="account-signout-action" onclick="logout\(\)"/);
+  assert.match(html,/id="account-signout-action" onclick="requestSignOut\(\)"/);
   assert.match(html,/id="settings-modal" role="dialog" aria-modal="true"/);
   assert.match(html,/\.settings-overlay\.settings-page-mode\{/);
   assert.match(html,/if\(pageMode\)\{overlay\.removeAttribute\('role'\);overlay\.removeAttribute\('aria-modal'\);\}/);
@@ -191,7 +191,7 @@ test('Account & Security keeps production providers hidden while development act
   const primary=methods.slice(methods.indexOf('data-provider="username-pin"'),methods.indexOf('data-provider="google"'));
   assert.doesNotMatch(primary,/<button|onclick=|href=|data-action=/);
   assert.match(methods,/data-provider="google" hidden[\s\S]*data-provider-action[^>]+hidden/);
-  assert.match(panel,/id="settings-logout" onclick="logout\(\)"/);
+  assert.match(panel,/id="settings-logout" onclick="requestSignOut\(\)"/);
   assert.match(html,/\.account-security-method\{[^}]*min-height:56px/);
   assert.match(html,/DURABLE_AUTH_PROVIDERS_ENABLED!==false/);
   assert.match(html,/PROVIDER_CAPABILITIES=providerCapabilitiesDomain\.resolveProviderCapabilities/);
@@ -206,7 +206,8 @@ test('favorite organizer saves tag changes immediately and clears stale deleted-
   assert.doesNotMatch(opener,/discardChanges|draftNote|draftTagIds/);
   assert.match(deletion,/trainerOrganizerState\.tagIds=trainerOrganizerState\.tagIds\.filter/);
   assert.doesNotMatch(deletion,/draftTagIds|saveTrainerOrganizer/);
-  assert.match(html,/if\(el\.id==='trainer-organizer-modal'\)closeTrainerOrganizer\(\)/);
+  // The organizer owns its close path and must not also enter generic backdrop dismissal.
+  assert.match(html,/if\(e\.target!==el\)return;\s*if\(el\.id==='trainer-organizer-modal'\)return closeTrainerOrganizer\(\);/);
   const accountSwitch=html.slice(html.indexOf('function resetTransientUiBeforeSessionActivation'),html.indexOf('function activateOwnedSession'));
   const authLoss=html.slice(html.indexOf('function bindAuthObserver'),html.indexOf('function waitForAuthState'));
   assert.match(accountSwitch,/resetSessionTransientUi\('identity_switch'\);\s*resetTrainerOrganizerState\(\)/);
@@ -247,14 +248,19 @@ test('localized Admin and dialog surfaces preserve bounded responsive geometry',
   assert.match(html,/\.admin-nav-button\{[^}]*min-height:48px/);
   assert.match(html,/\.modal\{[^}]*overflow-y:auto/);
   assert.match(html,/\.health-actions\{[^}]*flex-wrap:wrap/);
-  assert.match(html,/\.export-menu-item\{[^}]*white-space:normal/);
+  const styles=readFileSync(path.join(root,'js/ui/stringHtml.js'),'utf8');
+  assert.match(styles,/\.share-format-actions>\.btn\{[^}]*white-space:normal/);
+  assert.match(html,/id="product-share-format"/);
+  assert.doesNotMatch(html,/\.export-menu-item\{/);
   assert.match(html,/overflow-wrap:anywhere/);
 });
 
 test('Events distinguish loading, offline, filtered-empty, and legitimate empty states',()=>{
   assert.match(html,/eventStateHtml\('loading',i18nCore\.t\('events\.loading'\)\)/);
   assert.match(html,/eventStateHtml\('offline',i18nCore\.t\('events\.offlineTitle'\),i18nCore\.t\('events\.offline'\)/);
-  assert.match(html,/filtered\?'events\.filteredEmptyTitle':'events\.emptyTitle'/);
+  assert.match(html,/quietDay=!filtered&&!eventAllSchedule/);
+  assert.match(html,/filtered\?'events\.filteredEmptyTitle':quietDay\?'apri\.noEventsDay':'events\.emptyTitle'/);
+  assert.match(html,/filtered\?'clear-filters':quietDay\?'all-schedule':''/);
   assert.match(html,/filtered\?'events\.filteredEmpty':'events\.empty'/);
 });
 

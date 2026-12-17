@@ -33,19 +33,53 @@ const PRE_CATALOG_SOURCES=Object.freeze({
   '2026-12-12.187':'81f9be5ce3018540f77bc6e9c921ebf2853a7cef',
   '2026-12-12.188':'8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1'
 });
+// Reproduce the byte-identical .189–.194 control inventory from its pinned
+// predecessor and the five December assets. The preview can still carry
+// the .194 stamp, so distinguish it by the archived sprite module digest.
+const DECEMBER_SOURCES=Object.freeze({
+  '2026-12-17.194':'283c0b8e139bacab36c8b69e9d27859a6bac96d1',
+  '2026-12-13.189':'e1581707df94989db895d1f333fde545c4f51e77',
+  '2026-12-14.190':'99b0db3387b8eb8aab7c8b743d20aa45b4c3940f',
+  '2026-12-14.191':'3d7668a87de252afe2709d9ff563dc636c42e47a',
+  '2026-12-14.192':'a0555616417f92dc80fe41046b24d7d7b4a2d58b',
+  '2026-12-14.193':'4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce',
+  '2026-12-14.194':'67974fd07787b14c75223e3a5fb77fabdcd5cbba',
+});
+const digest=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+function decemberInventory(manifest){
+  const assets=manifest.featureOverrides['js/domain/backgroundPersistence.js'].assetFiles;
+  const existing=assets.filter(file=>file.startsWith('assets/backgrounds/'));
+  const merged=existing.concat([
+    'assets/backgrounds/172d404cda717b837f95816669b6fb87469e1b3dd6d3c150611ec1d1eb81ec60.jpg',
+    'assets/backgrounds/70670bfab68cbec8441bedf0ff42f355acb6b93f3e5fef42fe95d2d7af575948.png',
+    'assets/backgrounds/79f97c5d41fc21dbdae32bb7ccf8713d78f76db12fbbf0e9689f3bbd93f9d3ff.png',
+    'assets/backgrounds/bde99d506ba0ac3a186aaec4553eeae13ab987b8d740c868e3fa0d8b5c1c69b2.jpg',
+    'assets/backgrounds/ddc6a566afb651601860ec58847bfbf718607a351f9116ed79d0dbf147df12d2.jpg',
+  ]).sort();
+  assets.splice(assets.length-existing.length,existing.length,...merged);
+  if(digest(JSON.stringify(manifest,null,2)+'\n')!=='d92d27d518ced50e9ce341c86b81c22a5e87fb0192ad4e33cb6e85305e4797e9')
+    fail('December frontend inventory differs from the reviewed control snapshot');
+}
 function loadFrontendManifest(root,{manifestRoot=CONTROL_ROOT,runtimeSourceSha}={}){
   const html=readText(root,'index.html'),release=releaseFromIndex(html);
-  const historical=PRE_CATALOG_SOURCES[release];
+  const decemberSource=DECEMBER_SOURCES[release];
+  const expected=PRE_CATALOG_SOURCES[release]||decemberSource;
+  if(runtimeSourceSha!==undefined && expected!==runtimeSourceSha &&
+     (Object.values(PRE_CATALOG_SOURCES).includes(runtimeSourceSha)||Object.values(DECEMBER_SOURCES).includes(runtimeSourceSha)))
+    fail('Historical frontend inventory requires the exact reviewed runtime SHA and release');
+  const december=decemberSource&&digest(readText(root,'js/domain/costumeSpriteCatalog.js'))==='b900f827892419eb0abf93b1ea105c87d2ef6fceea828cdb9f870d6da162cbf9';
+  const historical=december?decemberSource:PRE_CATALOG_SOURCES[release];
   if(runtimeSourceSha!==undefined){
     normalizeSha(runtimeSourceSha,'runtime_source_sha');
-    if((historical||Object.values(PRE_CATALOG_SOURCES).includes(runtimeSourceSha))&&historical!==runtimeSourceSha)
+    if((historical||expected===runtimeSourceSha)&&historical!==runtimeSourceSha)
       fail('Historical frontend inventory requires the exact reviewed runtime SHA and release');
   }
   const filename=historical?'frontend-files.184-188.json':'frontend-files.json';
   const bytes=fs.readFileSync(path.join(manifestRoot,'scripts/pages',filename));
-  if(historical&&require('node:crypto').createHash('sha256').update(bytes).digest('hex')!=='5c31a453028218f57fc0303180bc1336ee78c507dd29ea295d1007af649d0326')
+  if(historical&&digest(bytes)!=='5c31a453028218f57fc0303180bc1336ee78c507dd29ea295d1007af649d0326')
     fail('Historical frontend inventory differs from the reviewed control snapshot');
   let manifest=JSON.parse(bytes.toString('utf8'));
+  if(december)decemberInventory(manifest);
   const scripts=htmlScripts(html).map(src=>new URL(src,'https://example.test/').pathname.replace(/^\//,''));
   const selected=Object.entries(manifest.featureOverrides||{}).filter(([script])=>scripts.includes(script));
   if(selected.length>1)fail('Ambiguous scoped frontend manifest');

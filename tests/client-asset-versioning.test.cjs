@@ -126,3 +126,110 @@ test('asset versioning does not change public-share or Firebase behavior',()=>{
   assert.doesNotMatch(worker,/firebaseio.*cache\.put|firebasedatabase.*cache\.put/);
   assert.match(worker,/if\(isFirebase\(url\)\)return/);
 });
+
+
+// Run the shipped registration code on a Pages-style route. Controlling the
+// clock here keeps the replacement policy independent of browser scheduling.
+function workerPage(t,{previous=release,observer=true}={}){
+  const script=documentHtml.slice(documentHtml.indexOf("if('serviceWorker'in navigator")).split('</script>')[0];
+  const window=new EventTarget(),location=new URL('https://apri.invalid/trade-app/?legal=privacy');
+  const requests=[],document={readyState:'loading'},registration=new EventTarget();
+  window.__POGO_RELEASE_ID=release;
+  const serviceWorker={
+    controller:previous?{scriptURL:new URL('sw.js?v='+previous,location).href}:null,
+    register:url=>{requests.push(url);return Promise.resolve(registration);}
+  };
+  let notify=null;
+  class Observer{
+    constructor(listener){this.listener=listener;}
+    observe({entryTypes}){
+      if(observer==='throws')throw Error('Resource timing unavailable');
+      if(entryTypes.includes('resource'))notify=this.listener;
+    }
+    disconnect(){notify=null;}
+  }
+  t.mock.timers.enable({apis:['setTimeout']});
+  const page={window,document,navigator:{serviceWorker},URL,location,setTimeout,clearTimeout,
+    PerformanceObserver:observer?Observer:undefined};
+  vm.runInNewContext(script,page);
+  return {page,requests,registration,
+    resource:()=>notify?.(),observing:()=>!!notify,
+    loaded:()=>{document.readyState='complete';window.dispatchEvent(new Event('load'));},
+    tick:async ms=>{t.mock.timers.tick(ms);await Promise.resolve();await Promise.resolve();}
+  };
+}
+
+for(const previous of [null,release]){
+  test('worker registration starts immediately on '+(previous?'an unchanged release':'a first visit'),async t=>{
+    const {page,requests,registration,observing}=workerPage(t,{previous});
+    assert.deepEqual(requests,['./sw.js?v='+release]);
+    assert.equal(await page.window.__pogoServiceWorkerRegistration,registration);
+    assert(!observing());
+  });
+}
+
+test('replacement waits for load and a break in the startup requests, then registers once',async t=>{
+  const p=workerPage(t,{previous:'older'});
+  p.resource();
+  await p.tick(1000);
+  assert.deepEqual(p.requests,[]);
+  p.loaded();
+  for(let i=0;i<3;i++){
+    await p.tick(400);
+    p.resource();
+    assert.deepEqual(p.requests,[]);
+  }
+  await p.tick(499);
+  assert.deepEqual(p.requests,[]);
+  await p.tick(1);
+  assert.deepEqual(p.requests,['./sw.js?v='+release]);
+  assert.equal(await p.page.window.__pogoServiceWorkerRegistration,p.registration);
+  assert(!p.observing());
+  p.loaded();p.resource();
+  await p.tick(5000);
+  assert.equal(p.requests.length,1);
+});
+
+for(const stalled of [false,true]){
+  test('worker replacement has a deadline during '+(stalled?'a stalled load':'continuous traffic'),async t=>{
+    const p=workerPage(t,{previous:'older'});
+    if(!stalled)p.loaded();
+    for(let i=0;i<9;i++){await p.tick(400);p.resource();}
+    await p.tick(399);
+    assert.equal(p.requests.length,0);
+    await p.tick(1);
+    assert.deepEqual(p.requests,['./sw.js?v='+release]);
+    assert(!p.observing());
+    p.loaded();await p.tick(1000);
+    assert.equal(p.requests.length,1);
+  });
+}
+
+for(const observer of [false,'throws']){
+  test('worker replacement still runs when resource timing '+(observer?'throws':'is absent'),async t=>{
+    const p=workerPage(t,{previous:'older',observer});
+    await p.tick(1000);
+    assert.deepEqual(p.requests,[]);
+    p.loaded();
+    await p.tick(500);
+    assert.deepEqual(p.requests,['./sw.js?v='+release]);
+  });
+}
+
+test('check the version only once the replacement is active',async t=>{
+  const {page,registration}=workerPage(t);
+  let polls=0;
+  page.initUpdateCheck=()=>{};
+  page.checkForUpdate=()=>polls++;
+  const source=html.slice(html.indexOf('function startBackgroundStartup()'),html.indexOf('async function startFirebaseStartup('));
+  vm.runInNewContext(source+'\nstartBackgroundStartup();',page);
+  await Promise.resolve();
+  const worker=new EventTarget();
+  registration.installing=worker;
+  registration.dispatchEvent(new Event('updatefound'));
+  for(const state of ['installing','installed','activating','activated','redundant']){
+    worker.state=state;
+    worker.dispatchEvent(new Event('statechange'));
+    assert.equal(polls,['activated','redundant'].includes(state)?1:0,state);
+  }
+});

@@ -191,3 +191,62 @@ test('CI gap acknowledgements are not frontend inputs; runtime catalogs retain p
 });
 
 test('ordinary product browser execution retains one worker and all selected cases',()=>{const{browserArgs}=require('../scripts/select-product-checks.cjs');const files=['tests/first.spec.js','tests/second.spec.js'];assert.deepEqual(browserArgs(files),['node_modules/@playwright/test/cli.js','test',...files,'--project=desktop','--workers=1']);});
+
+test('a frontend helper edit qualifies both its direct and transitive consumers exactly once',()=>{
+  const first='tests/helpers/my-list-priority-fixture.cjs';
+  const plan=select([first,'tests/helpers/my-list-simplification-fixture.cjs','tests/priority-filter.spec.js']);
+  assert.deepEqual(plan.errors,[]);
+  for(const suite of ['my-list-priority-refinement','priority-filter','my-list-simplification','special-order']){
+    assert.equal(plan.browser.filter(f=>f==='tests/'+suite+'.spec.js').length,1,suite);
+  }
+  assert.equal(plan.browser.includes('tests/anonymous-public-share.spec.js'),false);
+  assert.equal(plan.performance,false);
+  assert.deepEqual(plan.syntax,[first,'tests/helpers/my-list-simplification-fixture.cjs','tests/priority-filter.spec.js']);
+});
+test('Node-only helpers stay in Node and the explicitly routed reconciliation emulator keeps its fence',()=>{
+  const plan=select(['tests/helpers/share-link-vm.cjs']);
+  assert.deepEqual(plan.errors,[]);
+  assert.ok(plan.node.includes('tests/product-completion.test.cjs'));
+  assert.ok(plan.node.includes('tests/share-integrity-regressions.test.cjs'));
+  assert.deepEqual(plan.browser,[]);
+  const isolated=select(['tests/helpers/legacy-reconciliation-emulator.cjs']);
+  assert.equal(isolated.legacyReset,true);
+  assert.deepEqual(isolated.browser,['tests/legacy-pin-reset.spec.js']);
+  assert.equal(isolated.node.includes('tests/account-sync-runtime.test.cjs'),false);
+});
+test('shared login fixtures select their dependent browser journeys without invoking unrelated infrastructure',()=>{
+  const plan=select(['tests/helpers/login-transport.cjs']);
+  assert.deepEqual(plan.errors,[]);
+  for(const name of ['priority-filter','apri-order','more-tool-discovery','background-authenticated-editor']){
+    assert.ok(plan.browser.includes('tests/'+name+'.spec.js'),name);
+  }
+  assert.deepEqual(plan.commands,[]);
+  assert.ok(plan.browser.every(file=>!/(provider|performance)/i.test(file)));
+});
+
+test('pre-install performance planning stays dependency-free on a mixed helper diff',t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const {execFileSync}=require('node:child_process');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'performance-plan-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  git('init');git('config','user.name','Selector test');git('config','user.email','selector@example.test');
+  const script='scripts/select-product-checks.cjs';
+  fs.mkdirSync(path.join(dir,'scripts'));
+  fs.copyFileSync(path.join(__dirname,'..',script),path.join(dir,script));
+  git('add','.');git('-c','commit.gpgsign=false','commit','-m','base');
+  const base=git('rev-parse','HEAD'),files=[];
+  for(const [file,expected]of [['tests/helpers/fixture.cjs',false],['css/app.css',true]]){
+    fs.mkdirSync(path.dirname(path.join(dir,file)),{recursive:true});
+    fs.writeFileSync(path.join(dir,file),'/* mixed diff */\n');
+    git('add',file);git('-c','commit.gpgsign=false','commit','-m',file);
+    files.push(file);
+    const output=path.join(dir,'output');fs.writeFileSync(output,'');
+    execFileSync(process.execPath,['--no-global-search-paths',script,'--performance'],{
+      cwd:dir,env:{PATH:process.env.PATH,PRODUCT_BASE_SHA:base,GITHUB_OUTPUT:output},stdio:'pipe'
+    });
+    assert.equal(fs.readFileSync(output,'utf8'),'performance='+expected+'\n');
+    assert.equal(select(files).performance,expected);
+  }
+  assert.ok(select([script]).node.includes('tests/performance-observability.test.cjs'));
+});

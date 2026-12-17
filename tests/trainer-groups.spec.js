@@ -11,16 +11,16 @@ test('Who wants this uses current exact public variants, groups and fenced copy 
   await fixture(page);
   await page.evaluate(()=>{window.__whoVariants=true;const s=ensureTrainerHistoryStore(),tag=s.createTag('NYC trades');s.setFavoriteTags('Alice',[tag.id]);});
   await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
-  await page.locator('.compare-back').click();
+  await expect(page.locator('#favorite-browse-input')).toBeFocused();
   const input=page.locator('#favorite-browse-input');await input.fill('Pikachu');await input.press('Enter');
   const output=page.locator('#favorite-browse-results');
   await expect(output.locator('.favorite-browse-row')).toHaveCount(4);
-  await expect(output).toContainText('Species-level results');await expect(output).toContainText('Older publication');
+  await expect(output).toContainText('All forms shown. Check each trainer’s preferences.');await expect(output).toContainText('Older publication');
   await expect(output).toContainText('Private · Unavailable');
   const variant=page.locator('#favorite-lookup-variant');
   const exact=await variant.locator('option').evaluateAll(options=>options.find(option=>option.textContent.includes('♀')).value);
   await variant.selectOption(exact);await expect(output.locator('.favorite-browse-row')).toHaveCount(1);
-  await expect(output).toContainText('Same published variant');await expect(output).toContainText('Special trades');await expect(output).not.toContainText('High');await expect(output).toContainText('NYC trades');
+  await expect(output).toContainText('Same form and preferences. Check the notes before trading.');await expect(output).toContainText('Special trades');await expect(output).not.toContainText('High');await expect(output).toContainText('NYC trades');
   await output.locator('[data-contextual-copy]').first().click();expect(await page.evaluate(()=>__copy)).toContain('25');
   const reads=await page.evaluate(()=>__reads.length);
   await page.locator('#favorite-lookup-scope').selectOption({label:'NYC trades'});
@@ -60,7 +60,12 @@ async function fixture(page){
     const store=ensureTrainerHistoryStore();for(const name of ['Alice','Bob','Private','Old'])store.saveFavoriteOrganization(name);
     window.__reads=[];
     const cache=favoriteShareSessionCacheData.createFavoriteShareSessionCache({repository:{read:async name=>{
-      __reads.push(name);if(name==='Private'||name==='Alice'&&window.__revokedAlice)return{ok:true,value:null};
+      __reads.push(name);
+      if(window.__offlineOnce?.includes(name)){
+        window.__offlineOnce=window.__offlineOnce.filter(item=>item!==name);
+        return{ok:false,error:{code:'offline'}};
+      }
+      if(name==='Private'||name==='Alice'&&window.__revokedAlice)return{ok:true,value:null};
       const updatedAt=Date.now()-(name==='Old'?31*86400000:1000);
       if(window.__whoVariants&&name==='Alice'){
         const declarations=publicSharePublicationDomain.publicDeclarations([{intent:'lf',category:'wishlist',name:'Pikachu',p:'H',shiny:true,gender:'f',note:'Check details'},{intent:'lf',category:'gmax',name:'Pikachu',p:'L'}]);
@@ -163,7 +168,7 @@ test('Favorite changes use explicit local baselines and current permitted new-wa
   await expect(page.locator('.group-availability')).toContainText('No changes');
   await page.evaluate(()=>{window.__extraWants={Snom:'H',Eevee:'L'};});
   await page.locator('[data-group-action="refresh"]').click();
-  await expect(page.locator('.group-availability')).toContainText('1 new · 1 new High wants');
+  await expect(page.locator('.group-availability')).toContainText('Updated · 1 new · 1 added to High');
   await page.locator('#trainer-group-scope').selectOption('new');
   await expect(page.locator('.group-wants')).toContainText('Eevee');
   await expect(page.locator('.group-wants')).toContainText('Snom');
@@ -177,7 +182,10 @@ test('Favorite changes use explicit local baselines and current permitted new-wa
   await page.locator('#trainer-group-scope').selectOption('newTop');
   await expect(page.locator('.group-wants')).toContainText('Snom');
   await expect(page.locator('.group-wants')).not.toContainText('Eevee');
-  await page.locator('[data-group-checked-trainer="Alice"]').click();
+  const checked=page.locator('[data-group-checked-trainer="Alice"]');
+  await expect(page.locator('#trainer-group-results')).not.toHaveAttribute('data-review-signature');
+  await expect(page.locator('#trainer-group-results')).not.toHaveAttribute('data-group-signature');
+  await checked.click();
   await expect(page.locator('#trainer-group-results [data-contextual-copy]')).toHaveCount(0);
   const baseline=await page.evaluate(()=>JSON.stringify(ensureTrainerHistoryStore().snapshotFor('Alice')));
   await page.evaluate(()=>{window.__revokedAlice=true;});
@@ -207,7 +215,7 @@ test('Quick Copy changes priorities locally, marks copies and blocks revoked lis
   await expect(panel.locator('.prep-row').filter({hasText:'Private'}).locator('button')).toHaveCount(0);
   expect(await page.evaluate(()=>__reads.length)).toBe(4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:'/tmp/quick-'+page.viewportSize().width+'.png'});
+  await page.screenshot({path:test.info().outputPath()+'/quick-'+page.viewportSize().width+'.png'});
   // Traverse all seven scopes. Returning to a scope preserves its copy mark.
   for(const [index,selected] of [[1,'H'],[2,'HL'],[0,'L'],[1,'ML'],[2,'M'],[0,'HM'],[2,'HML']]){
     await chips.nth(index).click();
@@ -248,7 +256,7 @@ test('Ten consecutive trainer copies need no new reads and a circle narrows the 
     window.__circle=group.id;
   });
   await page.locator('#quick-launch').click();
-  await page.locator('.prep-panel select').selectOption({label:'Regulars'});
+  await page.locator('.compare-scope').selectOption({label:'Regulars'});
   const panel=page.locator('.prep-panel');
   await expect(panel.locator('.prep-row')).toHaveCount(10);
   const reads=await page.evaluate(()=>__reads.length);
@@ -303,6 +311,9 @@ test('Quick Copy renders localized titles and actions after each language switch
     const panel=page.locator('.prep-panel');
     await expect(panel.locator('summary').first()).toHaveText(title);
     await expect(panel.locator('.prep-copy').first()).toHaveText(action);
+    await expect(page.locator('#quick-launch')).toHaveAccessibleName(title);
+    await page.locator('#quick-launch').click();
+    await expect(panel).toBeHidden();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
@@ -413,9 +424,9 @@ test('30 favorites compare in scrollable columns with no refetch and open a trai
   await expect(panel.locator('.compare-bar span').first()).toHaveCSS('display','block');
   await expect(page.locator('.group-wants')).toBeHidden();
   await expect(page.locator('.prep-panel')).toBeHidden();
-  await panel.locator('.compare-copy').click();
+  await page.locator('#quick-launch').click();
   await expect(page.locator('.prep-panel .prep-row')).toHaveCount(30);
-  await panel.locator('.compare-copy').click();
+  await page.locator('#quick-launch').click();
   await first.locator('summary').click();
   await expect(first.locator('.match-people .demand-trainer')).toHaveCount(6);
   await first.locator('.match-more').click();
@@ -449,7 +460,7 @@ test('30 favorites compare in scrollable columns with no refetch and open a trai
     const art=el.firstElementChild;
     return art.offsetWidth<=el.clientWidth&&art.offsetHeight<=el.clientHeight;
   })).toBe(true);
-  await panel.getByRole('button',{name:'Choose',exact:true}).click();
+  await panel.getByRole('button',{name:'Columns',exact:true}).click();
   await panel.locator('.demand-roster input').last().uncheck();
   await expect(panel.locator('.demand-matrix thead th')).toHaveCount(29);
   await panel.locator('.compare-chooser button').click();
@@ -477,7 +488,7 @@ test('Compare defaults to a compact summary and keeps localized controls in the 
     await page.evaluate(locale=>changeInterfaceLocale(locale),locale);
     await page.locator('#prep-today').click();
     const view=page.locator('.prep-summary');
-    await expect(view.locator('h2')).toHaveText(title);
+    await expect(page.getByRole('heading',{level:1,name:title})).toBeVisible();
     await expect(view.locator('.demand-row').first()).toBeVisible();
     await expect(view.locator('.compare-insights')).toBeHidden();
     const geometry=await view.evaluate(el=>{
@@ -488,9 +499,10 @@ test('Compare defaults to a compact summary and keeps localized controls in the 
         rect('.compare-art').width>=32];
     });
     expect(geometry).toEqual([true,true,true,true,true]);
-    await view.locator('.compare-back').click();
+    await page.locator('#trainer-mode-favorites').click();
     await expect(view).toHaveCount(0);
-    await expect(page.locator('#prep-today')).toBeFocused();
+    await expect(page.locator('#trainer-mode-favorites')).toBeFocused();
+    await expect(page.locator('#favorite-trainers-list')).toBeVisible();
   }
 });
 
@@ -517,10 +529,11 @@ test('variant selection and comparison align notes and missing wants without new
   expect(await page.evaluate(()=>__reads.length)).toBe(reads);
 });
 
-test('Who wants this opens Summary and keeps direct species lookup available',async({page})=>{
+test('Compare opens Summary and Who wants this opens the direct species lookup',async({page})=>{
   await fixture(page);
-  await page.locator('#trainer-mode-pokemon').click();
-  await expect(page.locator('#compare-title')).toBeFocused();
+  await page.locator('#prep-today').click();
+  await expect(page.locator('#prep-today')).toBeFocused();
+  await expect(page.locator('#prep-today')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('.compare-segments button').first()).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.demand-row')).toHaveCount(2);
   const offsets=await page.locator('.prep-summary').evaluate(panel=>{
@@ -533,7 +546,189 @@ test('Who wants this opens Summary and keeps direct species lookup available',as
     return [2,3].map(i=>Math.abs(center(heading[i])-center(cells[i])));
   });
   expect(Math.max(...offsets)).toBeLessThan(1);
-  await page.locator('.compare-back').click();
+  await page.locator('#trainer-mode-pokemon').click();
   await expect(page.locator('#favorite-browse-input')).toBeFocused();
   await expect(page.locator('#trainer-mode-pokemon')).toHaveAttribute('aria-selected','true');
+});
+
+test('Who wants this lists each trainer once and associates every want with the right note, priority and group',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    window.__whoVariants=true;
+    const store=ensureTrainerHistoryStore(),group=store.createTag('Weekend trades');
+    store.setFavoriteTags('Alice',[group.id]);
+  });
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input');
+  await input.fill('Pikachu');
+  await input.press('Enter');
+  const output=page.locator('#favorite-browse-results'),wants=output.locator('.favorite-browse-row');
+  await expect(wants).toHaveCount(4);
+  await expect(output.locator('.who-summary strong')).toHaveText('3 trainers');
+  const links=output.locator('[data-trainer-action="open"]');
+  expect(await links.allTextContents()).toEqual(['Alice','Bob','Old']);
+  const trainers=output.getByRole('article');
+  await expect(trainers).toHaveCount(3);
+  const alice=output.getByRole('article',{name:'Alice',exact:true});
+  await expect(alice.getByText(/Weekend trades/)).toHaveCount(1);
+  const forms=alice.getByRole('listitem');
+  await expect(forms).toHaveCount(2);
+  await expect(forms.filter({hasText:'♀'})).toContainText('Check details');
+  await expect(forms.filter({hasText:'Gigantamax'})).not.toContainText('Check details');
+  await expect(alice.locator('.who-priority')).toHaveText(['Special trades','Special trades']);
+  await expect(output.getByRole('article',{name:'Bob'}).locator('.who-priority')).toHaveText('Medium');
+  await expect(output.getByRole('article',{name:'Old'}).locator('.who-priority')).toHaveText('High');
+  // Simulate a batch boundary between two variants. Growing the results should
+  // keep both rows inside Alice's article without moving focus to Bob.
+  await page.evaluate(()=>{favoriteLookupLimit=1;renderFavoriteBrowseResults();});
+  await expect(wants).toHaveCount(1);
+  await output.locator('[data-lookup-more]').click();
+  await expect(links).toHaveCount(3);
+  await expect(forms.nth(1)).toBeFocused();
+  await expect(wants).toHaveCount(4);
+  await expect(alice.locator('button')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('Who wants this explains interruptions and retries only failed reads in the visible group',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    const s=ensureTrainerHistoryStore(),tag=s.createTag('Weekends');
+    s.setFavoriteTags('Alice',[tag.id]);
+    window.__whoVariants=true;
+    window.__offlineOnce=['Alice','Bob'];
+  });
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input'),scope=page.locator('#favorite-lookup-scope');
+  await input.fill('Pikachu');await input.press('Enter');
+  const output=page.locator('#favorite-browse-results'),retry=output.locator('[data-favorite-action="retry-browse"]');
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(1);
+  expect(await retry.count()).toBe(1);
+  await expect(output).toContainText('2 of 4');
+  await expect(output).toContainText('Private · Unavailable');
+  await scope.selectOption({label:'Weekends'});
+  await expect(output).toContainText('1 of 1');
+  await expect(output).not.toContainText('No matches in the shared lists you can view.');
+  const first=await page.evaluate(()=>__reads.slice());
+  await retry.focus();await retry.press('Enter');
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(2);
+  await expect(output.getByRole('button',{name:'Alice',exact:true})).toBeFocused();
+  await expect(retry).toHaveCount(0);
+  expect(await page.evaluate(()=>__reads.slice())).toEqual([...first,'Alice']);
+  await scope.selectOption({label:'All Favorites'});
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(3);
+  await expect(output).toContainText('1 of 4');
+  await retry.click();
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(4);
+  await expect(output).toContainText('Private · Unavailable');
+  await expect(retry).toHaveCount(0);
+  expect(await page.evaluate(()=>__reads.slice())).toEqual([...first,'Alice','Bob']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('a temporary read failure keeps the exact variant and cannot announce it as withdrawn',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{window.__whoVariants=true;});
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input'),output=page.locator('#favorite-browse-results');
+  await input.fill('Pikachu');await input.press('Enter');
+  const variant=page.locator('#favorite-lookup-variant');
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(4);
+  const exact=await variant.locator('option').evaluateAll(options=>options.find(o=>o.textContent.includes('♀')).value);
+  await variant.selectOption(exact);
+  await page.evaluate(()=>{window.__offlineOnce=['Alice'];});
+  await output.getByRole('button',{name:'Refresh wants'}).click();
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(0);
+  await expect(output).not.toContainText('Selected variant is no longer available');
+  await expect(output.locator('[data-contextual-copy]')).toHaveCount(0);
+  await expect(variant).toHaveValue(exact);
+  await output.locator('[data-favorite-action="retry-browse"]').click();
+  await expect(variant).toHaveValue(exact);
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(1);
+  await expect(output).toContainText('Check details');
+  await expect(output.locator('[data-contextual-copy]')).toHaveCount(1);
+});
+
+test('Who wants this recovers from an interrupted batch without showing missing variants or an empty result as certain',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    const current=ensureFavoriteShareSessionCache(),hydrate=current.hydrate;
+    let fail=true;
+    ensureFavoriteShareSessionCache=()=>({...current,hydrate(...args){
+      if(fail){fail=false;throw new Error('fixture interruption');}
+      return hydrate(...args);
+    }});
+  });
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input'),output=page.locator('#favorite-browse-results');
+  await input.fill('Pikachu');await input.press('Enter');
+  await expect(output.locator('.who-interrupted')).toContainText('Couldn’t finish checking');
+  await expect(output).not.toHaveAttribute('aria-busy','true');
+  await expect(output).not.toContainText('fixture interruption');
+  await expect(output.locator('[data-contextual-copy]')).toHaveCount(0);
+  await expect(output.locator('[data-favorite-action="retry-browse"]')).toHaveCount(0);
+  await output.getByRole('button',{name:'Refresh wants'}).click();
+  await expect(output.locator('.favorite-browse-row')).toHaveCount(3);
+  await expect(output.locator('.who-interrupted')).toHaveCount(0);
+  await expect(output.locator('[data-contextual-copy]')).toHaveCount(1);
+});
+
+test('signing out clears the rendered search, private groups, notes and inactive trainer panels',async({page})=>{
+  await fixture(page);
+  await page.evaluate(()=>{
+    firebaseSignOut=async()=>{auth.currentUser=null;};
+    window.__whoVariants=true;
+    const s=ensureTrainerHistoryStore(),tag=s.createTag('Weekend trades');
+    s.setFavoriteTags('Alice',[tag.id]);
+    renderTrainerQuickLists();
+  });
+  await page.locator('#favorite-trainer-search').fill('Alice');
+  await expect(page.locator('#favorite-trainers-list')).toContainText('Alice');
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input'),output=page.locator('#favorite-browse-results');
+  await input.fill('Pikachu');await input.press('Enter');
+  await expect(output).toContainText('Check details');
+  await expect(output).toContainText('Weekend trades');
+  await expect(output).not.toHaveAttribute('data-lookup-signature');
+  await page.locator('#account-trigger').click();
+  await page.locator('#account-signout-action').click();
+  await expect(page.locator('#login-pg')).toBeVisible();
+  const remnants=await page.evaluate(()=>({
+    query:document.getElementById('favorite-browse-input').value,
+    search:document.getElementById('favorite-trainer-search').value,
+    result:document.getElementById('favorite-browse-results').childElementCount,
+    privateLabels:['Alice','Weekend trades','Check details'].filter(text=>document.getElementById('tab-find').innerHTML.includes(text)),
+    busy:document.getElementById('favorite-browse-results').hasAttribute('aria-busy'),
+    snapshot:!!favoriteBrowseState.copySignature||document.getElementById('favorite-browse-results').hasAttribute('data-lookup-signature')
+  }));
+  expect(remnants).toEqual({query:'',search:'',result:0,privateLabels:[],busy:false,snapshot:false});
+});
+
+test('the variant selector keeps distinguishing traits visible beside the species field at 320 px',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await fixture(page);
+  await page.evaluate(()=>{window.__whoVariants=true;});
+  await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+  const input=page.locator('#favorite-browse-input');await input.fill('Pikachu');await input.press('Enter');
+  const variant=page.locator('#favorite-lookup-variant');
+  await expect(variant.locator('option')).toHaveCount(4);
+  expect(await variant.locator('option').allTextContents()).toEqual(['All variants','Shiny only · ♀','Gigantamax','Standard']);
+  const options=await variant.locator('option').evaluateAll(items=>items.map(({value})=>value));
+  expect(new Set(options).size).toBe(4);
+  const fits=await variant.evaluate(select=>{
+    const style=getComputedStyle(select),ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    return [...select.options].every(option=>ctx.measureText(option.label).width<=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+  });
+  expect(fits).toBe(true);
+  await variant.selectOption({label:'Shiny only · ♀'});
+  await expect(page.locator('.favorite-browse-row')).toHaveCount(1);
+  await expect(page.locator('.favorite-browse-row')).toContainText('Pikachu · Shiny only · ♀');
+  await expect(input).toHaveValue('Pikachu');
+  await variant.selectOption({label:'Standard'});
+  await expect(page.locator('.favorite-browse-row')).toHaveCount(2);
+  await expect(page.locator('.who-priority')).toHaveText(['Medium','High']);
+  await variant.selectOption({label:'Gigantamax'});
+  await expect(page.locator('.favorite-browse-row')).toHaveCount(1);
+  await expect(page.locator('.favorite-browse-row')).toContainText('Pikachu · Gigantamax');
 });

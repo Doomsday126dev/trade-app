@@ -7,19 +7,18 @@ const {validateCatalog,runtimeSource}=require('./sprites/costume-sprite-catalog-
 
 const root=path.resolve(__dirname,'..');
 const input=path.join(root,'data/costume-sprite-catalog.json');
-const output=path.join(root,'js/domain/costumeSpriteCatalog.js');
+const {reviewedFiles}=require('./assets/reviewed-files.cjs');
 
 function main(){
   const catalog=validateCatalog(JSON.parse(fs.readFileSync(input,'utf8')),root);
-  const expected=runtimeSource(catalog);
-  if(process.argv.includes('--check')){
-    if(!fs.existsSync(output)||fs.readFileSync(output,'utf8')!==expected)throw new Error('Costume sprite runtime is stale; run npm run generate:costume-sprites');
-    process.stdout.write(`Costume sprite runtime is current (${catalog.entries.length} reviewed records).\n`);
-    return;
+  const files=[['js/domain/costumeSpriteCatalog.js',runtimeSource(catalog)]];
+  if(process.argv.includes('--with-public')){
+    const {name,text}=require('./generate-public-sprite-dex.cjs').publicOutput();
+    files.push([name,text]);
   }
-  fs.mkdirSync(path.dirname(output),{recursive:true});
-  fs.writeFileSync(output,expected);
-  process.stdout.write(`Generated ${path.relative(root,output)} from ${catalog.entries.length} reviewed records.\n`);
+  const changed=reviewedFiles(root,files,{check:process.argv.includes('--check')});
+  console.log('Costume sprite runtime '+(changed.length?'generated':'is current')+' ('+catalog.entries.length+' reviewed records).');
+  if(changed.length)console.log('Updated '+changed.join(', '));
 }
 
 try{main();}catch(error){console.error(error.message);process.exitCode=1;}

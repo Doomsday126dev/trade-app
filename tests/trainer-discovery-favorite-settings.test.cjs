@@ -66,11 +66,13 @@ test('trainer search, Favorites, and Find by Pokémon are sibling discovery mode
   assert.match(block,/class="trainer-discovery-modes"/);
   assert.match(block,/class="trainer-discovery-workspace"/);
   assert.match(block,/class="trainer-discovery-primary"/);
-  assert.match(block,/focusTrainerDiscoveryMode\('trainers'\)/);
-  assert.match(block,/focusTrainerDiscoveryMode\('favorites'\)/);
-  assert.match(block,/focusTrainerDiscoveryMode\('pokemon'\)/);
+  const tabs=[...block.matchAll(/<button [^>]*role="tab"[^>]*aria-controls="([^"]+)"[^>]*data-discovery-mode="([^"]+)"/g)];
+  assert.deepEqual(tabs.map(m=>m[2]),['trainers','favorites','pokemon','compare']);
+  for(const [,id] of tabs)assert.ok(block.includes('id="'+id+'" role="tabpanel"'),id);
+  assert.match(html,/button\.onclick=\(\)=>focusTrainerDiscoveryMode\(button\.dataset\.discoveryMode\)/);
   assert.doesNotMatch(block,/id="favorite-browse-toggle"|favorite-browse-disclosure/);
-  assert.match(block,/id="favorite-pokemon-browse"[^>]+data-expanded="true"/);
+  assert.match(block,/id="trainer-panel-pokemon"[^>]*role="tabpanel"[^>]*data-discovery-panel="pokemon"[^>]*>\s*<section[^>]*id="favorite-pokemon-browse"/);
+  assert.doesNotMatch(block,/id="favorite-pokemon-browse"[^>]+(?:data-expanded|hidden)/);
   assert.match(block,/class="favorite-browse-content" id="favorite-browse-panel"/);
   assert.doesNotMatch(block,/class="favorite-browse-panel"/);
   assert.doesNotMatch(block,/id="favorite-browse-panel" hidden/);
@@ -80,10 +82,13 @@ test('trainer search, Favorites, and Find by Pokémon are sibling discovery mode
   for(const mode of ['trainers','favorites','pokemon'])assert.match(block,new RegExp(`data-discovery-panel="${mode}"`));
   assert.equal((block.match(/id="find-trainer-input"/g)||[]).length,1);
   assert.match(html,/favoriteBrowseCatalog\(\)[\s\S]*rankAutocompleteItems/);
-  assert.match(html,/favoriteBrowseState\.selected=\{name:item\.name,dn:item\.dn,no:item\.no\};favoriteBrowseState\.error=false;favoriteBrowseState\.expanded=true/);
+  assert.match(html,/favoriteBrowseState\.selected=\{name:item\.name,dn:item\.dn,no:item\.no\};favoriteBrowseState\.error=false;[\s\S]*?hydrateFavoriteBrowse\(\)/);
+  assert.match(html,/if\(trainerDiscoveryMode==='pokemon'\)renderFavoriteBrowseResults\(\)/);
+  assert.doesNotMatch(html,/favoriteBrowseState\.expanded|toggleFavoriteBrowse|syncFavoriteBrowseDisclosure/);
   const focus=html.slice(html.indexOf('function setTrainerDiscoveryMode'),html.indexOf('function positionTrainerSuggestions'));
   assert.match(focus,/content\.dataset\.mode=trainerDiscoveryMode/);
-  assert.match(focus,/panel\.hidden=panel\.dataset\.discoveryPanel!==trainerDiscoveryMode/);
+  assert.match(focus,/panel\.hidden=panel\.id!==target\.getAttribute\('aria-controls'\)/);
+  assert.match(focus,/if\(!panel\.hidden\)panel\.setAttribute\('aria-labelledby',target\.id\)/);
   assert.match(focus,/setAttribute\('aria-selected',String\(selected\)\)/);
   assert.match(focus,/renderTrainerDiscoveryHeading\(\)/);
   assert.match(focus,/focus\(\{preventScroll:true\}\)/);
@@ -161,8 +166,9 @@ test('installed web app launches the canonical scoped standalone shell',()=>{
 });
 
 test('Favorites stay in a loading state until same-UID account-sync projection is authoritative',()=>{
-  const hydration=html.slice(html.indexOf('function accountSyncOrganizationHydrating'),html.indexOf('function accountSyncClone'));
-  const render=html.slice(html.indexOf('async function renderTrainerQuickLists'),html.indexOf('function accountSyncFavoriteUid'));
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const hydration=appFunction('accountSyncOrganizationHydrating');
+  const render=appFunction('renderTrainerQuickLists');
   assert.match(hydration,/managedAccountSyncRuntime\?\.projectionReady!==true/);
   const loadingGuard='if(!store||accountSyncOrganizationHydrating())';
   assert.ok(render.includes(loadingGuard));

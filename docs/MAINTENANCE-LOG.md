@@ -1270,7 +1270,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Make an Inventory change and verify the current tab updates without visibly refreshing unrelated tabs.
 - Open Schedule after event data loads and verify event banners/counters still appear.
 - In Cloudflare Web Analytics, re-check INP after more real interactions; treat the first few samples as directional, not conclusive.
-- Automated attempt: `POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual -- --project=desktop tests/visual-smoke.spec.js` could start locally with approval, but failed before app assertions because the local test login returned `User not found`. This needs a separate test-harness/auth-directory follow-up and does not validate or invalidate the render-scheduling patch.
+- Automated attempt: `[historic test credentials removed] npm run visual -- --project=desktop tests/visual-smoke.spec.js` could start locally with approval, but failed before app assertions because the local test login returned `User not found`. This needs a separate test-harness/auth-directory follow-up and does not validate or invalidate the render-scheduling patch.
 
 ### Known risks / TODOs
 - Hidden tabs no longer rerender on every Firebase sync; if a hidden view ever looks stale, switching away/back should refresh it. If users report stale hidden data after this pass, add targeted dirty flags rather than restoring full `refreshAll()` rendering.
@@ -1345,7 +1345,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 
 ### Manual test checklist
 - Local: run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8878 npm run visual -- --project=desktop tests/visual-smoke.spec.js`; authenticated tests should skip rather than attempt Firebase login.
-- Deployed auth-backed: run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- Deployed auth-backed: run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 - Confirm no localhost or 127.0.0.1 referrers were added to Firebase/API-key restrictions.
 
 ### Known risks / TODOs
@@ -1448,7 +1448,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 
 ### Manual test checklist
 - Local: run `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8878 npm run visual -- --project=desktop tests/visual-smoke.spec.js`; auth-backed cases should skip on localhost.
-- Deployed auth-backed: run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- Deployed auth-backed: run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 - Confirm Browse, Strings, Inventory, and Schedule still render normally after login.
 
 ### Known risks / TODOs
@@ -1480,7 +1480,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - None.
 
 ### Manual test checklist
-- Deployed auth-backed smoke passed with: `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- Deployed auth-backed smoke passed with: `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 - Result: 14 passed.
 
 ### Known risks / TODOs
@@ -1515,7 +1515,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run the inline script parse check for `index.html`.
 - Assert `parsePri('H[lucky][shiny][xxl](female)')`, `parsePri('M(shiny f)')`, `priValue('L','m',false,false,true,false)`, and `entryGender('female')`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - `parsePri` remains a broad behavior dependency across lists, matching, strings, and exports, so keep deployed smoke coverage green before further extraction.
@@ -1549,7 +1549,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run the inline script parse check for `index.html`.
 - Assert `safeFilePart("Mazer's Trades List 2026!")`, `safeFilePart("")`, `escHtml('<div class="x">Tom & \\'Jerry\\'</div>')`, and `escAttr('"onmouseover=1"')`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - These helpers are used by both generated HTML and exported filenames, so keep direct escaping/filename assertions alongside smoke tests before further utility extraction.
@@ -1617,7 +1617,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run the inline script parse check for `index.html`.
 - Assert `isoDate(new Date(2026, 4, 7))`, `parseIsoDate('2026-05-07')`, `startOfWeek(new Date(2026, 4, 27))`, `addDays(new Date(2026, 4, 24), 6)`, and `WKDS.length`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - These helpers intentionally preserve local-time behavior. Do not convert them to UTC helpers without a schedule behavior review.
@@ -1651,7 +1651,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run the inline script parse check for `index.html`.
 - Assert regional form, dex region, Castform type, modifier filter, and form-variant helper outputs directly.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - This is a medium-risk pure extraction because these helpers feed generated search strings and import matching. Keep direct assertions around these helpers before any future search-token behavior changes.
@@ -1718,7 +1718,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run `npm run check:domain`.
 - Run `node --check js/domain/pokemonSearchTerms.js`.
 - Run the inline script parse check for `index.html`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - Import parsing still uses `modFromSearchFilters`; converting imported `shiny&25` strings into stored shiny flags would be a separate product behavior change.
@@ -1754,7 +1754,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run `npm run check:domain`.
 - Run the inline script parse check for `index.html`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - `stringFromSearchItems` intentionally keeps the existing dex-only extraction behavior from `{term}` objects. It does not preserve region-qualified terms in generated combined strings.
@@ -1791,7 +1791,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run `npm run check:domain`.
 - Run the inline script parse check for `index.html`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - Event wording detection was intentionally not changed. Any improvement to ambiguous event handling or scraped bonus wording should be a separate product behavior change.
@@ -1829,7 +1829,7 @@ Disabled the legacy Admin Reset action for users with an existing `authUid` and 
 - Run `npm run check:domain`.
 - Run the inline script parse check for `index.html`.
 - Run local visual smoke; auth-backed flows may skip locally per `docs/TESTING.md`.
-- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ POGO_TEST_USER=TestUser POGO_TEST_PIN=123456 npm run visual`.
+- After deploy, run `PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/ [historic test credentials removed] npm run visual`.
 
 ### Known risks / TODOs
 - `summarizeScheduledTrades` behavior was preserved exactly, including counting `scheduled`/`completed` as row counts while `regular`, `special`, `remote`, and `byStatus` use quantities.
