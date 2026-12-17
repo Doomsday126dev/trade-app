@@ -28,6 +28,17 @@ function loadDomain(files){
   return window.PogoDomain;
 }
 
+test('update checks only trust a complete release identity in a Pages v2 manifest',()=>{
+  const {deploymentRelease}=loadDomain(['js/domain/clientRelease.js']).clientRelease;
+  const valid={schema_version:2,release_id:release,release_tag:'release-'+release,source_sha:'a'.repeat(40),artifact_digest:'b'.repeat(64)};
+  assert.equal(deploymentRelease(valid),release);
+  for(const value of [null,{},'error',[],{...valid,schema_version:1},{...valid,release_tag:'unrelated'},
+    {...valid,release_id:'latest',release_tag:'release-latest'},{...valid,artifact_digest:['b'.repeat(64)]},
+    {...valid,source_sha:'a'.repeat(39)},{...valid,artifact_digest:'not-a-digest'}]){
+    assert.equal(deploymentRelease(value),null);
+  }
+});
+
 test('every first-party JavaScript URL uses the current release identifier',()=>{
   assert.ok(release);
   assert.ok(firstPartyScripts.length>30);
