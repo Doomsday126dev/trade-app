@@ -46,11 +46,11 @@ jobs:
           test -x "$JAVA_HOME_21_X64/bin/java"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-      - name: Prefer official HTTPS archive for browser OS dependencies
+      - name: Use the Ubuntu Azure mirror over HTTPS for runner packages
         if: steps.selection.outputs.browser_dependencies == 'true'
         run: |
           if test -f /etc/apt/apt-mirrors.txt; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
       - if: steps.selection.outputs.browser_dependencies == 'true'
         run: npx playwright install --with-deps chromium webkit
@@ -117,10 +117,10 @@ jobs:
         with:
           name: product-browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: product-browser-plan/
-      - name: Prefer official HTTPS archive for browser OS dependencies
+      - name: Use the Ubuntu Azure mirror over HTTPS for runner packages
         run: |
           if test -f /etc/apt/apt-mirrors.txt; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
       - run: npx playwright install --with-deps chromium webkit
       - name: Prepare reviewed browser sprites
