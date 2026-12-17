@@ -33,15 +33,19 @@
     "join.legacy":"この旧申請には確認済みアカウントがありません。Googleで再申請できます。",
     "join.googleOnly":"Googleログイン・PINなし",
     "join.reconnect":"同じGoogleアカウントで再ログインしてください。未同期の変更はこの端末に残してください。",
+    "account.googleInvite":"次回から Google でログイン",
+    "account.googleInviteDetail":"今のトレーナーとリストを引き継げます。PIN も引き続き使えます。",
+    "account.dismissGoogleInvite":"Google 連携の案内を閉じる",
     "account.connectGoogle":"Google と連携",
     "join.exitTitle":"下書きが残っています",
     "join.exitHelp":"ログアウトするとこのタブの未保存の下書きは消えます。残す場合はログアウトせず編集を続けてください。保存済みのリストは変わりません。",
     "join.keepDrafts":"ログインを続ける",
     "join.discardDrafts":"下書きを破棄してログアウト",
     "join.pendingExit":"インポートの保存中です。ログアウトしても変更が同期される場合があります。保存内容を確認するには完了までお待ちください。",
-    "join.legacyTitle":"登録済みのトレーナー",
+    "join.legacyTitle":"まだ PIN をお使いですか？",
+    "join.pinHelp":"下のフォームでログインし、マイリストから「Google と連携」を選びます。",
     "join.returnDraft":"同じアカウントで再ログインすると、下書きを再開できます。再読み込みやタブを閉じる操作、アカウントの切り替えで下書きは消えます。",
-    "join.existing":"PIN をお持ちの場合は、まず下の PIN でログインしてください。アカウントメニューで「Google と連携」を選ぶと今のリストを使えます。",
+    "join.existing":"トレーナーに連携済みの Google アカウントをお使いください。",
     "apri.loadingRevision":"保存済みのリストを確認中…",
     "apri.waitRevision":"保存済みのリストを確認できませんでした。同期後にもう一度お試しください。",
     "join.useDifferent":"別のアカウントを選ぶ",
@@ -369,7 +373,7 @@
     "loginHelp.pending":"承認待ちの場合",
     "loginHelp.pendingBody":"新規の受付は停止中です。すでに申請した方はコミュニティの管理者にお問い合わせください。",
     "loginHelp.google":"Googleでこのリストにアクセスする場合",
-    "loginHelp.googleBody":"PIN でログインし、アカウントメニューから「Google と連携」を選びます。次回は連携した Google アカウントを使用してください。",
+    "loginHelp.googleBody":"PIN でログインし、マイリストまたはアカウントメニューで「Google と連携」を選びます。次回から Google でログインできます。",
     "loginHelp.details":"技術情報",
     "loginHelp.requestIntro":"Googleで確認後、申請してください。登録済みの方はまずPINでログインしてください。",
     "clarify.notice":"バリエーションが未指定のリクエストがあります。",
@@ -413,6 +417,7 @@
     "prep.priority":"優先度",
     "prep.quick":"クイックコピー",
     "prep.clear":"ボックス整理",
+    "prep.doneShort":"完了",
     "prep.done":"完了にする",
     "prep.undo":"元に戻す",
     "prep.pending":"8秒後に削除",
@@ -531,7 +536,9 @@
     'data.loading':'{resource}を読み込んでいます…','data.empty':'{resource}はありません。','data.readError':'{resource}を読み込めませんでした。もう一度お試しください。','data.offline':'オフラインです。端末に保存されたデータは引き続き利用できます。','data.retrying':'再試行しています…','data.permissionDenied':'このコンテンツを表示する権限がありません。','data.signedOut':'セッションが終了しました。もう一度ログインしてください。','data.stale':'最新データを取得できないため、保存済みデータを表示しています。',
     'app.updateRequired':'新しいバージョンがあります。更新して続行してください。','app.reloadAction':'アプリを更新','app.mainSections':'メインセクション','app.install':'インストール','app.installLabel':'アプリをインストール','app.whatsNew':'新着情報','app.theme':'テーマを切り替え','app.openProfile':'プロフィールを開く','app.dismiss':'このセッションでは閉じる',
     'account.title':'アカウント','account.openMenu':'アカウントメニューを開く','account.closeMenu':'アカウントメニューを閉じる','account.signedInAs':'ログイン中','account.settings':'設定','account.signOut':'ログアウト','account.language':'言語','account.languageSettings':'言語設定','account.closeSettings':'設定を閉じる','settings.publicDescription':'この端末に保存する表示言語を選択します。',
-    'login.subtitle':'NYC コミュニティ交換リスト','login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':"PIN でログイン",'login.trouble':'ログインでお困りですか？','login.requestAccess':"Apri を初めて使う方へ",'login.directoryLoading':'承認済みトレーナー名を読み込んでいます…','login.directoryError':'承認済みトレーナー名を読み込めませんでした。','login.directoryRetry':'再試行','login.directoryNoMatch':'一致する承認済みトレーナー名がありません。正確な名前を入力することもできます。','login.directoryUnknown':'このトレーナー名は承認済みログイン一覧にありません。','login.directoryReady':'利用可能','login.directoryPending':'設定中',
+    'login.subtitle':'次の交換を計画しよう',
+    "login.summary":"Pokémon GO のほしいリストを共有して、ほかのトレーナーが探しているポケモンをチェック。",
+    "login.heading":"ログイン",'login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':"PIN でログイン",'login.trouble':'ログインでお困りですか？','login.requestAccess':"Apri を初めて使う方へ",'login.directoryLoading':'承認済みトレーナー名を読み込んでいます…','login.directoryError':'承認済みトレーナー名を読み込めませんでした。','login.directoryRetry':'再試行','login.directoryNoMatch':'一致する承認済みトレーナー名がありません。正確な名前を入力することもできます。','login.directoryUnknown':'このトレーナー名は承認済みログイン一覧にありません。','login.directoryReady':'利用可能','login.directoryPending':'設定中',
     'nav.myList':'マイリスト','nav.findTrainer':'トレーナー検索','nav.events':'イベント','nav.settings':'設定','nav.admin':'管理',
     'trainer.findTitle':'トレーナーを探す','trainer.findDescription':'お気に入りに追加しなくても、名前で検索して共有リストを開けます。','trainer.findPlaceholder':'トレーナー名を検索','trainer.findAction':'検索','trainer.searchStart':'トレーナー名を入力してください。','trainer.searching':'検索しています…','trainer.noMatch':'一致するトレーナーが見つかりません。','trainer.notPublished':'このトレーナーはまだリストを公開していません。','trainer.sharedUnavailable':'このトレーナーの共有リストは利用できません。','trainer.shareNeedsRepublishing':'この共有リストはトレーナーによる再公開が必要です。','trainer.sharedMalformed':'この共有リストは未対応の形式です。再公開が必要です。','trainer.sharedReadFailed':'共有リストを読み込めませんでした。もう一度お試しください。','trainer.compareAction':'マイリストと比較','trainer.favoriteAdd':'お気に入りに追加','trainer.favoriteRemove':'お気に入りから削除','trainer.favoritesTitle':'お気に入り','trainer.recentTitle':'最近見たトレーナー','trainer.noRecents':'最近見たトレーナーはいません','trainer.noRecentsHelp':'開いたトレーナーがここに表示されます。','trainer.deviceLocalHelp':'お気に入り、履歴、変更履歴はこの端末にのみ保存されます。','trainer.deviceLocalTitle':'非公開のトレーナーツール','trainer.syncComingLater':'端末間同期 — 今後対応予定','trainer.initialHint':'公開トレーナー一覧を検索するか、最近見たトレーナーやお気に入りを開いてください。','trainer.favoriteAdded':'この端末のお気に入りに追加しました。','trainer.favoriteRemoved':'この端末のお気に入りから削除しました。','trainer.listUnavailable':'リストを利用できません','trainer.openAction':'リストを見る','trainer.openTrainerNamed':'{trainer}を開く','trainer.suggestionsLabel':'トレーナー候補','trainer.unreadChanges':'共有リストに未読の変更があります。',
     'strings.ownDescription':'Pokémon GO の検索文字列はマイリストから自動更新されます。','strings.emptyTitle':'検索文字列はまだありません','strings.emptyHelp':'リストに項目を追加すると、優先度別とキラ図鑑用の文字列が作成されます。','strings.copied':'コピーしました','strings.copySuccess':'検索文字列をコピーしました。','strings.copyFailed':'コピーできませんでした。テキストを手動で選択してください。',
@@ -598,8 +605,8 @@
     ,'organizer.favoriteSyncUnavailable':'{trainer} はアカウントIDを確認できないため、同期するお気に入りにはまだ追加できません。'
     ,'events.calendarLegend':'イベント開始日','trainer.syncHydrating':'同期したお気に入りを読み込み中…','trainer.syncHydratingHelp':'保存済みトレーナーを表示する前に、確認済みのアカウントデータを待っています。','trainer.profileLoading':'トレーナーを開いています…','trainer.profileLoadingHelp':'共有リストを読み込んでいます。','trainer.recent':'最近見た','tradeMatch.searchString':'{section} の検索文字列','sprite.artUnavailable':'{name} の画像はまだ利用できません'
     ,'login.or':'または','login.continueGoogle':'Google で続行','security.connect':'接続','security.disconnect':'接続解除','security.retry':'再試行','security.googleConnected':"次回もこの Google アカウントで同じリストを開けます。",'security.googleAlreadyConnected':'接続済み','security.googleAvailable':"このトレーナーに Google を連携します。リストと共有リンクはそのままです。",'security.googleCollision':"使用中",'security.googleCollisionHelp':"その Google アカウントは別のアカウントで使用中です。リストに変更はありません。別の Google アカウントを選ぶか、Apri の管理者にご相談ください。",'security.googlePopupBlocked':'ポップアップがブロックされました','security.googlePopupBlockedHelp':'Google のポップアップを許可してから再試行してください。別のログインは開始されていません。','security.googleCanceled':'キャンセル済み','security.googleCanceledHelp':'Google への接続をキャンセルしました。アカウントは変更されていません。','security.googleReauthRequired':'再認証','security.googleReauthHelp':'接続を解除する前に Google ログインを確認してください。','security.googleNetworkFailed':'接続できませんでした','security.googleRetryHelp':'接続を確認して再試行してください。トレーナーデータは変更されていません。','security.googleNeedsAttention':'確認が必要です','security.googleLifecycleHelp':'操作中にログイン状態が変わりました。このアカウントからやり直してください。','security.googleBoundaryHelp':'アカウントの安全確認に合格しなかったため、Google は変更されませんでした。','security.googlePopupOnly':'このリリースでは Google ポップアップを使用してください。リダイレクトログインは無効です。','security.googleOnboardingRequired':'Google の確認が完了しました。トレーナーハンドルを選んでください。','security.googleSecureClaimRequired':'このハンドルは利用できます。安全な取得サービスが設定されるまでアカウント作成は無効です。','security.googleHandleUnavailable':'そのトレーナーハンドルは利用できないか、確認できませんでした。','providerOnboarding.title':'Apri の設定を完了','providerOnboarding.description':'Google ログインを確認しました。トレーナーハンドルを明示的に選んでください。Google プロフィールはトレーナーIDに使用しません。','providerOnboarding.handle':'トレーナーハンドル','providerOnboarding.handlePlaceholder':'Pokémon GO のトレーナー名','providerOnboarding.friendCode':'フレンドコード（任意）','providerOnboarding.check':'ハンドルを確認','providerOnboarding.cancel':'キャンセル'
-    ,'security.usernamePinNotConfigured':'このプロバイダー専用アカウントにはトレーナー名と PIN が設定されていません。','security.googleLegacyMigrationRequired':'この既存アカウントは、Google ログインを続ける前に従来のID移行を完了する必要があります。','security.googleCreationNotReady':'この Google アカウントは Apri に連携されていません。まず PIN でログインし、アカウントメニューから「Google と連携」を選んでください。','security.googleCreationVerifying':'正確なアカウント結果を確認しています。アカウントを再作成しないでください。','providerOnboarding.ready':'名前の事前確認が完了しました。アカウントを作成して最終的に取得してください。','providerOnboarding.create':'アカウントを作成','providerOnboarding.verify':'アカウントを確認','providerOnboarding.checking':'名前を確認中…','providerOnboarding.creating':'アカウントを作成中…','providerOnboarding.verifying':'アカウントを確認中…'
-    ,'security.googleReady':'接続の準備完了','security.googleReadyHelp':"ご自身の Google アカウントを選んでください。このタブは開いたままにしてください。"
+    ,'security.usernamePinNotConfigured':'このプロバイダー専用アカウントにはトレーナー名と PIN が設定されていません。','security.googleLegacyMigrationRequired':'この既存アカウントは、Google ログインを続ける前に従来のID移行を完了する必要があります。','security.googleCreationNotReady':'この Google アカウントはトレーナーに連携されていません。連携済みのアカウントで再度試すか、PIN でログインしてマイリストから「Google と連携」を選んでください。','security.googleCreationVerifying':'正確なアカウント結果を確認しています。アカウントを再作成しないでください。','providerOnboarding.ready':'名前の事前確認が完了しました。アカウントを作成して最終的に取得してください。','providerOnboarding.create':'アカウントを作成','providerOnboarding.verify':'アカウントを確認','providerOnboarding.checking':'名前を確認中…','providerOnboarding.creating':'アカウントを作成中…','providerOnboarding.verifying':'アカウントを確認中…'
+    ,'security.googleReady':'接続の準備完了','security.googleReadyHelp':"次回からログインに使うご自身の Google アカウントを選んでください。このタブは開いたままにしてください。"
     ,'settings.profileSharingSummary':'トレーナー情報と共有できる詳細を管理します。','settings.friendCodeHelp':'12桁。トレーナープロフィールを共有すると含まれます。','settings.profileSharedOptional':'任意。プロフィールを共有すると含まれます。','settings.profileNoChanges':'未保存の変更はありません','settings.profileUnsaved':'未保存の変更があります','settings.discardChanges':'変更を破棄','settings.saveChanges':'変更を保存'
     ,'export.artUnavailable':'画像なし'
     ,'restored.copySearch':"検索式をコピー",'restored.searchDetails':"検索の詳細"

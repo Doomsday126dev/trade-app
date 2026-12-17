@@ -461,6 +461,7 @@ const FIREBASE_RULES_STATUS=Object.freeze({
 
 let db=null,fbOn=false,cur=null,fbApp=null,auth=null,currentAuthUid=null;
 let providerLinkingController=null;
+let dismissedGoogleInviteKey='';
 let providerOnboardingController=null;
 let providerLinkingUnsubscribe=null;
 let providerAuthLifecycleGeneration=0;
@@ -1024,7 +1025,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
+      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"><span>${escHtml(i18nCore.t('prep.doneShort'))}</span></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,compact,signature,searchText:combinedSearchText(e,description)});return row;
 
     });
@@ -1089,8 +1090,10 @@ function renderCombinedList(model=productDeclarations(),pending=false){
   if(focusedRowControl&&document.activeElement===document.body){
     if(host.contains(focusedRowControl))focusedRowControl.focus({preventScroll:true});
     else{
+      const refreshed=focusedRowControl.matches('.prep-done')&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector('.prep-done');
       const next=neighbours.find(row=>row&&host.contains(row)&&row.getClientRects().length);
-      if(next)focusWantRow(next);
+      if(refreshed&&host.contains(refreshed)&&refreshed.getClientRects().length)refreshed.focus({preventScroll:true});
+      else if(next)focusWantRow(next);
       else document.getElementById('wants-add-name')?.focus();
     }
   }
@@ -2666,7 +2669,8 @@ function entrySpriteUrl(entry,nameOverride='',gender=''){
   if(entry?.shiny===true)return publicSpriteUrls(context.canonicalName||resolvedName,gender||entry?.gender||'',entry?.no,true)[0]||null;
   const equivalent=spriteSlugsDomain.verifiedEquivalentSpriteUrl(context.canonicalName||resolvedName,entry?.no,gender||entry?.gender||'',entry?.shiny===true);
   if(equivalent)return equivalent;
-  const storedUrl=entry?.spriteUrl||entry?.sprite||'';
+  const saved=entry?.spriteUrl||entry?.sprite||'';
+  const storedUrl=isLegacyPixelSprite(saved)?'':saved;
   const identity=spriteSemanticIdentity(context.canonicalName||resolvedName,gender,entry?.no);
   if(!identity.exactRequired&&isApprovedRuntimeSpriteUrl(storedUrl))return storedUrl;
   return spriteUrl(entry?.no,resolvedName,gender,entry?.displayName||resolvedName,context.catalogId);
@@ -2687,35 +2691,22 @@ function spriteUrl(no,name,gender='',dn='',catalogId=''){
   if(window.PogoDomain.publicPokemonDex.variantStatus?.(lookupName))return publicSpriteUrls(lookupName,gender,no)[0]||null;
   const equivalent=spriteSlugsDomain.verifiedEquivalentSpriteUrl(lookupName,no,gender);
   if(equivalent)return equivalent;
-  const compatibilityKeys=context.lookupKeys;
   const identity=spriteSemanticIdentity(lookupName,gender,no);
-  // Shared numeric mappings also cover newly reconciled regional evolutions.
-  // Existing reviewed mappings retain their established preferred artwork.
-  const sharedFormId=spriteSlugsDomain.PUBLIC_EXACT_FORM_IDS[normalizeSpriteKey(lookupName)];
-  if(sharedFormId&&!compatibilityKeys.some(key=>COSTUME_FORM_SPRITE_IDS[key]||REGIONAL_FORM_IDS[key]))return publicSpriteUrls(lookupName,gender,no)[0]||null;
-  // 1. PokeAPI form variants (Unown, Vivillon, Furfrou, and game forms).
-  const formKey=compatibilityKeys.find(key=>COSTUME_FORM_SPRITE_IDS[key]);
-  if(formKey&&!(identity.explicitForm&&identity.genderDistinct))return`${SPRITE_BASE}${COSTUME_FORM_SPRITE_IDS[formKey]}.png`;
-  // 2. PokeAPI regional form (Alolan, Galarian, Hisuian, Paldean) — but
-  //    a few form IDs map to PokeAPI placeholder PNGs (200 OK, ~400 bytes,
-  //    no real character art). For those we skip ahead so PokemonDB HOME wins.
-  const regionalKey=compatibilityKeys.find(key=>REGIONAL_FORM_IDS[key]);
-  if(regionalKey&&!(identity.explicitForm&&identity.genderDistinct)&&!POKEAPI_PLACEHOLDER_FORM_IDS.has(REGIONAL_FORM_IDS[regionalKey])){
-    return`${SPRITE_BASE}${REGIONAL_FORM_IDS[regionalKey]}.png`;
-  }
-  // 3. PokeAPI female sprite (Pyroar ♀, Pikachu ♀ tail, etc.) should outrank plain base art.
-  if(gender==='f'&&!identity.explicitForm){
-    const fUrl=femaleSpriteUrl(no);
-    if(fUrl)return fUrl;
-  }
-  // 4. Pokémon Database HOME render, then PokeAPI base.
-  const pdb=pokemondbSpriteUrl(lookupName,dn||lookupName,gender);
-  if(pdb)return pdb;
-  if(identity.exactRequired)return null;
-  if(!no)return null;
-  const n=parseInt(no);
-  if(isNaN(n))return null;
-  return`${SPRITE_BASE}${n}.png`;
+  // Prefer the same exact HOME model as export. Pixel art stays available
+  // at the end of the fallback chain for older and uncommon forms.
+  const mapped=normalFormArtwork(context.lookupKeys,identity)[0];
+  if(mapped)return mapped;
+  if(identity.exactRequired||spriteSlugsDomain.PUBLIC_EXACT_FORM_IDS[normalizeSpriteKey(lookupName)])
+    return publicSpriteUrls(lookupName,gender,no)[0]||null;
+  const pdb=pokemondbSpriteUrl(lookupName,dn||lookupName,identity.genderEquivalent?'':gender);
+  return pdb||publicSpriteUrls(lookupName,gender,no)[0]||null;
+}
+function normalFormArtwork(keys,identity){
+  if(identity.genderDistinct)return [];
+  const ids=new Set(keys.flatMap(key=>[COSTUME_FORM_SPRITE_IDS[key],REGIONAL_FORM_IDS[key]]).filter(Boolean));
+  // No matching HOME filename. Leave Meadow to the reviewed pattern resolver.
+  ids.delete('666-meadow');
+  return Array.from(ids,id=>`${SPRITE_BASE}other/home/${id}.png`);
 }
 // ── EXTERNAL SPRITE SOURCES ───────────────────────────────────
 // PokemonDB hosts high-quality Pokémon HOME 3D renders with broad form/gender
@@ -2734,12 +2725,8 @@ function pokemondbSpriteUrl(name,dn,gender=''){
   return slug?`${POKEMONDB_BASE}${slug}.png`:'';
 }
 
-// Build a cascading fallback chain of sprite URLs.
-// Strategy:
-//   1. Reviewed, self-hosted Pokémon Database GO mapping
-//   2. PokeAPI form/regional/gender variants
-//   3. Pokémon Database HOME render
-//   4. PokeAPI base dex
+// Preserve reviewed art first, then full-resolution alternatives of the same
+// identity. Legacy game sprites are a last resort if those are unavailable.
 function spriteFallbackChain(no,name,gender='',dn='',catalogId='',shiny=false){
   const binding=BackgroundEditorAdapter.intrinsicBinding(catalogId);if(binding){const base=accountSyncCatalogEntryForId(binding.baseCatalogId);return base?Array.from(publicSpriteUrls(base.name,binding.artGender||gender,no,shiny)):[];}
   const urls=[];
@@ -2755,43 +2742,31 @@ function spriteFallbackChain(no,name,gender='',dn='',catalogId='',shiny=false){
   if(equivalent){push(equivalent);return urls;}
   // Shiny requests must never enter the normal-color fallback chain.
   if(shiny)return Array.from(publicSpriteUrls(context.canonicalName||name,gender,no,true));
-  // Primary URL (from spriteUrl — uses GO costume slugs first now)
-  const primary=spriteUrl(no,name,gender,dn,context.catalogId);
-  push(primary);
-  const compatibilityKeys=context.lookupKeys;
   const safeName=context.canonicalName||name;
   const identity=spriteSemanticIdentity(safeName,gender,no);
-  // PokeAPI specific form variants
-  for(const key of compatibilityKeys){
-    if(REGIONAL_FORM_IDS[key]&&!(identity.explicitForm&&identity.genderDistinct))push(`${SPRITE_BASE}${REGIONAL_FORM_IDS[key]}.png`);
-    if(COSTUME_FORM_SPRITE_IDS[key]&&!(identity.explicitForm&&identity.genderDistinct))push(`${SPRITE_BASE}${COSTUME_FORM_SPRITE_IDS[key]}.png`);
-  }
-  if(gender==='f'&&!identity.explicitForm)push(femaleSpriteUrl(no));
-  // Pokémon Database HOME for form/regional/gender variants.
-  push(pokemondbSpriteUrl(safeName,dn||safeName,gender));
-  // A failed preferred provider must still reach the same HOME model used
-  // by export and shared lists, including standard species like Greavard.
+  push(spriteUrl(no,name,gender,dn,context.catalogId));
   for(const url of publicSpriteUrls(safeName,gender,no))push(url);
-  if(identity.exactRequired)return urls;
-  if(gender==='f'){
-    push(pokemondbSpriteUrl(safeName,dn||safeName,''));   // PokemonDB without -female suffix
-    if(primary&&primary.includes('/female/')&&no){
-      push(`${SPRITE_BASE}${parseInt(no)}.png`); // PokeAPI base when /female/ 404s
+  if(!identity.genderDistinct){
+    for(const key of context.lookupKeys){
+      const regional=REGIONAL_FORM_IDS[key],form=COSTUME_FORM_SPRITE_IDS[key];
+      if(regional&&!POKEAPI_PLACEHOLDER_FORM_IDS.has(regional))push(`${SPRITE_BASE}${regional}.png`);
+      if(form)push(`${SPRITE_BASE}${form}.png`);
     }
   }
-  const dex=padDex(no);
-  if(dex){
-    // PokeAPI canonical base dex (always exists)
-    push(`${SPRITE_BASE}${parseInt(no)}.png`);
-  }
+  if(gender==='f'&&!identity.explicitForm)push(femaleSpriteUrl(no));
+  if(!identity.exactRequired&&padDex(no))push(`${SPRITE_BASE}${parseInt(no)}.png`);
   return urls;
 }
 function reviewedEquivalentSpriteOverride(no,name,dn,url){
   return url===spriteSlugsDomain.verifiedEquivalentSpriteUrl(name||dn,no);
 }
+function isLegacyPixelSprite(url){
+  return typeof url==='string'&&/\/sprites\/pokemon\/(?:shiny\/)?(?:female\/)?\d+(?:-[a-z-]+)?\.png(?:[?#]|$)/.test(url);
+}
 function vettedSpriteUrlOverride(no,name,gender,dn,url,chain){
   if(!isApprovedRuntimeSpriteUrl(url))return'';
   if(reviewedEquivalentSpriteOverride(no,name,dn,url)&&chain.includes(url))return url;
+  if(isLegacyPixelSprite(url))return ''; // Already present, if appropriate, as a fallback.
   const identity=spriteSlugsDomain.spriteSemanticIdentity?.(name||dn,gender,no);
   const exactRequired=identity?.exactRequired??(
     normalizeSpriteKey(spriteSlugsDomain.publicSpriteDisplayName(name||dn))!==normalizeSpriteKey(spriteSlugsDomain.publicSpriteBaseName(name||dn))||gender==='f'
@@ -2849,6 +2824,7 @@ function spriteSourceScale(url){
   if(url.includes('weserv.nl')){
     return 1.1;
   }
+  if(url.includes('/other/home/'))return 1;
   if(/PokeAPI|pokeapi/.test(url))return 1.25;
   return 1.15;
 }
@@ -2891,9 +2867,10 @@ function _runSpriteScaleDetection(url){
     if(spriteScaleCache[url]===undefined){spriteScaleCache[url]={scale:spriteSourceScale(url),cx:0.5,cy:0.5,t:Date.now()};_saveScaleCache();}
     finish();
   },6000);
-  // Use the approved proxy for CORS-friendly optical analysis.
+  // HOME permits direct CORS reads. Avoid sending these larger models
+  // to a second host just to measure the transparent padding.
   const absoluteUrl=new URL(url,document.baseURI);
-  const proxiedUrl=absoluteUrl.origin===location.origin
+  const proxiedUrl=absoluteUrl.origin===location.origin||url.startsWith(SPRITE_BASE+'other/home/')
     ?absoluteUrl.href
     :url.startsWith('https://images.weserv.nl/')
       ?url
@@ -3017,8 +2994,6 @@ function spriteImg(no,size=40,cls='',name='',gender='',dn='',opts={}){
     return`<span class="pc-sprite-placeholder ${knownUnavailable?'known-unavailable':''} ${escAttr(cls)}" style="width:${size}px;height:${size}px" role="img" aria-label="${escAttr(label)}" title="${escAttr(label)}">?</span>`;
   }
   const url=urls[0];
-  const isGo=url.includes('weserv.nl')||url.includes('/sprites/go/');
-  const rendering=isGo?'auto':'pixelated';
   const optical=context.override||{};
   const rawScale=effectiveSpriteScale(url)*(Number(optical.opticalScale)||1);
   const scaleCap=Number.isFinite(opts?.scaleCap)?opts.scaleCap:null;
@@ -3028,7 +3003,7 @@ function spriteImg(no,size=40,cls='',name='',gender='',dn='',opts={}){
   const fallbacks=urls.slice(1).map(u=>u.replace(/"/g,'&quot;')).join('|');
   const unavailableLabel=i18nCore.t('sprite.artUnavailable',{name:dn||name||'Pokémon'});
   return`<img src="${url}" data-src-key="${escAttr(url)}" class="${cls||'pc-sprite'}" width="${size}" height="${size}" alt="" title="${escAttr(name||'Pokémon')}"
-    style="image-rendering:${rendering};object-fit:contain;transform:${transform};transform-origin:${transformOrigin};clip-path:inset(0)"
+    style="object-fit:contain;transform:${transform};transform-origin:${transformOrigin};clip-path:inset(0)"
     data-catalog-id="${escAttr(context.catalogId)}" data-optical-scale="${Number(optical.opticalScale)||1}" data-optical-x="${Number(optical.opticalOffsetX)||0}" data-optical-y="${Number(optical.opticalOffsetY)||0}"
     data-scale-cap="${scaleCap||''}" data-fallback-label="${escAttr(unavailableLabel)}" data-fallbacks="${fallbacks}" onload="validateSpriteLoad(this)" onerror="trySpriteFallback(this)" loading="lazy" decoding="async">`;
 }
@@ -3055,7 +3030,6 @@ function trySpriteFallback(img){
   img.dataset.fallbacks=fbs.join('|');
   img.dataset.srcKey=next;
   img.dataset.spriteValidated='';
-  img.style.imageRendering=next.includes('weserv.nl')||next.includes('/sprites/go/')?'auto':'pixelated';
   const cap=parseFloat(img.dataset.scaleCap||'');
   const opticalScale=parseFloat(img.dataset.opticalScale||'1')||1;
   const rawScale=effectiveSpriteScale(next)*opticalScale;
@@ -3552,6 +3526,53 @@ function retireProviderLogin(){
   providerGoogleAccountResolution=null;
   if(providerPendingAction==='unlink')providerPendingAction=null;
 }
+// A restored Firebase session can have a password provider even if the
+// local profile lacks a PIN verifier. Only offer linking to its bound trainer.
+// Disconnect and PIN changes still require usernamePinAccessUsable().
+function canOfferGoogleConnection(){
+  const user=auth?.currentUser,profile=cur&&allData.users?.[cur];
+  const providers=user?.providerData||[];
+  return !!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&user?.uid&&
+    profile?.authUid===user.uid&&profile.loginMethod!=='google'&&
+    providers.some(item=>item?.providerId==='password')&&!providers.some(item=>item?.providerId==='google.com')&&
+    providerLinkingRegistry?.availability('google').available);
+}
+function googleInviteKey(){return 'apri:google-invite:'+auth.currentUser.uid;}
+function renderGoogleInvite(){
+  const invite=document.getElementById('google-invite');
+  if(!invite)return;
+  const eligible=canOfferGoogleConnection();
+  const action=document.getElementById('account-google-action');
+  if(action)action.hidden=!eligible;
+  const key=eligible?googleInviteKey():'';
+  if(key&&dismissedGoogleInviteKey!==key){
+    try{if(sessionStorage.getItem(key)==='later')dismissedGoogleInviteKey=key;}catch{}
+  }
+  invite.hidden=!eligible||dismissedGoogleInviteKey===key;
+}
+function dismissGoogleInvite(){
+  if(!canOfferGoogleConnection())return;
+  dismissedGoogleInviteKey=googleInviteKey();
+  try{sessionStorage.setItem(dismissedGoogleInviteKey,'later');}catch{}
+  renderGoogleInvite();
+  document.getElementById('account-trigger')?.focus({preventScroll:true});
+}
+function reviewGoogleConnection(opener){
+  if(!canOfferGoogleConnection())return renderGoogleInvite();
+  openSettingsPanel('account',{section:'security',returnFocus:opener});
+  const action=document.querySelector('#settings-account-security [data-provider="google"] [data-provider-action]');
+  // Only prepare the account check. Opening Google still takes an explicit
+  // Continue click, including after a cancellation or provider conflict.
+  if(action?.dataset.providerAction==='connect'&&!action.disabled&&action.getClientRects().length&&
+      _modalActiveId==='settings-modal'&&canOfferGoogleConnection()){
+    // Establish focus before the asynchronous check. The modal's delayed
+    // heading focus must not race the Continue button on narrow screens.
+    const heading=document.getElementById('settings-account-security-heading');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    void handleGoogleAccountAction();
+  }else focusGoogleConnection();
+}
 function ensureProviderLinkingController(){
   if(!PROVIDER_MODULES_ENABLED||!providerLinkingRegistry?.availability('google').available)return null;
   if(providerLinkingController)return providerLinkingController;
@@ -3574,6 +3595,7 @@ function ensureProviderLinkingController(){
     storage:localStorage
   });
   providerLinkingUnsubscribe=providerLinkingController.subscribe(()=>{
+    renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
   });
   return providerLinkingController;
@@ -3840,6 +3862,7 @@ function bindAuthObserver(){
     }
     currentAuthUid=user?.uid||'';
     if(user)draftRecovery.observeIdentity(user.uid);
+    renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
     if(user){
       // A Google popup must finish the account and admission checks before
@@ -4122,6 +4145,9 @@ function dismissFeedbackToast(){
   }
 }
 function resetSessionTransientUi(reason='session_boundary'){
+  dismissedGoogleInviteKey='';
+  const invite=document.getElementById('google-invite');
+  if(invite)invite.hidden=true;
   draftRecovery.reset(reason);
   clearMemberInputs();memberLoginTask=null;
   clearAdmissionReview();
@@ -9443,6 +9469,7 @@ function showApp(){
   document.getElementById('top-un').textContent=cur;
   document.getElementById('my-un').textContent=cur;
   document.getElementById('account-menu-name').textContent=cur;
+  renderGoogleInvite();
   document.getElementById('settings-account-name').textContent=cur;
   syncSpeedAddMode();
   ensureTrainerHistoryStore();
@@ -11116,6 +11143,7 @@ function waitForMyListRender(){
   return Promise.resolve(true);
 }
 function renderMyList(filterVal,options={}){
+  if(options.reason!=='filter')renderGoogleInvite();
   if(backgroundOwnerRuntime&&(backgroundOwnerRuntime.uid!==auth?.currentUser?.uid||backgroundOwnerRuntime.generation!==_sessionTransientGeneration)){managedSubscriptions.unsubscribeByKey('session:background-owner');backgroundOwnerRuntime=null;backgroundV2PrototypeAdapter=null;}
   if(BACKGROUND_ROLLOUT.enabled&&!backgroundOwnerRuntime&&!backgroundRuntimeLoading)void ensureBackgroundOwnerRuntime().then(runtime=>{if(runtime)renderMyList();}).catch(()=>{});
   renderBackgroundRecovery();
@@ -11184,8 +11212,7 @@ function exportSpriteFallbackUrls(e){
     const match=String(value||'').match(/^(.+?)\s*\((Alolan|Galarian|Hisuian|Paldean)\s+Forme?\)$/i);
     if(match)compatibilityKeys.push(`${regionalPrefix[match[2].toLowerCase()]}-${match[1].trim()}`);
   }
-  const mappedHome=reviewed?.knownVariant||identity.explicitForm&&identity.genderDistinct?[]:[...new Set(compatibilityKeys.flatMap(key=>[COSTUME_FORM_SPRITE_IDS[key],REGIONAL_FORM_IDS[key]]).filter(Boolean))]
-    .map(id=>`${SPRITE_BASE}other/home/${id}.png`);
+  const mappedHome=normalFormArtwork(compatibilityKeys,identity);
   const highQuality=[...mappedHome,...publicSpriteUrls(e.spriteName||e.name,e.gender,e.no)];
   // A stored override is useful only when it is on the reviewed runtime allowlist.
   const approvedOverride=!identity.exactRequired&&isApprovedRuntimeSpriteUrl(e.spriteUrl)?e.spriteUrl:'';
@@ -13572,9 +13599,7 @@ function openAccountMenu(){
   if(!cur)return;
   const{trigger,popover}=accountMenuElements();if(!trigger||!popover)return;
   initialListLoad?.cancelEdit?.();
-  const action=document.getElementById('account-google-action');
-  if(action)action.hidden=!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&usernamePinAccessUsable()&&
-    providerLinkingRegistry?.availability('google').available&&!auth.currentUser.providerData.some(item=>item.providerId==='google.com'));
+  renderGoogleInvite();
   popover.closest('.topbar')?.classList.add('account-menu-open');
   popover.hidden=false;trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-label',i18nCore.t('account.closeMenu'));
   popover.querySelector('button')?.focus({preventScroll:true});
@@ -14522,6 +14547,8 @@ function closeModal(id){
     });
     restore();requestAnimationFrame(restore);
   }
+  if(id==='settings-modal'&&returnFocus?.id==='google-invite-action'&&!returnFocus.getClientRects().length)
+    returnFocus=document.getElementById('account-trigger');
   if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'?{preventScroll:true}:undefined);
   if(id==='settings-modal')restoreAndClearSettingsScrollSnapshot();
 }
@@ -16494,20 +16521,18 @@ function renderSignedShareSections(username,type,list){
         const backgroundChoice=e.isBackgroundV2&&e.backgroundId?productShareBackgroundChoices(e).find(choice=>choice.id===e.backgroundId):null;
         const backgroundLabel=e.isBackgroundV2&&e.backgroundId?(backgroundChoice?.label||i18nCore.t('background.unavailable')):'';
         const flagsHtml=[
-          e.gender==='f'?`<span class="share-pcard-flag gender-f" title="${escAttr(i18nCore.t('share.flagFemale'))}">♀</span>`:'',
-          e.gender==='m'?`<span class="share-pcard-flag gender-m" title="${escAttr(i18nCore.t('share.flagMale'))}">♂</span>`:'',
+          stringHtmlUi.shareGenderHtml(e.gender),
           e.lucky&&!section.flags.includes('lucky')?`<span class="share-pcard-flag lucky">${escHtml(i18nCore.t('share.flagLucky'))}</span>`:'',
           e.shiny?`<span class="share-pcard-flag shiny">${escHtml(i18nCore.t('share.flagShiny'))}</span>`:'',
           e.xxl&&!section.flags.includes('xxl')?`<span class="share-pcard-flag xxl" title="${escAttr(i18nCore.t('share.flagXxl'))}">XXL</span>`:'',
           e.xxs&&!section.flags.includes('xxs')?`<span class="share-pcard-flag xxs" title="${escAttr(i18nCore.t('share.flagXxs'))}">XXS</span>`:''
-          ,''
         ].filter(Boolean).join('');
         // Strip gender markers from mod display since we show ♂/♀ explicitly
-        const modDisplay=String(e.mod||'').replace(/\b(female|male|f|m)\b/gi,'').replace(/\s+/g,' ').trim();
+        const modDisplay=stringHtmlUi.shareModifier(e.mod,e.gender);
         const metaHtml=(modDisplay||flagsHtml)?`<div class="share-pcard-meta">${modDisplay?`<span class="share-pcard-mod">${escHtml(modDisplay)}</span>`:''}${flagsHtml}</div>`:'';
         // Use female sprite when applicable and cascade through approved sprite fallbacks.
         const spriteHtml=e.no
-          ?`<div class="share-pcard-sprite-wrap">${backgroundChoice?`<img class="share-pcard-background" src="${escAttr(backgroundChoice.url)}" alt="" loading="lazy" decoding="async">`:''}${spriteImg(e.no,26,'share-pcard-sprite',e.name,e.gender,e.dn,wantSpriteOptions(e))}${maxPresentationMarkup(e)}${e.gender?`<span class="share-pcard-gender ${e.gender}">${e.gender==='f'?'♀':'♂'}</span>`:''}</div>`
+          ?`<div class="share-pcard-sprite-wrap">${backgroundChoice?`<img class="share-pcard-background" src="${escAttr(backgroundChoice.url)}" alt="" loading="lazy" decoding="async">`:''}${spriteImg(e.no,26,'share-pcard-sprite',e.name,e.gender,e.dn,wantSpriteOptions(e))}${maxPresentationMarkup(e)}</div>`
           :'<div class="share-pcard-sprite" style="display:flex;align-items:center;justify-content:center;background:var(--bg2);border-radius:var(--radius-sm)">🎮</div>';
         return `<div class="share-pcard card-row"${stringHtmlUi.shareCardTint(e.no)} title="${escAttr(e.dn)}">
 
@@ -18434,6 +18459,134 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
 }
 
 // ── IMPORT FROM SEARCH STRING ─────────────────────────────────
+// The pre-auth page and public links never use the owner import controls.
+// Install the static dialog before the first translation and draft pass.
+(function installListTools(){
+  if(typeof document==='undefined')return;
+  const host=document.getElementById('import-modal');
+  if(!host||host.firstElementChild)return;
+  const style=document.createElement('style');
+  style.id='owner-list-tools';
+  style.textContent=String.raw`.google-invite:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;
+  margin:0 0 18px;padding:12px 8px 12px 18px;border-radius:var(--radius-lg);
+  background:color-mix(in srgb,var(--accent) 10%,var(--card));
+  border:1px solid color-mix(in srgb,var(--accent) 33%,var(--border))
+}
+@media(min-width:768px){
+  .google-invite:not([hidden]){margin-top:14px}
+}
+.google-invite-copy{min-width:0;overflow-wrap:anywhere}
+.google-invite-copy strong{color:var(--text);font-size:16px;letter-spacing:-.015em;line-height:1.3}
+.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
+#google-invite-action{min-height:44px;background:var(--card);border-color:var(--control-border);color:var(--text);white-space:normal}
+#google-invite-action:hover{background:var(--surface-hover)}
+#google-invite-dismiss{color:var(--muted);min-height:44px;min-width:44px}
+@media(max-width:640px){
+  .google-invite:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:9px 0;padding:13px 12px;margin-bottom:14px}
+  #google-invite-dismiss{grid-area:1/2;align-self:start;margin:-10px -8px 0 0}
+  #google-invite-action{grid-column:1/-1;width:100%}
+  .google-invite-copy strong{font-size:15px}
+  .google-invite-copy p{font-size:13px}
+}
+.import-preview{
+  max-height:clamp(156px,44dvh,420px);overflow:auto;overscroll-behavior:contain;
+  margin:12px 0;border:1px solid var(--border2);border-radius:var(--radius-md);
+  scroll-padding-block-start:48px;background:var(--surface-canvas);
+}
+#import-preview-list .select-all-row{
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;min-height:46px;
+  padding:6px 11px;border-bottom:1px solid var(--border);cursor:pointer;
+  background:var(--bg2);font:600 var(--type-meta);color:var(--text);
+}
+#import-preview-list .select-all-row.is-disabled{cursor:default;color:var(--muted)}
+.import-preview-row{
+  display:grid;align-items:center;min-height:48px;grid-template-columns:20px 38px 3.4em minmax(0,1fr);
+  gap:8px;padding:5px 11px;border-bottom:1px solid var(--border);
+  cursor:pointer;font:var(--type-meta);
+}
+.import-preview-row[hidden]{display:none}
+.import-preview-row.is-selected{background:var(--accent-soft)}
+.import-preview-row:last-of-type{border-bottom:none}
+.import-preview-row:not(.skip):hover,.import-preview-row:focus-within{background:var(--surface-hover)}
+.import-preview-row.skip{color:var(--muted);cursor:default}
+.import-previous,.import-flags{display:block;font:500 var(--type-utility);color:var(--muted);margin-top:2px}
+#import-empty{padding:12px;color:var(--muted);font:var(--type-meta)}
+#import-search{margin-top:10px}
+#import-filter{font-size:16px;padding-right:46px;height:48px}
+#import-filter-clear:not([hidden]){display:grid;place-items:center}
+#import-filter-clear:hover{color:var(--text)}
+.import-art{display:grid;place-items:center;overflow:hidden;width:38px;height:38px;pointer-events:none}
+.import-sprite{width:30px;height:30px;object-fit:contain}
+.import-name{min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.5;text-align:start}
+.import-dex{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(max-width:380px){
+  .import-preview-row{gap:5px;padding-inline:8px;font-size:12px;grid-template-columns:20px 38px 37px minmax(0,1fr)}
+  #import-preview-list .select-all-row{padding-inline:8px}
+}
+.import-summary{font:620 var(--type-body);color:var(--text)}
+#import-warn-box{font:var(--type-meta);color:var(--muted);max-height:min(156px,25dvh);overflow:auto;overflow-wrap:anywhere}
+#import-warn-box>:not(:empty),#import-save-error:not(:empty){margin-top:5px}
+.import-warn{color:var(--warn)}
+#import-conflict,#import-save-error{color:var(--danger);font:600 var(--type-meta)}
+.import-textarea{width:100%;background:var(--bg);border:1px solid var(--control-border);color:var(--text);padding:10px 12px;border-radius:var(--radius-md);font-family:var(--mono);font-size:12px;resize:vertical;min-height:80px;line-height:1.5}
+.import-textarea::placeholder{color:var(--muted)}
+.import-step{display:none}
+.import-step.active{display:block}
+.import-pri-row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.import-pri-btn{flex:1;min-height:44px;min-width:44px;padding:8px;border-radius:var(--radius-md);border:1px solid var(--border2);background:var(--bg);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:var(--font)}
+.import-pri-btn.sel.H{background:var(--Hbg);color:var(--H);border-color:rgba(239,68,68,.55)}
+.import-pri-btn.sel.M{background:var(--Mbg);color:var(--priority-medium-text);border-color:rgba(245,158,11,.55)}
+.import-pri-btn.sel.L{background:var(--Lbg);color:var(--L);border-color:rgba(16,185,129,.4)}
+.import-modal{max-width:var(--container-narrow)}
+`;
+  document.head.appendChild(style);
+  host.innerHTML=String.raw`
+  <div class="modal import-modal">
+    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
+
+    <div class="import-step active" id="import-step1">
+      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
+      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
+      </div>
+      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
+        data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
+      <div class="err" id="import-err" role="alert"></div>
+      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
+      <div class="import-pri-row">
+        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
+        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
+        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')">L – <span data-i18n="priority.low">Low</span></button>
+      </div>
+      <div class="mact">
+        <button class="bghost" onclick="closeModal('import-modal')" data-i18n="common.cancel">Cancel</button>
+        <button class="bpri" onclick="parseImportString()" data-i18n="import.preview">Preview →</button>
+      </div>
+    </div>
+
+    <div class="import-step" id="import-step2">
+      <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
+      <div id="import-warn-box"></div>
+      <div id="import-save-error" role="alert"></div>
+      <div id="import-search" class="app-search-shell search-filter" hidden>
+        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
+        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
+          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
+          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
+        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
+        </button>
+      </div>
+      <div class="import-preview" id="import-preview-list"></div>
+      <div class="mact">
+        <button class="bghost" onclick="backToStep1()" data-i18n="common.back">← Back</button>
+        <button id="import-hide" class="btn btn-secondary" data-i18n="apri.hideImport" hidden onclick="closeModal('import-modal')">Hide</button>
+        <button class="bpri" id="import-confirm-btn" onclick="confirmImport()" data-i18n="import.action">Import</button>
+      </div>
+    </div>
+  </div>
+`;
+})();
 let importPri='M';
 let importMatches=[],importOwner='',importUid='',importCategory='wishlist',importSaving=false,importSession=0;
 
@@ -19594,7 +19747,16 @@ async function previewPreservedFavorites(candidateIds){
     if(!rows||!cur||!auth?.currentUser?.uid)return;
     const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');
     const matches=group=>session===owner()&&JSON.stringify(group)===signature;
-    const undo=button(t('undo'),()=>{cancelDone();target.focus();});
+    const undo=button(t('undo'),()=>{
+      cancelDone();
+      if(session!==owner())return;
+      // Sync or a layout change can replace the button during the grace period.
+      const row=combinedRowCache.get(key)?.row;
+      const action=row?.querySelector('.prep-done');
+      if(action?.getClientRects().length)action.focus();
+      else if(row?.getClientRects().length)focusWantRow(row);
+      else byId('wants-add-name')?.focus();
+    });
     bar.replaceChildren(element('span',t('pending')+' · '+productShareDescription(rows[0])),undo);
     bar.hidden=false;target.closest('.myrow').classList.add('prep-wait');
     pending={timer:setTimeout(()=>{

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {db,ok,oauth,authCall}=require('./google-admission-fixture.cjs');
-const {build,site,launch,shot,identity,choose,chooser,close}=require('./google-browser-helpers.cjs');
+const {build,site,launch,shot,identity,choose,chooser,createIdentity,close}=require('./google-browser-helpers.cjs');
 const {artifact}=require('./google-admission-transport.cjs');
 
 async function seed(trainer,key){
@@ -79,6 +79,59 @@ for(const engine of ['chromium','webkit']){
       await identity(page,name,uid);
       await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
       assert.equal(await ok(db('fixture','googleAdmission')),null);
+      await close(user);
+    }finally{await browser.close();}
+  });
+  test('My List offers restored PIN trainers a consent step, preserves their trainer, then retires the reminder · '+engine,async()=>{
+    const name='Trail'+engine,key='linktrail'+engine,uid=await seed(name);
+    const browser=await launch(engine);
+    try{
+      const user=await site(browser,engine==='webkit'?320:1440,engine==='webkit'?'dark':'light');
+      const {page}=user;
+      const invite=page.locator('#google-invite-action');
+      await signIn(page,name,uid);
+      await invite.waitFor();
+      await page.reload();
+      await identity(page,name,uid);
+      await invite.waitFor();
+      await shot(page,engine+'-prompt');
+      const review='[data-provider="google"] [data-provider-action="continue"]';
+      await invite.click();
+      await page.locator(review).waitFor();
+      assert.equal(page.context().pages().length,1,'nothing opens Google before consent');
+      assert.deepEqual(await page.evaluate(()=>auth.currentUser.providerData.map(p=>p.providerId)),['password']);
+      await page.waitForFunction(sel=>document.activeElement===document.querySelector(sel),review,{timeout:3000});
+      assert.ok(await page.locator(review).evaluate(button=>{
+        const area=document.getElementById('settings-detail').getBoundingClientRect(),box=button.getBoundingClientRect();
+        return box.top>=area.top-1&&box.bottom<=Math.min(innerHeight,area.bottom)+1;
+      }),'continue visible without scrolling');
+      assert.ok(await page.locator('#settings-account-security-heading').evaluate(heading=>{
+        const area=document.getElementById('settings-detail').getBoundingClientRect(),box=heading.getBoundingClientRect();
+        return box.top>=area.top-1&&box.bottom<=area.bottom+1;
+      }),'account heading stays visible alongside Continue');
+      if(page.viewportSize().width===320){
+        assert.ok(await page.locator('#settings-detail .settings-mobile-back').evaluate(button=>{
+          const area=document.getElementById('settings-detail').getBoundingClientRect(),box=button.getBoundingClientRect();
+          return box.height>=44&&box.top>=area.top-1&&box.bottom<=area.bottom+1;
+        }),'Back to Settings stays visible alongside Continue');
+        assert.ok(await page.locator('#settings-security-pin-panel .settings-section-heading').isVisible());
+      }
+      await shot(page,engine+'-prompt-review');
+      await createIdentity(await chooser(page,review),key);
+      await page.waitForFunction(()=>providerLinkingController?.snapshot()?.status==='connected');
+      await page.click('#settings-modal .settings-modal-close');
+      await identity(page,name,uid);
+      assert.ok(await invite.isHidden());
+      await page.waitForFunction(()=>document.activeElement?.id==='account-trigger',undefined,{timeout:3000});
+      await page.reload();
+      await identity(page,name,uid);
+      await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
+      assert.ok(await invite.isHidden());
+      assert.ok(await page.evaluate(()=>auth.currentUser.providerData.some(p=>p.providerId==='google.com')));
+      assert.equal((await ok(db('fixture','users/'+name))).authUid,uid);
+      assert.deepEqual(await ok(db('fixture','wishlist/'+name)),{Bulbasaur:'L',Eevee:'H'});
+      assert.equal((await ok(db('fixture','publicShares/'+name))).username,name);
+      assert.equal((await ok(db('fixture','offers/'+name))).first.from,'Star');
       await close(user);
     }finally{await browser.close();}
   });

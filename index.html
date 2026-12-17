@@ -6,7 +6,7 @@
 <!-- Firebase uses assigned RTDB shard hosts; analytics is restricted to its exact collector. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://recaptchaenterprise.googleapis.com https://apis.google.com https://accounts.google.com https://trade-list-a4297.firebaseapp.com https://*.firebaseio.com wss://*.firebaseio.com https://us-central1-trade-list-a4297.cloudfunctions.net https://www.google.com https://www.recaptcha.net https://recaptcha.google.com https://raw.githubusercontent.com https://doomsday126dev-trade.goatcounter.com">
 <meta name="pogo-traffic-endpoint" content="https://doomsday126dev-trade.goatcounter.com/count">
-<script src="js/services/traffic.js?v=2026-12-17.195" defer></script>
+<script src="js/services/traffic.js?v=2026-12-17.196" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111316">
@@ -20,7 +20,7 @@ try{
   const theme=JSON.parse(localStorage.getItem('pogoTheme'));
   if(theme==='dark'||theme==='light')document.documentElement.dataset.theme=theme;
 }catch{}
-window.__POGO_RELEASE_ID='2026-12-17.195';
+window.__POGO_RELEASE_ID='2026-12-17.196';
 window.__POGO_PROVIDER_ACCOUNT_COMPATIBILITY_FLOOR__=Object.freeze({schemaVersion:1,providerAccountsExist:false});
 window.__POGO_PROVIDER_CAPABILITIES__=Object.freeze({
   providerAccountCompatibility:true,
@@ -120,7 +120,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   });
 }
 </script>
-<link rel="stylesheet" href="css/app.css?v=2026-12-17.195">
+<link rel="stylesheet" href="css/app.css?v=2026-12-17.196">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -137,7 +137,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
 <article id="privacy-pg" class="privacy-page ui-container ui-container-standard" lang="en" aria-labelledby="privacy-title" hidden>
   <header class="privacy-page-header">
-    <a class="privacy-brand" href="./" aria-label="Return to Apri"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"><span>Apri</span></a>
+    <a class="privacy-brand" href="./" aria-label="Return to Apri"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.196" alt="" aria-hidden="true"><span>Apri</span></a>
     <a class="btn btn-secondary" href="./">Back to app</a>
   </header>
   <div class="privacy-page-intro">
@@ -177,7 +177,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- CONFIG -->
 <div id="config-pg" style="display:none">
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.196" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div style="margin-top:4px"></div>
     <h2 style="font-size:20px;font-weight:700;margin-bottom:5px" data-i18n="setup.title">Connect Firebase</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6" data-i18n="setup.subtitle">One-time setup. Takes about five minutes.</p>
@@ -196,8 +196,10 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- LOGIN -->
 <div id="login-pg" data-bootstrap-pending="true" aria-busy="true">
   <button type="button" class="local-settings-trigger login-local-settings" id="login-language-trigger" onclick="openSettingsPanel('public',{returnFocus:this})" data-i18n-aria-label="account.languageSettings" aria-label="Language settings" disabled data-bootstrap-disabled="true"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span data-i18n="account.language">Language</span></button>
-  <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></h1>
+  <div class="lcard ui-container ui-container-narrow card-content login-card">
+   <div class="login-layout">
+    <header class="login-welcome">
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.196" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div class="login-intro">
       <section id="preauth-pg" class="login-bootstrap-status" aria-labelledby="preauth-title" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
         <h2 class="preauth-title" id="preauth-title" data-i18n="app.preparing">Preparing your trade list</h2>
@@ -205,15 +207,36 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
         <div class="preauth-progress" aria-hidden="true"></div>
       </section>
       <div class="login-intro-copy">
-        <div class="lsub" data-i18n="login.subtitle">NYC Community Trade List</div>
-        <div class="brand-disclaimer" data-i18n="login.disclaimer">Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.</div>
+        <p class="lsub" data-i18n="login.subtitle">Plan your next trade</p>
+        <p class="login-summary" data-i18n="login.summary">Share your Pokémon GO wish list and see what other trainers want.</p>
       </div>
     </div>
+    <svg class="login-landscape" width="440" height="262" viewBox="0 0 440 262" fill="none" aria-hidden="true" focusable="false">
+      <path class="trail-stars" d="m29 30 1 4 4 1-4 1-1 4-1-4-4-1 4-1Zm111 22 1 3 3 1-3 1-1 3-1-3-3-1 3-1Zm40-35 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm62 15 1 4 4 1-4 1-1 4-1-4-4-1 4-1Zm162 14 1 5 5 1-5 1-1 5-1-5-5-1 5-1Z"/>
+      <circle class="trail-sun" cx="302" cy="87" r="49"/>
+      <path class="trail-cloud" d="M43 78h84a12 12 0 0 0-17-11 22 22 0 0 0-42-2 18 18 0 0 0-25 13ZM317 53h71a11 11 0 0 0-16-9 18 18 0 0 0-34-1 15 15 0 0 0-21 10Z"/>
+      <path class="trail-far" d="M0 133 96 84l31 17L212 53l113 73 72-44 43 20v160H0Z"/>
+      <path class="trail-mid" d="M0 89c91 1 144 87 243 65 68-16 116-56 197-55v163H0Z"/>
+      <path class="trail-near" d="M0 154c112-65 227 6 301 29 48 15 85 14 139-3v82H0Z"/>
+      <path class="trail-front" d="M0 205c93 29 150 51 265 4 75-31 120-59 175-51v104H0Z"/>
+      <g class="trail-pines">
+        <path d="m31 194 17-35 17 35h-8l13 24H26l12-24ZM4 196l13-26 12 26h-6l10 20H0l10-20Zm369-30 15-32 15 32h-7l12 22h-40l12-22Zm32-10 20-39 15 30v42h-41l16-33Z"/>
+      </g>
+      <path class="trail-line" d="M102 153C151 205 249 118 259 155c5 21-87 37-45 52 40 14 89-26 113-58" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 9"/>
+      <g class="trail-pins" stroke-width="4">
+        <circle cx="102" cy="153" r="8"/>
+        <path d="M327 149c-7-8-20-20-20-34a20 20 0 0 1 40 0c0 14-13 26-20 34Z"/>
+      </g>
+      <circle cx="327" cy="115" r="7" class="trail-center"/>
+    </svg>
+    </header>
+    <section class="login-methods" aria-labelledby="login-heading">
+    <h2 id="login-heading" data-i18n="login.heading">Sign in</h2>
     <div class="provider-login-option" id="google-login-option" hidden>
-      <p id="join-existing-help" class="join-help join-existing" data-i18n="join.existing">Already use a PIN? Sign in below first. Then choose Connect Google from your account menu to keep your list.</p>
+      <p id="join-existing-help" class="join-help join-existing" data-i18n="join.existing">Use the Google account connected to your trainer.</p>
       <button type="button" class="provider-login-button btn btn-primary" id="google-login-button" aria-describedby="join-existing-help" onclick="continueWithGoogle()" data-i18n="login.continueGoogle" disabled data-bootstrap-disabled="true">Continue with Google</button>
-      <button type="button" class="req-link" id="login-request-trigger" onclick="showRequestForm()" data-i18n="login.requestAccess" disabled data-bootstrap-disabled="true">New to Apri?</button>
-      <h2 class="join-prompt" data-i18n="join.legacyTitle">Existing trainers</h2>
+      <h3 class="join-prompt" data-i18n="join.legacyTitle">Still using a PIN?</h3>
+      <p class="join-pin-help" data-i18n="join.pinHelp">Sign in below, then choose Connect Google in My List.</p>
     </div>
     <div class="field login-user-field">
       <label for="login-user" data-i18n="login.username">Username</label>
@@ -239,7 +262,13 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <div class="provider-onboarding-actions"><button type="button" class="btn btn-primary" id="google-onboarding-submit" onclick="checkGoogleOnboarding()" data-i18n="providerOnboarding.check">Check handle</button><button type="button" class="btn" onclick="cancelGoogleOnboarding()" data-i18n="providerOnboarding.cancel">Cancel</button></div>
       <p class="provider-onboarding-status" id="google-onboarding-status" role="status" aria-live="polite"></p>
     </section>
-    <button type="button" class="login-help-link" id="login-help-trigger" onclick="openLoginHealthCheck('guide')" data-i18n="login.trouble" disabled data-bootstrap-disabled="true">Having trouble signing in?</button>
+    <div class="login-links">
+      <button type="button" class="login-help-link" id="login-help-trigger" onclick="openLoginHealthCheck('guide')" data-i18n="login.trouble" disabled data-bootstrap-disabled="true">Having trouble signing in?</button>
+      <button type="button" class="req-link" id="login-request-trigger" onclick="showRequestForm()" data-i18n="login.requestAccess" disabled data-bootstrap-disabled="true">New to Apri?</button>
+    </div>
+    </section>
+   </div>
+   <div class="brand-disclaimer" data-i18n="login.disclaimer">Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.</div>
   </div>
 
   <!-- REQUEST FORM -->
@@ -268,7 +297,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">↓</div>
 <div id="app" style="display:none">
   <div class="topbar">
-    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></div>
+    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-17.196" alt="" aria-hidden="true"> <span>Apri</span></div>
     <div class="topbar-r">
       <div class="topbar-sync-wrap">
         <div class="sync-row" id="sync-pill" data-i18n-title="status.details" title="Open save status details" onclick="openSyncDetail()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSyncDetail()}" role="button" tabindex="0"><div class="sync-dot" id="sdot" aria-hidden="true"></div><span class="sync-lbl" id="slbl">—</span></div>
@@ -461,6 +490,14 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
   <!-- MY LIST -->
   <div class="page active ui-container ui-container-wide" id="tab-mylist">
+    <aside class="google-invite" id="google-invite" aria-labelledby="google-invite-title" hidden>
+      <div class="google-invite-copy">
+        <strong id="google-invite-title" data-i18n="account.googleInvite">Use Google next time</strong>
+        <p id="google-invite-detail" data-i18n="account.googleInviteDetail">Keep your trainer and lists. Your PIN still works.</p>
+      </div>
+      <button type="button" id="google-invite-action" class="btn btn-secondary" aria-describedby="google-invite-detail" onclick="reviewGoogleConnection(this)" data-i18n="account.connectGoogle">Connect Google</button>
+      <button type="button" class="btn btn-icon" id="google-invite-dismiss" data-i18n-aria-label="account.dismissGoogleInvite" aria-label="Dismiss Google reminder" onclick="dismissGoogleInvite()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg></button>
+    </aside>
     <div class="list-controls">
     <div class="my-hdr">
       <div class="av lg" id="my-av">?</div>
@@ -661,51 +698,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 </div>
 
 <!-- IMPORT MODAL -->
-<div class="ov" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
-  <div class="modal import-modal">
-    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
-
-    <div class="import-step active" id="import-step1">
-      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
-      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
-      </div>
-      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
-        data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
-      <div class="err" id="import-err" role="alert"></div>
-      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
-      <div class="import-pri-row">
-        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
-        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
-        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')">L – <span data-i18n="priority.low">Low</span></button>
-      </div>
-      <div class="mact">
-        <button class="bghost" onclick="closeModal('import-modal')" data-i18n="common.cancel">Cancel</button>
-        <button class="bpri" onclick="parseImportString()" data-i18n="import.preview">Preview →</button>
-      </div>
-    </div>
-
-    <div class="import-step" id="import-step2">
-      <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
-      <div id="import-warn-box"></div>
-      <div id="import-save-error" role="alert"></div>
-      <div id="import-search" class="app-search-shell search-filter" hidden>
-        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
-        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
-          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
-          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
-        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
-        </button>
-      </div>
-      <div class="import-preview" id="import-preview-list"></div>
-      <div class="mact">
-        <button class="bghost" onclick="backToStep1()" data-i18n="common.back">← Back</button>
-        <button id="import-hide" class="btn btn-secondary" data-i18n="apri.hideImport" hidden onclick="closeModal('import-modal')">Hide</button>
-        <button class="bpri" id="import-confirm-btn" onclick="confirmImport()" data-i18n="import.action">Import</button>
-      </div>
-    </div>
-  </div>
-</div>
+<div class="ov" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title"></div>
 
 <!-- Board is a selection over My List, never a second Pokemon editor. -->
 <div class="ov" id="special-board-modal" role="dialog" aria-modal="true" aria-labelledby="special-board-title">
@@ -972,95 +965,95 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- PTR Indicator -->
 
 <template id="pogo-feature-assets">
-<script src="data.js?v=2026-12-17.195"></script>
-<script src="js/domain/productLimits.js?v=2026-12-17.195"></script>
-<script src="js/domain/favoriteCapabilities.js?v=2026-12-17.195"></script>
-<script src="js/domain/favoritePickerModel.js?v=2026-12-17.195"></script>
-<script src="js/domain/priorities.js?v=2026-12-17.195"></script>
-<script src="js/ui/badges.js?v=2026-12-17.195"></script>
-<script src="js/domain/username.js?v=2026-12-17.195"></script>
-<script src="js/domain/requestAccess.js?v=2026-12-17.195"></script>
-<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-17.195"></script>
-<script src="js/domain/priorityValues.js?v=2026-12-17.195"></script>
-<script src="js/domain/scheduleDates.js?v=2026-12-17.195"></script>
-<script src="js/domain/pokemonSearchTerms.js?v=2026-12-17.195"></script>
-<script src="js/domain/pokemonEntryRules.js?v=2026-12-17.195"></script>
-<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-17.195"></script>
-<script src="js/domain/safeTransferRestoration.js?v=2026-12-17.195"></script>
-<script src="js/domain/searchStrings.js?v=2026-12-17.195"></script>
-<script src="js/ui/stringHtml.js?v=2026-12-17.195"></script>
-<script src="js/ui/safeTransferCandidate.js?v=2026-12-17.195"></script>
-<script src="js/domain/scheduleEventRules.js?v=2026-12-17.195"></script>
-<script src="js/domain/scheduleTradeRules.js?v=2026-12-17.195"></script>
-<script src="js/domain/pokemonKeys.js?v=2026-12-17.195"></script>
-<script src="js/domain/publicPokemonDex.js?v=2026-12-17.195"></script>
-<script src="js/domain/spriteSlugs.js?v=2026-12-17.195"></script>
-<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-17.195"></script>
-<script src="js/domain/fuzzyText.js?v=2026-12-17.195"></script>
-<script src="js/domain/autocompleteText.js?v=2026-12-17.195"></script>
-<script src="js/domain/autocompleteMatching.js?v=2026-12-17.195"></script>
-<script src="js/domain/autocompleteRanking.js?v=2026-12-17.195"></script>
-<script src="js/domain/relativeTime.js?v=2026-12-17.195"></script>
-<script src="js/domain/clientRelease.js?v=2026-12-17.195"></script>
-<script src="js/domain/favoriteCardInteractions.js?v=2026-12-17.195"></script>
-<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-17.195"></script>
-<script src="js/domain/trainerDiscovery.js?v=2026-12-17.195"></script>
-<script src="js/domain/tradeListComparison.js?v=2026-12-17.195"></script>
-<script src="js/domain/eventPresentation.js?v=2026-12-17.195"></script>
-<script src="js/domain/publicSharePublication.js?v=2026-12-17.195"></script>
-<script src="js/domain/providerPublicProjection.js?v=2026-12-17.195" data-pogo-provider-public-capability></script>
-<script src="js/domain/accountSyncModel.js?v=2026-12-17.195"></script>
-<script src="js/domain/accountSyncMerge.js?v=2026-12-17.195"></script>
-<script src="js/domain/accountSyncMigration.js?v=2026-12-17.195"></script>
-<script src="js/domain/accountSyncProduct.js?v=2026-12-17.195"></script>
-<script src="js/domain/trainerPreferences.js?v=2026-12-17.195"></script>
-<script src="js/domain/authenticationReadiness.js?v=2026-12-17.195"></script>
-<script src="js/domain/authProviderRegistry.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/domain/providerContinuationState.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingModel.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingController.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/domain/providerOnboardingModel.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/services/googleAuthAdapter.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/services/providerAccountFoundation.js?v=2026-12-17.195" data-pogo-provider-capability></script>
-<script src="js/domain/loginDirectory.js?v=2026-12-17.195"></script>
-<script src="js/utils/textSafety.js?v=2026-12-17.195"></script>
-<script src="js/ui/stringPanels.js?v=2026-12-17.195"></script>
-<script src="js/ui/emptyState.js?v=2026-12-17.195"></script>
-<script src="js/i18n/locales/en.js?v=2026-12-17.195"></script>
-<script src="js/i18n/locales/ja.js?v=2026-12-17.195"></script>
-<script src="js/i18n/locales/es.js?v=2026-12-17.195"></script>
-<script src="js/i18n/locales/de.js?v=2026-12-17.195"></script>
-<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-17.195"></script>
-<script src="js/i18n/pokemonNames/variants.js?v=2026-12-17.195"></script>
-<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-17.195"></script>
-<script src="js/i18n/pokemonNames/core.js?v=2026-12-17.195"></script>
-<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-17.195"></script>
-<script src="js/i18n/eventLabels/core.js?v=2026-12-17.195"></script>
-<script src="js/i18n/core.js?v=2026-12-17.195"></script>
-<script src="js/services/firebaseClient.js?v=2026-12-17.195"></script>
-<script src="js/services/firebaseAppCheck.js?v=2026-12-17.195"></script>
-<script src="js/services/providerPublicShareGateway.js?v=2026-12-17.195" data-pogo-provider-public-capability></script>
-<script src="js/services/favoriteResolverClient.js?v=2026-12-17.195"></script>
-<script src="js/services/favoriteWriteTransport.js?v=2026-12-17.195"></script>
-<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-17.195"></script>
-<script src="js/data/subscriptionManager.js?v=2026-12-17.195"></script>
-<script src="js/data/listenerLifecycle.js?v=2026-12-17.195"></script>
-<script src="js/data/sessionCacheBoundary.js?v=2026-12-17.195"></script>
-<script src="js/data/currentUserRepository.js?v=2026-12-17.195"></script>
-<script src="js/data/ownedDataCoordinator.js?v=2026-12-17.195"></script>
-<script src="js/data/publicShareRepository.js?v=2026-12-17.195"></script>
-<script src="js/data/trainerHistoryStore.js?v=2026-12-17.195"></script>
-<script src="js/data/favoriteShareSessionCache.js?v=2026-12-17.195"></script>
-<script src="js/data/accountSyncJournal.js?v=2026-12-17.195"></script>
-<script src="js/data/accountSyncRepository.js?v=2026-12-17.195"></script>
-<script src="js/data/favoriteAdditionRepository.js?v=2026-12-17.195"></script>
-<script src="js/data/accountSyncController.js?v=2026-12-17.195"></script>
-<script src="js/data/favoriteAdditions.js?v=2026-12-17.195"></script>
-<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-17.195"></script>
-<script src="js/data/accountSyncRuntime.js?v=2026-12-17.195"></script>
-<script src="js/app/favoritePicker.js?v=2026-12-17.195"></script>
-<script src="js/domain/backgroundPersistence.js?v=2026-12-17.195"></script>
-<script src="js/app/application.js?v=2026-12-17.195"></script>
+<script src="data.js?v=2026-12-17.196"></script>
+<script src="js/domain/productLimits.js?v=2026-12-17.196"></script>
+<script src="js/domain/favoriteCapabilities.js?v=2026-12-17.196"></script>
+<script src="js/domain/favoritePickerModel.js?v=2026-12-17.196"></script>
+<script src="js/domain/priorities.js?v=2026-12-17.196"></script>
+<script src="js/ui/badges.js?v=2026-12-17.196"></script>
+<script src="js/domain/username.js?v=2026-12-17.196"></script>
+<script src="js/domain/requestAccess.js?v=2026-12-17.196"></script>
+<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-17.196"></script>
+<script src="js/domain/priorityValues.js?v=2026-12-17.196"></script>
+<script src="js/domain/scheduleDates.js?v=2026-12-17.196"></script>
+<script src="js/domain/pokemonSearchTerms.js?v=2026-12-17.196"></script>
+<script src="js/domain/pokemonEntryRules.js?v=2026-12-17.196"></script>
+<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-17.196"></script>
+<script src="js/domain/safeTransferRestoration.js?v=2026-12-17.196"></script>
+<script src="js/domain/searchStrings.js?v=2026-12-17.196"></script>
+<script src="js/ui/stringHtml.js?v=2026-12-17.196"></script>
+<script src="js/ui/safeTransferCandidate.js?v=2026-12-17.196"></script>
+<script src="js/domain/scheduleEventRules.js?v=2026-12-17.196"></script>
+<script src="js/domain/scheduleTradeRules.js?v=2026-12-17.196"></script>
+<script src="js/domain/pokemonKeys.js?v=2026-12-17.196"></script>
+<script src="js/domain/publicPokemonDex.js?v=2026-12-17.196"></script>
+<script src="js/domain/spriteSlugs.js?v=2026-12-17.196"></script>
+<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-17.196"></script>
+<script src="js/domain/fuzzyText.js?v=2026-12-17.196"></script>
+<script src="js/domain/autocompleteText.js?v=2026-12-17.196"></script>
+<script src="js/domain/autocompleteMatching.js?v=2026-12-17.196"></script>
+<script src="js/domain/autocompleteRanking.js?v=2026-12-17.196"></script>
+<script src="js/domain/relativeTime.js?v=2026-12-17.196"></script>
+<script src="js/domain/clientRelease.js?v=2026-12-17.196"></script>
+<script src="js/domain/favoriteCardInteractions.js?v=2026-12-17.196"></script>
+<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-17.196"></script>
+<script src="js/domain/trainerDiscovery.js?v=2026-12-17.196"></script>
+<script src="js/domain/tradeListComparison.js?v=2026-12-17.196"></script>
+<script src="js/domain/eventPresentation.js?v=2026-12-17.196"></script>
+<script src="js/domain/publicSharePublication.js?v=2026-12-17.196"></script>
+<script src="js/domain/providerPublicProjection.js?v=2026-12-17.196" data-pogo-provider-public-capability></script>
+<script src="js/domain/accountSyncModel.js?v=2026-12-17.196"></script>
+<script src="js/domain/accountSyncMerge.js?v=2026-12-17.196"></script>
+<script src="js/domain/accountSyncMigration.js?v=2026-12-17.196"></script>
+<script src="js/domain/accountSyncProduct.js?v=2026-12-17.196"></script>
+<script src="js/domain/trainerPreferences.js?v=2026-12-17.196"></script>
+<script src="js/domain/authenticationReadiness.js?v=2026-12-17.196"></script>
+<script src="js/domain/authProviderRegistry.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/domain/providerContinuationState.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingModel.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingController.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/domain/providerOnboardingModel.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/services/googleAuthAdapter.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/services/providerAccountFoundation.js?v=2026-12-17.196" data-pogo-provider-capability></script>
+<script src="js/domain/loginDirectory.js?v=2026-12-17.196"></script>
+<script src="js/utils/textSafety.js?v=2026-12-17.196"></script>
+<script src="js/ui/stringPanels.js?v=2026-12-17.196"></script>
+<script src="js/ui/emptyState.js?v=2026-12-17.196"></script>
+<script src="js/i18n/locales/en.js?v=2026-12-17.196"></script>
+<script src="js/i18n/locales/ja.js?v=2026-12-17.196"></script>
+<script src="js/i18n/locales/es.js?v=2026-12-17.196"></script>
+<script src="js/i18n/locales/de.js?v=2026-12-17.196"></script>
+<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-17.196"></script>
+<script src="js/i18n/pokemonNames/variants.js?v=2026-12-17.196"></script>
+<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-17.196"></script>
+<script src="js/i18n/pokemonNames/core.js?v=2026-12-17.196"></script>
+<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-17.196"></script>
+<script src="js/i18n/eventLabels/core.js?v=2026-12-17.196"></script>
+<script src="js/i18n/core.js?v=2026-12-17.196"></script>
+<script src="js/services/firebaseClient.js?v=2026-12-17.196"></script>
+<script src="js/services/firebaseAppCheck.js?v=2026-12-17.196"></script>
+<script src="js/services/providerPublicShareGateway.js?v=2026-12-17.196" data-pogo-provider-public-capability></script>
+<script src="js/services/favoriteResolverClient.js?v=2026-12-17.196"></script>
+<script src="js/services/favoriteWriteTransport.js?v=2026-12-17.196"></script>
+<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-17.196"></script>
+<script src="js/data/subscriptionManager.js?v=2026-12-17.196"></script>
+<script src="js/data/listenerLifecycle.js?v=2026-12-17.196"></script>
+<script src="js/data/sessionCacheBoundary.js?v=2026-12-17.196"></script>
+<script src="js/data/currentUserRepository.js?v=2026-12-17.196"></script>
+<script src="js/data/ownedDataCoordinator.js?v=2026-12-17.196"></script>
+<script src="js/data/publicShareRepository.js?v=2026-12-17.196"></script>
+<script src="js/data/trainerHistoryStore.js?v=2026-12-17.196"></script>
+<script src="js/data/favoriteShareSessionCache.js?v=2026-12-17.196"></script>
+<script src="js/data/accountSyncJournal.js?v=2026-12-17.196"></script>
+<script src="js/data/accountSyncRepository.js?v=2026-12-17.196"></script>
+<script src="js/data/favoriteAdditionRepository.js?v=2026-12-17.196"></script>
+<script src="js/data/accountSyncController.js?v=2026-12-17.196"></script>
+<script src="js/data/favoriteAdditions.js?v=2026-12-17.196"></script>
+<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-17.196"></script>
+<script src="js/data/accountSyncRuntime.js?v=2026-12-17.196"></script>
+<script src="js/app/favoritePicker.js?v=2026-12-17.196"></script>
+<script src="js/domain/backgroundPersistence.js?v=2026-12-17.196"></script>
+<script src="js/app/application.js?v=2026-12-17.196"></script>
 
 </template>
 <script>
@@ -1068,16 +1061,16 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   const RELEASE_ID=window.__POGO_RELEASE_ID;
   const SUPPORTED_LOCALES=Object.freeze(['en','ja','es','de']);
   const SHELL_LOCALES=Object.freeze({
-    en:Object.freeze({'app.preparing':'Preparing your trade list','app.preparingDetail':'Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.','account.language':'Language','account.languageSettings':'Language settings','login.subtitle':'NYC Community Trade List','login.disclaimer':'Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.','login.username':'Username','login.usernamePlaceholder':'Type or pick your username…','login.usernameSuggestions':'Username suggestions','login.pin':'PIN','login.pinPlaceholder':'6-digit PIN','login.signIn':"Sign in with PIN",'login.slow':'Check your connection, then reload.','login.retry':'Sign-in is temporarily unavailable. Please try again.','login.trouble':'Having trouble signing in?','login.requestAccess':"New to Apri?",'apri.privacy':'Privacy','legal.footer':'Unofficial fan-made tool · Legal & acknowledgements','legal.title':'Legal & acknowledgements','legal.sourcesTitle':'Data & asset acknowledgements','legal.sourceUse':'PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database is a source of Pokémon HOME and Pokémon GO sprites.','legal.referenceUse':'Apri includes selected sprites and backgrounds from PokeMiners, Serebii, Dittobase, Pokemod, Margxt and Gabrielense/pogorewind.','legal.backgroundUse':'Official Pokémon GO announcements and Pokémon GO Hub inform catalog research.','legal.rights':'Pokémon, Pokémon GO, character names, images, and related marks are the property of their respective rights holders.','legal.unofficial':'Apri is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.','common.close':'Close','common.done':'Done'}),
-    ja:Object.freeze({'app.preparing':'トレードリストを準備しています','app.preparingDetail':'この端末とログイン状態を安全に確認しています。確認が完了するまで、アカウントデータは表示されません。','account.language':'言語','account.languageSettings':'言語設定','login.subtitle':'NYC コミュニティ交換リスト','login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':"PIN でログイン",'login.slow':'接続を確認して再読み込みしてください。','login.retry':'ログインできません。もう一度お試しください。','login.trouble':'ログインでお困りですか？','login.requestAccess':"Apri を初めて使う方へ",'apri.privacy':'プライバシー','legal.footer':'非公式ファン制作ツール · 法的情報と謝辞','legal.title':'法的情報と謝辞','legal.sourcesTitle':'データと素材について','legal.sourceUse':'PokéAPI の種族・フォルムのデータとスプライトを使用しています。Pokémon Database の Pokémon HOME と Pokémon GO の画像も使用しています。','legal.referenceUse':'Apri では PokeMiners、Serebii、Dittobase、Pokemod、Margxt、Gabrielense/pogorewind のスプライトや背景の一部を使用しています。','legal.backgroundUse':'カタログの調査には Pokémon GO の公式発表と Pokémon GO Hub を参照しています。','legal.rights':'Pokémon、Pokémon GO、キャラクター名、画像および関連商標は、それぞれの権利者に帰属します。','legal.unofficial':'Apri は非公式のファン制作ツールであり、権利者との提携、推奨、スポンサー関係はありません。','common.close':'閉じる','common.done':'完了'}),
-    es:Object.freeze({'app.preparing':'Preparando tu lista de intercambios','app.preparingDetail':'Comprobando de forma segura este dispositivo y tu sesión. Los datos de tu cuenta permanecen ocultos hasta completar la verificación.','account.language':'Idioma','account.languageSettings':'Ajustes de idioma','login.subtitle':'Lista de intercambios de la comunidad de NYC','login.disclaimer':'Herramienta comunitaria no oficial. No está afiliada con Niantic, Nintendo ni The Pokémon Company.','login.username':'Nombre de Entrenador','login.usernamePlaceholder':'Escribe o elige tu nombre…','login.usernameSuggestions':'Sugerencias de nombres','login.pin':'PIN','login.pinPlaceholder':'PIN de 6 dígitos','login.signIn':"Acceder con PIN",'login.slow':'Comprueba la conexión y recarga la página.','login.retry':'No se pudo iniciar sesión. Inténtalo de nuevo.','login.trouble':'¿Problemas para iniciar sesión?','login.requestAccess':"¿Nuevo en Apri?",'apri.privacy':'Privacidad','legal.footer':'Herramienta no oficial de fans · Aviso legal y agradecimientos','legal.title':'Aviso legal y agradecimientos','legal.sourcesTitle':'Agradecimientos de datos y recursos','legal.sourceUse':'PokéAPI aporta datos de especies y formas, además de sprites. Pokémon Database es una fuente de sprites de Pokémon HOME y Pokémon GO.','legal.referenceUse':'Apri incluye algunos sprites y fondos de PokeMiners, Serebii, Dittobase, Pokemod, Margxt y Gabrielense/pogorewind.','legal.backgroundUse':'Los anuncios oficiales de Pokémon GO y Pokémon GO Hub sirven de referencia para el catálogo.','legal.rights':'Pokémon, Pokémon GO, los nombres de personajes, las imágenes y las marcas relacionadas pertenecen a sus respectivos titulares.','legal.unofficial':'Apri es una herramienta no oficial creada por fans y no está afiliada, respaldada ni patrocinada por los titulares de derechos.','common.close':'Cerrar','common.done':'Listo'}),
-    de:Object.freeze({'app.preparing':'Deine Tauschliste wird vorbereitet','app.preparingDetail':'Dieses Gerät und deine Anmeldung werden sicher geprüft. Deine Kontodaten bleiben bis zum Abschluss der Prüfung verborgen.','account.language':'Sprache','account.languageSettings':'Spracheinstellungen','login.subtitle':'NYC-Community-Tauschliste','login.disclaimer':'Inoffizielles Community-Werkzeug. Keine Verbindung zu Niantic, Nintendo oder The Pokémon Company.','login.username':'Trainername','login.usernamePlaceholder':'Name wählen oder tippen…','login.usernameSuggestions':'Vorschläge für Trainernamen','login.pin':'PIN','login.pinPlaceholder':'6-stellige PIN','login.signIn':"Mit PIN anmelden",'login.slow':'Verbindung prüfen und Seite neu laden.','login.retry':'Anmeldung fehlgeschlagen. Bitte erneut versuchen.','login.trouble':'Probleme bei der Anmeldung?','login.requestAccess':"Neu bei Apri?",'apri.privacy':'Datenschutz','legal.footer':'Inoffizielles Fan-Projekt · Rechtliches & Danksagungen','legal.title':'Rechtliches & Danksagungen','legal.sourcesTitle':'Daten- und Ressourcennachweise','legal.sourceUse':'PokéAPI liefert Daten zu Arten und Formen sowie Sprites. Sprites aus Pokémon HOME und Pokémon GO stammen auch von Pokémon Database.','legal.referenceUse':'Apri enthält ausgewählte Sprites und Hintergründe aus den Beständen von PokeMiners, Serebii, Dittobase, Pokemod, Margxt und Gabrielense/pogorewind.','legal.backgroundUse':'Offizielle Pokémon GO-Ankündigungen und Pokémon GO Hub dienen der Katalogrecherche.','legal.rights':'Pokémon, Pokémon GO, Charakternamen, Bilder und zugehörige Marken sind Eigentum ihrer jeweiligen Rechteinhaber.','legal.unofficial':'Apri ist ein inoffizielles Fan-Projekt und ist weder mit den Rechteinhabern verbunden noch von ihnen unterstützt oder gesponsert.','common.close':'Schließen','common.done':'Fertig'})
+    en:Object.freeze({'app.preparing':'Preparing your trade list','app.preparingDetail':'Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.','account.language':'Language','account.languageSettings':'Language settings','login.subtitle':'Plan your next trade',"login.summary":"Share your Pokémon GO wish list and see what other trainers want.","login.heading":"Sign in",'login.disclaimer':'Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.','login.username':'Username','login.usernamePlaceholder':'Type or pick your username…','login.usernameSuggestions':'Username suggestions','login.pin':'PIN','login.pinPlaceholder':'6-digit PIN','login.signIn':"Sign in with PIN",'login.slow':'Check your connection, then reload.','login.retry':'Sign-in is temporarily unavailable. Please try again.','login.trouble':'Having trouble signing in?','login.requestAccess':"New to Apri?",'apri.privacy':'Privacy','legal.footer':'Unofficial fan-made tool · Legal & acknowledgements','legal.title':'Legal & acknowledgements','legal.sourcesTitle':'Data & asset acknowledgements','legal.sourceUse':'PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database is a source of Pokémon HOME and Pokémon GO sprites.','legal.referenceUse':'Apri includes selected sprites and backgrounds from PokeMiners, Serebii, Dittobase, Pokemod, Margxt and Gabrielense/pogorewind.','legal.backgroundUse':'Official Pokémon GO announcements and Pokémon GO Hub inform catalog research.','legal.rights':'Pokémon, Pokémon GO, character names, images, and related marks are the property of their respective rights holders.','legal.unofficial':'Apri is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.','common.close':'Close','common.done':'Done'}),
+    ja:Object.freeze({'app.preparing':'トレードリストを準備しています','app.preparingDetail':'この端末とログイン状態を安全に確認しています。確認が完了するまで、アカウントデータは表示されません。','account.language':'言語','account.languageSettings':'言語設定','login.subtitle':'次の交換を計画しよう',"login.summary":"Pokémon GO のほしいリストを共有して、ほかのトレーナーが探しているポケモンをチェック。","login.heading":"ログイン",'login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':"PIN でログイン",'login.slow':'接続を確認して再読み込みしてください。','login.retry':'ログインできません。もう一度お試しください。','login.trouble':'ログインでお困りですか？','login.requestAccess':"Apri を初めて使う方へ",'apri.privacy':'プライバシー','legal.footer':'非公式ファン制作ツール · 法的情報と謝辞','legal.title':'法的情報と謝辞','legal.sourcesTitle':'データと素材について','legal.sourceUse':'PokéAPI の種族・フォルムのデータとスプライトを使用しています。Pokémon Database の Pokémon HOME と Pokémon GO の画像も使用しています。','legal.referenceUse':'Apri では PokeMiners、Serebii、Dittobase、Pokemod、Margxt、Gabrielense/pogorewind のスプライトや背景の一部を使用しています。','legal.backgroundUse':'カタログの調査には Pokémon GO の公式発表と Pokémon GO Hub を参照しています。','legal.rights':'Pokémon、Pokémon GO、キャラクター名、画像および関連商標は、それぞれの権利者に帰属します。','legal.unofficial':'Apri は非公式のファン制作ツールであり、権利者との提携、推奨、スポンサー関係はありません。','common.close':'閉じる','common.done':'完了'}),
+    es:Object.freeze({'app.preparing':'Preparando tu lista de intercambios','app.preparingDetail':'Comprobando de forma segura este dispositivo y tu sesión. Los datos de tu cuenta permanecen ocultos hasta completar la verificación.','account.language':'Idioma','account.languageSettings':'Ajustes de idioma','login.subtitle':'Planea tu próximo intercambio',"login.summary":"Comparte tu lista de deseos de Pokémon GO y mira qué buscan otros Entrenadores.","login.heading":"Iniciar sesión",'login.disclaimer':'Herramienta comunitaria no oficial. No está afiliada con Niantic, Nintendo ni The Pokémon Company.','login.username':'Nombre de Entrenador','login.usernamePlaceholder':'Escribe o elige tu nombre…','login.usernameSuggestions':'Sugerencias de nombres','login.pin':'PIN','login.pinPlaceholder':'PIN de 6 dígitos','login.signIn':"Acceder con PIN",'login.slow':'Comprueba la conexión y recarga la página.','login.retry':'No se pudo iniciar sesión. Inténtalo de nuevo.','login.trouble':'¿Problemas para iniciar sesión?','login.requestAccess':"¿Nuevo en Apri?",'apri.privacy':'Privacidad','legal.footer':'Herramienta no oficial de fans · Aviso legal y agradecimientos','legal.title':'Aviso legal y agradecimientos','legal.sourcesTitle':'Agradecimientos de datos y recursos','legal.sourceUse':'PokéAPI aporta datos de especies y formas, además de sprites. Pokémon Database es una fuente de sprites de Pokémon HOME y Pokémon GO.','legal.referenceUse':'Apri incluye algunos sprites y fondos de PokeMiners, Serebii, Dittobase, Pokemod, Margxt y Gabrielense/pogorewind.','legal.backgroundUse':'Los anuncios oficiales de Pokémon GO y Pokémon GO Hub sirven de referencia para el catálogo.','legal.rights':'Pokémon, Pokémon GO, los nombres de personajes, las imágenes y las marcas relacionadas pertenecen a sus respectivos titulares.','legal.unofficial':'Apri es una herramienta no oficial creada por fans y no está afiliada, respaldada ni patrocinada por los titulares de derechos.','common.close':'Cerrar','common.done':'Listo'}),
+    de:Object.freeze({'app.preparing':'Deine Tauschliste wird vorbereitet','app.preparingDetail':'Dieses Gerät und deine Anmeldung werden sicher geprüft. Deine Kontodaten bleiben bis zum Abschluss der Prüfung verborgen.','account.language':'Sprache','account.languageSettings':'Spracheinstellungen','login.subtitle':'Plane deinen nächsten Tausch',"login.summary":"Teile deine Wunschliste für Pokémon GO und sieh, was andere Trainer suchen.","login.heading":"Anmelden",'login.disclaimer':'Inoffizielles Community-Werkzeug. Keine Verbindung zu Niantic, Nintendo oder The Pokémon Company.','login.username':'Trainername','login.usernamePlaceholder':'Name wählen oder tippen…','login.usernameSuggestions':'Vorschläge für Trainernamen','login.pin':'PIN','login.pinPlaceholder':'6-stellige PIN','login.signIn':"Mit PIN anmelden",'login.slow':'Verbindung prüfen und Seite neu laden.','login.retry':'Anmeldung fehlgeschlagen. Bitte erneut versuchen.','login.trouble':'Probleme bei der Anmeldung?','login.requestAccess':"Neu bei Apri?",'apri.privacy':'Datenschutz','legal.footer':'Inoffizielles Fan-Projekt · Rechtliches & Danksagungen','legal.title':'Rechtliches & Danksagungen','legal.sourcesTitle':'Daten- und Ressourcennachweise','legal.sourceUse':'PokéAPI liefert Daten zu Arten und Formen sowie Sprites. Sprites aus Pokémon HOME und Pokémon GO stammen auch von Pokémon Database.','legal.referenceUse':'Apri enthält ausgewählte Sprites und Hintergründe aus den Beständen von PokeMiners, Serebii, Dittobase, Pokemod, Margxt und Gabrielense/pogorewind.','legal.backgroundUse':'Offizielle Pokémon GO-Ankündigungen und Pokémon GO Hub dienen der Katalogrecherche.','legal.rights':'Pokémon, Pokémon GO, Charakternamen, Bilder und zugehörige Marken sind Eigentum ihrer jeweiligen Rechteinhaber.','legal.unofficial':'Apri ist ein inoffizielles Fan-Projekt und ist weder mit den Rechteinhabern verbunden noch von ihnen unterstützt oder gesponsert.','common.close':'Schließen','common.done':'Fertig'})
   });
   const GOOGLE_SHELL_LOCALES=Object.freeze({
-    en:Object.freeze({"join.legacyTitle":"Existing trainers","join.existing":"Already use a PIN? Sign in below first. Then choose Connect Google from your account menu to keep your list.",'login.or':'or','login.continueGoogle':'Continue with Google'}),
-    ja:Object.freeze({"join.legacyTitle":"登録済みのトレーナー","join.existing":"PIN をお持ちの場合は、まず下の PIN でログインしてください。アカウントメニューで「Google と連携」を選ぶと今のリストを使えます。",'login.or':'または','login.continueGoogle':'Google で続行'}),
-    es:Object.freeze({"join.legacyTitle":"Entrenadores actuales","join.existing":"¿Ya usas un PIN? Entra primero con él abajo. Luego elige Vincular Google en el menú de tu cuenta para conservar tu lista.",'login.or':'o','login.continueGoogle':'Continuar con Google'}),
-    de:Object.freeze({"join.legacyTitle":"Bestehende Trainerkonten","join.existing":"Du nutzt eine PIN? Melde dich unten damit an und wähle im Kontomenü „Google verknüpfen“, um deine Liste zu behalten.",'login.or':'oder','login.continueGoogle':'Mit Google fortfahren'})
+    en:Object.freeze({"join.legacyTitle":"Still using a PIN?","join.pinHelp":"Sign in below, then choose Connect Google in My List.","join.existing":"Use the Google account connected to your trainer.",'login.or':'or','login.continueGoogle':'Continue with Google'}),
+    ja:Object.freeze({"join.legacyTitle":"まだ PIN をお使いですか？","join.pinHelp":"下のフォームでログインし、マイリストから「Google と連携」を選びます。","join.existing":"トレーナーに連携済みの Google アカウントをお使いください。",'login.or':'または','login.continueGoogle':'Google で続行'}),
+    es:Object.freeze({"join.legacyTitle":"¿Todavía usas un PIN?","join.pinHelp":"Entra con tu PIN y elige Vincular Google en Mi lista.","join.existing":"Usa la cuenta de Google vinculada a tu perfil de Entrenador.",'login.or':'o','login.continueGoogle':'Continuar con Google'}),
+    de:Object.freeze({"join.legacyTitle":"Du nutzt noch eine PIN?","join.pinHelp":"Melde dich unten an und wähle in „Meine Liste“ die Option „Google verknüpfen“.","join.existing":"Nutze das Google-Konto, das du mit deinem Trainerprofil verknüpft hast.",'login.or':'oder','login.continueGoogle':'Mit Google fortfahren'})
   });
   const loadedScripts=new Set();
   const failedPreloads=new Map();

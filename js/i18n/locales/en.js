@@ -32,15 +32,19 @@
     "join.legacy":"This older request has no verified account. The trainer can apply again with Google.",
     "join.googleOnly":"Google sign-in · No PIN",
     "join.reconnect":"To reconnect, sign in with the same Google account. Keep any unsynced edits on this device.",
+    "account.googleInvite":"Use Google next time",
+    "account.googleInviteDetail":"Keep your trainer and lists. Your PIN still works.",
+    "account.dismissGoogleInvite":"Dismiss Google reminder",
     "account.connectGoogle":"Connect Google",
     "join.exitTitle":"Sign out with drafts open?",
     "join.exitHelp":"Signing out clears your unsaved drafts from this tab. Stay signed in to finish them. Saved lists won’t change.",
     "join.keepDrafts":"Stay signed in",
     "join.discardDrafts":"Discard drafts and sign out",
     "join.pendingExit":"An import is still saving. Some changes may sync even if you sign out. Stay here until it finishes to check what was saved.",
-    "join.legacyTitle":"Existing trainers",
+    "join.legacyTitle":"Still using a PIN?",
+    "join.pinHelp":"Sign in below, then choose Connect Google in My List.",
     "join.returnDraft":"Sign back in with the same account to resume your draft. Reloading, closing this tab or switching accounts will discard it.",
-    "join.existing":"Already use a PIN? Sign in below first. Then choose Connect Google from your account menu to keep your list.",
+    "join.existing":"Use the Google account connected to your trainer.",
     "apri.loadingRevision":"Checking the saved list…",
     "apri.waitRevision":"Couldn’t check the saved list. Wait for sync and try again.",
     "join.useDifferent":"Choose another account",
@@ -293,6 +297,7 @@
     "prep.priority":"Priority",
     "prep.quick":"Quick Copy",
     "prep.clear":"Clear space",
+    "prep.doneShort":"Done",
     "prep.done":"Mark done",
     "prep.undo":"Undo",
     "prep.pending":"Removing in 8 seconds",
@@ -322,7 +327,7 @@
     "loginHelp.pending":"Waiting for approval?",
     "loginHelp.pendingBody":"New requests are paused. If you already applied, contact the community owner.",
     "loginHelp.google":"Use Google for this list?",
-    "loginHelp.googleBody":"Sign in with your PIN, open the account menu and choose Connect Google. Next time, use the Google account you linked.",
+    "loginHelp.googleBody":"Sign in with your PIN, then choose Connect Google in My List or the account menu. Next time you can use Google.",
     "loginHelp.details":"Technical details",
     "loginHelp.requestIntro":"Verify with Google, then send your request. Already have a trainer? Sign in with your PIN first.",
     "clarify.notice":"Some variants are unspecified.",
@@ -492,7 +497,9 @@
     'account.language':'Language',
     'account.languageSettings':'Language settings',
     'account.closeSettings':'Close settings',
-    'login.subtitle':'NYC Community Trade List',
+    'login.subtitle':'Plan your next trade',
+    "login.summary":"Share your Pokémon GO wish list and see what other trainers want.",
+    "login.heading":"Sign in",
     'login.disclaimer':'Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.',
     'login.username':'Username',
     'login.usernamePlaceholder':'Type or pick your username…',
@@ -865,8 +872,8 @@
     ,'organizer.favoriteSyncUnavailable':'{trainer} cannot be added to synced Favorites yet because their account identity is unavailable.'
     ,'events.calendarLegend':'Event starts','trainer.syncHydrating':'Loading synced Favorites…','trainer.syncHydratingHelp':'Waiting for the accepted account copy before showing saved trainers.','trainer.profileLoading':'Opening trainer…','trainer.profileLoadingHelp':'Their shared list is loading.','trainer.recent':'Recent','tradeMatch.searchString':'{section} search string','sprite.artUnavailable':'Artwork not yet available for {name}'
     ,'login.or':'or','login.continueGoogle':'Continue with Google','security.connect':'Connect','security.disconnect':'Disconnect','security.retry':'Retry','security.googleConnected':"Use this Google account to return to the same lists.",'security.googleAlreadyConnected':'Already connected','security.googleAvailable':"Connect Google to this trainer. Your lists and share links stay the same.",'security.googleCollision':"Already in use",'security.googleCollisionHelp':"That Google sign-in belongs to a separate account. Your list is unchanged. Choose a different Google account or ask the Apri owner for help.",'security.googlePopupBlocked':'Popup blocked','security.googlePopupBlockedHelp':'Allow the Google popup, then retry. No separate sign-in was started.','security.googleCanceled':'Canceled','security.googleCanceledHelp':'Google connection was canceled. Your account was not changed.','security.googleReauthRequired':'Reauthenticate','security.googleReauthHelp':'Confirm your Google sign-in before disconnecting it.','security.googleNetworkFailed':'Connection failed','security.googleRetryHelp':'Check your connection and retry. Your trainer data was not changed.','security.googleNeedsAttention':'Needs attention','security.googleLifecycleHelp':'Your sign-in changed during the operation. Start again from this account.','security.googleBoundaryHelp':'The account safety check did not pass, so Google was not changed.','security.googlePopupOnly':'Use the Google popup in this release. Redirect sign-in remains disabled.','security.googleOnboardingRequired':'Google is verified. Choose your trainer handle to continue.','security.googleSecureClaimRequired':'This handle is available. Account creation remains disabled until the secure claim service is configured.','security.googleHandleUnavailable':'That trainer handle is unavailable or could not be verified.','providerOnboarding.title':'Finish setting up Apri','providerOnboarding.description':'Google verified your sign-in. Choose your trainer handle explicitly; Google profile details are never used as your trainer identity.','providerOnboarding.handle':'Trainer handle','providerOnboarding.handlePlaceholder':'Your Pokémon GO trainer name','providerOnboarding.friendCode':'Friend Code (optional)','providerOnboarding.check':'Check handle','providerOnboarding.cancel':'Cancel'
-    ,'security.usernamePinNotConfigured':'Username and PIN are not configured for this provider-only account.','security.googleLegacyMigrationRequired':'This existing account must complete its legacy identity migration before Google sign-in can continue.','security.googleCreationNotReady':'This Google account isn’t connected to an Apri trainer. Sign in with your PIN first, then choose Connect Google from your account menu.','security.googleCreationVerifying':'Checking the exact account result. Do not submit the account again.','providerOnboarding.ready':'The handle passed the preliminary check. Create the account to make the final claim.','providerOnboarding.create':'Create account','providerOnboarding.verify':'Verify account','providerOnboarding.checking':'Checking handle…','providerOnboarding.creating':'Creating account…','providerOnboarding.verifying':'Verifying account…'
-    ,'security.googleReady':'Ready to connect','security.googleReadyHelp':"Choose a Google account you control. Keep this tab open."
+    ,'security.usernamePinNotConfigured':'Username and PIN are not configured for this provider-only account.','security.googleLegacyMigrationRequired':'This existing account must complete its legacy identity migration before Google sign-in can continue.','security.googleCreationNotReady':'This Google account isn’t linked to a trainer. Try the Google account you linked, or sign in with your PIN and choose Connect Google in My List.','security.googleCreationVerifying':'Checking the exact account result. Do not submit the account again.','providerOnboarding.ready':'The handle passed the preliminary check. Create the account to make the final claim.','providerOnboarding.create':'Create account','providerOnboarding.verify':'Verify account','providerOnboarding.checking':'Checking handle…','providerOnboarding.creating':'Creating account…','providerOnboarding.verifying':'Verifying account…'
+    ,'security.googleReady':'Ready to connect','security.googleReadyHelp':"Choose your own Google account for future sign-ins. Keep this tab open."
     ,'accountSync.editWaiting':'Your draft is still here. Wait for sync or reconnect, then retry. App & Data has the sync diagnostic.'
     ,'accountSync.editAccountReview':'This account needs review before saving. Your draft is still here. Open App & Data for the diagnostic.'
     ,'accountSync.editReview':'This entry has an earlier change awaiting review. Your draft is still here. Open App & Data to review it.'

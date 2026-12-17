@@ -44,6 +44,12 @@ async function choose(page,key,sel='#google-login-button'){
   await choice.click();
   if(!win.isClosed())await win.waitForEvent('close',{timeout:12000});
 }
+async function createIdentity(win,key){
+  await win.getByRole('button',{name:/Add new account/}).click();
+  await win.fill('#email-input',key+'@example.test');await win.fill('#display-name-input','Friday friend');
+  await win.click('#sign-in');
+  if(!win.isClosed())await win.waitForEvent('close',{timeout:12000});
+}
 async function access(page){
   if(await page.locator('#admin-tab').isVisible())await page.click('#admin-tab');
   else {await page.click('[data-tab="more"]');await page.click('#more-admin-link');}
@@ -72,4 +78,4 @@ async function approveOrDeny(member,trainer,deny=false,name){
   await row.locator(deny?'.btn-destructive':'.btn-primary').click();
   await row.locator('.join-decision[tabindex]').waitFor();
 }
-module.exports={build,shots,shot,site,identity,chooser,choose,access,close,launch,approveOrDeny};
+module.exports={build,shots,shot,site,identity,chooser,choose,createIdentity,access,close,launch,approveOrDeny};

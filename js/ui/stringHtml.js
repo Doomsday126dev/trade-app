@@ -83,13 +83,30 @@
     const color=type==='normal'?'#a3abb6':TYPE_COLORS[type];
     return color?' style="--tint:'+color+'"':'';
   }
+  function shareModifier(value,gender){
+    const text=String(value||'');
+    if(gender!=='f'&&gender!=='m')return text;
+    // The public card may carry both a parsed gender and its original
+    // localized qualifier. Preserve every other detail in that qualifier.
+    const label=gender==='f'
+      ?/(^|[^\p{L}\p{N}])(?:female|f|hembra|weiblich|メス)(?=$|[^\p{L}\p{N}])/giu
+      :/(^|[^\p{L}\p{N}])(?:male|m|macho|männlich|オス)(?=$|[^\p{L}\p{N}])/giu;
+    return text.replace(label,'$1').replace(/[♀♂]\uFE0F?/g,'').replace(/\(\s*\)/g,'')
+      .replace(/^[\s,;/|+]+|[\s,;/|+]+$/g,'').replace(/\s+/g,' ').trim();
+  }
+  function shareGenderHtml(gender){
+    if(gender!=='f'&&gender!=='m')return '';
+    const key=gender==='f'?'share.flagFemale':'share.flagMale';
+    const label=global.PogoUtils.textSafety.escAttr(global.PogoI18n.core.t(key));
+    return '<span class="share-pcard-flag gender-'+gender+'" role="img" aria-label="'+label+'" title="'+label+'">'+(gender==='f'?'♀':'♂')+'</span>';
+  }
   function pokemonLabelHtml(display){
     const esc=global.PogoUtils.textSafety.escHtml;
     const form=display.match(/^(.+?) \(([^()]+)\)$/);
     return form?esc(form[1])+' <span class="wants-form"><span>(</span>'+esc(form[2])+'<span>)</span></span>':esc(display);
   }
   root.stringHtml = Object.freeze({
-    TYPE_COLORS,shareCardTint,pokemonLabelHtml,
+    TYPE_COLORS,shareCardTint,shareGenderHtml,shareModifier,pokemonLabelHtml,
     strLenHtml,
     strWarnHtml,
     contextualSearchHtml
@@ -968,8 +985,6 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 .prep-chip{flex:1;min-width:44px;padding:6px 3px;overflow-wrap:anywhere;background:var(--card)}
 .prep-chip[aria-pressed=true]{background:var(--action-bg);color:var(--action-text);border-color:transparent}
 .prep-copy{min-width:min(100%,98px);min-height:44px}
-#combined-list .prep-done{padding:0;width:44px;border:0;font-size:19px;color:var(--muted)}
-#combined-list .prep-done:hover{color:var(--ac2)}
 #combined-list .prep-wait{opacity:.6}
 #prep-pending:not([hidden]){pointer-events:auto;flex:none;width:min(440px,100%);display:flex;align-items:center;gap:10px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border2);box-shadow:0 8px 26px #0003;padding:12px}
 #prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
@@ -1006,7 +1021,9 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 #combined-list .wants-row .myrow-name{font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere;text-align:start}
 #combined-list .wants-row .mctrl{gap:0}
 #combined-list .wants-row .mctrl button{width:44px;min-width:44px;min-height:44px;border-radius:var(--radius-md)}
-#combined-list .wants-row .prep-done{color:var(--ok);background:radial-gradient(circle,var(--mint) 14px,transparent 15px)}
+#combined-list .wants-row .mctrl .prep-done{width:auto;border:0;padding:0 2px;color:var(--ac2);font-size:13px}
+#combined-list .prep-done span{display:inline-block;padding:5px 7px;border-radius:8px;background:var(--accent-soft)}
+#combined-list .prep-done:hover span{background:var(--action-bg);color:var(--action-text)}
 #combined-list .wants-row .myrow-remove:is(:hover,:focus-visible){color:var(--danger)}
 :is(.ui-state-empty,.ui-state-offline,.ui-state-unavailable) .ui-state-icon .state-svg{visibility:hidden}
 .ui-state .ui-state-skeleton span{background:var(--selected)}
@@ -1276,7 +1293,6 @@ body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--sele
 .order-open{color:var(--ac);background:transparent;border-color:transparent}
 #combined-list.compact-wants .mygrid,.share-want-section .share-pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:4px 0;border:0}
 #combined-list.compact-wants .myrow,.share-want-section .share-pcard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;text-align:center;background:var(--bg2);border-radius:10px;border:1px solid var(--border);padding:0 0 8px;overflow:hidden;overflow-wrap:anywhere}
-.prep-done:before{content:'✓'}
 #combined-list.compact-wants .myrow-copy{flex:none;display:block;align-self:center;min-height:32px}
 #combined-list.compact-wants .myrow{min-height:0;--tint:var(--card-type,var(--type-color,var(--border)))}
 #combined-list.compact-wants .myrow-copy,.share-want-section .share-pcard-info{width:100%;padding:0 4px;position:static}
@@ -1954,6 +1970,21 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 
 /* Collection and publication share a consistent sprite frame and type scale. */
 #combined-list.compact-wants .mygrid,#share-view #share-list-out .share-pgrid{gap:clamp(6px,.78vw,11px)}
+/* Match the tallest special trade across the whole section, including
+   a partial last row. Content remains readable at large text sizes. */
+#combined-list.compact-wants [data-wants-section="SHINY"] .mygrid,
+#share-view #share-list-out [data-want-section="SHINY"] .share-pgrid{grid-auto-rows:1fr}
+#combined-list.compact-wants [data-wants-section="SHINY"] .myrow,
+#share-view #share-list-out [data-want-section="SHINY"] .share-pcard.card-row{align-self:stretch}
+@media(max-width:415px){
+  #combined-list.compact-wants [data-wants-section="SHINY"] .mygrid,
+  #share-view #share-list-out [data-want-section="SHINY"] .share-pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#combined-list.compact-wants [data-wants-section="SHINY"] .myrow .myrow-active-traits{margin-top:3px}
+#combined-list.compact-wants [data-wants-section="SHINY"] .myrow .myrow-active-traits .myrow-trait{
+  border:0;background:transparent;padding:0 2px;font-weight:550;line-height:1.3;text-wrap:balance
+}
+#combined-list.compact-wants [data-wants-section="SHINY"] .myrow .myrow-active-traits .shiny{font-weight:650}
 #combined-list.compact-wants .myrow,#share-view #share-list-out .share-pcard.card-row{
   border-radius:14px;gap:3px;padding-bottom:10px;overflow:hidden;
 }
@@ -1998,6 +2029,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #combined-list:not(.compact-wants) .myrow:hover{background-color:var(--surface-hover)}
 @media(max-width:520px){
   #combined-list.compact-wants .myrow .myrow-sprite-wrap{height:54px;flex-basis:54px}
+  #combined-list.compact-wants .myrow .myrow-sprite-wrap img.myrow-sprite{max-width:44px;max-height:44px}
   #combined-list.compact-wants .myrow .myrow-copy .wants-name,#share-view #share-list-out .share-pcard-name{font-size:12px}
   #combined-list.compact-wants .myrow,#share-view #share-list-out .share-pcard.card-row{border-radius:11px;padding-bottom:8px}
   #combined-list .wants-section-search .contextual-copy-actions .btn{font-size:12px;padding-inline:4px}
