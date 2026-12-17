@@ -287,10 +287,24 @@
       requireRunning();providerProfile=exactProviderProfile(result.value);profileReady=true;providerProfilePending=null;
       await journal.removeMeta(PROVIDER_PROFILE_PENDING_META);requireRunning();notifyProviderProfile(providerProfile,{resolution});return providerProfile;
     }
+    async function startupSnapshot(metaKey){
+      // Repeat only a read overtaken by the listener. Never replay a write,
+      // suppress validation failures, or continue after session loss.
+      for(let attempt=0;attempt<3;attempt++){
+        requireRunning();
+        const accept=controller.beginStartupRead();
+        const account=await repository.readAccount(),marker=await journal.getMeta(metaKey);
+        requireRunning();
+        const accepted=await accept(account);
+        requireRunning();
+        if(accepted)return {account,marker};
+        await requireListenerAuthority();
+      }
+      throw Object.assign(new Error('The account kept changing during startup'),{code:'account-sync/listener-authority-lost'});
+    }
     async function ensureProviderProfile(){
       requireRunning();
-      const account=await repository.readAccount(),storedPending=await journal.getMeta(PROVIDER_PROFILE_PENDING_META);requireRunning();
-      await controller.acceptRemote(account);requireRunning();
+      const {account,marker:storedPending}=await startupSnapshot(PROVIDER_PROFILE_PENDING_META);requireRunning();
       const pending=storedPending==null?null:pendingProfileRecord(storedPending);
       if(storedPending!=null&&!pending)throw Object.assign(new Error('Pending provider profile evidence is invalid'),{code:'account-sync/profile-pending-invalid'});
       providerProfilePending=pending;
@@ -441,8 +455,7 @@
     }
     async function ensureProviderInitialization(){
       requireRunning();notifyMigration('reading');
-      const accountBefore=await repository.readAccount(),legacyCompletion=await journal.getMeta(MIGRATION_COMPLETE_META);
-      requireRunning();await controller.acceptRemote(accountBefore);requireRunning();
+      const {account:accountBefore,marker:legacyCompletion}=await startupSnapshot(MIGRATION_COMPLETE_META);requireRunning();
       const existingMeta=accountBefore?.meta;
       if(existingMeta?.initialized===true){
         if(legacyCompletion||providerInitializationContaminated(accountBefore,{initialized:true}))throw Object.assign(
@@ -476,16 +489,21 @@
         initializationKind:'provider-only',resumed:false,sourceDeletionAllowed:false,deviceMigrationId:null});
       notifyMigration('verified',{initializationKind:'provider-only',resumed:false});return lastPlan;
     }
+    function requireVerifiedCompletion(account,marker,plan=null){
+      const receipt=migrationRecord(account,marker?.deviceMigrationId);
+      if(!model.plainObject(marker)||Object.keys(marker).sort().join(',')!==[...MIGRATION_RECORD_KEYS].sort().join(',')||
+        marker.schemaVersion!==model.SCHEMA_VERSION||marker.ownerUid!==owner||marker.verified!==true||marker.legacyRetained!==true||
+        account?.meta?.initialized!==true||!receipt||MIGRATION_RECORD_KEYS.some(key=>marker[key]!==receipt[key])||
+        plan&&(marker.deviceMigrationId!==plan.deviceMigrationId||marker.sourceFingerprint!==plan.sourceFingerprint)){
+        throw Object.assign(new Error('Completed device migration evidence is invalid'),{code:'account-sync/migration-evidence-conflict'});
+      }
+    }
     async function ensureMigration(){
       requireRunning();
       notifyMigration('reading');
-      const accountBefore=await repository.readAccount(),completed=await journal.getMeta(MIGRATION_COMPLETE_META);
-      requireRunning();
-      await controller.acceptRemote(accountBefore);
-      requireRunning();
+      let {account:accountBefore,marker:completed}=await startupSnapshot(MIGRATION_COMPLETE_META);requireRunning();
       if(completed){
-        const existing=migrationRecord(accountBefore,completed.deviceMigrationId);
-        if(!model.plainObject(completed)||Object.keys(completed).sort().join(',')!==[...MIGRATION_RECORD_KEYS].sort().join(',')||completed.schemaVersion!==model.SCHEMA_VERSION||completed.ownerUid!==owner||completed.verified!==true||completed.legacyRetained!==true||accountBefore?.meta?.initialized!==true||!existing||MIGRATION_RECORD_KEYS.some(key=>completed[key]!==existing[key]))throw Object.assign(new Error('Completed device migration evidence is invalid'),{code:'account-sync/migration-evidence-conflict'});
+        requireVerifiedCompletion(accountBefore,completed);
         lastPlan=Object.freeze({ok:true,schemaVersion:model.SCHEMA_VERSION,ownerUid:owner,deviceMigrationId:completed.deviceMigrationId,sourceFingerprint:completed.sourceFingerprint,resumed:true,sourceDeletionAllowed:false});
         notifyMigration('verified',{deviceMigrationId:completed.deviceMigrationId,resumed:true});return lastPlan;
       }
@@ -517,6 +535,14 @@
         requireRunning();
       }
       lastPlan=plan;notifyMigration('planned',{deviceMigrationId:plan.deviceMigrationId,seedCount:plan.tradeSeeds.length+plan.favoriteSeeds.length+plan.tagSeeds.length,candidateCount:plan.recoveryCandidates.length});
+      // A tab sharing this journal may have completed the exact migration
+      // while we collected the source. Verify its receipt against a fresh read
+      // and use the existing initialized-account checks, preserving later edits.
+      if(await journal.getMeta(MIGRATION_COMPLETE_META)){
+        const peer=await startupSnapshot(MIGRATION_COMPLETE_META);requireRunning();
+        requireVerifiedCompletion(peer.account,peer.marker,plan);
+        accountBefore=peer.account;
+      }
       const existing=migrationRecord(accountBefore,plan.deviceMigrationId);let record=existing,accountVerified=accountBefore;
       if(!existing){
         for(const seed of [...plan.tagSeeds,...plan.favoriteSeeds,...plan.tradeSeeds]){requireRunning();await addSeed(seed);}
