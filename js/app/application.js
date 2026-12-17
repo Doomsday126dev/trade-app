@@ -2666,7 +2666,8 @@ function entrySpriteUrl(entry,nameOverride='',gender=''){
   if(entry?.shiny===true)return publicSpriteUrls(context.canonicalName||resolvedName,gender||entry?.gender||'',entry?.no,true)[0]||null;
   const equivalent=spriteSlugsDomain.verifiedEquivalentSpriteUrl(context.canonicalName||resolvedName,entry?.no,gender||entry?.gender||'',entry?.shiny===true);
   if(equivalent)return equivalent;
-  const storedUrl=entry?.spriteUrl||entry?.sprite||'';
+  const saved=entry?.spriteUrl||entry?.sprite||'';
+  const storedUrl=isLegacyPixelSprite(saved)?'':saved;
   const identity=spriteSemanticIdentity(context.canonicalName||resolvedName,gender,entry?.no);
   if(!identity.exactRequired&&isApprovedRuntimeSpriteUrl(storedUrl))return storedUrl;
   return spriteUrl(entry?.no,resolvedName,gender,entry?.displayName||resolvedName,context.catalogId);
@@ -2687,35 +2688,22 @@ function spriteUrl(no,name,gender='',dn='',catalogId=''){
   if(window.PogoDomain.publicPokemonDex.variantStatus?.(lookupName))return publicSpriteUrls(lookupName,gender,no)[0]||null;
   const equivalent=spriteSlugsDomain.verifiedEquivalentSpriteUrl(lookupName,no,gender);
   if(equivalent)return equivalent;
-  const compatibilityKeys=context.lookupKeys;
   const identity=spriteSemanticIdentity(lookupName,gender,no);
-  // Shared numeric mappings also cover newly reconciled regional evolutions.
-  // Existing reviewed mappings retain their established preferred artwork.
-  const sharedFormId=spriteSlugsDomain.PUBLIC_EXACT_FORM_IDS[normalizeSpriteKey(lookupName)];
-  if(sharedFormId&&!compatibilityKeys.some(key=>COSTUME_FORM_SPRITE_IDS[key]||REGIONAL_FORM_IDS[key]))return publicSpriteUrls(lookupName,gender,no)[0]||null;
-  // 1. PokeAPI form variants (Unown, Vivillon, Furfrou, and game forms).
-  const formKey=compatibilityKeys.find(key=>COSTUME_FORM_SPRITE_IDS[key]);
-  if(formKey&&!(identity.explicitForm&&identity.genderDistinct))return`${SPRITE_BASE}${COSTUME_FORM_SPRITE_IDS[formKey]}.png`;
-  // 2. PokeAPI regional form (Alolan, Galarian, Hisuian, Paldean) — but
-  //    a few form IDs map to PokeAPI placeholder PNGs (200 OK, ~400 bytes,
-  //    no real character art). For those we skip ahead so PokemonDB HOME wins.
-  const regionalKey=compatibilityKeys.find(key=>REGIONAL_FORM_IDS[key]);
-  if(regionalKey&&!(identity.explicitForm&&identity.genderDistinct)&&!POKEAPI_PLACEHOLDER_FORM_IDS.has(REGIONAL_FORM_IDS[regionalKey])){
-    return`${SPRITE_BASE}${REGIONAL_FORM_IDS[regionalKey]}.png`;
-  }
-  // 3. PokeAPI female sprite (Pyroar ♀, Pikachu ♀ tail, etc.) should outrank plain base art.
-  if(gender==='f'&&!identity.explicitForm){
-    const fUrl=femaleSpriteUrl(no);
-    if(fUrl)return fUrl;
-  }
-  // 4. Pokémon Database HOME render, then PokeAPI base.
-  const pdb=pokemondbSpriteUrl(lookupName,dn||lookupName,gender);
-  if(pdb)return pdb;
-  if(identity.exactRequired)return null;
-  if(!no)return null;
-  const n=parseInt(no);
-  if(isNaN(n))return null;
-  return`${SPRITE_BASE}${n}.png`;
+  // Prefer the same exact HOME model as export. Pixel art stays available
+  // at the end of the fallback chain for older and uncommon forms.
+  const mapped=normalFormArtwork(context.lookupKeys,identity)[0];
+  if(mapped)return mapped;
+  if(identity.exactRequired||spriteSlugsDomain.PUBLIC_EXACT_FORM_IDS[normalizeSpriteKey(lookupName)])
+    return publicSpriteUrls(lookupName,gender,no)[0]||null;
+  const pdb=pokemondbSpriteUrl(lookupName,dn||lookupName,identity.genderEquivalent?'':gender);
+  return pdb||publicSpriteUrls(lookupName,gender,no)[0]||null;
+}
+function normalFormArtwork(keys,identity){
+  if(identity.genderDistinct)return [];
+  const ids=new Set(keys.flatMap(key=>[COSTUME_FORM_SPRITE_IDS[key],REGIONAL_FORM_IDS[key]]).filter(Boolean));
+  // No matching HOME filename. Leave Meadow to the reviewed pattern resolver.
+  ids.delete('666-meadow');
+  return Array.from(ids,id=>`${SPRITE_BASE}other/home/${id}.png`);
 }
 // ── EXTERNAL SPRITE SOURCES ───────────────────────────────────
 // PokemonDB hosts high-quality Pokémon HOME 3D renders with broad form/gender
@@ -2734,12 +2722,8 @@ function pokemondbSpriteUrl(name,dn,gender=''){
   return slug?`${POKEMONDB_BASE}${slug}.png`:'';
 }
 
-// Build a cascading fallback chain of sprite URLs.
-// Strategy:
-//   1. Reviewed, self-hosted Pokémon Database GO mapping
-//   2. PokeAPI form/regional/gender variants
-//   3. Pokémon Database HOME render
-//   4. PokeAPI base dex
+// Preserve reviewed art first, then full-resolution alternatives of the same
+// identity. Legacy game sprites are a last resort if those are unavailable.
 function spriteFallbackChain(no,name,gender='',dn='',catalogId='',shiny=false){
   const binding=BackgroundEditorAdapter.intrinsicBinding(catalogId);if(binding){const base=accountSyncCatalogEntryForId(binding.baseCatalogId);return base?Array.from(publicSpriteUrls(base.name,binding.artGender||gender,no,shiny)):[];}
   const urls=[];
@@ -2755,43 +2739,31 @@ function spriteFallbackChain(no,name,gender='',dn='',catalogId='',shiny=false){
   if(equivalent){push(equivalent);return urls;}
   // Shiny requests must never enter the normal-color fallback chain.
   if(shiny)return Array.from(publicSpriteUrls(context.canonicalName||name,gender,no,true));
-  // Primary URL (from spriteUrl — uses GO costume slugs first now)
-  const primary=spriteUrl(no,name,gender,dn,context.catalogId);
-  push(primary);
-  const compatibilityKeys=context.lookupKeys;
   const safeName=context.canonicalName||name;
   const identity=spriteSemanticIdentity(safeName,gender,no);
-  // PokeAPI specific form variants
-  for(const key of compatibilityKeys){
-    if(REGIONAL_FORM_IDS[key]&&!(identity.explicitForm&&identity.genderDistinct))push(`${SPRITE_BASE}${REGIONAL_FORM_IDS[key]}.png`);
-    if(COSTUME_FORM_SPRITE_IDS[key]&&!(identity.explicitForm&&identity.genderDistinct))push(`${SPRITE_BASE}${COSTUME_FORM_SPRITE_IDS[key]}.png`);
-  }
-  if(gender==='f'&&!identity.explicitForm)push(femaleSpriteUrl(no));
-  // Pokémon Database HOME for form/regional/gender variants.
-  push(pokemondbSpriteUrl(safeName,dn||safeName,gender));
-  // A failed preferred provider must still reach the same HOME model used
-  // by export and shared lists, including standard species like Greavard.
+  push(spriteUrl(no,name,gender,dn,context.catalogId));
   for(const url of publicSpriteUrls(safeName,gender,no))push(url);
-  if(identity.exactRequired)return urls;
-  if(gender==='f'){
-    push(pokemondbSpriteUrl(safeName,dn||safeName,''));   // PokemonDB without -female suffix
-    if(primary&&primary.includes('/female/')&&no){
-      push(`${SPRITE_BASE}${parseInt(no)}.png`); // PokeAPI base when /female/ 404s
+  if(!identity.genderDistinct){
+    for(const key of context.lookupKeys){
+      const regional=REGIONAL_FORM_IDS[key],form=COSTUME_FORM_SPRITE_IDS[key];
+      if(regional&&!POKEAPI_PLACEHOLDER_FORM_IDS.has(regional))push(`${SPRITE_BASE}${regional}.png`);
+      if(form)push(`${SPRITE_BASE}${form}.png`);
     }
   }
-  const dex=padDex(no);
-  if(dex){
-    // PokeAPI canonical base dex (always exists)
-    push(`${SPRITE_BASE}${parseInt(no)}.png`);
-  }
+  if(gender==='f'&&!identity.explicitForm)push(femaleSpriteUrl(no));
+  if(!identity.exactRequired&&padDex(no))push(`${SPRITE_BASE}${parseInt(no)}.png`);
   return urls;
 }
 function reviewedEquivalentSpriteOverride(no,name,dn,url){
   return url===spriteSlugsDomain.verifiedEquivalentSpriteUrl(name||dn,no);
 }
+function isLegacyPixelSprite(url){
+  return typeof url==='string'&&/\/sprites\/pokemon\/(?:shiny\/)?(?:female\/)?\d+(?:-[a-z-]+)?\.png(?:[?#]|$)/.test(url);
+}
 function vettedSpriteUrlOverride(no,name,gender,dn,url,chain){
   if(!isApprovedRuntimeSpriteUrl(url))return'';
   if(reviewedEquivalentSpriteOverride(no,name,dn,url)&&chain.includes(url))return url;
+  if(isLegacyPixelSprite(url))return ''; // Already present, if appropriate, as a fallback.
   const identity=spriteSlugsDomain.spriteSemanticIdentity?.(name||dn,gender,no);
   const exactRequired=identity?.exactRequired??(
     normalizeSpriteKey(spriteSlugsDomain.publicSpriteDisplayName(name||dn))!==normalizeSpriteKey(spriteSlugsDomain.publicSpriteBaseName(name||dn))||gender==='f'
@@ -2849,6 +2821,7 @@ function spriteSourceScale(url){
   if(url.includes('weserv.nl')){
     return 1.1;
   }
+  if(url.includes('/other/home/'))return 1;
   if(/PokeAPI|pokeapi/.test(url))return 1.25;
   return 1.15;
 }
@@ -2891,9 +2864,10 @@ function _runSpriteScaleDetection(url){
     if(spriteScaleCache[url]===undefined){spriteScaleCache[url]={scale:spriteSourceScale(url),cx:0.5,cy:0.5,t:Date.now()};_saveScaleCache();}
     finish();
   },6000);
-  // Use the approved proxy for CORS-friendly optical analysis.
+  // HOME permits direct CORS reads. Avoid sending these larger models
+  // to a second host just to measure the transparent padding.
   const absoluteUrl=new URL(url,document.baseURI);
-  const proxiedUrl=absoluteUrl.origin===location.origin
+  const proxiedUrl=absoluteUrl.origin===location.origin||url.startsWith(SPRITE_BASE+'other/home/')
     ?absoluteUrl.href
     :url.startsWith('https://images.weserv.nl/')
       ?url
@@ -3017,8 +2991,6 @@ function spriteImg(no,size=40,cls='',name='',gender='',dn='',opts={}){
     return`<span class="pc-sprite-placeholder ${knownUnavailable?'known-unavailable':''} ${escAttr(cls)}" style="width:${size}px;height:${size}px" role="img" aria-label="${escAttr(label)}" title="${escAttr(label)}">?</span>`;
   }
   const url=urls[0];
-  const isGo=url.includes('weserv.nl')||url.includes('/sprites/go/');
-  const rendering=isGo?'auto':'pixelated';
   const optical=context.override||{};
   const rawScale=effectiveSpriteScale(url)*(Number(optical.opticalScale)||1);
   const scaleCap=Number.isFinite(opts?.scaleCap)?opts.scaleCap:null;
@@ -3028,7 +3000,7 @@ function spriteImg(no,size=40,cls='',name='',gender='',dn='',opts={}){
   const fallbacks=urls.slice(1).map(u=>u.replace(/"/g,'&quot;')).join('|');
   const unavailableLabel=i18nCore.t('sprite.artUnavailable',{name:dn||name||'Pokémon'});
   return`<img src="${url}" data-src-key="${escAttr(url)}" class="${cls||'pc-sprite'}" width="${size}" height="${size}" alt="" title="${escAttr(name||'Pokémon')}"
-    style="image-rendering:${rendering};object-fit:contain;transform:${transform};transform-origin:${transformOrigin};clip-path:inset(0)"
+    style="object-fit:contain;transform:${transform};transform-origin:${transformOrigin};clip-path:inset(0)"
     data-catalog-id="${escAttr(context.catalogId)}" data-optical-scale="${Number(optical.opticalScale)||1}" data-optical-x="${Number(optical.opticalOffsetX)||0}" data-optical-y="${Number(optical.opticalOffsetY)||0}"
     data-scale-cap="${scaleCap||''}" data-fallback-label="${escAttr(unavailableLabel)}" data-fallbacks="${fallbacks}" onload="validateSpriteLoad(this)" onerror="trySpriteFallback(this)" loading="lazy" decoding="async">`;
 }
@@ -3055,7 +3027,6 @@ function trySpriteFallback(img){
   img.dataset.fallbacks=fbs.join('|');
   img.dataset.srcKey=next;
   img.dataset.spriteValidated='';
-  img.style.imageRendering=next.includes('weserv.nl')||next.includes('/sprites/go/')?'auto':'pixelated';
   const cap=parseFloat(img.dataset.scaleCap||'');
   const opticalScale=parseFloat(img.dataset.opticalScale||'1')||1;
   const rawScale=effectiveSpriteScale(next)*opticalScale;
@@ -11184,8 +11155,7 @@ function exportSpriteFallbackUrls(e){
     const match=String(value||'').match(/^(.+?)\s*\((Alolan|Galarian|Hisuian|Paldean)\s+Forme?\)$/i);
     if(match)compatibilityKeys.push(`${regionalPrefix[match[2].toLowerCase()]}-${match[1].trim()}`);
   }
-  const mappedHome=reviewed?.knownVariant||identity.explicitForm&&identity.genderDistinct?[]:[...new Set(compatibilityKeys.flatMap(key=>[COSTUME_FORM_SPRITE_IDS[key],REGIONAL_FORM_IDS[key]]).filter(Boolean))]
-    .map(id=>`${SPRITE_BASE}other/home/${id}.png`);
+  const mappedHome=normalFormArtwork(compatibilityKeys,identity);
   const highQuality=[...mappedHome,...publicSpriteUrls(e.spriteName||e.name,e.gender,e.no)];
   // A stored override is useful only when it is on the reviewed runtime allowlist.
   const approvedOverride=!identity.exactRequired&&isApprovedRuntimeSpriteUrl(e.spriteUrl)?e.spriteUrl:'';

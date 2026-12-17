@@ -18,6 +18,7 @@
     function fallbackScale(url){
       if(String(url).includes('/assets/sprites/go/'))return 1.05;
       if(String(url).includes('pokemondb.net'))return 1.1;
+      if(String(url).includes('/other/home/'))return 1;
       return 1.2;
     }
     function save(){
