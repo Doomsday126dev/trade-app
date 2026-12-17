@@ -72,7 +72,7 @@ function linkingContract(local194Contract){
     readHandlerHashes:Object.freeze({...local194Contract.readHandlerHashes,...changed})});
 }
 
-const linkingSource=null; // Registered in the immutable control after the source commit.
+const linkingSource='aafc222df685520644f6460245012c85edf13fc3';
 function releaseContract(sha,marker,base){
   if(sha ? sha!==linkingSource : marker!=='2026-12-17.195')return null;
   if(marker!=='2026-12-17.195')throw Error('Apri linking source requires its exact release marker');
