@@ -105,6 +105,10 @@ for(const engine of ['chromium','webkit']){
         const area=document.getElementById('settings-detail').getBoundingClientRect(),box=button.getBoundingClientRect();
         return box.top>=area.top-1&&box.bottom<=Math.min(innerHeight,area.bottom)+1;
       }),'continue visible without scrolling');
+      assert.ok(await page.locator('#settings-account-security-heading').evaluate(heading=>{
+        const area=document.getElementById('settings-detail').getBoundingClientRect(),box=heading.getBoundingClientRect();
+        return box.top>=area.top-1&&box.bottom<=area.bottom+1;
+      }),'account heading stays visible alongside Continue');
       await shot(page,engine+'-prompt-review');
       await createIdentity(await chooser(page,review),key);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.status==='connected');
