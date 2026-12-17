@@ -73,12 +73,13 @@ function linkingContract(local194Contract){
 }
 
 const linkingSource='aafc222df685520644f6460245012c85edf13fc3';
+const polishSource='accc9028f211357c998fec9d83f6d232ee970132';
 function releaseContract(sha,marker,base){
-  // The .196 UI uses the same 35 calls, handlers and owner scopes.
-  // Local validation has no Pages SHA. Never accept an unrecognized SHA by marker.
-  if(!sha&&marker==='2026-12-17.196')return linkingContract(base);
-  if(sha ? sha!==linkingSource : marker!=='2026-12-17.195')return null;
-  if(marker!=='2026-12-17.195')throw Error('Apri linking source requires its exact release marker');
+  // Both releases have the same 35 reads. A Pages source still needs its own marker.
+  if(!sha)return ['2026-12-17.195','2026-12-17.196'].includes(marker)?linkingContract(base):null;
+  const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':null;
+  if(!expected)return null;
+  if(marker!==expected)throw Error('Apri linking source requires its exact release marker');
   return linkingContract(base);
 }
-module.exports={releaseContract,linkingSource};
+module.exports={releaseContract,linkingSource,polishSource};

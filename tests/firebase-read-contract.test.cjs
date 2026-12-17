@@ -895,3 +895,30 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   change(dir,'js/app/application.js','function runLoginHealthCheck(){','function runLoginHealthCheck(){const extraLocal=0;');
   assert.match(checkWithoutRuntimeSha(dir).stderr,/path bindings or execution semantics changed/);
 });
+
+test('Apri .196 validates the exact .195 read inventory and rejects swapped release markers',t=>{
+  const {linkingSource,polishSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(polishSource,'accc9028f211357c998fec9d83f6d232ee970132');
+  const inventory=(sha,other)=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri-polish-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive=execFileSync('git',['archive',sha,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+    execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+    const exact=check(dir,sha),local=checkWithoutRuntimeSha(dir);
+    assert.equal(exact.status,0,exact.stderr);
+    assert.equal(local.status,0,local.stderr);
+    const sites=JSON.parse(exact.stdout).directReads;
+    assert.equal(sites.length,35);
+    assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
+    assert.match(check(dir,other).stderr,/requires its exact release marker/);
+    assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+    if(sha===polishSource){
+      const header='async function resolveGoogleAccountBinding(uid){';
+      change(dir,'js/app/application.js',header,header+'const changedBinding=true;');
+      assert.match(check(dir,sha).stderr,/path bindings or execution semantics changed/);
+    }
+    // New layout code shifts line numbers, but no handler, path, owner scope or hash.
+    return sites.map(({line,...site})=>site);
+  };
+  assert.deepEqual(inventory(polishSource,linkingSource),inventory(linkingSource,polishSource));
+});
