@@ -18459,6 +18459,134 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
 }
 
 // ── IMPORT FROM SEARCH STRING ─────────────────────────────────
+// The pre-auth page and public links never use the owner import controls.
+// Install the static dialog before the first translation and draft pass.
+(function installListTools(){
+  if(typeof document==='undefined')return;
+  const host=document.getElementById('import-modal');
+  if(!host||host.firstElementChild)return;
+  const style=document.createElement('style');
+  style.id='owner-list-tools';
+  style.textContent=String.raw`.google-invite:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;
+  margin:0 0 18px;padding:12px 8px 12px 18px;border-radius:var(--radius-lg);
+  background:color-mix(in srgb,var(--accent) 10%,var(--card));
+  border:1px solid color-mix(in srgb,var(--accent) 33%,var(--border))
+}
+@media(min-width:768px){
+  .google-invite:not([hidden]){margin-top:14px}
+}
+.google-invite-copy{min-width:0;overflow-wrap:anywhere}
+.google-invite-copy strong{color:var(--text);font-size:16px;letter-spacing:-.015em;line-height:1.3}
+.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
+#google-invite-action{min-height:44px;background:var(--card);border-color:var(--control-border);color:var(--text);white-space:normal}
+#google-invite-action:hover{background:var(--surface-hover)}
+#google-invite-dismiss{color:var(--muted);min-height:44px;min-width:44px}
+@media(max-width:640px){
+  .google-invite:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:9px 0;padding:13px 12px;margin-bottom:14px}
+  #google-invite-dismiss{grid-area:1/2;align-self:start;margin:-10px -8px 0 0}
+  #google-invite-action{grid-column:1/-1;width:100%}
+  .google-invite-copy strong{font-size:15px}
+  .google-invite-copy p{font-size:13px}
+}
+.import-preview{
+  max-height:clamp(156px,44dvh,420px);overflow:auto;overscroll-behavior:contain;
+  margin:12px 0;border:1px solid var(--border2);border-radius:var(--radius-md);
+  scroll-padding-block-start:48px;background:var(--surface-canvas);
+}
+#import-preview-list .select-all-row{
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;min-height:46px;
+  padding:6px 11px;border-bottom:1px solid var(--border);cursor:pointer;
+  background:var(--bg2);font:600 var(--type-meta);color:var(--text);
+}
+#import-preview-list .select-all-row.is-disabled{cursor:default;color:var(--muted)}
+.import-preview-row{
+  display:grid;align-items:center;min-height:48px;grid-template-columns:20px 38px 3.4em minmax(0,1fr);
+  gap:8px;padding:5px 11px;border-bottom:1px solid var(--border);
+  cursor:pointer;font:var(--type-meta);
+}
+.import-preview-row[hidden]{display:none}
+.import-preview-row.is-selected{background:var(--accent-soft)}
+.import-preview-row:last-of-type{border-bottom:none}
+.import-preview-row:not(.skip):hover,.import-preview-row:focus-within{background:var(--surface-hover)}
+.import-preview-row.skip{color:var(--muted);cursor:default}
+.import-previous,.import-flags{display:block;font:500 var(--type-utility);color:var(--muted);margin-top:2px}
+#import-empty{padding:12px;color:var(--muted);font:var(--type-meta)}
+#import-search{margin-top:10px}
+#import-filter{font-size:16px;padding-right:46px;height:48px}
+#import-filter-clear:not([hidden]){display:grid;place-items:center}
+#import-filter-clear:hover{color:var(--text)}
+.import-art{display:grid;place-items:center;overflow:hidden;width:38px;height:38px;pointer-events:none}
+.import-sprite{width:30px;height:30px;object-fit:contain}
+.import-name{min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.5;text-align:start}
+.import-dex{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(max-width:380px){
+  .import-preview-row{gap:5px;padding-inline:8px;font-size:12px;grid-template-columns:20px 38px 37px minmax(0,1fr)}
+  #import-preview-list .select-all-row{padding-inline:8px}
+}
+.import-summary{font:620 var(--type-body);color:var(--text)}
+#import-warn-box{font:var(--type-meta);color:var(--muted);max-height:min(156px,25dvh);overflow:auto;overflow-wrap:anywhere}
+#import-warn-box>:not(:empty),#import-save-error:not(:empty){margin-top:5px}
+.import-warn{color:var(--warn)}
+#import-conflict,#import-save-error{color:var(--danger);font:600 var(--type-meta)}
+.import-textarea{width:100%;background:var(--bg);border:1px solid var(--control-border);color:var(--text);padding:10px 12px;border-radius:var(--radius-md);font-family:var(--mono);font-size:12px;resize:vertical;min-height:80px;line-height:1.5}
+.import-textarea::placeholder{color:var(--muted)}
+.import-step{display:none}
+.import-step.active{display:block}
+.import-pri-row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.import-pri-btn{flex:1;min-height:44px;min-width:44px;padding:8px;border-radius:var(--radius-md);border:1px solid var(--border2);background:var(--bg);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:var(--font)}
+.import-pri-btn.sel.H{background:var(--Hbg);color:var(--H);border-color:rgba(239,68,68,.55)}
+.import-pri-btn.sel.M{background:var(--Mbg);color:var(--priority-medium-text);border-color:rgba(245,158,11,.55)}
+.import-pri-btn.sel.L{background:var(--Lbg);color:var(--L);border-color:rgba(16,185,129,.4)}
+.import-modal{max-width:var(--container-narrow)}
+`;
+  document.head.appendChild(style);
+  host.innerHTML=String.raw`
+  <div class="modal import-modal">
+    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
+
+    <div class="import-step active" id="import-step1">
+      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
+      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
+      </div>
+      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
+        data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
+      <div class="err" id="import-err" role="alert"></div>
+      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
+      <div class="import-pri-row">
+        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
+        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
+        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')">L – <span data-i18n="priority.low">Low</span></button>
+      </div>
+      <div class="mact">
+        <button class="bghost" onclick="closeModal('import-modal')" data-i18n="common.cancel">Cancel</button>
+        <button class="bpri" onclick="parseImportString()" data-i18n="import.preview">Preview →</button>
+      </div>
+    </div>
+
+    <div class="import-step" id="import-step2">
+      <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
+      <div id="import-warn-box"></div>
+      <div id="import-save-error" role="alert"></div>
+      <div id="import-search" class="app-search-shell search-filter" hidden>
+        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
+        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
+          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
+          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
+        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
+        </button>
+      </div>
+      <div class="import-preview" id="import-preview-list"></div>
+      <div class="mact">
+        <button class="bghost" onclick="backToStep1()" data-i18n="common.back">← Back</button>
+        <button id="import-hide" class="btn btn-secondary" data-i18n="apri.hideImport" hidden onclick="closeModal('import-modal')">Hide</button>
+        <button class="bpri" id="import-confirm-btn" onclick="confirmImport()" data-i18n="import.action">Import</button>
+      </div>
+    </div>
+  </div>
+`;
+})();
 let importPri='M';
 let importMatches=[],importOwner='',importUid='',importCategory='wishlist',importSaving=false,importSession=0;
 
