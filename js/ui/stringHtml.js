@@ -2270,7 +2270,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 
 /* Show one clear line from a trainer to the exact form and priority. */
 #favorite-browse-panel .favorite-scope-control .group-picker,#favorite-browse-results .group-picker{
-  display:grid;grid-template-columns:minmax(92px,30%) minmax(0,1fr);align-items:center;color:var(--muted);font-size:13px;font-weight:550;margin:0;gap:6px
+  display:grid;grid-template-columns:minmax(96px,30%) minmax(0,1fr);align-items:center;color:var(--muted);font-size:13px;font-weight:550;margin:0;gap:6px
 }
 #favorite-browse-panel .favorite-scope-control .group-picker[hidden]{display:none}
 #favorite-browse-panel #favorite-lookup-scope,#favorite-browse-results .group-picker .field-control{min-width:0;max-width:none;width:100%;min-height:44px;padding:7px 28px 7px 10px;background-position:right 8px center;font:inherit;color:var(--text);font-size:16px}

@@ -11,7 +11,20 @@ const ORDINARY=[
 ];
 async function installVisualFixture(page){
   const origin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
-  await page.route('**/*',route=>new URL(route.request().url()).origin===origin||route.request().resourceType()==='image'?route.continue():route.abort());
+  const sprites=new Map();
+  await page.route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if(url.origin===origin)return route.continue();
+    if(request.resourceType()!=='image')return route.abort();
+    if(url.origin!=='https://img.pokemondb.net')return route.continue();
+    // Playwright routing turns off the browser cache. Reuse the exact sprite
+    // across the layout switch. On a stall, retry once via the original request.
+    if(!sprites.has(url.href))sprites.set(url.href,route.fetch({timeout:5000,maxRedirects:0}).catch(()=>null));
+    const response=await sprites.get(url.href);
+    if(response?.ok()&&response.headers()['content-type']?.startsWith('image/'))return route.fulfill({response});
+    sprites.delete(url.href);
+    return route.continue();
+  });
   await page.goto('./?visual-consistency');
   await page.waitForFunction(()=>typeof __pogoEnsureFullApp==='function');
   await page.evaluate(()=>__pogoEnsureFullApp('visual-consistency'));

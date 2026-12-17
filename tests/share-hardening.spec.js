@@ -9,16 +9,28 @@ const scope=page=>page.locator('#product-share-scope');
 const status=page=>page.locator('#share-link-status');
 const io=page=>page.evaluate(()=>[__shareTest.transactions.length,__shareTest.reads.length,__shareTest.writes.length,__shareTest.copies.length]);
 
-test('the native scope selector retains a keyboard continuation point after pointer use',async({page,browserName})=>{
+test('the native scope selector retains a keyboard continuation point after pointer use',async({page,browserName,channel,isMobile})=>{
   await installShareApplication(page);
   await page.locator('.wants-list-toolbar button[onclick="openProductShare()"]').click();
   await format(page).selectOption('text');
+  const preview=page.locator('#share-preview-name');
+  await expect(preview).toHaveText('Included wants · 9');
   await scope(page).click();
+  await expect(scope(page)).toBeFocused();
+  // Full desktop Chromium opens an independent native menu. If selectOption
+  // runs under it, Tab can commit the menu's previous value over the change.
+  if(channel==='chromium'&&!isMobile){
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#product-share-scope:not(:open)')).toBeVisible();
+  }
   await scope(page).selectOption('top');
   await expect(scope(page)).toBeFocused();
+  await expect(preview).toHaveText('Included wants · 2');
   const tab=browserName==='webkit'?'Alt+Tab':'Tab';
-  await page.keyboard.press(tab);await expect(page.locator('#share-preview-name')).toBeFocused();
+  await page.keyboard.press(tab);await expect(preview).toBeFocused();
   await page.keyboard.press('Shift+'+tab);await expect(scope(page)).toBeFocused();
+  await expect(scope(page)).toHaveValue('top');
+  await expect(preview).toHaveText('Included wants · 2');
 });
 
 async function providerFixture(page){
