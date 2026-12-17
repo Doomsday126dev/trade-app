@@ -1,7 +1,14 @@
 const {test,expect}=require('@playwright/test');
+const {useGoogleReviewPage}=require('./helpers/google-review-page.cjs');
 const {mkdirSync}=require('node:fs');
 const path=require('node:path');
 const reviewDir=process.env.CROSS_BROWSER_REVIEW_DIR||'';
+const {installLoginTransport}=require('./helpers/login-transport.cjs');
+
+// Exercise the app's real bootstrap and auth observer with a deterministic
+// signed-out provider. The history cases explicitly interrupt a later reload.
+test.use({serviceWorkers:'block'});
+test.beforeEach(async({page})=>{await installLoginTransport(page);});
 
 async function captureReview(page,name){
   mkdirSync(reviewDir,{recursive:true});
@@ -210,7 +217,7 @@ test.describe('audit cross-browser contracts',()=>{
     await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
   });
 
-  test('BROWSER-02 representative navigation, autocomplete, and Admin focus stays visible',async({page},testInfo)=>{
+  test('BROWSER-02 representative navigation, autocomplete, and Admin focus stays visible',async({page,browserName})=>{
     await page.setViewportSize({width:1024,height:800});
     await page.goto(`./?browser-02-surfaces=${Date.now()}`,{waitUntil:'domcontentloaded'});
     await waitForApp(page);
@@ -228,7 +235,7 @@ test.describe('audit cross-browser contracts',()=>{
       ['#nav-more','#trainer-mode-trainers'],
       ['#trainer-mode-trainers','#find-trainer-input']
     ];
-    const keyboardTab=testInfo.project.name==='cross-webkit'?'Alt+Tab':'Tab';
+    const keyboardTab=browserName==='webkit'?'Alt+Tab':'Tab';
     for(const [before,selector] of transitions){
       await page.locator(before).focus();
       await page.keyboard.press(keyboardTab);
@@ -340,10 +347,8 @@ test.describe('audit cross-browser contracts',()=>{
     await expect(page.locator('[data-admin-section="members"]')).toBeVisible();
   });
 
-  test('A11Y-03 feedback stays bounded, polite, focus-safe, and operable',async({page},testInfo)=>{
-    const sizes=testInfo.project.name==='cross-chromium'
-      ?[[320,568],[360,640],[375,667],[390,844],[430,932]]
-      :[[390,844]];
+  test('A11Y-03 feedback stays bounded, polite, focus-safe, and operable',async({page,browserName})=>{
+    const sizes=[[320,568],[360,640],[375,667],[390,844],[430,932]];
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});
       await page.goto(`./?feedback=${width}-${height}-${Date.now()}`,{waitUntil:'domcontentloaded'});
@@ -431,16 +436,39 @@ test.describe('audit cross-browser contracts',()=>{
     const username=page.getByRole('combobox',{name:'Username',exact:true});
     await expect(username).toHaveAttribute('id','login-user');
     await username.fill('Cross');
+    const hint=page.locator('#login-user-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('No matching approved usernames');
+    await expect(username).toHaveAttribute('aria-expanded','false');
+    await expect(page.locator('#login-user-suggestions [role=option]')).toHaveCount(0);
+    await username.fill('Audit');
+    await expect(hint).toBeHidden();
     await expect(username).toHaveAttribute('aria-expanded','true');
+    await expect(page.getByRole('option',{name:/AuditOwner/,selected:true})).toBeVisible();
     await username.press('Escape');
     await expect(username).toHaveAttribute('aria-expanded','false');
+    await expect(page.locator('#login-user-suggestions')).toBeHidden();
     await expect(page.getByLabel('PIN',{exact:true})).toHaveAttribute('autocomplete','current-password');
-    const request=page.getByRole('button',{name:'Request access to join'});
+    const request=page.getByRole('button',{name:'New to Apri?',exact:true});
     const requestBox=await request.boundingBox();
     expect(requestBox?.height).toBeGreaterThanOrEqual(47.5);
     await request.focus();
     await request.press('Enter');
     await expect(page.locator('#req-form-card')).toBeVisible();
+    await expect(page.locator('#request-heading')).toHaveText('Requests paused');
+    await expect(page.locator('#req-username')).toBeHidden();
+    await expect(page.locator('#request-google')).toBeHidden();
+    await expect(page.locator('#request-refresh')).toBeHidden();
+    await expect(page.locator('#request-send')).toBeHidden();
+    await page.locator('.req-back').click();
+    await expect(request).toBeFocused();
+    // Exercise the separate approval fixture without enabling enrollment on the release page.
+    await useGoogleReviewPage(page);
+    await page.reload();
+    await request.press('Enter');
+    await expect(page.locator('#req-form-card')).toBeVisible();
+    await expect(page.locator('#request-google')).toHaveAccessibleName('Continue with Google');
+    await expect(page.locator('#request-send')).toBeHidden();
     await expect(page.getByLabel('Your Pok\u00e9mon GO trainer name')).toBeVisible();
     await expect(page.locator('#login-err')).toHaveAttribute('role','alert');
     await expect(page.locator('#req-err')).toHaveAttribute('role','alert');
@@ -682,9 +710,9 @@ test.describe('audit cross-browser contracts',()=>{
       localStorage.setItem('pogo-standalone-context','safari');
       await new Promise((resolve,reject)=>{const request=indexedDB.open(databaseName,1);request.onupgradeneeded=()=>request.result.createObjectStore('state');request.onsuccess=()=>{const db=request.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put('safari','owner');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};request.onerror=()=>reject(request.error);});
     },databaseName);
-    const standalone=await browser.newContext();
+    const standalone=await browser.newContext({serviceWorkers:'block'});
     try{
-      const standalonePage=await standalone.newPage();await standalonePage.goto(absoluteUrl,{waitUntil:'domcontentloaded'});
+      const standalonePage=await standalone.newPage();await installLoginTransport(standalonePage);await standalonePage.goto(absoluteUrl,{waitUntil:'domcontentloaded'});
       const isolated=await standalonePage.evaluate(async databaseName=>{
         const localBefore=localStorage.getItem('pogo-standalone-context'),databases=typeof indexedDB.databases==='function'?await indexedDB.databases():[];
         localStorage.setItem('pogo-standalone-context','installed-app');
@@ -719,9 +747,9 @@ test.describe('audit cross-browser contracts',()=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
   });
 
-  test('review screenshots capture only the high-value corrected states',async({page},testInfo)=>{
+  test('review screenshots capture only the high-value corrected states',async({page,browserName})=>{
     test.skip(!reviewDir,'Set CROSS_BROWSER_REVIEW_DIR to capture review evidence.');
-    if(testInfo.project.name==='cross-chromium'){
+    if(browserName==='chromium'){
       for(const [width,name,theme,username] of [
         [320,'chromium-320-authenticated-topbar','light','CompactOwner'],
         [375,'chromium-375-admin-long-username','light','SehrLangerTrainernameMitUnicode日本語'],
@@ -756,7 +784,7 @@ test.describe('audit cross-browser contracts',()=>{
       await captureReview(page,'chromium-390-dark-theme-toast');
       return;
     }
-    if(testInfo.project.name==='cross-firefox'){
+    if(browserName==='firefox'){
       await page.setViewportSize({width:1024,height:760});
       await page.goto(`./?review=firefox-settings-${Date.now()}`,{waitUntil:'domcontentloaded'});
       await waitForApp(page);await establishAccount(page);

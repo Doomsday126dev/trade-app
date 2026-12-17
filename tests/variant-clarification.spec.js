@@ -1,4 +1,5 @@
-const{test,expect}=require('@playwright/test'),fs=require('node:fs');
+const {install}=require('./helpers/normal-sync.cjs');
+const{test,expect}=require('@playwright/test');
 const{normalFixture,settled}=require('./helpers/usability-fixture.cjs');
 async function seed(page){await normalFixture(page);await page.route('https://raw.githubusercontent.com/PokeAPI/**/25.png',route=>route.fulfill({path:require('node:path').join(__dirname,'fixtures/art/pikachu-normal.png'),contentType:'image/png'}));await page.evaluate(async()=>{
  const controller=managedAccountSyncRuntime.controller,mutations=[];window.__clarifySources={};
@@ -15,11 +16,11 @@ async function originals(page){return page.evaluate(()=>Object.fromEntries(Objec
 for(const width of [390,820,1440])test(`owner notice/Options choices and confirmation stay usable at ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:width===390?844:1000});await seed(page);const before=await originals(page);
  for(const theme of ['light','dark']){
-  await page.evaluate(t=>applyTheme(t),theme);await expect(page.locator('#variant-clarification-notice')).toBeVisible();await expect(page.locator('#combined-editor-modal')).toBeHidden();await expect(page.locator('#toast')).toBeHidden({timeout:7000});if(width!==820){fs.mkdirSync('/tmp/trade-variant-clarification-captures',{recursive:true});await page.screenshot({path:`/tmp/trade-variant-clarification-captures/${info.project.name}-${width}-${theme}-notice.png`,animations:'disabled'});}
+  await page.evaluate(t=>applyTheme(t),theme);await expect(page.locator('#variant-clarification-notice')).toBeVisible();await expect(page.locator('#combined-editor-modal')).toBeHidden();await expect(page.locator('#toast')).toBeHidden({timeout:7000});if(width!==820){await page.screenshot({path:`${test.info().outputPath()}/${info.project.name}-${width}-${theme}-notice.png`,animations:'disabled'});}
   await open(page,'Spinda');await expect(page.locator('#variant-clarification-choice option')).toHaveCount(10);await page.locator('#variant-clarification-choice').selectOption('Spinda (Heart)');
   await expect(page.locator('#variant-clarification-preview img')).toBeVisible();await page.locator('#variant-clarification-preview img').evaluate(async img=>{img.loading='eager';await img.decode();if(img.naturalWidth<2)throw Error('undecoded artwork');});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await expect(page.locator('#toast')).toBeHidden({timeout:7000});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  if(width!==820){fs.mkdirSync('/tmp/trade-variant-clarification-captures',{recursive:true});await page.screenshot({path:`/tmp/trade-variant-clarification-captures/${info.project.name}-${width}-${theme}-choices.png`,animations:'disabled'});}
+  if(width!==820){await page.screenshot({path:`${test.info().outputPath()}/${info.project.name}-${width}-${theme}-choices.png`,animations:'disabled'});}
   await page.locator('#variant-clarification-keep').click();await expect(page.locator('#variant-clarification-panel details')).not.toHaveAttribute('open','');await page.locator('#combined-close').click();
  }
  expect(await originals(page)).toEqual(before);await page.evaluate(()=>stopAccountSyncRuntime());
@@ -27,7 +28,7 @@ for(const width of [390,820,1440])test(`owner notice/Options choices and confirm
 test('all three explicit variants copy exactly; only explicit post-confirmation removal affects original',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});await seed(page);await page.evaluate(()=>applyTheme('dark'));const before=await originals(page);
  for(const [name,choice] of [['Spinda','Spinda (Form 1)'],['Urshifu (Gigantamax)','Urshifu (Rapid Strike Style) (Gigantamax)'],['Pikachu (Detective)','Pikachu (Detective Hat 2019)']]){
-  await open(page,name);await page.locator('#variant-clarification-choice').selectOption(choice);await page.locator('#variant-clarification-preview img').evaluate(async img=>{img.loading='eager';await img.decode();});await page.locator('#variant-clarification-add').click();await expect(page.locator('#variant-clarification-remove')).toBeVisible();await expect(page.locator('#toast')).toBeHidden({timeout:7000});await page.screenshot({path:`/tmp/trade-variant-clarification-captures/${info.project.name}-390-dark-confirmed-${name==='Spinda'?'pattern':name.startsWith('Urshifu')?'style':'year'}.png`,animations:'disabled'});
+  await open(page,name);await page.locator('#variant-clarification-choice').selectOption(choice);await page.locator('#variant-clarification-preview img').evaluate(async img=>{img.loading='eager';await img.decode();});await page.locator('#variant-clarification-add').click();await expect(page.locator('#variant-clarification-remove')).toBeVisible();await expect(page.locator('#toast')).toBeHidden({timeout:7000});await page.screenshot({path:`${test.info().outputPath()}/${info.project.name}-390-dark-confirmed-${name==='Spinda'?'pattern':name.startsWith('Urshifu')?'style':'year'}.png`,animations:'disabled'});
   const state=await page.evaluate(()=>{const d=variantClarificationDraft;return{source:structuredClone(d.controller.getEntity('tradeEntry',d.source.entityId)),target:structuredClone(d.controller.getEntity('tradeEntry',d.plan.mutation.entityId))};});expect(state.source).toEqual(before[name]);expect(state.target.values).toEqual(before[name].values);expect(state.target.identity.catalogId).not.toBe(before[name].identity.catalogId);
   await page.locator('#combined-close').click();
  }
@@ -54,7 +55,7 @@ test('offline copy survives journal restart, keeps original and never auto-remov
  await seed(page);const before=await originals(page),ids=await page.evaluate(()=>structuredClone(__clarifySources));await open(page,'Spinda');await page.locator('#variant-clarification-choice').selectOption('Spinda (Form 4)');
  await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});window.dispatchEvent(new Event('offline'));});await page.locator('#variant-clarification-add').click();await expect(page.locator('#variant-clarification-status')).toContainText('saved on this device');await expect(page.locator('#variant-clarification-remove')).toBeHidden();expect((await originals(page)).Spinda).toEqual(before.Spinda);
  const targetId=await page.evaluate(()=>variantClarificationDraft.plan.mutation.entityId);const remote=await page.evaluate(()=>structuredClone(__normal.remote));await page.locator('#combined-close').click();await page.evaluate(()=>stopAccountSyncRuntime());// The next document starts online; do not resume the old fake backend then replace it with an older snapshot.
- const source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');await install(page,remote);await settled(page);await page.evaluate(ids=>{window.__clarifySources=ids;renderMyList();},ids);
+ await install(page,remote);await settled(page);await page.evaluate(ids=>{window.__clarifySources=ids;renderMyList();},ids);
  const state=await page.evaluate(id=>structuredClone(managedAccountSyncRuntime.controller.getEntity('tradeEntry',id)),targetId);expect(state,'pending exact request must survive restart').toBeTruthy();expect(state.values).toEqual(before.Spinda.values);expect((await originals(page)).Spinda).toEqual(before.Spinda);await page.evaluate(()=>stopAccountSyncRuntime());
 });
 test('grouped aliases require review, unsaved preferences are not discarded, anonymous view has no notice',async({page})=>{

@@ -88,17 +88,45 @@ test('structured form supplements localize official terminology without changing
   assert.equal(pokemon.structuredFormSource.kind,'curated-official-form-supplement');
 });
 
-test('all 1522 canonical entries have measurable full partial and fallback coverage',()=>{
-  const expected={ja:{full:1251,partial:271,fallback:0},es:{full:1210,partial:312,fallback:0},de:{full:1247,partial:275,fallback:0}};
+test('all 1523 canonical entries have measurable full partial and fallback coverage',()=>{
+  const expected={ja:{full:1252,partial:271,fallback:0},es:{full:1211,partial:312,fallback:0},de:{full:1248,partial:275,fallback:0}};
   for(const locale of ['ja','es','de']){
     const report=JSON.parse(JSON.stringify(pokemon.variantCoverage(appEntries,locale)));
-    assert.equal(report.total,1522);assert.deepEqual({full:report.full,partial:report.partial,fallback:report.fallback},expected[locale]);
+    assert.equal(report.total,1523);assert.deepEqual({full:report.full,partial:report.partial,fallback:report.fallback},expected[locale]);
     assert.equal(report.categories['app-specific-costume'].partial,269);
     assert.equal(report.categories['vivillon-pattern'].total,20);
     assert.equal(report.categories['gigantamax'].total,31);
   }
   assert.equal(pokemon.variantSource.mappedEntries,143);
   assert.equal(pokemon.variantSource.gitBlobShas.names,'b178676a000d8e162536a7270961a8083096ba2d');
+});
+
+test('ordinary display shortcuts respect locale subtags, exact species, normalized aliases and changed entries',()=>{
+  const checks=[
+    [{no:1,name:'Bulbasaur'},'Bisasam'],
+    [{no:1,name:'alias',dn:'Bulbasaur'},'Bisasam'],
+    [{no:1,name:'ＢＵＬＢＡＳＡＵＲ'},'Bisasam'],
+    [{no:83,name:'Farfetch’d'},'Porenta'],
+    [{no:29,name:'Nidoran_F'},'Nidoran♀'],
+    [{no:32,name:'Nidoran-M'},'Nidoran♂']
+  ];
+  for(const [entry,name] of checks){
+    for(const locale of ['de','de-DE',' DE_at ']){
+      const resolved=pokemon.resolveDisplayName(entry,{locale});
+      assert.equal(resolved.category,'ordinary-species',entry.name);
+      assert.equal(resolved.status,'full');
+      assert.equal(resolved.text,name);
+      assert.equal(pokemon.searchLabels(entry,{locale})[0],name);
+    }
+    assert.equal(pokemon.displayName(entry,{locale:'unknown'}),entry.dn||entry.name);
+  }
+  const entry={no:83,name:'Farfetch’d'};
+  assert.equal(pokemon.displayName(entry,{locale:'de'}),'Porenta');
+  entry.name='G-Farfetchd';
+  assert.equal(pokemon.displayName(entry,{locale:'de'}),'Porenta (Galar-Form)');
+  entry.name='Unlisted';
+  assert.equal(pokemon.resolveDisplayName(entry,{locale:'de'}).status,'fallback');
+  assert.equal(pokemon.displayName(entry,{locale:'de'}),'Unlisted');
 });
 
 test('trainer-first display transformations stay within conservative timing budgets',t=>{
@@ -124,6 +152,19 @@ test('trainer-first display transformations stay within conservative timing budg
   t.diagnostic(`My List display/search/sort model: ${myListMs.toFixed(2)}ms`);
   t.diagnostic(`Events grouping/sort model: ${eventsMs.toFixed(2)}ms`);
   t.diagnostic(`four-locale active-label model: ${localeSwitchMs.toFixed(2)}ms`);
+});
+
+test('Max search markers stay distinct across localized spellings and adjacent Japanese names',()=>{
+  const d={no:6,name:'Charizard (Dynamax)',dn:'リザードン（Dynamax）'};
+  const g={no:6,name:'Charizard (Gigantamax)',dn:'リザードン（キョダイマックスのすがた）'};
+  for(const text of ['d-max charizard','Charizard Dinamax','ダイマックスリザードン','リザードン ダイマックス']){
+    assert.ok(matching.acMatchScore(d,text)>=0,text);
+    assert.equal(matching.acMatchScore(g,text),-1,text);
+  }
+  for(const text of ['G-Max Charizard','Charizard Gigamax','Gigadynamax Charizard','キョダイマックスリザードン']){
+    assert.ok(matching.acMatchScore(g,text)>=0,text);
+    assert.equal(matching.acMatchScore(d,text),-1,text);
+  }
 });
 
 test('localized and English Pokemon names remain searchable together',()=>{
@@ -152,7 +193,14 @@ test('coverage reports are explicit and do not claim a complete catalog',()=>{
 });
 
 test('generated catalogs completely cover every stable species ID in data.js',()=>{
-  assert.equal(appEntries.length,1522);
+  assert.equal(appEntries.length,1523);
+  const evolved=dataWindow.POGO_TRADE_DB.dynamax.filter(e=>e.no===678);
+  assert.equal(evolved.length,1);
+  assert.equal(evolved[0].name,'Meowstic');
+  for(const [locale,label] of Object.entries({en:'Meowstic',ja:'ニャオニクス',es:'Meowstic',de:'Psiaugon'})){
+    assert.equal(pokemon.displayName(evolved[0],{locale}),label);
+    assert.ok(pokemon.searchLabels(evolved[0],{locale}).includes(label));
+  }
   assert.equal(appSpeciesIds.length,943);
   assert.equal(appEntries.filter(entry=>!Number.isInteger(Number(entry.no))||Number(entry.no)<=0).length,0);
   for(const locale of ['en','ja','es','de']){
@@ -231,14 +279,16 @@ test('official event maps win while English-only maps and prose fall back cleanl
 
 test('locale switching rerenders active shares and never publishes or mutates stored identities',()=>{
   const change=html.slice(html.indexOf('function changeInterfaceLocale'),html.indexOf('let trainerSuggestionTimer'));
-  assert.match(change,/renderShareView\(_activeShareView\.username,_activeShareView\.type\)/);
+  const share=html.slice(html.indexOf('function refreshSharedLanguage()'),html.indexOf('function changePokemonGoSearchLocale('));
+  assert.match(change,/refreshSharedLanguage\(\);/);
+  assert.match(share,/if\(!view\.notice\)return renderShareView\(view\.username,view\.type\)/);
   assert.match(change,/active==='mylist'.*buildAcItems\(\);renderMyList\(\)/s);
   assert.match(change,/active==='schedule'.*renderEventsOnly\(\)/s);
   assert.doesNotMatch(change,/renderBrowse\(\)/);
   assert.doesNotMatch(change,/eventTypeFilter\s*=/);
   assert.match(change,/trainer-organizer-modal[\s\S]*renderTrainerOrganizer\(\)/);
   assert.doesNotMatch(change,/resetTrainerOrganizerState\(\)/);
-  assert.doesNotMatch(change,/requestPublicSharePublication|publishPublicShareNow|writeList|queueSync|set\(ref/);
+  assert.doesNotMatch(change+share,/loadPublicShareData|ensureShareViewSubscriptions|requestPublicSharePublication|publishPublicShareNow|writeList|queueSync|set\(ref/);
   assert.match(html,/function addPokemonEntryAliases[\s\S]*entry\.legacyAliases/);
   assert.match(html,/srcArr\.forEach\(e=>addPokemonEntryAliases\(e,dispMap,noMap\)\)/);
 });
@@ -250,8 +300,9 @@ test('event cache stays source-faithful and locale changes neither refetch nor r
   assert.doesNotMatch(fetchBlock,/eventLabelsI18n|localizedTitle|pokemonDisplayName/);
   assert.doesNotMatch(change,/fetchPogoEvents|EVENT_CACHE_KEY|localStorage\.setItem/);
   assert.match(html,/eventAllSchedule\?eventPresentationDomain\.prepareEvents\(allEvents,\{filter:eventTypeFilter\}\):eventSelectedDaySections\(allEvents\)/);
-  const badges=html.slice(html.indexOf('function eventBadgeForPokemon'),html.indexOf('function renderEventBanner'));
-  const banner=html.slice(html.indexOf('function renderEventBanner'),html.indexOf('// ── POKÉBALL'));
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const badges=appFunction('eventBadgeForPokemon');
+  const banner=appFunction('renderEventBanner');
   assert.match(badges,/eventLabelsI18n\.typeLabel/);
   assert.doesNotMatch(badges,/>⚔ Raid<|>⏰ Spotlight<|>🎉 Event</);
   assert.match(banner,/i18nCore\.formatRelativeTime\(daysLeft,'day'\)/);
@@ -331,4 +382,38 @@ test('reused locale collators preserve full catalogue order and numeric/case beh
   const expected=entries.slice().sort((a,b)=>reference.compare(pokemon.displayName(a,{locale}),pokemon.displayName(b,{locale}))).map(e=>e.name);
   assert.deepEqual(entries.slice().sort((a,b)=>pokemon.compareDisplay(a,b,{locale})).map(e=>e.name),expected,locale);
  }
+});
+
+test('regional search labels retain form details and do not rewrite canonical entries',()=>{
+  for(const [name,alias] of [
+    ['P-Tauros (Aqua)','Paldean Tauros (Aqua)'],['G_ Ponyta (Meloetta Hat)','Galarian Ponyta (Meloetta Hat)'],
+    ['H-Braviary','Hisuian Braviary'],['A-Vulpix','Alolan Vulpix']
+  ]){
+    const entry=Object.freeze({name});
+    for(const locale of ['en','de','es','ja']){
+      const labels=pokemon.searchLabels(entry,{locale});
+      assert.ok(labels.includes(alias));
+      assert.equal(labels[0],name);
+      assert.equal(entry.name,name);
+    }
+  }
+  for(const name of ['Tauros','Aegislash','Pikachu (Aqua)','Giratina','Houndour'])assert.equal(pokemon.regionalSearchName({name}),'');
+});
+
+test('split Dapper costume descriptors keep one wrapper, including legacy aliases',()=>{
+ const w=load(['js/i18n/pokemonNames/catalog.js','js/i18n/pokemonNames/variants.js','js/i18n/pokemonNames/structuredForms.js','js/domain/costumeSpriteCatalog.js','js/i18n/pokemonNames/core.js']);
+ const names=w.PogoI18n.pokemonNames;
+ let count=0;
+ for(const row of w.PogoDomain.costumeSpriteCatalog.records){
+  const match=row.names[0].match(/^Pikachu \(Dapper\) (Goggles|Monocle) - (Red|Yellow|Blue)$/);
+  if(!match)continue;
+  count++;
+  for(const name of row.names){
+   const entry=Object.freeze({no:25,name});
+   assert.equal(names.displayName(entry),'Pikachu (Dapper '+match[1]+' - '+match[2]+')');
+   for(const locale of ['de','es','ja'])assert.doesNotMatch(names.displayName(entry,{locale}),/[(（]\(Dapper\)/);
+   assert.equal(w.PogoDomain.costumeSpriteCatalog.resolve({names:[name]}).names[0],row.names[0]);
+  }
+ }
+ assert.equal(count,6);
 });

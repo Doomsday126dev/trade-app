@@ -190,6 +190,50 @@ test('autocomplete ranks exact display, exact alias, prefix, word-prefix, then s
   assert.deepEqual(JSON.parse(JSON.stringify(ranking.rankAutocompleteItems(items,'pikachu').map(item=>item.catalogId))),['one','two','three','four','five']);
 });
 
+test('numeric, alias and name searches keep priority, natural order and per-query isolation',()=>{
+  const items=[
+    {name:'Moon 10',dn:'Moon 10',no:251},
+    {name:'Moon 2',dn:'Moon 2',no:251},
+    {name:'Moon',dn:'Moon',no:25},
+    {name:'Sunny',dn:'Sunny',legacyAliases:['Moon'],no:9},
+    {name:'Year 25',dn:'Year 25',no:14},
+    {name:'Éclair',dn:'Éclair',no:5,searchAliases:['Lune 2']}
+  ];
+  const ids=(query,options)=>Array.from(ranking.rankAutocompleteItems(items,query,options),v=>v.name);
+  assert.deepEqual(ids('25'),['Moon','Moon 2','Moon 10','Year 25']);
+  assert.deepEqual(ids('moon'),['Moon','Sunny','Moon 2','Moon 10']);
+  assert.deepEqual(ids('moOn',{alphaTieBreak:false}),['Moon','Sunny','Moon 10','Moon 2']);
+  assert.deepEqual(ids('moon',{limit:2}),['Moon','Sunny']);
+  assert.deepEqual(ids('LUNE 2'),['Éclair']);
+  assert.deepEqual(ids('eclair'),['Éclair']);
+  assert.deepEqual(ids('  '),[]);
+  items[3].legacyAliases=['Sun'];
+  assert.deepEqual(ids('moon'),['Moon','Moon 2','Moon 10']);
+  assert.deepEqual(ids('sun'),['Sunny']);
+  assert.deepEqual(ids('25'),['Moon','Moon 2','Moon 10','Year 25']);
+});
+
+test('numbered forms match complete tokens while localized Dex numbers select the species',()=>{
+  const rows=[
+    {no:2,name:'Ivysaur',dn:'Ivysaur'},
+    {no:327,name:'Spinda',dn:'Spinda'},
+    ...[1,2,3,7].map(n=>({no:327,name:'Spinda (Form '+n+')',dn:'Spinda (Form '+n+')'})),
+    {no:25,name:'Pikachu',dn:'Pikachu'},
+    {no:25,name:'Pikachu (Worlds 2025)',dn:'Pikachu (Worlds 2025)'},
+    {no:233,name:'Porygon2',dn:'Porygon2'}
+  ];
+  const result=q=>Array.from(ranking.rankAutocompleteItems(rows,q),row=>row.name);
+  for(const query of ['Spinda2','Spinda 2','2 Spinda','Spinda Form 2'])assert.deepEqual(result(query),['Spinda (Form 2)'],query);
+  assert.deepEqual(result('Spinda 7'),['Spinda (Form 7)']);
+  assert.deepEqual(result('spinda 9'),[]);
+  assert.deepEqual(result('notlisted 25'),[]);
+  assert.deepEqual(result('porygon2'),['Porygon2']);
+  assert.deepEqual(result('pika 2025'),['Pikachu (Worlds 2025)']);
+  for(const q of ['#0025','No. 025','Nr. 025','Nº 025','図鑑番号２５','Pokédex 025','25 Pika','Pikachu #25','Pikachu0025']){
+    assert.deepEqual(result(q),['Pikachu','Pikachu (Worlds 2025)'],q);
+  }
+});
+
 test('autocomplete stays bounded and fast for a realistic broad result set',t=>{
   const items=Array.from({length:1000},(_,index)=>({name:`Pikachu ${index}`,dn:`Pikachu ${index}`,no:25,catalogId:`test:${index}`}));
   const started=performance.now(),results=ranking.rankAutocompleteItems(items,'pika'),elapsed=performance.now()-started;
@@ -199,16 +243,71 @@ test('autocomplete stays bounded and fast for a realistic broad result set',t=>{
 });
 
 test('Find by Pokemon keyboard contract traverses and scrolls the full rendered set',()=>{
-  const block=html.slice(html.indexOf('function favoriteBrowseCatalog'),html.indexOf('function favoriteBrowseEmpty'));
+  const start=html.indexOf('function favoriteBrowseCatalog'),end=html.indexOf('function favoriteLookupModel',start);
+  assert.ok(start>=0&&end>start);
+  const block=html.slice(start,end);
   assert.doesNotMatch(block,/limit\s*:\s*8/);
   assert.match(block,/rankAutocompleteItems\(favoriteBrowseCatalog\(\),query\)/);
-  assert.match(block,/scrollIntoView\(\{block:'nearest'\}\)/);
   assert.match(block,/event\.key==='Enter'/);
   assert.match(block,/event\.key==='Escape'/);
   assert.match(block,/data-favorite-action="select-browse" data-favorite-index="\$\{index\}"/);
   assert.match(html,/favoriteAction==='select-browse'/);
-  assert.match(html,/\.favorite-browse-search \.ac-dropdown\{z-index:350\}/);
+  const menuRules=source('css/app.css').match(/\.favorite-browse-search \.ac-dropdown\s*\{([^{}]*)\}/);
+  assert.ok(menuRules,'missing Pokémon search menu rule');
+  const props=Object.fromEntries(menuRules[1].split(';').filter(Boolean).map(rule=>rule.split(':').map(s=>s.trim())));
+  assert.equal(props['z-index'],'350');
+  assert.equal(props['max-height'],'var(--trainer-suggestion-max-height,min(420px,52vh))');
+  assert.equal(props['overscroll-behavior'],'contain');
   assert.match(html,/\.ac-dropdown\{[^}]*overflow-y:auto/);
+
+  // Run the actual combobox and its renderer. The list should scroll within
+  // its viewport in both directions, including a wrap past either end.
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const suggestions=Array.from({length:200},(_,i)=>({dn:'Pikachu '+i}));
+  const state={suggestions,focusIndex:0},input={setAttribute(key,value){this[key]=value;}};
+  const heights=suggestions.map((_,i)=>i%3===0?64:48);
+  const positions=[0];
+  for(const h of heights)positions.push(positions.at(-1)+h);
+  const menu={
+    clientTop:1,clientHeight:145,scrollTop:0,
+    getBoundingClientRect:()=>({top:100}),
+    querySelector(selector){
+      assert.equal(selector,'[aria-selected="true"]');
+      const selected=this.innerHTML.match(/<button [^>]*aria-selected="true"[^>]*>/g);
+      assert.equal(selected?.length,1);
+      const id=selected[0].match(/\bid="([^"]+)"/)[1];
+      assert.equal(id,input['aria-activedescendant']);
+      const i=state.focusIndex,top=101+positions[i]-this.scrollTop;
+      return {getBoundingClientRect:()=>({top,bottom:top+heights[i]})};
+    }
+  };
+  let picked=-1,closed=false;
+  const context=vm.createContext({
+    favoriteBrowseState:state,escHtml:String,
+    document:{getElementById:id=>{assert.equal(id,'favorite-browse-suggestions');return menu;}},
+    selectFavoriteBrowsePokemon:i=>{picked=i;},closeFavoriteBrowseSuggestions:()=>{closed=true;}
+  });
+  const keydown=vm.runInContext(['favoriteBrowseSuggestionHtml','revealSelectedSuggestion','favoriteBrowseKeydown']
+    .map(appFunction).join('\n')+'\nfavoriteBrowseKeydown',context);
+  function press(key){
+    let prevented=false;
+    keydown({key,currentTarget:input,preventDefault(){prevented=true;}});
+    assert.ok(prevented,key);
+  }
+  function move(key,i){
+    press(key);
+    assert.equal(state.focusIndex,i);
+    assert.equal(input['aria-activedescendant'],'favorite-browse-option-'+i);
+    assert.equal(menu.innerHTML.match(/role="option"/g).length,suggestions.length);
+    assert.ok(positions[i]>=menu.scrollTop,key+' clipped the top of '+i);
+    assert.ok(positions[i+1]<=menu.scrollTop+menu.clientHeight,key+' clipped the bottom of '+i);
+    assert.ok(menu.scrollTop>=0&&menu.scrollTop<=positions.at(-1)-menu.clientHeight);
+  }
+  for(let i=1;i<suggestions.length;i++)move('ArrowDown',i);
+  press('Enter');assert.equal(picked,199);
+  move('ArrowDown',0);
+  for(let i=suggestions.length-1;i>=0;i--)move('ArrowUp',i);
+  press('Escape');assert.ok(closed);
 });
 
 test('indexed legacy alias lookups preserve every reviewed stored ID and return independent arrays',()=>{

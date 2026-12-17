@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const acorn=require('acorn');
+const {appFunction}=require('./helpers/application-source.cjs');
 
 const root=path.join(__dirname,'..');
 const html=require('../scripts/lib/frontend-source.cjs').readFrontendSource(root);
@@ -11,13 +11,6 @@ const worker=readFileSync(path.join(root,'sw.js'),'utf8');
 const controller=readFileSync(path.join(root,'js/data/accountSyncController.js'),'utf8');
 const runtime=readFileSync(path.join(root,'js/data/accountSyncRuntime.js'),'utf8');
 const product=readFileSync(path.join(root,'js/domain/accountSyncProduct.js'),'utf8');
-const app=readFileSync(path.join(root,'js/app/application.js'),'utf8');
-const appDeclarations=acorn.parse(app,{ecmaVersion:'latest'}).body;
-function appFunction(name){
-  const node=appDeclarations.find(node=>node.type==='FunctionDeclaration'&&node.id.name===name);
-  assert.ok(node,`missing application function: ${name}`);
-  return app.slice(node.start,node.end);
-}
 function deferred(){
   let resolve,reject;
   const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
@@ -187,7 +180,7 @@ test('normal sync copy is understandable and never exposes raw revision or mutat
 test('My List drag order and priority moves journal canonical sortOrder before local persistence',()=>{
   const reorder=html.slice(html.indexOf('async function reorderMyListEntry'),html.indexOf('function moveMyListEntry'));
   assert.match(reorder,/writeAccountSyncList\(myListType,list,\{orderModel:model,authority\}\)/);assert.ok(reorder.indexOf('writeAccountSyncList')<reorder.indexOf('persistMyListOrder'));
-  const move=html.slice(html.indexOf('async function movePriority'),html.indexOf('function dragEnd'));
+  const move=html.slice(html.indexOf('async function movePriority'),html.indexOf('async function setPri('));
   assert.match(move,/writeList\(myListType,cur,list,\{orderModel:model\}\)/);assert.ok(move.indexOf('writeList')<move.indexOf('persistMyListOrder'));
 });
 
@@ -359,7 +352,7 @@ test('preserved device changes expose an exact owner-confirmed saved-copy review
   assert.match(runtimeReview,/journal\.resolveRecoveryCandidates\(ids\)/);assert.match(runtimeReview,/after\.state!=='saved'/);
   const recovery=html.slice(html.indexOf('function getAccountSyncRecoveryCoordinator'),html.indexOf('async function recordAccountSyncUnresolved'));
   assert.match(recovery,/if\(!started\?\.ok&&!accountSyncPreservedReviewReady\(\)\)throw/);
-  const request=html.slice(html.indexOf('async function requestAccountSyncRecovery'),html.indexOf('function updateSyncUi'));
+  const request=appFunction('requestAccountSyncRecovery');
   assert.match(request,/result\.category==='review-required'/);assert.match(request,/openAccountSettingsSection\('data'/);
 });
 
@@ -376,7 +369,7 @@ test('allowlisted mutations cannot fall through to legacy writers while canonica
   assert.match(listWrite,/authority\.mode==='blocked'.*return false/s);
   assert.match(listWrite,/authority\.mode==='canonical'.*writeAccountSyncList/s);
 
-  const boardWrite=html.slice(html.indexOf('async function writeSpecialBoard'),html.indexOf('let _specialAcFocus'));
+  const boardWrite=appFunction('writeSpecialBoard');
   assert.ok(boardWrite.indexOf('await accountSyncMutationAuthority()')<boardWrite.indexOf('writeAccountSyncSpecialBoard'));
   assert.match(boardWrite,/authority\.mode==='blocked'.*return false/s);
 
@@ -422,7 +415,7 @@ test('canonical product mutations remain bound to the exact authenticated runtim
   assert.match(listWrite,/applyAccountSyncTradeMutations\(mutations,controller\)/);
   assert.doesNotMatch(listWrite,/managedAccountSyncRuntime\?\.controller/);
 
-  const boardWrite=html.slice(html.indexOf('async function writeSpecialBoard'),html.indexOf('let _specialAcFocus'));
+  const boardWrite=appFunction('writeSpecialBoard');
   assert.match(boardWrite,/writeAccountSyncSpecialBoard\(board,\{authority,baseBoard\}\)/);
   assert.match(boardWrite,/!result\?\.ok\|\|!accountSyncAuthorityCurrent\(authority\)/);
   const tagWrite=html.slice(html.indexOf('async function createLocalTrainerTag'),html.indexOf('function trainerTagInputKeydown'));

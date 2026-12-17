@@ -179,7 +179,7 @@
       const key=recordKey(owner,id),record=await read('recoveryCandidates',key);if(!record||record.resolved===true)return false;
       await write('recoveryCandidates',{...record,resolved:true,resolvedAt:Number(now())});return true;
     }
-    async function resolveRecoveryCandidates(candidateIds){
+    async function resolveRecoveryCandidates(candidateIds,{only,confirm}={}){
       if(!Array.isArray(candidateIds)||!candidateIds.length)throw new TypeError('Recovery candidate review is empty');
       const ids=candidateIds.map(candidateId=>{
         const id=model.firebaseKey(candidateId,700);if(!id||id!==candidateId)throw new TypeError('Recovery candidate ID is invalid');return id;
@@ -190,8 +190,12 @@
         const records=await requestResult(index.getAll(range)),unresolved=records.filter(item=>item.resolved!==true),actual=unresolved.map(item=>item.candidateId).sort();
         requireWritable();
         if(actual.length!==expected.length||actual.some((id,index)=>id!==expected[index]))throw Object.assign(new Error('Recovery candidate set changed before review'),{code:'account-sync/recovery-review-changed'});
-        const time=Number(now());for(const record of unresolved)store.put({...record,resolved:true,resolvedAt:time});
-        await done;return unresolved.length;
+        // A scoped review must still see the entire set that was checked,
+        // and may write only the one record the user actually reviewed.
+        const reviewed=only===undefined?unresolved:unresolved.filter(record=>record.candidateId===only);
+        if(!reviewed.length||(only!==undefined&&confirm?.(unresolved)!==true))throw Object.assign(new Error('The reviewed entry changed'),{code:'account-sync/recovery-review-changed'});
+        const time=Number(now());for(const record of reviewed)store.put({...record,resolved:true,resolvedAt:time});
+        await done;return reviewed.length;
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
     }
     async function snapshot(){

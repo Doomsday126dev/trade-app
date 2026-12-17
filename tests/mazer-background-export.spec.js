@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
-const {install,addDialog,priority}=require('./helpers/want-editor-application.cjs');
+const {install,addDialog}=require('./helpers/want-editor-application.cjs');
 const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
 test.use({serviceWorkers:'block'});
 const exportButton=page=>page.locator('#product-share-image').getByRole('button',{name:'Export as image'});
@@ -15,8 +15,10 @@ async function watchPNG(page){
  });
 }
 async function add(page,name,background,shiny){
- await addDialog(page,name);if(shiny)await page.locator('#combined-shiny').check();await priority(page,'H');
- await page.locator('#combined-preferences summary').click();await page.locator('#combined-background').selectOption(background);
+ await addDialog(page,name);if(shiny)await page.locator('#combined-shiny').check();await expect(page.locator('.combined-priority-field')).toBeHidden();
+ await page.locator('#combined-background').selectOption(background);
+ await expect(page.locator('#combined-background')).toHaveValue(background);
+ await expect(page.locator('#combined-identity-art')).toHaveCSS('background-image',/assets\/backgrounds\//);
  await page.locator('#combined-save').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();
 }
 async function verifyDownload(download){

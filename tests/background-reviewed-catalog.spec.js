@@ -18,13 +18,15 @@ test('verified subset is usable only after explicit rollout while completeness r
  expect(result.before).toBe(false);expect(result.after).toBe(true);expect(result.choices).toBeGreaterThan(0);expect(result.complete).toBe(false);expect(result.missingScope).toBe(false);
 });
 
-const {addDialog,priority}=require('./helpers/want-editor-application.cjs');
+const {addDialog}=require('./helpers/want-editor-application.cjs');
 const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
 const dark='sb-go-fest-2025-dark-skies',mega='sb-go-tour-2026-mega';
 test('exact saved shiny Dark Skies Dynamax Latias and Latios survive reload and image export',async({page})=>{
  await install(page,null,{backgroundRollout:false});await enableLocalBackgrounds(page);
  for(const [name,bg] of [['Latias',mega],['Latias (Dynamax)',dark],['Latios (Dynamax)',dark]]){
-  await addDialog(page,name);await page.locator('#combined-shiny').check();await priority(page,'H');
+  await addDialog(page,name);await page.locator('#combined-shiny').check();
+  await expect(page.locator('.combined-priority-field')).toBeHidden();
+  await expect(page.locator('#combined-shiny')).toBeChecked();
   await page.locator('#combined-preferences summary').click();await page.locator('#combined-background').selectOption(bg);
   await page.locator('#combined-save').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();
  }
@@ -35,7 +37,6 @@ test('exact saved shiny Dark Skies Dynamax Latias and Latios survive reload and 
   const rows=productDeclarations().entries.filter(e=>e.isBackgroundV2);
   return rows.map(e=>({name:e.name,category:e.category,id:e.catalogId,bg:e.backgroundId,choice:productShareBackgroundChoices(e).find(i=>i.id===e.backgroundId)?.label,shiny:e.shiny}));
  });
- console.log(JSON.stringify(result));
  expect(result).toHaveLength(3);
  expect(result[0]).toMatchObject({category:'wishlist',bg:mega,shiny:true,choice:'GO Tour 2026 Mega'});
  for(const e of result.slice(1))expect(e).toMatchObject({category:'dynamax',bg:dark,shiny:true,choice:'GO Fest 2025 Dark Skies'});

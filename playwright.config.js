@@ -5,6 +5,9 @@ const useLocalServer = !process.env.PLAYWRIGHT_BASE_URL;
 
 module.exports = defineConfig({
   testDir: './tests',
+  // Node owns .test.cjs, including suites that require a running Firebase
+  // emulator at import time. Listing Playwright cases must never start them.
+  testIgnore: '**/*.test.cjs',
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
@@ -17,7 +20,8 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure'
   },
   webServer: useLocalServer ? {
-    command: 'python3 -m http.server 4174',
+    command: 'python3 -m http.server 4174 --bind 127.0.0.1',
+    cwd: __dirname,
     url: 'http://localhost:4174',
     reuseExistingServer: !process.env.CI,
     timeout: 10_000

@@ -19,8 +19,12 @@ test('bounded pagination replaces the obsolete background renderer',()=>{
 });
 
 test('unchanged variant rows survive filters without serialized model metadata',()=>{
-  assert.match(source,/cached\?\.signature===signature/);
-  assert.match(source,/combinedRowCache\.set\(key,\{row,signature,searchText:normalizeAcText\(e\.name\+' '\+description\)\}\)/);
+  assert.match(source,/cached\?\.signature===signature&&cached\.compact===compact/);
+  const search=source.slice(source.indexOf('function combinedSearchText('),source.indexOf('function combinedGroups('));
+  assert.match(search,/description=productShareDescription\(entry\)/);
+  assert.match(search,/normalizeAcText\(entry\.name\+' '\+description\+' '\+pokemonNamesI18n\.regionalSearchName\(entry\)\)/);
+  assert.match(source,/combinedRowCache\.set\(key,\{row,compact,signature,searchText:combinedSearchText\(e,description\)\}\)/);
+  assert.match(source,/cached\?\.signature===signatureFor\(e\)\)return cached\.searchText\.includes\(query\);\s*return combinedSearchText\(e\)\.includes\(query\)/);
   assert.match(source,/grid\.insertBefore\(row,grid\.children\[index\]\|\|null\)/);
   assert.match(source,/if\(!groupKeys\.has\(key\)\)combinedRowCache\.delete\(key\)/);
   assert.doesNotMatch(source,/row\.dataset\.signature=signature/);
@@ -29,7 +33,7 @@ test('unchanged variant rows survive filters without serialized model metadata',
 test('one fresh declaration model supplies the current rows and copy output',()=>{
   const render=source.slice(source.indexOf('function renderMyList('),source.indexOf('function confirmRemove('));
   assert.equal((render.match(/productDeclarations\(\)/g)||[]).length,1);
-  assert.match(render,/renderCombinedList\(declarations\)/);
+  assert.match(render,/renderCombinedList\(declarations,pending\)/);
   assert.match(source,/refreshCombinedSearch\(model\)/);
   assert.doesNotMatch(source,/function renderMyStrings\(|function myListSearchOptionHtml\(/);
 });

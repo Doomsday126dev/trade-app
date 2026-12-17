@@ -6,7 +6,7 @@
 <!-- Firebase uses assigned RTDB shard hosts; analytics is restricted to its exact collector. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://recaptchaenterprise.googleapis.com https://apis.google.com https://accounts.google.com https://trade-list-a4297.firebaseapp.com https://*.firebaseio.com wss://*.firebaseio.com https://us-central1-trade-list-a4297.cloudfunctions.net https://www.google.com https://www.recaptcha.net https://recaptcha.google.com https://raw.githubusercontent.com https://doomsday126dev-trade.goatcounter.com">
 <meta name="pogo-traffic-endpoint" content="https://doomsday126dev-trade.goatcounter.com/count">
-<script src="js/services/traffic.js?v=2026-12-14.194" defer></script>
+<script src="js/services/traffic.js?v=2026-12-17.195" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111316">
@@ -16,7 +16,11 @@
 <link rel="apple-touch-icon" href="assets/brand/apri-icon-180.png" sizes="180x180">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <script>
-window.__POGO_RELEASE_ID='2026-12-14.194';
+try{
+  const theme=JSON.parse(localStorage.getItem('pogoTheme'));
+  if(theme==='dark'||theme==='light')document.documentElement.dataset.theme=theme;
+}catch{}
+window.__POGO_RELEASE_ID='2026-12-17.195';
 window.__POGO_PROVIDER_ACCOUNT_COMPATIBILITY_FLOOR__=Object.freeze({schemaVersion:1,providerAccountsExist:false});
 window.__POGO_PROVIDER_CAPABILITIES__=Object.freeze({
   providerAccountCompatibility:true,
@@ -27,6 +31,8 @@ window.__POGO_PROVIDER_CAPABILITIES__=Object.freeze({
   providerPublicWriteSupport:window.__POGO_PROVIDER_CAPABILITIES__?.providerPublicWriteSupport===true
 });
 window.__POGO_LEGACY_PROVISIONING_ENFORCEMENT__=false;
+// Resolve existing accounts through the deployed account service. New membership stays closed.
+window.__APRI_SIGN_IN_AUTHORITY__='existing-accounts-v1';
 window.__pogoStartup=window.__pogoStartup||{documentStartAt:performance.now(),preAuthMarkupReady:null,preAuthPaintOpportunity:null,authSdkStartedAt:null,authStateKnownAt:null,loginShellRevealedAt:null,shellInteractiveAt:null,featureLoadStartedAt:null,featureScriptsReadyAt:null,protectedRequestedAt:null,appCheckStartedAt:null,appCheckReadyAt:null,protectedReadyAt:null,firebaseStartupSettledAt:null,catalogsReadyAt:null,signedInReadyAt:null};
 window.__POGO_FIREBASE_CONFIG=Object.freeze({
   apiKey:'AIzaSyCazZNLj9_lEb1vUNUlrMe9hodqY_l34VU',
@@ -82,46 +88,48 @@ if(!window.__pogoPublicShareRequest&&!window.__pogoPrivacyRequest){
   startPogoEarlyAuth().catch(function(){/* The signed-out shell reports the safe error state after markup is available. */});
 }
 if('serviceWorker'in navigator&&location.protocol!=='file:'){
-  window.__pogoServiceWorkerRegistration=navigator.serviceWorker.register(`./sw.js?v=${window.__POGO_RELEASE_ID}`);
+  const register=()=>navigator.serviceWorker.register(`./sw.js?v=${window.__POGO_RELEASE_ID}`);
+  const current=navigator.serviceWorker.controller;
+  const replacing=current&&current.scriptURL!==new URL('./sw.js?v='+window.__POGO_RELEASE_ID,location.href).href;
+  // A late startup fetch can restart the outgoing worker while Chromium is
+  // stopping it. Give that burst a chance to finish. Never hold up app startup.
+  window.__pogoServiceWorkerRegistration=replacing?new Promise(resolve=>{
+    let observer,quiet;
+    const limit=setTimeout(ready,4000);
+    function ready(){
+      clearTimeout(limit);
+      clearTimeout(quiet);
+      observer?.disconnect();
+      window.removeEventListener('load',onResource);
+      resolve();
+    }
+    function onResource(){
+      if(document.readyState!=='complete')return;
+      clearTimeout(quiet);
+      quiet=setTimeout(ready,500);
+    }
+    window.addEventListener('load',onResource,{once:true});
+    try{
+      observer=new PerformanceObserver(onResource);
+      observer.observe({entryTypes:['resource']});
+    }catch{/* Use the load event alone if resource timing is unavailable. */}
+    onResource();
+  }).then(register):register();
   window.__pogoServiceWorkerRegistration.catch(function(error){
-    console.warn('SW registration failed',error);
+    console.warn('SW registration failed');
   });
 }
 </script>
-<link rel="stylesheet" href="css/app.css?v=2026-12-14.194">
+<link rel="stylesheet" href="css/app.css?v=2026-12-17.195">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
   <defs>
-    <symbol id="ui-icon-list" viewBox="0 0 24 24"><path d="M8 4h12M8 12h12M8 20h12"/><path d="M4 4h.01M4 12h.01M4 20h.01"/></symbol>
-    <symbol id="ui-icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
-    <symbol id="ui-icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 4v3M8 4v3M4 10h16"/></symbol>
-    <symbol id="ui-icon-shield" viewBox="0 0 24 24"><path d="M12 20s8-3.2 8-8V6l-8-2-8 2v6c0 4.8 8 8 8 8Z"/><path d="M9 12h6M12 9v6"/></symbol>
-    <symbol id="ui-icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21H9.6v-.1A1.7 1.7 0 0 0 8.5 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3V9.6h.1A1.7 1.7 0 0 0 4.6 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.5 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.15.4.37.75.6 1 .3.32.7.5 1.1.5h.1v4h-.1c-.4 0-.8.18-1.1.5-.23.25-.45.6-.6 1Z"/></symbol>
+    <symbol id="ui-icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
     <symbol id="ui-icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
-    <symbol id="ui-icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="ui-icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
-    <symbol id="ui-icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
-    <symbol id="ui-icon-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></symbol>
-    <symbol id="ui-icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></symbol>
-    <symbol id="ui-icon-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
-    <symbol id="ui-icon-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol>
-    <symbol id="ui-icon-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></symbol>
-    <symbol id="ui-icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
-    <symbol id="ui-icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-    <symbol id="ui-icon-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
-    <symbol id="ui-icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="ui-icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
-    <symbol id="ui-icon-user-plus" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></symbol>
-    <symbol id="ui-icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l3 3"/></symbol>
-    <symbol id="ui-icon-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5-5L12 3.6 9.6 6 7.3 3.7a4 4 0 0 0 5 5l-8.6 8.6a2 2 0 0 0 2.8 2.8l8.6-8.6a4 4 0 0 0-.4-5.2Z"/></symbol>
-    <symbol id="ui-icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
-    <symbol id="ui-icon-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></symbol>
-    <symbol id="ui-icon-grip" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
-    <symbol id="ui-icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
-    <symbol id="ui-icon-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
-    <symbol id="ui-icon-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3ZM5 3v4M3 5h4M19 16v4M17 18h4"/></symbol>
   </defs>
+  <defs id="app-icon-definitions"></defs>
 </svg>
 
 <a class="skip-link" href="#main-content" data-i18n="common.skipToContent">Skip to main content</a>
@@ -129,14 +137,14 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
 <article id="privacy-pg" class="privacy-page ui-container ui-container-standard" lang="en" aria-labelledby="privacy-title" hidden>
   <header class="privacy-page-header">
-    <a class="privacy-brand" href="./" aria-label="Return to PoGo Trades"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-14.194" alt="" aria-hidden="true"><span>PoGo Trades</span></a>
+    <a class="privacy-brand" href="./" aria-label="Return to Apri"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"><span>Apri</span></a>
     <a class="btn btn-secondary" href="./">Back to app</a>
   </header>
   <div class="privacy-page-intro">
     <p class="privacy-eyebrow">Privacy</p>
     <h1 id="privacy-title">Privacy notice</h1>
     <p class="privacy-updated">Last updated October 22, 2026</p>
-    <p>PoGo Trades is an unofficial community tool for managing and sharing Pokemon GO trade lists. This notice explains the information the app uses and the choices available to you.</p>
+    <p>Apri (PoGo Trades) is an unofficial community tool for managing and sharing Pokémon GO trade lists. This notice explains the information the app uses and the choices available to you.</p>
   </div>
   <section aria-labelledby="privacy-information">
     <h2 id="privacy-information">Information used by the app</h2>
@@ -146,6 +154,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <h2 id="privacy-google">Google sign-in and account linking</h2>
     <p>When you choose Google, Firebase Authentication receives the Google identity needed to authenticate you and may make basic Google profile fields available to the authentication session. PoGo Trades links Google only to the exact Firebase account you are already using. It does not use an email address, display name, photo, or name similarity to select or merge trainer accounts, and those Google profile fields do not overwrite your trainer identity.</p>
     <p>PoGo Trades requests no additional Google API scopes. Firebase Authentication manages its own signed-in session data; PoGo Trades does not separately copy, log, or store Google OAuth access or refresh tokens in trade-list data, localStorage, or the app's IndexedDB records.</p>
+    <p>New membership requests are paused. Signing in with Google alone does not grant membership. If you already use a PIN, sign in to your trainer account before connecting Google.</p>
   </section>
   <section aria-labelledby="privacy-storage">
     <h2 id="privacy-storage">Storage and sharing</h2>
@@ -168,7 +177,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- CONFIG -->
 <div id="config-pg" style="display:none">
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-14.194" alt="" aria-hidden="true"> <span>Apri</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div style="margin-top:4px"></div>
     <h2 style="font-size:20px;font-weight:700;margin-bottom:5px" data-i18n="setup.title">Connect Firebase</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6" data-i18n="setup.subtitle">One-time setup. Takes about five minutes.</p>
@@ -188,65 +197,78 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div id="login-pg" data-bootstrap-pending="true" aria-busy="true">
   <button type="button" class="local-settings-trigger login-local-settings" id="login-language-trigger" onclick="openSettingsPanel('public',{returnFocus:this})" data-i18n-aria-label="account.languageSettings" aria-label="Language settings" disabled data-bootstrap-disabled="true"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span data-i18n="account.language">Language</span></button>
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-14.194" alt="" aria-hidden="true"> <span>Apri</span></h1>
-    <section id="preauth-pg" class="login-bootstrap-status" aria-labelledby="preauth-title" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
-      <h1 class="preauth-title" id="preauth-title" data-i18n="app.preparing">Preparing your trade list</h1>
-      <p class="preauth-detail sr-only" id="preauth-detail" data-i18n="app.preparingDetail">Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.</p>
-      <div class="preauth-progress" aria-hidden="true"></div>
-    </section>
-    <div class="lsub" data-i18n="login.subtitle">NYC Community Trade List</div>
-    <div class="brand-disclaimer" data-i18n="login.disclaimer">Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.</div>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></h1>
+    <div class="login-intro">
+      <section id="preauth-pg" class="login-bootstrap-status" aria-labelledby="preauth-title" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
+        <h2 class="preauth-title" id="preauth-title" data-i18n="app.preparing">Preparing your trade list</h2>
+        <p class="preauth-detail sr-only" id="preauth-detail" data-i18n="app.preparingDetail">Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.</p>
+        <div class="preauth-progress" aria-hidden="true"></div>
+      </section>
+      <div class="login-intro-copy">
+        <div class="lsub" data-i18n="login.subtitle">NYC Community Trade List</div>
+        <div class="brand-disclaimer" data-i18n="login.disclaimer">Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.</div>
+      </div>
+    </div>
+    <div class="provider-login-option" id="google-login-option" hidden>
+      <p id="join-existing-help" class="join-help join-existing" data-i18n="join.existing">Already use a PIN? Sign in below first. Then choose Connect Google from your account menu to keep your list.</p>
+      <button type="button" class="provider-login-button btn btn-primary" id="google-login-button" aria-describedby="join-existing-help" onclick="continueWithGoogle()" data-i18n="login.continueGoogle" disabled data-bootstrap-disabled="true">Continue with Google</button>
+      <button type="button" class="req-link" id="login-request-trigger" onclick="showRequestForm()" data-i18n="login.requestAccess" disabled data-bootstrap-disabled="true">New to Apri?</button>
+      <h2 class="join-prompt" data-i18n="join.legacyTitle">Existing trainers</h2>
+    </div>
     <div class="field login-user-field">
       <label for="login-user" data-i18n="login.username">Username</label>
       <input class="field-control" type="text" id="login-user" data-i18n-placeholder="login.usernamePlaceholder" placeholder="Type or pick your username…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="login-user-suggestions" disabled data-bootstrap-disabled="true">
       <div class="login-user-suggestions" id="login-user-suggestions" role="listbox" data-i18n-aria-label="login.usernameSuggestions" aria-label="Username suggestions"></div>
-      <datalist id="login-user-list"></datalist>
+      <div id="login-user-hint" class="login-user-hint" role="status" hidden></div>
+      <div id="login-directory-recovery" class="login-directory-recovery" hidden>
+        <span id="login-directory-message" role="status"></span>
+        <button type="button" aria-describedby="login-directory-message" class="login-user-retry btn btn-secondary" onclick="retryLoginDirectory()"></button>
+      </div>
     </div>
     <div class="field">
       <label for="login-pin" data-i18n="login.pin">PIN</label>
       <input class="field-control" type="password" id="login-pin" data-i18n-placeholder="login.pinPlaceholder" placeholder="6-digit PIN" maxlength="6" inputmode="numeric" autocomplete="current-password" disabled data-bootstrap-disabled="true">
     </div>
-    <button type="button" class="lbtn btn btn-primary" id="login-btn" onclick="doLogin()" data-i18n="login.signIn" disabled data-bootstrap-disabled="true">Sign in</button>
-    <div class="provider-login-option" id="google-login-option" hidden>
-      <div class="provider-login-divider"><span data-i18n="login.or">or</span></div>
-      <button type="button" class="provider-login-button btn" id="google-login-button" onclick="continueWithGoogle()" data-i18n="login.continueGoogle" disabled data-bootstrap-disabled="true">Continue with Google</button>
-    </div>
+    <button type="button" class="lbtn btn btn-secondary" id="login-btn" onclick="doLogin()" data-i18n="login.signIn" disabled data-bootstrap-disabled="true">Sign in with PIN</button>
     <div class="err" id="login-err" role="alert" aria-live="assertive" aria-atomic="true"></div>
     <section class="provider-onboarding" id="google-onboarding" aria-labelledby="google-onboarding-title" hidden>
-      <h2 id="google-onboarding-title" data-i18n="providerOnboarding.title">Finish setting up PoGo Trades</h2>
+      <h2 id="google-onboarding-title" data-i18n="providerOnboarding.title">Finish setting up Apri</h2>
       <p data-i18n="providerOnboarding.description">Google verified your sign-in. Choose your trainer handle explicitly; Google profile details are never used as your trainer identity.</p>
       <div class="field"><label for="google-onboarding-handle" data-i18n="providerOnboarding.handle">Trainer handle</label><input class="field-control" id="google-onboarding-handle" type="text" autocomplete="off" autocapitalize="none" maxlength="32" data-i18n-placeholder="providerOnboarding.handlePlaceholder" placeholder="Your Pokemon GO trainer name"></div>
       <div class="field"><label for="google-onboarding-friend-code" data-i18n="providerOnboarding.friendCode">Friend Code (optional)</label><input class="field-control" id="google-onboarding-friend-code" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="0000 0000 0000"></div>
       <div class="provider-onboarding-actions"><button type="button" class="btn btn-primary" id="google-onboarding-submit" onclick="checkGoogleOnboarding()" data-i18n="providerOnboarding.check">Check handle</button><button type="button" class="btn" onclick="cancelGoogleOnboarding()" data-i18n="providerOnboarding.cancel">Cancel</button></div>
       <p class="provider-onboarding-status" id="google-onboarding-status" role="status" aria-live="polite"></p>
     </section>
-    <button type="button" class="req-link" id="login-request-trigger" onclick="showRequestForm()" data-i18n="login.requestAccess" disabled data-bootstrap-disabled="true">Request access to join</button>
     <button type="button" class="login-help-link" id="login-help-trigger" onclick="openLoginHealthCheck('guide')" data-i18n="login.trouble" disabled data-bootstrap-disabled="true">Having trouble signing in?</button>
   </div>
 
   <!-- REQUEST FORM -->
   <div class="lcard ui-container ui-container-narrow card-content" id="req-form-card" style="display:none">
-    <button class="req-back" onclick="hideRequestForm()" data-i18n="request.back">← Back to sign in</button>
+    <button type="button" id="request-leave" class="req-back" onclick="hideRequestForm()" data-i18n="request.back">← Back to sign in</button>
+    <h1 class="llogo" id="request-heading" tabindex="-1" data-i18n="request.title">Request access</h1>
     <div id="req-form-inner">
-      <h1 class="llogo" id="request-heading" tabindex="-1"><span data-i18n="request.title">Request access</span></h1>
-      <div class="lsub" data-i18n="loginHelp.requestIntro">After approval, an admin will give you a six-digit PIN to sign in for the first time.</div>
-      <div class="field"><label for="req-username" data-i18n="request.trainerName">Your Pokémon GO trainer name</label><input class="field-control" type="text" id="req-username" data-i18n-placeholder="request.trainerPlaceholder" placeholder="Exact trainer name" autocomplete="off"></div>
-      <div class="field"><label for="req-note"><span data-i18n="request.note">Note for admin</span> <span style="color:var(--muted);font-weight:400" data-i18n="common.optional">(Optional)</span></label><input class="field-control" type="text" id="req-note" data-i18n-placeholder="request.notePlaceholder" placeholder="For example, your local group"></div>
-      <button type="button" id="request-send" class="lbtn btn btn-primary" onclick="submitRequest()" data-i18n="request.send">Send request →</button>
-      <div class="err" id="req-err" role="alert" aria-live="assertive" aria-atomic="true"></div>
+      <p class="join-help" id="request-intro" data-i18n="loginHelp.requestIntro">Verify with Google, then send your request. Already have a trainer? Sign in with your PIN first.</p>
+      <div class="field"><label for="req-username" data-i18n="request.trainerName">Your Pokémon GO trainer name</label><input class="field-control" type="text" id="req-username" maxlength="32" data-i18n-placeholder="request.trainerPlaceholder" placeholder="Exact trainer name" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+      <div class="field"><label for="req-note"><span data-i18n="request.note">Note for admin</span> <span class="optional-note" data-i18n="common.optional">(Optional)</span></label><input class="field-control" type="text" id="req-note" maxlength="280" data-i18n-placeholder="request.notePlaceholder" placeholder="For example, your local group"></div>
+      <button type="button" id="request-google" class="provider-login-button btn" onclick="continueWithGoogle()" data-i18n="login.continueGoogle">Continue with Google</button>
+      <button type="button" id="request-send" class="lbtn btn btn-primary" onclick="submitRequest()" data-i18n="request.send" hidden>Send request →</button>
     </div>
     <div id="req-sent-status" style="display:none" class="req-status" role="status" aria-live="polite" aria-atomic="true">
-      <div class="req-status-icon">✅</div>
-      <div class="req-status-text" data-i18n="request.sent">Request sent</div>
-      <div class="req-status-sub" data-i18n="request.sentHelp">An admin will review it and send you a unique first-time PIN.</div>
+      <strong id="req-name"></strong>
+      <div id="req-reference"></div>
+      <p class="join-help" id="req-status-copy"></p>
+      <button type="button" id="request-refresh" class="btn btn-primary" onclick="refreshGoogleRequest()" data-i18n="join.check">Check status</button>
+      <button type="button" id="request-withdraw" class="btn btn-ghost" onclick="withdrawGoogleRequest()" data-i18n="join.withdraw">Withdraw request</button>
     </div>
+    <div class="err" id="req-err" role="alert" aria-live="assertive" aria-atomic="true"></div>
   </div>
 </div>
 
 <!-- APP -->
+<div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">↓</div>
 <div id="app" style="display:none">
   <div class="topbar">
-    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-14.194" alt="" aria-hidden="true"> <span>Apri</span></div>
+    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-17.195" alt="" aria-hidden="true"> <span>Apri</span></div>
     <div class="topbar-r">
       <div class="topbar-sync-wrap">
         <div class="sync-row" id="sync-pill" data-i18n-title="status.details" title="Open save status details" onclick="openSyncDetail()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSyncDetail()}" role="button" tabindex="0"><div class="sync-dot" id="sdot" aria-hidden="true"></div><span class="sync-lbl" id="slbl">—</span></div>
@@ -268,15 +290,15 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
           </div>
           <div class="account-divider"></div>
           <button type="button" class="account-action" id="account-settings-action" onclick="openSettingsPanel('account')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-settings"></use></svg><span data-i18n="account.settings">Settings</span></button>
+          <button type="button" class="account-action" id="account-google-action" onclick="openAccountSettingsSection('security')" hidden><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="account.connectGoogle">Connect Google</span></button>
           <div class="account-divider"></div>
-          <button type="button" class="account-action signout" id="account-signout-action" onclick="logout()">↪ <span data-i18n="account.signOut">Sign out</span></button>
+          <button type="button" class="account-action signout" id="account-signout-action" onclick="requestSignOut()">↪ <span data-i18n="account.signOut">Sign out</span></button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Sync recovery banner — only shows when auth has dropped but the user looks logged in.
-       Edits keep working (local cache), but writes don't reach the community until they re-sign-in. -->
+  <!-- Offline recovery -->
   <div class="sync-banner" id="sync-banner" role="status" aria-live="polite" aria-atomic="true" hidden>
     <div class="sync-banner-icon">📵</div>
     <div class="sync-banner-text">
@@ -288,13 +310,14 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   </div>
 
   <div class="tabs" role="tablist" aria-label="Main sections" data-i18n-aria-label="app.mainSections">
-    <button class="tab active" id="nav-mylist" data-tab="mylist" data-short="List" onclick="switchTab('mylist')" role="tab" aria-selected="true"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-list"></use></svg></span><span class="tab-label">My List</span><span class="tab-short-label" aria-hidden="true">List</span></button>
-    <button class="tab" id="nav-find" data-tab="find" data-short="Find" onclick="switchTab('find')" role="tab" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-search"></use></svg></span><span class="tab-label">Find Trainer</span><span class="tab-short-label" aria-hidden="true">Find</span></button>
-    <button class="tab" id="nav-events" data-tab="schedule" onclick="switchTab('schedule')" role="tab" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-calendar"></use></svg></span><span class="tab-label" data-i18n="nav.events">Events</span></button>
-    <button class="tab" id="nav-more" data-tab="more" onclick="switchTab('more')" role="tab" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-sliders"></use></svg></span><span class="tab-label" data-i18n="product.more">More</span><span class="tab-short-label" data-i18n="product.more" aria-hidden="true">More</span></button>
-    <button class="tab" data-tab="admin" data-short="Admin" onclick="switchTab('admin')" id="admin-tab" style="display:none" role="tab" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-shield"></use></svg></span><span class="tab-label">Admin</span><span class="tab-short-label" aria-hidden="true">Admin</span><span class="notif-badge" id="admin-notif" style="display:none">!</span></button>
+    <button class="tab active" id="nav-mylist" data-tab="mylist" onclick="switchTab('mylist')" role="tab" data-i18n-aria-label="nav.myList" aria-selected="true"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-list"></use></svg></span><span class="tab-label" data-i18n="nav.myList">My List</span></button>
+    <button class="tab" id="nav-find" data-tab="find" onclick="switchTab('find')" role="tab" data-i18n-aria-label="trainer.modeTrainers" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-search"></use></svg></span><span class="tab-label" data-i18n="trainer.modeTrainers">Trainers</span></button>
+    <button class="tab" id="nav-events" data-tab="schedule" onclick="switchTab('schedule')" role="tab" data-i18n-aria-label="nav.events" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-calendar"></use></svg></span><span class="tab-label" data-i18n="nav.events">Events</span></button>
+    <button class="tab" id="nav-more" data-tab="more" onclick="switchTab('more')" role="tab" data-i18n-aria-label="product.more" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-sliders"></use></svg></span><span class="tab-label" data-i18n="product.more">More</span></button>
+    <button class="tab" data-tab="admin" onclick="switchTab('admin')" id="admin-tab" style="display:none" role="tab" data-i18n-aria-label="nav.admin" aria-selected="false"><span class="tab-icon-slot" aria-hidden="true"><svg class="ui-icon tab-icon"><use href="#ui-icon-shield"></use></svg></span><span class="tab-label" data-i18n="nav.admin">Admin</span><span class="notif-badge" id="admin-notif" style="display:none">!</span></button>
   </div>
 
+  <div id="resume-drafts" hidden></div>
   <div class="page" id="tab-more">
     <h2 data-i18n="product.more">More</h2>
     <p class="more-intro" data-i18n="apri.moreIntro">Your account, preferences, and a little help.</p>
@@ -303,9 +326,9 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <section class="more-group" aria-labelledby="more-preferences"><h3 id="more-preferences" data-i18n="apri.preferences">Account &amp; preferences</h3>
 <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'security',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-key"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionSecurity">Account & Security</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'appearance',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sun"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionAppearance">Appearance</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'language',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionLanguage">Language</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'tools',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionTools">Tools</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'data',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-archive"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionData">App & Data</strong><small data-i18n="apri.dataHelp">Sync status, storage, and app information.</small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button></section>
       <section class="more-group" aria-labelledby="more-help"><h3 id="more-help" data-i18n="apri.help">Help &amp; information</h3>
-<button type="button" class="more-entry" id="more-updates" onclick="openUpdates()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sparkles"></use></svg><span class="more-entry-copy"><strong data-i18n="updates.title">Updates</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSyncDetail()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.syncTitle">Sync status</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openLegalAcknowledgements(this)"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="legal.title">Legal & acknowledgements</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><a class="more-entry" href="?legal=privacy"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.privacy">Privacy</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></a></section>
+<button type="button" class="more-entry" id="more-updates" onclick="openUpdates()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sparkles"></use></svg><span class="more-entry-copy"><strong data-i18n="updates.title">Updates</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSyncDetail()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.syncTitle">Sync status</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openLegalAcknowledgements(this)"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="legal.title">Legal & acknowledgements</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><a class="more-entry" hreflang="en" href="?legal=privacy"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.privacy">Privacy</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></a></section>
     </div>
-    <div class="more-footer"><button type="button" class="btn btn-secondary signout" onclick="logout()" data-i18n="account.signOut">Sign out</button><button type="button" class="btn btn-secondary" id="more-admin-link" hidden onclick="switchTab('admin')"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="nav.admin">Admin</span></button></div>
+    <div class="more-footer"><button type="button" class="btn btn-secondary signout" onclick="requestSignOut()" data-i18n="account.signOut">Sign out</button><button type="button" class="btn btn-secondary" id="more-admin-link" hidden onclick="switchTab('admin')"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="nav.admin">Admin</span></button></div>
   </div>
   <div class="page" id="tab-updates">
     <div class="updates-page">
@@ -359,20 +382,17 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <!-- FIND TRAINER (public projection only) -->
   <div class="page ui-container ui-container-wide" id="tab-find">
     <div class="have-hdr">
-      <div class="have-title" id="find-trainer-title"></div>
+      <h1 class="have-title" id="find-trainer-title" tabindex="-1"></h1>
+      <button type="button" class="btn btn-secondary" id="quick-launch"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-copy"></use></svg><span data-i18n="prep.quick">Quick Copy</span></button>
       <div class="have-subtitle" id="find-trainer-description"></div>
     </div>
     <div class="trainer-discovery-content ui-container ui-container-standard" data-mode="trainers">
     <nav class="trainer-discovery-modes" role="tablist" data-i18n-aria-label="trainer.discoveryModes" aria-label="Trainer discovery sections">
-      <button type="button" role="tab" id="trainer-mode-trainers" aria-controls="trainer-panel-trainers" data-discovery-mode="trainers" aria-selected="true" aria-current="true" onclick="focusTrainerDiscoveryMode('trainers')" onkeydown="trainerDiscoveryModeKeydown(event,'trainers')" data-i18n="trainer.modeTrainers">Trainers</button>
-      <button type="button" role="tab" id="trainer-mode-favorites" aria-controls="trainer-panel-favorites" data-discovery-mode="favorites" aria-selected="false" onclick="focusTrainerDiscoveryMode('favorites')" onkeydown="trainerDiscoveryModeKeydown(event,'favorites')" data-i18n="trainer.modeFavorites">Favorites</button>
-      <button type="button" role="tab" id="trainer-mode-pokemon" aria-controls="trainer-panel-pokemon" data-discovery-mode="pokemon" aria-selected="false" onclick="focusTrainerDiscoveryMode('pokemon')" onkeydown="trainerDiscoveryModeKeydown(event,'pokemon')" data-i18n="trainer.modePokemon">Find by Pokémon</button>
+      <button type="button" role="tab" id="trainer-mode-trainers" aria-controls="trainer-panel-trainers" data-discovery-mode="trainers" aria-selected="true" aria-current="true" data-i18n="apri.find">Find</button>
+      <button type="button" role="tab" id="trainer-mode-favorites" aria-controls="trainer-panel-favorites" data-discovery-mode="favorites" aria-selected="false" tabindex="-1" data-i18n="trainer.modeFavorites">Favorites</button>
+      <button type="button" role="tab" id="trainer-mode-pokemon" aria-controls="trainer-panel-pokemon" data-discovery-mode="pokemon" aria-selected="false" tabindex="-1" data-i18n="trainer.modePokemon">Who wants this?</button>
+      <button type="button" role="tab" id="prep-today" aria-controls="trainer-panel-favorites" data-discovery-mode="compare" aria-selected="false" tabindex="-1" data-i18n="apri.compare" data-i18n-aria-label="tradeView.title">Compare</button>
     </nav>
-    <div class="prep-actions" id="prep-actions">
-      <button type="button" class="btn btn-ghost" id="prep-today" data-i18n="tradeView.title">Compare trainers</button>
-      <button type="button" class="btn btn-secondary" id="quick-launch" data-i18n="prep.quick">Quick Copy</button>
-      <button type="button" class="btn btn-ghost" id="prep-clean" data-i18n="prep.clear">Clear space</button>
-    </div>
     <div class="trainer-discovery-workspace">
     <div class="trainer-discovery-primary">
     <section class="trainer-discovery-panel" id="trainer-panel-trainers" role="tabpanel" aria-labelledby="trainer-mode-trainers" data-discovery-panel="trainers">
@@ -383,7 +403,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
           <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
           <input class="app-search-input field-control" type="text" id="find-trainer-input" autocomplete="off" autocapitalize="none" spellcheck="false"
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-trainer-suggestions"
-            oninput="queueTrainerSuggestions(this.value)" onfocus="trainerSearchFocused(this)" onblur="setTimeout(closeTrainerSuggestions,120)" onkeydown="trainerSearchKeydown(event)">
+            oninput="queueTrainerSuggestions(this.value)" onfocus="trainerSearchFocused(this)" onblur="deferSuggestionClose(this,closeTrainerSuggestions)" onkeydown="trainerSearchKeydown(event)">
           <button type="button" class="trainer-search-clear" id="find-trainer-clear" onclick="clearTrainerSearch()" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>×</button>
           <div class="trainer-suggestions" id="find-trainer-suggestions" role="listbox"></div>
         </div>
@@ -400,25 +420,25 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     </div>
     </section>
     <section class="trainer-discovery-panel" id="trainer-panel-favorites" role="tabpanel" aria-labelledby="trainer-mode-favorites" data-discovery-panel="favorites" hidden>
+    <details id="favorite-groups" class="favorite-groups-disclosure">
+      <summary data-i18n="groups.close">Close groups</summary>
+      <section id="trainer-groups" aria-labelledby="trainer-groups-title"></section>
+    </details>
     <section id="favorite-trainers" class="trainer-quick-section">
       <div id="favorite-trainers-controls"></div>
     <div class="favorite-toolbar-search discovery-search-shell app-search-shell search-filter"><span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span><input class="app-search-input field-control" id="favorite-trainer-search" oninput="setFavoriteSearch(this.value)" data-i18n-placeholder="organizer.searchFavorites" placeholder="Search favorites" data-i18n-aria-label="organizer.searchFavorites" aria-label="Search favorites"><button type="button" class="trainer-search-clear" id="favorite-trainer-search-clear" onclick="clearFavoriteSearch()" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>×</button></div>
       <div id="favorite-trainers-list"></div>
     </section>
-    <details class="favorite-groups-disclosure">
-      <summary data-i18n="organizer.manageTags">Manage groups</summary>
-      <section id="trainer-groups" aria-labelledby="trainer-groups-title"></section>
-    </details>
     </section>
     <section class="trainer-discovery-panel" id="trainer-panel-pokemon" role="tabpanel" aria-labelledby="trainer-mode-pokemon" data-discovery-panel="pokemon" hidden>
-    <section class="favorite-browse" id="favorite-pokemon-browse" data-expanded="true" aria-label="Find by Pokémon" data-i18n-aria-label="favoriteBrowse.title">
+    <section class="favorite-browse" id="favorite-pokemon-browse" aria-label="Find by Pokémon" data-i18n-aria-label="favoriteBrowse.title">
         <div class="favorite-browse-content" id="favorite-browse-panel">
           <div class="favorite-browse-search discovery-search-shell app-search-shell search-lookup">
             <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
             <input class="app-search-input field-control" type="text" id="favorite-browse-input" autocomplete="off" spellcheck="false"
               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="favorite-browse-suggestions"
               data-i18n-placeholder="favoriteBrowse.placeholder" placeholder="Search Pokémon…"
-              oninput="favoriteBrowseInput(this.value)" onfocus="favoriteBrowseInput(this.value)" onblur="setTimeout(closeFavoriteBrowseSuggestions,120)" onkeydown="favoriteBrowseKeydown(event)">
+              oninput="favoriteBrowseInput(this.value)" onfocus="favoriteBrowseInput(this.value)" onblur="deferSuggestionClose(this,closeFavoriteBrowseSuggestions)" onkeydown="favoriteBrowseKeydown(event)">
             <button type="button" class="trainer-search-clear" id="favorite-browse-clear" onclick="clearFavoriteBrowse()" data-i18n-aria-label="favoriteBrowse.clear" aria-label="Clear Pokémon search" hidden>×</button>
             <div class="ac-dropdown" id="favorite-browse-suggestions" role="listbox" data-i18n-aria-label="favoriteBrowse.suggestionsLabel" aria-label="Pokémon suggestions"></div>
           </div>
@@ -441,6 +461,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
   <!-- MY LIST -->
   <div class="page active ui-container ui-container-wide" id="tab-mylist">
+    <div class="list-controls">
     <div class="my-hdr">
       <div class="av lg" id="my-av">?</div>
       <div class="my-info">
@@ -449,10 +470,9 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       </div>
     </div>
     <form class="add-form wants-add-form" onsubmit="event.preventDefault();submitWantsAdd()">
-      <div class="add-ttl" data-i18n="myList.addTitle">Add Pokémon</div>
+      <label class="add-ttl" for="wants-add-name" data-i18n="myList.addTitle">Add Pokémon</label>
       <div class="frow">
-        <div class="ac-wrap search-lookup"><input type="text" class="ac-input field-control" id="wants-add-name" required autocomplete="off" onfocus="prepareWantsCatalog()" data-i18n-placeholder="myList.searchPlaceholder" data-i18n-aria-label="myList.searchPlaceholder" placeholder="Search Pokémon…" aria-label="Search Pokémon"></div>
-        <input type="hidden" id="wants-add-priority" value="">
+        <div class="ac-wrap search-lookup"><input type="text" class="ac-input field-control" id="wants-add-name" required autocomplete="off" onfocus="prepareWantsCatalog()" data-i18n-placeholder="myList.addTitle" data-i18n-aria-label="myList.searchPlaceholder" placeholder="Add Pokémon" aria-label="Search Pokémon"></div>
         <div class="add-actions"><button type="submit" class="bsave" data-i18n="wantEditor.options">Options</button></div>
       </div>
     </form>
@@ -471,20 +491,20 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     </div>
     <div class="wants-priority-label" data-i18n="wantEditor.listPriority">List priority</div>
     <div class="wants-priority-filter" role="group" data-i18n-aria-label="workflow.priorityFilter" aria-label="Filter list by priority">
-      <button type="button" data-wants-priority-filter="ALL" aria-pressed="true" aria-controls="combined-list" onclick="setWantsPriorityFilter(this.dataset.wantsPriorityFilter)"><span data-i18n="common.all">All</span><span class="wants-filter-count">0</span></button>
-      <button type="button" data-wants-priority-filter="H" aria-pressed="false" aria-controls="combined-list" onclick="setWantsPriorityFilter(this.dataset.wantsPriorityFilter)"><span data-i18n="priority.high">High</span><span class="wants-filter-count">0</span></button>
-      <button type="button" data-wants-priority-filter="M" aria-pressed="false" aria-controls="combined-list" onclick="setWantsPriorityFilter(this.dataset.wantsPriorityFilter)"><span data-i18n="priority.medium">Medium</span><span class="wants-filter-count">0</span></button>
-      <button type="button" data-wants-priority-filter="L" aria-pressed="false" aria-controls="combined-list" onclick="setWantsPriorityFilter(this.dataset.wantsPriorityFilter)"><span data-i18n="priority.low">Low</span><span class="wants-filter-count">0</span></button>
     </div>
     <div class="order-tools">
     <div id="wants-find" class="wants-find" hidden>
-      <input type="search" class="field-control" id="combined-filter" data-i18n-placeholder="workflow.findInList" data-i18n-aria-label="workflow.findInList" aria-label="Find in list" oninput="scheduleMyListFilter(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();setWantsFindOpen(false)}">
+      <input type="search" class="field-control" id="combined-filter" enterkeyhint="go" data-i18n-placeholder="workflow.findInList" data-i18n-aria-label="workflow.findInList" aria-label="Find in list" oninput="scheduleMyListFilter(this.value)" onkeydown="onWantsSearchKey(event)">
       <button type="button" class="btn btn-secondary" onclick="setWantsFindOpen(false)" data-i18n="common.close" data-i18n-aria-label="workflow.closeFind" aria-label="Close find in list">Close</button>
     </div>
     </div>
+    </div>
     <div class="wants-feedback" id="wants-result" hidden>
-      <span role="status"></span>
-      <button class="btn btn-secondary" type="button" data-i18n="workflow.showAll" onclick="setWantsPriorityFilter('ALL')">All priorities</button>
+      <span role="status">
+        <span data-no-matches hidden data-i18n="workflow.noMatches">No matches</span>
+        <button type="button" data-jump-match hidden onclick="jumpToWantMatch()"></button>
+      </span>
+      <button class="btn btn-secondary" type="button" data-i18n="wantsView.all" onclick="setWantsPriorityFilter('ALL')">All wants</button>
       <button class="btn btn-secondary" type="button" data-i18n="workflow.clearSearch" onclick="clearWantsFilter()">Clear search</button>
     </div>
     <div class="wants-feedback" id="wants-reveal" hidden>
@@ -522,7 +542,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <!-- ADMIN -->
   <div class="page ui-container ui-container-wide" id="tab-admin">
     <div class="admin-shell">
-      <header class="admin-header"><div><h1 class="admin-title" data-i18n="admin.title">Admin</h1><p class="admin-subtitle" data-i18n="admin.subtitle">Review members, access, maintenance, and diagnostics without mixing routine scanning with sensitive actions.</p></div></header>
+      <header class="admin-header"><div><h1 class="admin-title" data-i18n="admin.title">Admin</h1><p class="admin-subtitle" data-i18n="admin.subtitle">Manage trainers and their access to Apri.</p></div></header>
       <nav class="admin-nav" aria-label="Admin sections" data-i18n-aria-label="admin.sectionsLabel">
         <button class="admin-nav-button" type="button" data-admin-target="overview" aria-current="page" onclick="setAdminSection('overview')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span data-i18n="admin.overview">Overview</span></button>
         <button class="admin-nav-button" type="button" data-admin-target="members" onclick="setAdminSection('members')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span data-i18n="admin.members">Members</span></button>
@@ -533,12 +553,12 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">A compact view of the member data already loaded for this session.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div></section>
       <section class="admin-section" data-admin-section="members" aria-labelledby="admin-members-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-members-heading" data-i18n="admin.members">Members</h2><p data-i18n="admin.membersHelp">Scan account readiness, list activity, and current roles. Sensitive actions live in their own sections.</p></div></div><div class="admin-member-list" id="admin-member-list"></div></section>
       <section class="admin-section" data-admin-section="access" aria-labelledby="admin-access-heading" hidden>
-        <div class="admin-section-heading"><div><h2 id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Approve access, add members, and change roles deliberately.</p></div></div>
+        <div class="admin-section-heading"><div><h2 id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Manage access for existing trainers. New requests are paused.</p></div></div>
+        <div class="join-review" hidden><header><h3 data-i18n="join.reviewTitle">Google requests</h3><button class="btn btn-secondary" type="button" id="join-review-refresh" data-i18n="join.refresh" onclick="loadAdmissionReview()">Refresh</button></header><p id="join-review-status" role="status"></p><div id="join-review-list"></div></div>
         <div id="pending-requests-section" style="display:none;margin-bottom:16px"><div class="sec" style="margin-top:0;display:flex;align-items:center;gap:6px"><span data-i18n="admin.pendingRequests">Pending requests</span> <span class="notif-badge" id="req-count-badge">0</span></div><div id="pending-requests-list"></div></div>
-        <div class="new-user-form"><h3><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-user-plus"></use></svg><span data-i18n="admin.addMember">Add member</span></h3><div class="frow"><input type="text" id="nu-name" data-i18n-placeholder="login.username" placeholder="Username" style="max-width:180px"><input type="text" id="nu-pin" data-i18n-placeholder="admin.pinPlaceholder" placeholder="Auto-generate or enter PIN" maxlength="6" inputmode="numeric" style="max-width:180px"><label id="nu-admin-wrap" class="admin-role-toggle"><input type="checkbox" id="nu-admin"><span data-i18n="admin.adminRole">Admin</span></label></div><button class="bsave" onclick="addUser()" style="margin-top:10px" data-i18n="admin.addMember">Add member</button></div>
         <div class="admin-role-list" id="admin-role-list"></div>
       </section>
-      <section class="admin-section" data-admin-section="maintenance" aria-labelledby="admin-maintenance-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-maintenance-heading" data-i18n="admin.maintenance">Maintenance</h2><p data-i18n="admin.maintenanceHelp">Account repair and backup tools are separated from routine member review.</p></div></div><div id="backup-reminder-slot"></div><div class="admin-actions"><button class="btn-export btn btn-secondary" onclick="exportData()" data-i18n-aria-label="admin.exportBackup" aria-label="Export backup"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-download"></use></svg><span data-i18n="admin.exportBackup">Export backup</span></button></div><div class="login-audit admin-maintenance-note" id="admin-reset-safety-note"></div><div class="admin-maintenance-list" id="admin-maintenance-list"></div></section>
+      <section class="admin-section" data-admin-section="maintenance" aria-labelledby="admin-maintenance-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-maintenance-heading" data-i18n="admin.maintenance">Maintenance</h2><p data-i18n="admin.maintenanceHelp">Fix sign-in problems or export a backup.</p></div></div><div id="backup-reminder-slot"></div><div class="admin-actions"><button class="btn-export btn btn-secondary" onclick="exportData()" data-i18n-aria-label="admin.exportBackup" aria-label="Export backup"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-download"></use></svg><span data-i18n="admin.exportBackup">Export backup</span></button></div><div class="login-audit admin-maintenance-note" id="admin-reset-safety-note"></div><div class="admin-maintenance-list" id="admin-maintenance-list"></div></section>
       <section class="admin-section" data-admin-section="diagnostics" aria-labelledby="admin-diagnostics-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-diagnostics-heading" data-i18n="admin.diagnostics">Diagnostics</h2><p data-i18n="admin.diagnosticsHelp">Reviewed security metadata and owner maintenance diagnostics.</p></div></div><div class="security-box" id="security-panel"></div><div class="login-audit" id="login-audit-panel" style="display:none"></div></section>
     </div>
   </div>
@@ -548,7 +568,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div class="ov" id="safe-transfer-modal" role="dialog" aria-modal="true" aria-labelledby="stb-title">
   <div class="modal" style="max-width:520px">
     <button class="ov-x" onclick="closeModal('safe-transfer-modal')" data-i18n-aria-label="common.close" aria-label="Close">×</button>
-    <h3 id="stb-title">🗑️ <span data-i18n="safeTransfer.title">Scoped transfer-review search</span></h3>
+    <h3 id="stb-title" data-i18n="safeTransfer.title">Review before transferring</h3>
     <div class="stb-modal-body">
       <div class="stb-intro">
         <span data-i18n="safeTransfer.intro">Uses complete shared wants from exactly the trainers you select. Review every match in Pokémon GO before transferring.</span>
@@ -568,7 +588,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
         <label class="stb-prefilter-row" for="stb-prefilter-chk" data-i18n-title="safeTransfer.safetyFiltersHelp" title="Adds safeguards for favorites, special states, and high-CP Pokémon before the species filter.">
           <input type="checkbox" id="stb-prefilter-chk" checked onchange="toggleSafeTransferPrefilter(this.checked)">
           <div class="stb-prefilter-body">
-            <div class="stb-prefilter-title">🛡️ <span data-i18n="safeTransfer.safetyFilters">Add never-transfer safety filters</span></div>
+            <div class="stb-prefilter-title"><span data-i18n="safeTransfer.safetyFilters">Add never-transfer safety filters</span></div>
             <div class="stb-prefilter-desc" id="stb-prefilter-preview">!favorite&!4*&!shiny&!shadow&!purified&!background&!traded&!legendary&!mythical&cp-2500&</div>
           </div>
         </label>
@@ -596,12 +616,13 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
 <!-- RESET PIN MODAL -->
 <div class="ov" id="rpin-modal" role="dialog" aria-modal="true" aria-labelledby="rpin-title">
-  <div class="modal">
-    <h3 id="rpin-title">🔑 <span data-i18n="admin.resetPin">Reset PIN</span></h3>
+  <form class="modal" onsubmit="event.preventDefault();confirmReset()">
+    <h3 id="rpin-title" data-i18n="admin.resetPin">Reset PIN</h3>
     <p style="font-size:13px;color:var(--muted);margin-bottom:14px"><span data-i18n="admin.forTrainer">For:</span> <strong id="rpin-target">—</strong></p>
-    <div class="field"><label data-i18n="profile.newPin">New PIN</label><input type="text" id="rpin-val" data-i18n-placeholder="profile.newPinPlaceholder" placeholder="New 6-digit PIN" maxlength="6" inputmode="numeric"></div>
-    <div class="mact"><button class="bghost" onclick="closeModal('rpin-modal')" data-i18n="common.cancel">Cancel</button><button class="bpri" onclick="confirmReset()" data-i18n="admin.resetAction">Reset</button></div>
-  </div>
+    <div class="field"><label for="rpin-val" data-i18n="profile.newPin">New PIN</label><input type="password" autocomplete="new-password" id="rpin-val" aria-describedby="rpin-message" data-i18n-placeholder="profile.newPinPlaceholder" placeholder="New 6-digit PIN" maxlength="6" inputmode="numeric"></div>
+    <p id="rpin-message" role="alert" hidden></p>
+    <div class="mact"><button type="button" class="bghost" onclick="closeModal('rpin-modal')" data-i18n="common.cancel">Cancel</button><button type="submit" class="bpri" data-i18n="admin.resetAction">Reset</button></div>
+  </form>
 </div>
 
 <!-- SIGN-IN HELP -->
@@ -612,9 +633,9 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <dt data-i18n="loginHelp.pin">Forgot your PIN?</dt>
       <dd data-i18n="loginHelp.pinBody">Ask a community admin to reset your PIN. You’ll keep your trainer profile and trade list.</dd>
       <dt data-i18n="loginHelp.pending">Waiting for approval?</dt>
-      <dd data-i18n="loginHelp.pendingBody">A community admin will give you your first PIN after approval. If you’ve already requested access, check with an admin before requesting again.</dd>
+      <dd data-i18n="loginHelp.pendingBody">New requests are paused. If you already applied, contact the community owner.</dd>
       <dt data-i18n="loginHelp.google">Use Google for this list?</dt>
-      <dd data-i18n="loginHelp.googleBody">Choose the same Google account you connected to this trainer. If Google asks you to create a new trainer, cancel and sign in with your existing username and PIN.</dd>
+      <dd data-i18n="loginHelp.googleBody">Sign in with your PIN, open the account menu and choose Connect Google. Next time, use the Google account you linked.</dd>
     </dl>
     <div class="signin-guide-actions">
       <button type="button" class="bpri" onclick="closeModal('signin-guide-modal')" data-i18n="common.done">Done</button>
@@ -626,36 +647,32 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- LOGIN HEALTH CHECK MODAL -->
 <div class="ov" id="login-health-modal" role="dialog" aria-modal="true" aria-labelledby="login-health-title">
   <div class="modal health-modal">
-    <h3 id="login-health-title" tabindex="-1">🩺 <span data-i18n="health.title">Sign-in health check</span></h3>
-    <div class="health-sub" data-i18n="health.description">Use this on a device that cannot sign in. It checks the app build, Firebase reachability, user access, and this browser’s service-worker cache.</div>
-    <div class="health-grid" id="login-health-grid"></div>
+    <h3 id="login-health-title" tabindex="-1" data-i18n="health.title">Sign-in health check</h3>
+    <p class="health-sub" data-i18n="health.description">Check sign-in and offline access. The report omits your trainer name and PIN.</p>
+    <div class="health-grid" id="login-health-grid" aria-live="polite"></div>
     <div class="health-actions">
-      <button class="bghost health-danger" onclick="clearLoginLocalCache()" data-i18n="health.clearCache">Repair app files and reload</button>
-      <div style="display:flex;gap:8px">
-        <button class="bghost" onclick="copyLoginHealthReport()" data-i18n="health.copyReport">Copy report</button>
-        <button class="bghost" onclick="runLoginHealthCheck()" data-i18n="health.recheck">Recheck</button>
-        <button class="bpri" onclick="closeModal('login-health-modal')" data-i18n="common.done">Done</button>
-      </div>
+      <button class="bghost" id="login-health-copy" disabled onclick="copyLoginHealthReport()" data-i18n="health.copyReport">Copy report</button>
+      <button class="bghost" onclick="runLoginHealthCheck()" data-i18n="health.recheck">Recheck</button>
+      <button class="bpri" onclick="closeModal('login-health-modal')" data-i18n="common.done">Done</button>
     </div>
-    <div class="health-copy-status" id="login-health-copy-status"></div>
+    <div id="login-health-copy-status" role="status"></div>
+    <button class="bghost health-repair" onclick="clearLoginLocalCache()" data-i18n="health.clearCache">Repair app files and reload</button>
   </div>
 </div>
 
 <!-- IMPORT MODAL -->
 <div class="ov" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
   <div class="modal import-modal">
-    <h3 id="import-title">📥 <span data-i18n="import.title">Import from search string</span></h3>
+    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
 
-    <!-- STEP 1: Paste -->
     <div class="import-step active" id="import-step1">
-      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category" onchange="myListType=this.value;buildAcItems()"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.5">
-        <span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
+      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
+      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
       </div>
-      <textarea class="import-textarea" id="import-str-input"
+      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
         data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
-      <div class="err" id="import-err"></div>
-      <div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:12px;margin-bottom:4px" data-i18n="import.priority">Add with priority:</div>
+      <div class="err" id="import-err" role="alert"></div>
+      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
       <div class="import-pri-row">
         <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
         <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
@@ -667,13 +684,23 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       </div>
     </div>
 
-    <!-- STEP 2: Preview -->
     <div class="import-step" id="import-step2">
-      <div class="import-summary" id="import-summary"></div>
+      <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
       <div id="import-warn-box"></div>
+      <div id="import-save-error" role="alert"></div>
+      <div id="import-search" class="app-search-shell search-filter" hidden>
+        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
+        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
+          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
+          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
+        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
+          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
+        </button>
+      </div>
       <div class="import-preview" id="import-preview-list"></div>
       <div class="mact">
         <button class="bghost" onclick="backToStep1()" data-i18n="common.back">← Back</button>
+        <button id="import-hide" class="btn btn-secondary" data-i18n="apri.hideImport" hidden onclick="closeModal('import-modal')">Hide</button>
         <button class="bpri" id="import-confirm-btn" onclick="confirmImport()" data-i18n="import.action">Import</button>
       </div>
     </div>
@@ -684,22 +711,35 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div class="ov" id="special-board-modal" role="dialog" aria-modal="true" aria-labelledby="special-board-title">
   <div class="modal special-board-modal">
     <h3 id="special-board-title" data-i18n="product.board">Board image</h3>
+    <p class="board-help" data-i18n="specialBoard.description">Choose which wants to include. Your list stays the same.</p>
+    <section aria-labelledby="board-selected-count">
+      <h4 id="board-selected-count" aria-live="polite"></h4>
+      <div class="special-board-list" id="special-lf-list"></div>
+    </section>
     <div id="board-contextual-search"></div>
-    <div class="special-board-grid">
-      <section class="special-board-col"><h4 data-i18n="product.lf">Looking For</h4><div class="special-board-list" id="special-lf-list"></div></section>
-    </div>
     <div class="mact">
       <button type="button" class="bghost" onclick="closeModal('special-board-modal');switchTab('mylist')" data-i18n="tradeMatch.editMyList">Edit My List</button>
       <button type="button" class="bghost" onclick="closeModal('special-board-modal')" data-i18n="common.close">Close</button>
-      <button type="button" class="bpri" onclick="exportSpecialBoardImage()" data-i18n="specialBoard.export">Export as image</button>
+      <button type="button" class="bpri" id="board-preview-action" onclick="exportSpecialBoardImage()" data-i18n="share.previewImage">Preview image</button>
     </div>
   </div>
 </div>
-<div class="ov" id="event-detail-modal" role="dialog" aria-modal="true" aria-labelledby="event-detail-title"><div class="modal event-detail-modal"><h2 id="event-detail-title"></h2><div id="event-detail-body"></div><div class="mact"><button type="button" class="bghost" onclick="closeModal('event-detail-modal')" data-i18n="common.close">Close</button></div></div></div>
+<div class="ov" id="event-detail-modal" role="dialog" aria-modal="true" aria-labelledby="event-detail-title">
+  <div class="modal event-detail-modal">
+    <div class="event-detail-bar">
+      <span id="event-detail-type" class="event-type-tag chip chip-status"></span>
+      <button type="button" class="btn btn-ghost" onclick="closeModal('event-detail-modal')" data-i18n="common.close">Close</button>
+    </div>
+    <div class="event-detail-scroll" role="region" aria-labelledby="event-detail-title" tabindex="0">
+      <h2 id="event-detail-title"></h2>
+      <div id="event-detail-body"></div>
+    </div>
+  </div>
+</div>
 <div class="ov" id="product-share-modal" role="dialog" aria-modal="true" aria-labelledby="product-share-title">
   <div class="modal product-share-modal">
     <h3 id="product-share-title" data-i18n="product.share">Share</h3>
-    <label for="product-share-format" data-i18n="share.format">Format</label>
+    <div class="share-controls"><label for="product-share-format" data-i18n="share.format">Format</label>
     <select id="product-share-format" class="field-control" onchange="setProductShareMode(this.value)">
       <option value="link" data-i18n="share.liveList">Public link</option>
       <option value="search" data-i18n="share.gameSearch">Pokémon GO search string</option>
@@ -713,8 +753,8 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <option value="full" data-i18n="phase2.full">Full list</option>
       <option value="top" data-i18n="phase2.top">High</option>
       <option value="selected" data-i18n="phase2.selected">Selected entries</option>
-    </select>
-    <details id="product-share-preview-wrap" class="share-preview-disclosure"><summary data-i18n="share.previewSelection">Preview selected wants</summary><div id="product-share-preview" class="product-share-preview" aria-live="polite"></div></details>
+    </select></div>
+    <details id="product-share-preview-wrap" ontoggle="previewProductShareOutput()"><summary id="share-preview-name">Wants</summary><div id="product-share-preview" class="product-share-preview" tabindex="0" role="region" aria-labelledby="share-preview-name"></div></details>
     <section id="product-share-link">
       <p id="share-link-scope-help"></p><p class="share-privacy-note" data-i18n="share.publicFields">Published profile details and want notes are visible. Saved changes update this public link.</p>
       <button type="button" id="share-link-action" class="btn btn-primary" onclick="copyShareLink()" data-i18n="product.publishCopy">Publish and copy link</button>
@@ -729,6 +769,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     </section>
     <section id="product-share-image" hidden class="share-format-actions">
       <details id="share-background-choices" class="share-background-choices" hidden></details>
+      <p id="share-image-status" role="status"></p>
       <button type="button" class="btn btn-primary" onclick="exportProductShareImage()" data-i18n="specialBoard.export">Export as image</button>
     </section>
     <section id="product-share-text" hidden class="share-format-actions">
@@ -743,7 +784,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       <p class="share-privacy-note" data-i18n="share.csvDetails">Full wants list, with one row per entry.</p>
       <button type="button" class="btn btn-secondary" data-full-list-export onclick="exportFullProductFormat('csv')" data-i18n="share.downloadCsv">Download CSV</button>
     </section>
-    <div class="mact"><button type="button" class="bghost" onclick="closeModal('product-share-modal')" data-i18n="common.close">Close</button></div>
+    <div class="mact"><button type="button" class="bghost" onclick="closeModal('product-share-modal')"><span class="sr-only" data-i18n="common.close">Close</span></button></div>
   </div>
 </div>
 
@@ -763,9 +804,9 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <p class="share-privacy-note" data-i18n="addFlow.priorityHelp">How much do you want it?</p>
     <fieldset class="wants-special-fields"><legend data-i18n="wantEditor.preferences">Preferences</legend><div class="combined-checks"><label><input type="checkbox" id="combined-shiny" onchange="refreshCombinedShinyAvailability()" aria-describedby="combined-shiny-hint"><span data-i18n="share.flagShiny">Shiny only</span></label></div><p id="combined-shiny-hint" class="share-privacy-note" role="status" hidden></p></fieldset>
     <fieldset class="combined-size-field"><legend data-i18n="addFlow.size">Size</legend><div class="combined-priorities"><label><input type="radio" name="combined-size" value="" onchange="setCombinedSize(this.value)"><span data-i18n="addFlow.any">Any</span></label><label><input type="radio" name="combined-size" value="xxl" onchange="setCombinedSize(this.value)"><span>XXL</span></label><label><input type="radio" name="combined-size" value="xxs" onchange="setCombinedSize(this.value)"><span>XXS</span></label></div><input type="checkbox" id="combined-xxl" hidden><input type="checkbox" id="combined-xxs" hidden><p id="combined-size-error" role="status" hidden data-i18n="addFlow.sizeConflict">This saved entry has both sizes. Choose one size before saving.</p></fieldset>
-    <details id="combined-preferences"><summary data-i18n="addFlow.details">Specific form or details</summary>
+    <div id="combined-background-field" hidden><label for="combined-background" id="combined-background-label" data-i18n="share.backgrounds">Backgrounds</label><select class="field-control" id="combined-background" onchange="renderCombinedBackgroundHelp()"></select><small id="combined-background-help" class="share-privacy-note"></small></div>
+    <details id="combined-preferences"><summary data-i18n="want.details">Lucky trade, form, gender &amp; notes</summary>
       <div class="combined-checks"><label><input type="checkbox" id="combined-lucky" onchange="renderCombinedPokemonSummary();renderCombinedBackgroundBatch()"><span data-i18n="addFlow.lucky">Lucky trade</span></label></div><p class="share-privacy-note" data-i18n="addFlow.luckyHelp">A desired outcome, not a guarantee.</p>
-      <div id="combined-background-field" hidden><label for="combined-background" id="combined-background-label" data-i18n="share.backgrounds">Backgrounds</label><select class="field-control" id="combined-background" onchange="renderCombinedBackgroundHelp()"></select><small id="combined-background-help" class="share-privacy-note"></small></div>
       <label><span data-i18n="myList.variantDetails">Variant details</span><input class="field-control" id="combined-mod" maxlength="160" oninput="renderCombinedBackgroundBatch()"></label>
       <label><span data-i18n="wantEditor.genderPreference">Gender preference</span><small class="combined-optional" data-i18n="wantEditor.optional">Optional</small><select class="field-control" id="combined-gender" onchange="refreshCombinedGenderOptions()" aria-describedby="combined-gender-hint"><option value="" data-i18n="wantEditor.anyGender">Any gender</option><option value="f">♀</option><option value="m">♂</option></select></label><p id="combined-gender-hint" class="share-privacy-note" role="status" hidden></p>
 
@@ -775,7 +816,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       </section>
     </div>
     <p id="combined-error" role="alert" tabindex="-1"></p>
-    <div class="mact"><button type="button" id="wants-remove" class="btn btn-secondary" onclick="saveCombinedEditor(true)" data-i18n="myList.remove">Remove</button><button type="button" id="combined-close" class="btn btn-secondary" onclick="cancelCombinedEditor()" data-i18n="common.cancel">Cancel</button><button type="submit" class="btn btn-primary" id="combined-save" data-i18n="common.save">Save</button></div>
+    <div class="mact"><button type="button" id="wants-remove" class="btn btn-secondary" onclick="wantDecision.remove()" data-i18n="myList.remove">Remove</button><button type="button" id="combined-close" class="btn btn-secondary" onclick="cancelCombinedEditor()" data-i18n="common.cancel">Cancel</button><button type="submit" class="btn btn-primary" id="combined-save" data-i18n="common.save">Save</button></div>
   </form>
 </div>
 <!-- READ-ONLY SHARE VIEW (#9) -->
@@ -814,7 +855,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <div class="modal settings-modal ui-container ui-container-wide">
     <div class="settings-modal-header">
       <div><h2 id="settings-title" data-i18n="settings.title">Settings</h2><p id="settings-description" data-i18n="settings.description">Manage your profile, app health, appearance, and session.</p></div>
-      <button type="button" class="settings-modal-close btn btn-secondary" onclick="closeModal('settings-modal')" data-i18n-aria-label="account.closeSettings" aria-label="Close settings"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-chevron-left"></use></svg><span data-i18n="account.closeSettings">Close settings</span></button>
+      <button type="button" class="settings-modal-close btn btn-secondary" onclick="closeModal('settings-modal')" data-i18n-aria-label="account.closeSettings" aria-label="Close settings"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg><span data-i18n="account.closeSettings">Close settings</span></button>
     </div>
     <div class="settings-modal-body">
       <div class="settings-layout" id="settings-layout">
@@ -836,9 +877,9 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
                 <div class="settings-identity-row">
                   <div class="profile-avatar-preview sprite-slot-avatar" id="settings-account-av">?</div>
                   <div class="settings-profile-copy"><strong id="settings-account-name">—</strong><span data-i18n="settings.profileTrainerName">Trainer name</span></div>
-                  <div class="profile-avatar-control"><input type="hidden" id="prof-av-input"><button type="button" class="profile-avatar-open btn btn-secondary" id="prof-av-open" onclick="openAvatarPicker()" aria-haspopup="dialog"><span id="prof-av-name" data-i18n="avatar.choose">Choose Pokémon</span></button><button type="button" class="profile-avatar-clear btn btn-ghost" id="prof-av-clear" onclick="clearAvatarSelection()" data-i18n="avatar.clear">Remove avatar</button></div>
+                  <div class="profile-avatar-control"><input type="hidden" id="prof-av-input"><button type="button" class="profile-avatar-open btn btn-secondary" id="prof-av-open" onclick="openAvatarPicker()" aria-haspopup="dialog" aria-expanded="false" aria-controls="prof-av-dialog"><span id="prof-av-name" data-i18n="avatar.choose">Choose Pokémon</span></button><button type="button" class="profile-avatar-clear btn btn-ghost" id="prof-av-clear" onclick="clearAvatarSelection()" data-i18n="avatar.clear">Remove avatar</button></div>
                 </div>
-                <div class="profile-avatar-dialog" id="prof-av-dialog" role="dialog" aria-modal="false" aria-labelledby="prof-av-dialog-title" hidden><div class="profile-avatar-dialog-head"><strong id="prof-av-dialog-title" data-i18n="avatar.title">Choose an avatar Pokémon</strong><button type="button" class="btn btn-icon" onclick="closeAvatarPicker()" data-i18n-aria-label="common.close" aria-label="Close">×</button></div><div class="app-search-shell"><svg class="ui-icon ui-icon-sm app-search-icon" aria-hidden="true"><use href="#ui-icon-search"></use></svg><input class="app-search-input" id="prof-av-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="prof-av-results" data-i18n-placeholder="avatar.search" placeholder="Search Pokémon" oninput="renderAvatarPicker(this.value)" onkeydown="avatarPickerKeydown(event)"></div><div class="profile-avatar-results" id="prof-av-results" role="listbox" data-i18n-aria-label="avatar.results" aria-label="Avatar Pokémon results" onkeydown="avatarPickerKeydown(event)"></div><p class="profile-avatar-help" data-i18n="avatar.help">Verified sprites are shown. More results appear as you search.</p></div>
+                <div class="profile-avatar-dialog" id="prof-av-dialog" role="dialog" aria-modal="false" aria-labelledby="prof-av-dialog-title" hidden><div class="profile-avatar-dialog-head"><strong id="prof-av-dialog-title" data-i18n="avatar.title">Choose an avatar Pokémon</strong><button type="button" class="btn btn-icon" onclick="closeAvatarPicker()" data-i18n-aria-label="common.close" aria-label="Close">×</button></div><div class="app-search-shell"><svg class="ui-icon ui-icon-sm app-search-icon" aria-hidden="true"><use href="#ui-icon-search"></use></svg><input class="app-search-input" id="prof-av-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="prof-av-results" data-i18n-aria-label="avatar.search" aria-label="Search Pokémon" data-i18n-placeholder="avatar.search" placeholder="Search Pokémon" oninput="renderAvatarPicker(this.value)" onkeydown="avatarPickerKeydown(event)"></div><div class="profile-avatar-results" id="prof-av-results" role="listbox" data-i18n-aria-label="avatar.results" aria-label="Avatar Pokémon results" onkeydown="avatarPickerKeydown(event)"></div><p class="profile-avatar-help" data-i18n="avatar.help">Verified sprites are shown. More results appear as you search.</p></div>
               </section>
               <section class="settings-profile-group" aria-labelledby="settings-profile-pogo-heading"><h3 id="settings-profile-pogo-heading" data-i18n="settings.profileGroupPokemonGo">Pokémon GO</h3><div class="settings-field-row"><label for="fc-inp"><span data-i18n="profile.friendCode">Friend Code</span><small data-i18n="settings.friendCodeHelp">12 digits, included when you share your trainer profile.</small></label><div><input class="field-control settings-friend-code" type="text" id="fc-inp" placeholder="0000 0000 0000" maxlength="14" inputmode="numeric" aria-describedby="fc-hint" oninput="formatFc(this);syncProfileDirtyState()"><div class="fc-hint" id="fc-hint"></div></div></div></section>
               <section class="settings-profile-group" aria-labelledby="settings-profile-about-heading"><h3 id="settings-profile-about-heading" data-i18n="settings.profileGroupAbout">About</h3><div class="settings-field-row profile-bio-field"><label for="prof-bio"><span data-i18n="profile.bio">Bio</span><small data-i18n="settings.profileSharedOptional">Optional, included when you share your profile.</small></label><textarea class="field-control" id="prof-bio" data-i18n-placeholder="profile.bioPlaceholder" placeholder="For example, your area and trade preferences" maxlength="120" rows="3" oninput="syncProfileDirtyState()"></textarea></div><div class="settings-field-row"><label for="prof-discord"><span data-i18n="profile.discordHandle">Discord handle</span><small data-i18n="common.optional">Optional</small></label><input class="field-control" type="text" id="prof-discord" placeholder="username#1234 or username" maxlength="40" oninput="syncProfileDirtyState()"></div></section>
@@ -850,7 +891,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
             <div class="language-settings-controls">
               <label class="language-primary-row" for="settings-language"><span data-i18n="settings.languageLabel">Interface language</span><select class="field-control" id="settings-language" onchange="changeInterfaceLocale(this.value)"><option value="en" data-i18n="locale.en">English</option><option value="ja" data-i18n="locale.ja">日本語</option><option value="es" data-i18n="locale.es">Español</option><option value="de" data-i18n="locale.de">Deutsch</option></select></label>
               <p class="language-follow-copy" id="settings-search-language-automatic" data-i18n="settings.searchLanguageAutomatic">Pokémon GO search commands automatically use this language.</p>
-              <label class="language-override-toggle" for="settings-search-language-override"><input type="checkbox" id="settings-search-language-override" onchange="togglePokemonGoSearchLocaleOverride(this.checked)" aria-controls="settings-search-language-override-row" aria-describedby="settings-search-language-override-help"><span data-i18n="settings.searchLanguageOverride">Use a different Pokémon GO search language</span></label>
+              <label class="language-override-toggle" for="settings-search-language-override"><input type="checkbox" id="settings-search-language-override" class="picker-check" onchange="togglePokemonGoSearchLocaleOverride(this.checked)" aria-controls="settings-search-language-override-row" aria-describedby="settings-search-language-override-help"><span data-i18n="settings.searchLanguageOverride">Use a different Pokémon GO search language</span></label>
               <small class="language-override-help" id="settings-search-language-override-help" data-i18n="settings.searchLanguageOverrideHelp">Turn this on only when Pokémon GO uses a different language from this app.</small>
               <div class="language-override-row" id="settings-search-language-override-row" hidden><label class="language-field" for="settings-search-language"><span data-i18n="settings.searchLanguageLabel">Pokémon GO search language</span><select class="field-control" id="settings-search-language" onchange="changePokemonGoSearchLocale(this.value)" disabled aria-describedby="settings-search-language-override-help"><option value="en" data-i18n="locale.en">English</option><option value="ja" data-i18n="locale.ja">日本語</option><option value="es" data-i18n="locale.es">Español</option><option value="de" data-i18n="locale.de">Deutsch</option></select></label></div>
             </div>
@@ -858,30 +899,30 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
           <section class="settings-section settings-account-only" data-settings-section="appearance" aria-labelledby="settings-appearance-heading">
             <div class="settings-section-heading"><h2 id="settings-appearance-heading" data-i18n="settings.sectionAppearance">Appearance</h2><p data-i18n="settings.appearanceSummary">Choose how the app looks on this device.</p></div>
             <div class="settings-appearance-group"><h3 data-i18n="settings.themeLabel">Theme</h3><div class="settings-theme-options" role="group" data-i18n-aria-label="settings.themeLabel" aria-label="Theme"><button type="button" class="bghost settings-theme-option" data-settings-theme="auto" onclick="setSettingsTheme('auto')" data-i18n="settings.themeSystem">System</button><button type="button" class="bghost settings-theme-option" data-settings-theme="light" onclick="setSettingsTheme('light')" data-i18n="settings.themeLight">Light</button><button type="button" class="bghost settings-theme-option" data-settings-theme="dark" onclick="setSettingsTheme('dark')" data-i18n="settings.themeDark">Dark</button></div></div>
-            <div class="settings-appearance-group" id="settings-background-group"><h3 data-i18n="settings.backgroundLabel">Background</h3><p id="settings-background-help" data-i18n="settings.backgroundSummary">Backgrounds are shown in dark theme. Your choice is kept when light theme is active.</p><input type="hidden" id="prof-wallpaper" value="mono"><div class="wp-picker" id="wp-picker" role="group" aria-describedby="settings-background-help settings-background-status"></div><div class="settings-background-status" id="settings-background-status" role="status" aria-live="polite"></div><div class="settings-form-actions"><button class="bpri btn btn-primary" onclick="saveAppearance()" data-i18n="common.save">Save</button></div></div>
+            <div class="settings-appearance-group" id="settings-background-group"><h3 data-i18n="settings.backgroundLabel">Background</h3><p id="settings-background-help" data-i18n="settings.backgroundSummary">Backgrounds are shown in dark theme. Your choice is kept when light theme is active.</p><input type="hidden" id="prof-wallpaper" value="mono"><div class="wp-picker" id="wp-picker" role="group" aria-describedby="settings-background-help settings-background-status"></div><div class="settings-background-status" id="settings-background-status" role="status" aria-live="polite"></div><div class="settings-form-actions"><button type="button" class="btn btn-secondary" id="cancel-wallpaper" onclick="cancelWallpaperPreview()" hidden data-i18n="common.cancel">Cancel</button><button type="button" class="bpri btn btn-primary" onclick="saveAppearance()" disabled data-i18n="settings.saveBackground">Save background</button></div></div>
           </section>
           <section class="settings-section account-security-panel settings-account-only" data-settings-section="security" id="settings-account-security" aria-labelledby="settings-account-security-heading" data-provider-actions="disabled">
         <div class="account-security-intro"><h2 id="settings-account-security-heading" data-i18n="security.title">Account &amp; Security</h2><p data-i18n="security.description">Manage how you sign in to this trainer account.</p></div>
-        <div class="settings-profile-card card-row"><div class="av" aria-hidden="true">#</div><div class="settings-profile-copy"><span data-i18n="settings.currentIdentity">Current account</span><strong class="settings-identity-value" id="settings-security-name">—</strong></div></div>
-        <div class="settings-security-pin" id="settings-security-pin-panel"><div class="settings-section-heading"><h3 data-i18n="settings.pinTitle">Update PIN</h3><p data-i18n="settings.pinSummary">Your six-digit PIN remains the active sign-in method.</p></div><div class="settings-form"><div class="field"><label for="np1" data-i18n="profile.newPin">New PIN</label><input class="field-control" type="password" id="np1" autocomplete="new-password" data-i18n-placeholder="profile.newPinPlaceholder" placeholder="New 6-digit PIN" maxlength="6" inputmode="numeric"></div><div class="field"><label for="np2" data-i18n="profile.confirmPin">Confirm PIN</label><input class="field-control" type="password" id="np2" autocomplete="new-password" data-i18n-placeholder="profile.confirmPinPlaceholder" placeholder="Confirm" maxlength="6" inputmode="numeric"></div><div class="settings-form-status" id="pin-err" role="status" aria-live="polite"></div><div class="settings-form-actions"><button id="settings-pin-save" class="bpri btn btn-primary" onclick="savePinSettings()" data-i18n="settings.pinSave">Update PIN</button></div></div></div>
-        <div class="settings-section-heading"><h3 data-i18n="security.connectedAccounts">Connected accounts</h3><p data-i18n="security.connectedAccountsHelp">Authentication methods connected to this trainer account.</p></div>
-        <div class="account-security-methods" role="list" data-i18n-aria-label="security.methodsLabel" aria-label="Sign-in methods">
-          <div class="account-security-method" role="listitem" data-provider="username-pin"><span class="account-security-provider-icon" aria-hidden="true">#</span><div class="account-security-copy"><strong data-i18n="security.usernamePin">Username and PIN</strong><span data-provider-detail data-i18n="security.usernamePinHelp">Your existing sign-in remains connected to this Firebase account.</span></div><span class="account-security-status is-active" data-provider-status><span data-provider-status-icon aria-hidden="true">✓</span><span data-provider-status-label data-i18n="security.connected">Connected</span></span></div>
-          <div class="account-security-method account-security-provider-development" role="listitem" data-provider="google" hidden><span class="account-security-provider-icon" aria-hidden="true">G</span><div class="account-security-copy"><strong data-i18n="security.google">Google</strong><span data-provider-detail data-i18n="security.providerDevelopmentOnly">Available only in development after provider configuration.</span></div><div class="account-security-method-actions"><span class="account-security-status" data-provider-status><span data-provider-status-icon aria-hidden="true">○</span><span data-provider-status-label data-i18n="security.unavailable">Unavailable</span></span><button type="button" class="account-security-action btn" data-provider-action onclick="handleGoogleAccountAction()" hidden></button></div></div>
-          <div class="account-security-method account-security-provider-development" role="listitem" data-provider="discord" hidden><span class="account-security-provider-icon" aria-hidden="true">D</span><div class="account-security-copy"><strong data-i18n="security.discord">Discord</strong><span data-provider-detail data-i18n="security.providerDevelopmentOnly">Available only in development after provider configuration.</span></div><span class="account-security-status" data-provider-status><span data-provider-status-icon aria-hidden="true">○</span><span data-provider-status-label data-i18n="security.unavailable">Unavailable</span></span></div>
+        <div class="settings-profile-card card-row"><div class="av" data-glyph="key"></div><div class="settings-profile-copy"><span data-i18n="settings.currentIdentity">Current account</span><strong class="settings-identity-value" id="settings-security-name">—</strong></div></div>
+        <div class="settings-section-heading"><h3 data-i18n="security.connectedAccounts">Connected accounts</h3><p class="sr-only" id="security-methods-help" data-i18n="security.connectedAccountsHelp">Authentication methods connected to this trainer account.</p></div>
+        <div class="account-security-methods" role="list" aria-describedby="security-methods-help" data-i18n-aria-label="security.methodsLabel" aria-label="Sign-in methods">
+          <div class="account-security-method" role="listitem" data-provider="username-pin"><span class="account-security-provider-icon" aria-hidden="true">#</span><div class="account-security-copy"><strong data-i18n="security.usernamePin">Username and PIN</strong><span data-provider-detail>Existing trainers can keep using their PIN.</span></div><span class="account-security-status is-active" data-provider-status><span data-provider-status-icon aria-hidden="true">✓</span><span data-provider-status-label>Connected</span></span></div>
+          <div class="account-security-method account-security-provider-development" role="listitem" data-provider="google" hidden><span class="account-security-provider-icon" aria-hidden="true">G</span><div class="account-security-copy" aria-live="polite" aria-atomic="true"><strong data-i18n="security.google">Google</strong><span data-provider-detail>Available only in development after provider configuration.</span></div><div class="account-security-method-actions"><span class="account-security-status" data-provider-status><span data-provider-status-icon aria-hidden="true">○</span><span data-provider-status-label>Unavailable</span></span><button type="button" class="account-security-action btn" data-provider-action onclick="handleGoogleAccountAction()" hidden></button></div></div>
+          <div class="account-security-method account-security-provider-development" role="listitem" data-provider="discord" hidden><span class="account-security-provider-icon" aria-hidden="true">D</span><div class="account-security-copy"><strong data-i18n="security.discord">Discord</strong><span data-provider-detail>Available only in development after provider configuration.</span></div><span class="account-security-status" data-provider-status><span data-provider-status-icon aria-hidden="true">○</span><span data-provider-status-label>Unavailable</span></span></div>
         </div>
-        <p class="account-security-notice" role="status" aria-live="polite" data-i18n="security.foundationNotice">Additional sign-in providers are not enabled in this release.</p>
-        <button class="settings-tool" id="settings-logout" onclick="logout()"><span aria-hidden="true">↪</span><span data-i18n="settings.logoutAction">Sign out</span></button>
+        <p class="account-security-notice" hidden role="status" aria-live="polite" data-i18n="security.foundationNotice">Additional sign-in providers are not enabled in this release.</p>
+        <div class="settings-security-pin" id="settings-security-pin-panel"><div class="settings-section-heading"><h3 data-i18n="settings.pinTitle">Update PIN</h3><p data-i18n="settings.pinSummary">Your PIN still works after you connect Google.</p></div><div class="settings-form"><div class="field"><label for="np1" data-i18n="profile.newPin">New PIN</label><input class="field-control" type="password" id="np1" autocomplete="new-password" data-i18n-placeholder="profile.newPinPlaceholder" placeholder="New 6-digit PIN" maxlength="6" inputmode="numeric"></div><div class="field"><label for="np2" data-i18n="profile.confirmPin">Confirm PIN</label><input class="field-control" type="password" id="np2" autocomplete="new-password" data-i18n-placeholder="profile.confirmPinPlaceholder" placeholder="Confirm" maxlength="6" inputmode="numeric"></div><div class="settings-form-status" id="pin-err" role="status" aria-live="polite"></div><div class="settings-form-actions"><button id="settings-pin-save" class="bpri btn btn-primary" onclick="savePinSettings()" data-i18n="settings.pinSave">Update PIN</button></div></div></div>
+        <button class="settings-tool" id="settings-logout" onclick="requestSignOut()"><span aria-hidden="true">↪</span><span data-i18n="settings.logoutAction">Sign out</span></button>
           </section>
           <section class="settings-section settings-account-only" data-settings-section="tools" aria-labelledby="settings-tools-heading"><div class="settings-section-heading"><h2 id="settings-tools-heading" data-i18n="settings.sectionTools">Tools</h2><p data-i18n="settings.toolsSummary">Open occasional list and app utilities.</p></div><div class="settings-tool-list">
-            <button class="settings-tool" onclick="openSettingsTool('import')"><span aria-hidden="true">⇩</span><span data-i18n="import.title">Import from search string</span></button>
-            <button class="settings-tool" onclick="openSettingsTool('export')"><span aria-hidden="true">⇧</span><span data-i18n="settings.exportList">Export My List</span></button>
-            <button class="settings-tool" onclick="openSettingsTool('safe-transfer')"><span aria-hidden="true">⌁</span><span data-i18n="safeTransfer.title">Scoped transfer-review search</span></button>
-            <button class="settings-tool" id="settings-shortcuts" onclick="openSettingsTool('shortcuts')"><span aria-hidden="true">⌨</span><span data-i18n="settings.shortcutsAction">Keyboard shortcuts</span></button>
-            <button class="settings-tool" id="settings-health" onclick="openSettingsTool('health')"><span aria-hidden="true">●</span><span data-i18n="settings.healthAction">App status</span></button>
-            <button class="settings-tool settings-admin-only" onclick="openSettingsTool('backup')" hidden><span aria-hidden="true">⬇</span><span data-i18n="admin.exportBackup">Export backup</span></button>
+            <button class="settings-tool" onclick="openSettingsTool('import')" data-glyph="download"><span data-i18n="import.title">Import from search string</span></button>
+            <button class="settings-tool" onclick="openSettingsTool('export')" data-glyph="upload"><span data-i18n="settings.exportList">Export My List</span></button>
+            <button class="settings-tool" onclick="openSettingsTool('safe-transfer')" data-glyph="shield"><span data-i18n="safeTransfer.title">Scoped transfer-review search</span></button>
+            <button class="settings-tool" id="settings-shortcuts" onclick="openSettingsTool('shortcuts')" data-glyph="keys"><span data-i18n="settings.shortcutsAction">Keyboard shortcuts</span></button>
+            <button class="settings-tool" id="settings-health" onclick="openSettingsTool('health')" data-glyph="activity"><span data-i18n="settings.healthAction">App status</span></button>
+            <button class="settings-tool settings-admin-only" onclick="openSettingsTool('backup')" hidden data-glyph="download"><span data-i18n="admin.exportBackup">Export backup</span></button>
           </div></section>
-          <section class="settings-section local-preferences-panel settings-account-only" data-settings-section="data" aria-labelledby="settings-local-tools-heading"><div class="settings-section-heading"><h2 id="settings-local-tools-heading" data-i18n="settings.sectionData">App &amp; Data</h2></div><div class="trainer-sync-status" id="trainer-sync-local-status" role="status" aria-live="polite" aria-atomic="true"><span class="trainer-sync-status-icon" aria-hidden="true">▣</span><div class="trainer-sync-status-copy"><strong data-i18n="trainer.syncState.local-only">Saved on this device</strong><span class="trainer-sync-status-detail" data-i18n="trainer.syncStatus.localOnlyDetail">Cross-device sync is not active. Your saved trainers remain on this device.</span></div></div><p class="trainer-sync-diagnostic" id="trainer-sync-diagnostic" hidden></p><div class="trainer-sync-preserved-review" id="trainer-sync-preserved-review" hidden><strong data-i18n="accountSync.preservedReviewTitle">Review older copies</strong><p id="trainer-sync-preserved-review-count"></p><details id="trainer-sync-preserved-review-details" ontoggle="renderAccountSyncPreservedDetails()"><summary data-i18n="accountSync.preservedDetailsAction">See which Pokémon differ</summary><div id="trainer-sync-preserved-review-items" class="trainer-sync-preserved-items"></div></details><button class="settings-tool trainer-sync-review-action" id="trainer-sync-preserved-review-action" type="button" onclick="useSavedAccountCopyForPreservedReview()" aria-describedby="trainer-sync-preserved-review-count"><span aria-hidden="true">✓</span><span data-i18n="accountSync.useSavedAccountCopy">Keep current saved list</span></button></div><button class="settings-tool trainer-sync-recovery" id="trainer-sync-recovery" type="button" onclick="requestAccountSyncRecovery()" hidden><span aria-hidden="true">↻</span><span id="trainer-sync-recovery-label"></span></button><button class="settings-tool" id="settings-install" onclick="triggerInstall()"><span aria-hidden="true">⬇</span><span data-i18n="app.install">Install</span></button><p class="settings-release" id="settings-release-id"></p></section>
+          <section class="settings-section local-preferences-panel settings-account-only" data-settings-section="data" aria-labelledby="settings-local-tools-heading"><div class="settings-section-heading"><h2 id="settings-local-tools-heading" data-i18n="settings.sectionData">App &amp; Data</h2></div><div class="trainer-sync-status" id="trainer-sync-local-status" role="status" aria-live="polite" aria-atomic="true"><span class="trainer-sync-status-icon" data-glyph="archive"></span><div class="trainer-sync-status-copy"><strong data-i18n="trainer.syncState.local-only">Saved on this device</strong><span class="trainer-sync-status-detail" data-i18n="trainer.syncStatus.localOnlyDetail">Cross-device sync is not active. Your saved trainers remain on this device.</span></div></div><p class="trainer-sync-diagnostic" id="trainer-sync-diagnostic" hidden></p><div class="trainer-sync-preserved-review" id="trainer-sync-preserved-review" hidden><strong data-i18n="accountSync.preservedReviewTitle">Review older copies</strong><p id="trainer-sync-preserved-review-count"></p><details id="trainer-sync-preserved-review-details" ontoggle="renderAccountSyncPreservedDetails()"><summary data-i18n="accountSync.preservedDetailsAction">See which Pokémon differ</summary><div id="trainer-sync-preserved-review-items" class="trainer-sync-preserved-items"></div></details><button class="settings-tool trainer-sync-review-action" id="trainer-sync-preserved-review-action" type="button" onclick="useSavedAccountCopyForPreservedReview()" aria-describedby="trainer-sync-preserved-review-count" data-glyph="check"><span data-i18n="accountSync.useSavedAccountCopy">Keep current saved list</span></button></div><button class="settings-tool trainer-sync-recovery" id="trainer-sync-recovery" type="button" onclick="requestAccountSyncRecovery()" hidden data-glyph="refresh"><span id="trainer-sync-recovery-label"></span></button><button class="settings-tool" id="settings-install" onclick="triggerInstall()" data-glyph="download"><span data-i18n="app.install">Install</span></button><p class="settings-release" id="settings-release-id"></p></section>
         </div>
       </div>
     </div>
@@ -891,8 +932,8 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- KEYBOARD SHORTCUTS CHEAT SHEET (#17) -->
 <div class="ov" id="shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
   <div class="modal" style="max-width:520px">
-    <h3 id="shortcuts-title">⌨️ <span data-i18n="shortcuts.title">Keyboard shortcuts</span></h3>
-    <div class="shortcut-grid">
+    <h3 id="shortcuts-title" data-i18n="shortcuts.title">Keyboard shortcuts</h3>
+    <div class="shortcut-grid" role="region" aria-labelledby="shortcuts-title" tabindex="0">
       <div class="shortcut-section-hdr" data-i18n="shortcuts.navigation">Navigation</div>
       <div class="shortcut-row"><kbd>b</kbd><span data-i18n="shortcuts.findTrainer">Open Find Trainer</span></div>
       <div class="shortcut-row"><kbd>m</kbd><span data-i18n="shortcuts.myList">Open My List</span></div>
@@ -912,130 +953,114 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   </div>
 </div>
 
-<!-- FIRST-RUN TOUR (#25) -->
-<div class="ov" id="tour-modal" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-  <div class="modal" style="max-width:var(--container-narrow)">
-    <div class="tour-progress" id="tour-progress"></div>
-    <h3 id="tour-title"></h3>
-    <div id="tour-body" class="tour-body"></div>
-    <div class="mact" style="justify-content:space-between">
-      <button class="bghost" onclick="skipTour()" data-i18n="tour.skip">Skip tour</button>
-      <div style="display:flex;gap:6px">
-        <button class="bghost" id="tour-prev-btn" onclick="tourPrev()" data-i18n="common.back">← Back</button>
-        <button class="bpri" id="tour-next-btn" onclick="tourNext()" data-i18n="common.next">Next →</button>
-      </div>
-    </div>
-  </div>
-</div>
-
   <dialog class="legal-dialog" id="legal-dialog" aria-labelledby="legal-dialog-title">
     <div class="legal-dialog-header"><h2 id="legal-dialog-title" tabindex="-1" data-i18n="legal.title">Legal &amp; acknowledgements</h2><form method="dialog"><button type="submit" class="btn btn-icon" data-i18n-aria-label="common.close" aria-label="Close">×</button></form></div>
     <div class="legal-acknowledgements">
       <h3 data-i18n="legal.sourcesTitle">Data &amp; asset acknowledgements</h3>
-      <p data-i18n="legal.sourceUse">PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database provides selected Pokémon HOME and Pokémon GO visual fallbacks.</p>
-      <p data-i18n="legal.referenceUse">PokeMiners, Serebii, Pokémon GO Hub, and official Pokémon GO announcements are used only to research catalog metadata; their artwork is not served by PoGo Trades.</p>
+      <p data-i18n="legal.sourceUse">PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database is a source of Pokémon HOME and Pokémon GO sprites.</p>
+      <p data-i18n="legal.referenceUse">Apri includes selected sprites and backgrounds from PokeMiners, Serebii, Dittobase, Pokemod, Margxt and Gabrielense/pogorewind.</p>
+      <p data-i18n="legal.backgroundUse">Official Pokémon GO announcements and Pokémon GO Hub inform catalog research.</p>
       <p data-i18n="legal.rights">Pokémon, Pokémon GO, character names, images, and related marks are the property of their respective rights holders.</p>
-      <p data-i18n="legal.unofficial">PoGo Trades is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.</p>
+      <p data-i18n="legal.unofficial">Apri is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.</p>
     </div>
     <form method="dialog" class="legal-dialog-actions"><button type="submit" class="btn btn-secondary" data-i18n="common.done">Done</button></form>
   </dialog>
  </main>
 
-<footer class="app-legal-footer" id="app-legal-footer"><button type="button" onclick="openLegalAcknowledgements(this)" data-i18n="legal.footer">Unofficial fan-made tool · Legal &amp; acknowledgements</button><span aria-hidden="true">·</span><a href="?legal=privacy">Privacy</a></footer>
+<footer class="app-legal-footer" id="app-legal-footer"><button type="button" onclick="openLegalAcknowledgements(this)" data-i18n="legal.footer">Unofficial fan-made tool · Legal &amp; acknowledgements</button><span aria-hidden="true">·</span><a data-i18n="apri.privacy" hreflang="en" href="?legal=privacy">Privacy</a></footer>
 
 <!-- PTR Indicator -->
-<div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">↓</div>
 
 <template id="pogo-feature-assets">
-<script src="data.js?v=2026-12-14.194"></script>
-<script src="js/domain/productLimits.js?v=2026-12-14.194"></script>
-<script src="js/domain/favoriteCapabilities.js?v=2026-12-14.194"></script>
-<script src="js/domain/favoritePickerModel.js?v=2026-12-14.194"></script>
-<script src="js/domain/priorities.js?v=2026-12-14.194"></script>
-<script src="js/ui/badges.js?v=2026-12-14.194"></script>
-<script src="js/domain/username.js?v=2026-12-14.194"></script>
-<script src="js/domain/requestAccess.js?v=2026-12-14.194"></script>
-<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-14.194"></script>
-<script src="js/domain/priorityValues.js?v=2026-12-14.194"></script>
-<script src="js/domain/scheduleDates.js?v=2026-12-14.194"></script>
-<script src="js/domain/pokemonSearchTerms.js?v=2026-12-14.194"></script>
-<script src="js/domain/pokemonEntryRules.js?v=2026-12-14.194"></script>
-<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-14.194"></script>
-<script src="js/domain/safeTransferRestoration.js?v=2026-12-14.194"></script>
-<script src="js/domain/searchStrings.js?v=2026-12-14.194"></script>
-<script src="js/ui/stringHtml.js?v=2026-12-14.194"></script>
-<script src="js/ui/safeTransferCandidate.js?v=2026-12-14.194"></script>
-<script src="js/domain/scheduleEventRules.js?v=2026-12-14.194"></script>
-<script src="js/domain/scheduleTradeRules.js?v=2026-12-14.194"></script>
-<script src="js/domain/pokemonKeys.js?v=2026-12-14.194"></script>
-<script src="js/domain/publicPokemonDex.js?v=2026-12-14.194"></script>
-<script src="js/domain/spriteSlugs.js?v=2026-12-14.194"></script>
-<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-14.194"></script>
-<script src="js/domain/fuzzyText.js?v=2026-12-14.194"></script>
-<script src="js/domain/autocompleteText.js?v=2026-12-14.194"></script>
-<script src="js/domain/autocompleteMatching.js?v=2026-12-14.194"></script>
-<script src="js/domain/autocompleteRanking.js?v=2026-12-14.194"></script>
-<script src="js/domain/relativeTime.js?v=2026-12-14.194"></script>
-<script src="js/domain/clientRelease.js?v=2026-12-14.194"></script>
-<script src="js/domain/favoriteCardInteractions.js?v=2026-12-14.194"></script>
-<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-14.194"></script>
-<script src="js/domain/trainerDiscovery.js?v=2026-12-14.194"></script>
-<script src="js/domain/tradeListComparison.js?v=2026-12-14.194"></script>
-<script src="js/domain/eventPresentation.js?v=2026-12-14.194"></script>
-<script src="js/domain/publicSharePublication.js?v=2026-12-14.194"></script>
-<script src="js/domain/providerPublicProjection.js?v=2026-12-14.194" data-pogo-provider-public-capability></script>
-<script src="js/domain/accountSyncModel.js?v=2026-12-14.194"></script>
-<script src="js/domain/accountSyncMerge.js?v=2026-12-14.194"></script>
-<script src="js/domain/accountSyncMigration.js?v=2026-12-14.194"></script>
-<script src="js/domain/accountSyncProduct.js?v=2026-12-14.194"></script>
-<script src="js/domain/trainerPreferences.js?v=2026-12-14.194"></script>
-<script src="js/domain/authenticationReadiness.js?v=2026-12-14.194"></script>
-<script src="js/domain/authProviderRegistry.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/domain/providerContinuationState.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingModel.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingController.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/domain/providerOnboardingModel.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/services/googleAuthAdapter.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/services/providerAccountFoundation.js?v=2026-12-14.194" data-pogo-provider-capability></script>
-<script src="js/domain/loginDirectory.js?v=2026-12-14.194"></script>
-<script src="js/utils/textSafety.js?v=2026-12-14.194"></script>
-<script src="js/ui/stringPanels.js?v=2026-12-14.194"></script>
-<script src="js/ui/emptyState.js?v=2026-12-14.194"></script>
-<script src="js/i18n/locales/en.js?v=2026-12-14.194"></script>
-<script src="js/i18n/locales/ja.js?v=2026-12-14.194"></script>
-<script src="js/i18n/locales/es.js?v=2026-12-14.194"></script>
-<script src="js/i18n/locales/de.js?v=2026-12-14.194"></script>
-<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-14.194"></script>
-<script src="js/i18n/pokemonNames/variants.js?v=2026-12-14.194"></script>
-<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-14.194"></script>
-<script src="js/i18n/pokemonNames/core.js?v=2026-12-14.194"></script>
-<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-14.194"></script>
-<script src="js/i18n/eventLabels/core.js?v=2026-12-14.194"></script>
-<script src="js/i18n/core.js?v=2026-12-14.194"></script>
-<script src="js/services/firebaseClient.js?v=2026-12-14.194"></script>
-<script src="js/services/firebaseAppCheck.js?v=2026-12-14.194"></script>
-<script src="js/services/providerPublicShareGateway.js?v=2026-12-14.194" data-pogo-provider-public-capability></script>
-<script src="js/services/favoriteResolverClient.js?v=2026-12-14.194"></script>
-<script src="js/services/favoriteWriteTransport.js?v=2026-12-14.194"></script>
-<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-14.194"></script>
-<script src="js/data/subscriptionManager.js?v=2026-12-14.194"></script>
-<script src="js/data/listenerLifecycle.js?v=2026-12-14.194"></script>
-<script src="js/data/sessionCacheBoundary.js?v=2026-12-14.194"></script>
-<script src="js/data/currentUserRepository.js?v=2026-12-14.194"></script>
-<script src="js/data/ownedDataCoordinator.js?v=2026-12-14.194"></script>
-<script src="js/data/publicShareRepository.js?v=2026-12-14.194"></script>
-<script src="js/data/trainerHistoryStore.js?v=2026-12-14.194"></script>
-<script src="js/data/favoriteShareSessionCache.js?v=2026-12-14.194"></script>
-<script src="js/data/accountSyncJournal.js?v=2026-12-14.194"></script>
-<script src="js/data/accountSyncRepository.js?v=2026-12-14.194"></script>
-<script src="js/data/favoriteAdditionRepository.js?v=2026-12-14.194"></script>
-<script src="js/data/accountSyncController.js?v=2026-12-14.194"></script>
-<script src="js/data/favoriteAdditions.js?v=2026-12-14.194"></script>
-<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-14.194"></script>
-<script src="js/data/accountSyncRuntime.js?v=2026-12-14.194"></script>
-<script src="js/app/favoritePicker.js?v=2026-12-14.194"></script>
-<script src="js/domain/backgroundPersistence.js?v=2026-12-14.194"></script>
-<script src="js/app/application.js?v=2026-12-14.194"></script>
+<script src="data.js?v=2026-12-17.195"></script>
+<script src="js/domain/productLimits.js?v=2026-12-17.195"></script>
+<script src="js/domain/favoriteCapabilities.js?v=2026-12-17.195"></script>
+<script src="js/domain/favoritePickerModel.js?v=2026-12-17.195"></script>
+<script src="js/domain/priorities.js?v=2026-12-17.195"></script>
+<script src="js/ui/badges.js?v=2026-12-17.195"></script>
+<script src="js/domain/username.js?v=2026-12-17.195"></script>
+<script src="js/domain/requestAccess.js?v=2026-12-17.195"></script>
+<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-17.195"></script>
+<script src="js/domain/priorityValues.js?v=2026-12-17.195"></script>
+<script src="js/domain/scheduleDates.js?v=2026-12-17.195"></script>
+<script src="js/domain/pokemonSearchTerms.js?v=2026-12-17.195"></script>
+<script src="js/domain/pokemonEntryRules.js?v=2026-12-17.195"></script>
+<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-17.195"></script>
+<script src="js/domain/safeTransferRestoration.js?v=2026-12-17.195"></script>
+<script src="js/domain/searchStrings.js?v=2026-12-17.195"></script>
+<script src="js/ui/stringHtml.js?v=2026-12-17.195"></script>
+<script src="js/ui/safeTransferCandidate.js?v=2026-12-17.195"></script>
+<script src="js/domain/scheduleEventRules.js?v=2026-12-17.195"></script>
+<script src="js/domain/scheduleTradeRules.js?v=2026-12-17.195"></script>
+<script src="js/domain/pokemonKeys.js?v=2026-12-17.195"></script>
+<script src="js/domain/publicPokemonDex.js?v=2026-12-17.195"></script>
+<script src="js/domain/spriteSlugs.js?v=2026-12-17.195"></script>
+<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-17.195"></script>
+<script src="js/domain/fuzzyText.js?v=2026-12-17.195"></script>
+<script src="js/domain/autocompleteText.js?v=2026-12-17.195"></script>
+<script src="js/domain/autocompleteMatching.js?v=2026-12-17.195"></script>
+<script src="js/domain/autocompleteRanking.js?v=2026-12-17.195"></script>
+<script src="js/domain/relativeTime.js?v=2026-12-17.195"></script>
+<script src="js/domain/clientRelease.js?v=2026-12-17.195"></script>
+<script src="js/domain/favoriteCardInteractions.js?v=2026-12-17.195"></script>
+<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-17.195"></script>
+<script src="js/domain/trainerDiscovery.js?v=2026-12-17.195"></script>
+<script src="js/domain/tradeListComparison.js?v=2026-12-17.195"></script>
+<script src="js/domain/eventPresentation.js?v=2026-12-17.195"></script>
+<script src="js/domain/publicSharePublication.js?v=2026-12-17.195"></script>
+<script src="js/domain/providerPublicProjection.js?v=2026-12-17.195" data-pogo-provider-public-capability></script>
+<script src="js/domain/accountSyncModel.js?v=2026-12-17.195"></script>
+<script src="js/domain/accountSyncMerge.js?v=2026-12-17.195"></script>
+<script src="js/domain/accountSyncMigration.js?v=2026-12-17.195"></script>
+<script src="js/domain/accountSyncProduct.js?v=2026-12-17.195"></script>
+<script src="js/domain/trainerPreferences.js?v=2026-12-17.195"></script>
+<script src="js/domain/authenticationReadiness.js?v=2026-12-17.195"></script>
+<script src="js/domain/authProviderRegistry.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/domain/providerContinuationState.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingModel.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingController.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/domain/providerOnboardingModel.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/services/googleAuthAdapter.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/services/providerAccountFoundation.js?v=2026-12-17.195" data-pogo-provider-capability></script>
+<script src="js/domain/loginDirectory.js?v=2026-12-17.195"></script>
+<script src="js/utils/textSafety.js?v=2026-12-17.195"></script>
+<script src="js/ui/stringPanels.js?v=2026-12-17.195"></script>
+<script src="js/ui/emptyState.js?v=2026-12-17.195"></script>
+<script src="js/i18n/locales/en.js?v=2026-12-17.195"></script>
+<script src="js/i18n/locales/ja.js?v=2026-12-17.195"></script>
+<script src="js/i18n/locales/es.js?v=2026-12-17.195"></script>
+<script src="js/i18n/locales/de.js?v=2026-12-17.195"></script>
+<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-17.195"></script>
+<script src="js/i18n/pokemonNames/variants.js?v=2026-12-17.195"></script>
+<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-17.195"></script>
+<script src="js/i18n/pokemonNames/core.js?v=2026-12-17.195"></script>
+<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-17.195"></script>
+<script src="js/i18n/eventLabels/core.js?v=2026-12-17.195"></script>
+<script src="js/i18n/core.js?v=2026-12-17.195"></script>
+<script src="js/services/firebaseClient.js?v=2026-12-17.195"></script>
+<script src="js/services/firebaseAppCheck.js?v=2026-12-17.195"></script>
+<script src="js/services/providerPublicShareGateway.js?v=2026-12-17.195" data-pogo-provider-public-capability></script>
+<script src="js/services/favoriteResolverClient.js?v=2026-12-17.195"></script>
+<script src="js/services/favoriteWriteTransport.js?v=2026-12-17.195"></script>
+<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-17.195"></script>
+<script src="js/data/subscriptionManager.js?v=2026-12-17.195"></script>
+<script src="js/data/listenerLifecycle.js?v=2026-12-17.195"></script>
+<script src="js/data/sessionCacheBoundary.js?v=2026-12-17.195"></script>
+<script src="js/data/currentUserRepository.js?v=2026-12-17.195"></script>
+<script src="js/data/ownedDataCoordinator.js?v=2026-12-17.195"></script>
+<script src="js/data/publicShareRepository.js?v=2026-12-17.195"></script>
+<script src="js/data/trainerHistoryStore.js?v=2026-12-17.195"></script>
+<script src="js/data/favoriteShareSessionCache.js?v=2026-12-17.195"></script>
+<script src="js/data/accountSyncJournal.js?v=2026-12-17.195"></script>
+<script src="js/data/accountSyncRepository.js?v=2026-12-17.195"></script>
+<script src="js/data/favoriteAdditionRepository.js?v=2026-12-17.195"></script>
+<script src="js/data/accountSyncController.js?v=2026-12-17.195"></script>
+<script src="js/data/favoriteAdditions.js?v=2026-12-17.195"></script>
+<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-17.195"></script>
+<script src="js/data/accountSyncRuntime.js?v=2026-12-17.195"></script>
+<script src="js/app/favoritePicker.js?v=2026-12-17.195"></script>
+<script src="js/domain/backgroundPersistence.js?v=2026-12-17.195"></script>
+<script src="js/app/application.js?v=2026-12-17.195"></script>
 
 </template>
 <script>
@@ -1043,16 +1068,16 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   const RELEASE_ID=window.__POGO_RELEASE_ID;
   const SUPPORTED_LOCALES=Object.freeze(['en','ja','es','de']);
   const SHELL_LOCALES=Object.freeze({
-    en:Object.freeze({'app.preparing':'Preparing your trade list','app.preparingDetail':'Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.','account.language':'Language','account.languageSettings':'Language settings','login.subtitle':'NYC Community Trade List','login.disclaimer':'Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.','login.username':'Username','login.usernamePlaceholder':'Type or pick your username…','login.usernameSuggestions':'Username suggestions','login.pin':'PIN','login.pinPlaceholder':'6-digit PIN','login.signIn':'Sign in','login.newUserHelp':'New here? Request access first. An admin will provide a unique six-digit first-use PIN after approval.','login.existingUserHelp':'Already approved? Ask an admin for the identity-preserving PIN reset if needed.','login.trouble':'Having trouble signing in?','login.requestAccess':'Request access to join','legal.footer':'Unofficial fan-made tool · Legal & acknowledgements','legal.title':'Legal & acknowledgements','legal.sourcesTitle':'Data & asset acknowledgements','legal.sourceUse':'PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database provides selected Pokémon HOME and Pokémon GO visual fallbacks.','legal.referenceUse':'PokeMiners, Serebii, Pokémon GO Hub, and official Pokémon GO announcements are used only to research catalog metadata; their artwork is not served by PoGo Trades.','legal.backgroundUse':'Background qualifiers are shown as labels unless exact, approved artwork is available for that background.','legal.rights':'Pokémon, Pokémon GO, character names, images, and related marks are the property of their respective rights holders.','legal.unofficial':'PoGo Trades is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.','common.close':'Close','common.done':'Done'}),
-    ja:Object.freeze({'app.preparing':'トレードリストを準備しています','app.preparingDetail':'この端末とログイン状態を安全に確認しています。確認が完了するまで、アカウントデータは表示されません。','account.language':'言語','account.languageSettings':'言語設定','login.subtitle':'NYC コミュニティ交換リスト','login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':'ログイン','login.newUserHelp':'初めての方は、まず参加申請をしてください。承認後、管理者から初回用の6桁PINが届きます。','login.existingUserHelp':'承認済みでPINが必要な場合は、管理者に本人確認を保持したPIN再設定を依頼してください。','login.trouble':'ログインでお困りですか？','login.requestAccess':'参加を申請','legal.footer':'非公式ファン制作ツール · 法的情報と謝辞','legal.title':'法的情報と謝辞','legal.sourcesTitle':'データと素材について','legal.sourceUse':'PokéAPI は種族・フォルム・スプライトリポジトリの情報を提供します。Pokémon Database は一部の Pokémon HOME と Pokémon GO の表示画像に使用します。','legal.referenceUse':'PokeMiners、Serebii、Pokémon GO Hub、Pokémon GO 公式発表はカタログ情報の調査にのみ使用し、それらの画像は PoGo Trades から配信しません。','legal.backgroundUse':'背景修飾は、その背景に正確に対応する承認済み画像がある場合を除き、ラベルで表示します。','legal.rights':'Pokémon、Pokémon GO、キャラクター名、画像および関連商標は、それぞれの権利者に帰属します。','legal.unofficial':'PoGo Trades は非公式のファン制作ツールであり、権利者との提携、推奨、スポンサー関係はありません。','common.close':'閉じる','common.done':'完了'}),
-    es:Object.freeze({'app.preparing':'Preparando tu lista de intercambios','app.preparingDetail':'Comprobando de forma segura este dispositivo y tu sesión. Los datos de tu cuenta permanecen ocultos hasta completar la verificación.','account.language':'Idioma','account.languageSettings':'Ajustes de idioma','login.subtitle':'Lista de intercambios de la comunidad de NYC','login.disclaimer':'Herramienta comunitaria no oficial. No está afiliada con Niantic, Nintendo ni The Pokémon Company.','login.username':'Nombre de Entrenador','login.usernamePlaceholder':'Escribe o elige tu nombre…','login.usernameSuggestions':'Sugerencias de nombres','login.pin':'PIN','login.pinPlaceholder':'PIN de 6 dígitos','login.signIn':'Iniciar sesión','login.newUserHelp':'¿Eres nuevo? Solicita acceso primero. Un administrador te dará un PIN inicial de seis dígitos tras aprobarte.','login.existingUserHelp':'¿Ya tienes acceso? Si lo necesitas, pide a un administrador un restablecimiento de PIN que conserve tu identidad.','login.trouble':'¿Problemas para iniciar sesión?','login.requestAccess':'Solicitar acceso','legal.footer':'Herramienta no oficial de fans · Aviso legal y agradecimientos','legal.title':'Aviso legal y agradecimientos','legal.sourcesTitle':'Agradecimientos de datos y recursos','legal.sourceUse':'PokéAPI aporta datos de especies y formas, y recursos del repositorio de sprites. Pokémon Database aporta algunas imágenes alternativas de Pokémon HOME y Pokémon GO.','legal.referenceUse':'PokeMiners, Serebii, Pokémon GO Hub y los anuncios oficiales de Pokémon GO se usan solo para investigar metadatos del catálogo; PoGo Trades no sirve sus imágenes.','legal.backgroundUse':'Los fondos se muestran como etiquetas salvo que exista una imagen exacta y aprobada para ese fondo.','legal.rights':'Pokémon, Pokémon GO, los nombres de personajes, las imágenes y las marcas relacionadas pertenecen a sus respectivos titulares.','legal.unofficial':'PoGo Trades es una herramienta no oficial creada por fans y no está afiliada, respaldada ni patrocinada por los titulares de derechos.','common.close':'Cerrar','common.done':'Listo'}),
-    de:Object.freeze({'app.preparing':'Deine Tauschliste wird vorbereitet','app.preparingDetail':'Dieses Gerät und deine Anmeldung werden sicher geprüft. Deine Kontodaten bleiben bis zum Abschluss der Prüfung verborgen.','account.language':'Sprache','account.languageSettings':'Spracheinstellungen','login.subtitle':'NYC-Community-Tauschliste','login.disclaimer':'Inoffizielles Community-Werkzeug. Keine Verbindung zu Niantic, Nintendo oder The Pokémon Company.','login.username':'Trainername','login.usernamePlaceholder':'Trainername eingeben oder auswählen…','login.usernameSuggestions':'Vorschläge für Trainernamen','login.pin':'PIN','login.pinPlaceholder':'6-stellige PIN','login.signIn':'Anmelden','login.newUserHelp':'Neu hier? Beantrage zuerst Zugang. Nach der Freigabe erhältst du von der Administration eine sechsstellige Erst-PIN.','login.existingUserHelp':'Bereits freigeschaltet? Bitte bei Bedarf um eine identitätserhaltende PIN-Zurücksetzung.','login.trouble':'Probleme bei der Anmeldung?','login.requestAccess':'Zugang beantragen','legal.footer':'Inoffizielles Fan-Projekt · Rechtliches & Danksagungen','legal.title':'Rechtliches & Danksagungen','legal.sourcesTitle':'Daten- und Ressourcennachweise','legal.sourceUse':'PokéAPI liefert Arten-, Form- und Sprite-Repository-Daten. Pokémon Database liefert ausgewählte visuelle Fallbacks für Pokémon HOME und Pokémon GO.','legal.referenceUse':'PokeMiners, Serebii, Pokémon GO Hub und offizielle Pokémon-GO-Ankündigungen dienen nur der Katalogrecherche; deren Grafiken werden nicht von PoGo Trades ausgeliefert.','legal.backgroundUse':'Hintergründe werden als Kennzeichnung angezeigt, sofern keine exakt passende, freigegebene Grafik vorliegt.','legal.rights':'Pokémon, Pokémon GO, Charakternamen, Bilder und zugehörige Marken sind Eigentum ihrer jeweiligen Rechteinhaber.','legal.unofficial':'PoGo Trades ist ein inoffizielles Fan-Projekt und ist weder mit den Rechteinhabern verbunden noch von ihnen unterstützt oder gesponsert.','common.close':'Schließen','common.done':'Fertig'})
+    en:Object.freeze({'app.preparing':'Preparing your trade list','app.preparingDetail':'Checking this device and your sign-in safely. Your account data stays hidden until verification is complete.','account.language':'Language','account.languageSettings':'Language settings','login.subtitle':'NYC Community Trade List','login.disclaimer':'Unofficial community tool. Not affiliated with Niantic, Nintendo, or The Pokémon Company.','login.username':'Username','login.usernamePlaceholder':'Type or pick your username…','login.usernameSuggestions':'Username suggestions','login.pin':'PIN','login.pinPlaceholder':'6-digit PIN','login.signIn':"Sign in with PIN",'login.slow':'Check your connection, then reload.','login.retry':'Sign-in is temporarily unavailable. Please try again.','login.trouble':'Having trouble signing in?','login.requestAccess':"New to Apri?",'apri.privacy':'Privacy','legal.footer':'Unofficial fan-made tool · Legal & acknowledgements','legal.title':'Legal & acknowledgements','legal.sourcesTitle':'Data & asset acknowledgements','legal.sourceUse':'PokéAPI provides species, form, and sprite-repository inputs. Pokémon Database is a source of Pokémon HOME and Pokémon GO sprites.','legal.referenceUse':'Apri includes selected sprites and backgrounds from PokeMiners, Serebii, Dittobase, Pokemod, Margxt and Gabrielense/pogorewind.','legal.backgroundUse':'Official Pokémon GO announcements and Pokémon GO Hub inform catalog research.','legal.rights':'Pokémon, Pokémon GO, character names, images, and related marks are the property of their respective rights holders.','legal.unofficial':'Apri is an unofficial fan-made tool and is not affiliated with, endorsed by, or sponsored by the rights holders.','common.close':'Close','common.done':'Done'}),
+    ja:Object.freeze({'app.preparing':'トレードリストを準備しています','app.preparingDetail':'この端末とログイン状態を安全に確認しています。確認が完了するまで、アカウントデータは表示されません。','account.language':'言語','account.languageSettings':'言語設定','login.subtitle':'NYC コミュニティ交換リスト','login.disclaimer':'非公式のコミュニティツールです。Niantic、Nintendo、株式会社ポケモンとは関係ありません。','login.username':'トレーナー名','login.usernamePlaceholder':'トレーナー名を入力または選択…','login.usernameSuggestions':'トレーナー名の候補','login.pin':'PIN','login.pinPlaceholder':'6桁のPIN','login.signIn':"PIN でログイン",'login.slow':'接続を確認して再読み込みしてください。','login.retry':'ログインできません。もう一度お試しください。','login.trouble':'ログインでお困りですか？','login.requestAccess':"Apri を初めて使う方へ",'apri.privacy':'プライバシー','legal.footer':'非公式ファン制作ツール · 法的情報と謝辞','legal.title':'法的情報と謝辞','legal.sourcesTitle':'データと素材について','legal.sourceUse':'PokéAPI の種族・フォルムのデータとスプライトを使用しています。Pokémon Database の Pokémon HOME と Pokémon GO の画像も使用しています。','legal.referenceUse':'Apri では PokeMiners、Serebii、Dittobase、Pokemod、Margxt、Gabrielense/pogorewind のスプライトや背景の一部を使用しています。','legal.backgroundUse':'カタログの調査には Pokémon GO の公式発表と Pokémon GO Hub を参照しています。','legal.rights':'Pokémon、Pokémon GO、キャラクター名、画像および関連商標は、それぞれの権利者に帰属します。','legal.unofficial':'Apri は非公式のファン制作ツールであり、権利者との提携、推奨、スポンサー関係はありません。','common.close':'閉じる','common.done':'完了'}),
+    es:Object.freeze({'app.preparing':'Preparando tu lista de intercambios','app.preparingDetail':'Comprobando de forma segura este dispositivo y tu sesión. Los datos de tu cuenta permanecen ocultos hasta completar la verificación.','account.language':'Idioma','account.languageSettings':'Ajustes de idioma','login.subtitle':'Lista de intercambios de la comunidad de NYC','login.disclaimer':'Herramienta comunitaria no oficial. No está afiliada con Niantic, Nintendo ni The Pokémon Company.','login.username':'Nombre de Entrenador','login.usernamePlaceholder':'Escribe o elige tu nombre…','login.usernameSuggestions':'Sugerencias de nombres','login.pin':'PIN','login.pinPlaceholder':'PIN de 6 dígitos','login.signIn':"Acceder con PIN",'login.slow':'Comprueba la conexión y recarga la página.','login.retry':'No se pudo iniciar sesión. Inténtalo de nuevo.','login.trouble':'¿Problemas para iniciar sesión?','login.requestAccess':"¿Nuevo en Apri?",'apri.privacy':'Privacidad','legal.footer':'Herramienta no oficial de fans · Aviso legal y agradecimientos','legal.title':'Aviso legal y agradecimientos','legal.sourcesTitle':'Agradecimientos de datos y recursos','legal.sourceUse':'PokéAPI aporta datos de especies y formas, además de sprites. Pokémon Database es una fuente de sprites de Pokémon HOME y Pokémon GO.','legal.referenceUse':'Apri incluye algunos sprites y fondos de PokeMiners, Serebii, Dittobase, Pokemod, Margxt y Gabrielense/pogorewind.','legal.backgroundUse':'Los anuncios oficiales de Pokémon GO y Pokémon GO Hub sirven de referencia para el catálogo.','legal.rights':'Pokémon, Pokémon GO, los nombres de personajes, las imágenes y las marcas relacionadas pertenecen a sus respectivos titulares.','legal.unofficial':'Apri es una herramienta no oficial creada por fans y no está afiliada, respaldada ni patrocinada por los titulares de derechos.','common.close':'Cerrar','common.done':'Listo'}),
+    de:Object.freeze({'app.preparing':'Deine Tauschliste wird vorbereitet','app.preparingDetail':'Dieses Gerät und deine Anmeldung werden sicher geprüft. Deine Kontodaten bleiben bis zum Abschluss der Prüfung verborgen.','account.language':'Sprache','account.languageSettings':'Spracheinstellungen','login.subtitle':'NYC-Community-Tauschliste','login.disclaimer':'Inoffizielles Community-Werkzeug. Keine Verbindung zu Niantic, Nintendo oder The Pokémon Company.','login.username':'Trainername','login.usernamePlaceholder':'Name wählen oder tippen…','login.usernameSuggestions':'Vorschläge für Trainernamen','login.pin':'PIN','login.pinPlaceholder':'6-stellige PIN','login.signIn':"Mit PIN anmelden",'login.slow':'Verbindung prüfen und Seite neu laden.','login.retry':'Anmeldung fehlgeschlagen. Bitte erneut versuchen.','login.trouble':'Probleme bei der Anmeldung?','login.requestAccess':"Neu bei Apri?",'apri.privacy':'Datenschutz','legal.footer':'Inoffizielles Fan-Projekt · Rechtliches & Danksagungen','legal.title':'Rechtliches & Danksagungen','legal.sourcesTitle':'Daten- und Ressourcennachweise','legal.sourceUse':'PokéAPI liefert Daten zu Arten und Formen sowie Sprites. Sprites aus Pokémon HOME und Pokémon GO stammen auch von Pokémon Database.','legal.referenceUse':'Apri enthält ausgewählte Sprites und Hintergründe aus den Beständen von PokeMiners, Serebii, Dittobase, Pokemod, Margxt und Gabrielense/pogorewind.','legal.backgroundUse':'Offizielle Pokémon GO-Ankündigungen und Pokémon GO Hub dienen der Katalogrecherche.','legal.rights':'Pokémon, Pokémon GO, Charakternamen, Bilder und zugehörige Marken sind Eigentum ihrer jeweiligen Rechteinhaber.','legal.unofficial':'Apri ist ein inoffizielles Fan-Projekt und ist weder mit den Rechteinhabern verbunden noch von ihnen unterstützt oder gesponsert.','common.close':'Schließen','common.done':'Fertig'})
   });
   const GOOGLE_SHELL_LOCALES=Object.freeze({
-    en:Object.freeze({'login.or':'or','login.continueGoogle':'Continue with Google'}),
-    ja:Object.freeze({'login.or':'または','login.continueGoogle':'Google で続行'}),
-    es:Object.freeze({'login.or':'o','login.continueGoogle':'Continuar con Google'}),
-    de:Object.freeze({'login.or':'oder','login.continueGoogle':'Mit Google fortfahren'})
+    en:Object.freeze({"join.legacyTitle":"Existing trainers","join.existing":"Already use a PIN? Sign in below first. Then choose Connect Google from your account menu to keep your list.",'login.or':'or','login.continueGoogle':'Continue with Google'}),
+    ja:Object.freeze({"join.legacyTitle":"登録済みのトレーナー","join.existing":"PIN をお持ちの場合は、まず下の PIN でログインしてください。アカウントメニューで「Google と連携」を選ぶと今のリストを使えます。",'login.or':'または','login.continueGoogle':'Google で続行'}),
+    es:Object.freeze({"join.legacyTitle":"Entrenadores actuales","join.existing":"¿Ya usas un PIN? Entra primero con él abajo. Luego elige Vincular Google en el menú de tu cuenta para conservar tu lista.",'login.or':'o','login.continueGoogle':'Continuar con Google'}),
+    de:Object.freeze({"join.legacyTitle":"Bestehende Trainerkonten","join.existing":"Du nutzt eine PIN? Melde dich unten damit an und wähle im Kontomenü „Google verknüpfen“, um deine Liste zu behalten.",'login.or':'oder','login.continueGoogle':'Mit Google fortfahren'})
   });
   const loadedScripts=new Set();
   const failedPreloads=new Map();
@@ -1088,7 +1113,10 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   window.__pogoBootWatch=setTimeout(()=>{
     if(window.__pogoBootComplete||window.__pogoShellReady)return;
     const detail=document.getElementById('preauth-detail');
-    if(detail)detail.textContent='App scripts did not finish loading. Refresh once; if this stays, send this screenshot.';
+    if(detail){
+      detail.textContent=SHELL_LOCALES[preferredLocale()]['login.slow'];
+      detail.classList.remove('sr-only');
+    }
     document.getElementById('preauth-pg')?.setAttribute('aria-busy','false');
   },4000);
 
@@ -1175,10 +1203,12 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     try{performance.mark('pogo:shell-interactive')}catch{}
   }
   function shellFailure(error){
-    console.warn('Signed-out shell initialization failed',String(error?.code||error?.message||'unknown'));
+    // Keep the transport signal useful without logging provider messages or URLs.
+    if(error?.code==='startup/script-load-failed')console.warn('Signed-out shell initialization failed startup/script-load-failed');
+    else console.warn('Signed-out shell initialization failed startup/unavailable');
     revealSignedOutShell();
     const detail=document.getElementById('login-err');
-    if(detail)detail.textContent='The sign-in service is temporarily unavailable. Try signing in again.';
+    if(detail)detail.textContent=SHELL_LOCALES[preferredLocale()]['login.retry'];
   }
   function featureAssetSources(){
     const template=document.getElementById('pogo-feature-assets');
@@ -1214,6 +1244,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     return true;
   }
   async function loadPublicShareScripts(){
+    loadScript(`js/domain/pokemonPrimaryTypes.js?v=${RELEASE_ID}`).catch(()=>{});
     const publicPaths=[
       'js/domain/priorityValues.js',
       'js/domain/pokemonKeys.js','js/domain/publicPokemonDex.js',
@@ -1321,6 +1352,27 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     },
     __pogoHandleEarlyAuthFailure:shellFailure
   });
+  // The shell, shared lists and signed-in app all open dialogs. Watch just
+  // their state and body-level additions, never the contents of a long list.
+  // WebKit 26.4 trapped in the CSS matcher while updating the document title.
+  function trackPageDialogs(){
+    const root=document.documentElement;
+    const observe=el=>observer.observe(el,{attributeFilter:[el.matches('dialog')?'open':'class']});
+    function sync(){
+      root.classList.toggle('overlay-open',!!document.querySelector('.ov.open'));
+      root.classList.toggle('dialog-open',!!document.querySelector('dialog[open]'));
+    }
+    const observer=new MutationObserver(changes=>{
+      for(const change of changes){
+        for(const el of change.addedNodes)if(el.matches?.('dialog,.ov'))observe(el);
+      }
+      sync();
+    });
+    document.querySelectorAll('dialog,.ov').forEach(observe);
+    observer.observe(document.body,{childList:true});
+    sync();
+  }
+  trackPageDialogs();
   if(window.__pogoPrivacyRequest){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',revealPrivacyNotice,{once:true});
     else revealPrivacyNotice();
@@ -1328,7 +1380,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   }
   if(window.__pogoPublicShareRequest){
     ensurePublicShareApp().catch(error=>{
-      console.warn('Public share initialization failed',String(error?.code||'public-share/unavailable'));
+      console.warn('Public share initialization failed');
       const view=document.getElementById('share-view'),out=document.getElementById('share-list-out');
       document.getElementById('login-pg')?.setAttribute('hidden','');
       view?.classList.add('active');

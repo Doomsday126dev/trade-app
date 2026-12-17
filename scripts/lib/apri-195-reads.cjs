@@ -1,0 +1,81 @@
+'use strict';
+
+// The .195 contract is derived from the immutable .194 inventory. The
+// dispatcher pins the validator, the reviewed inventory and the exact release SHA.
+// Hashes pin whole handler bodies. Four changes remove raw logging arguments.
+// doLogin stops PIN entry during a Google sign-in, handles interrupted reads and translates field errors locally.
+// A different action now cancels a waiting submit. Directory errors focus Retry.
+// Both owner reads and their eligibility guards stay in the same order.
+// The diagnostic no longer reads users/.
+// The same four owner reads remain in order. The visibility read is now
+// shared by legacy publication and a signed-in owner's missing or V3
+// projection check. It stays bound to the current owner's store token.
+// Owner withdrawal suppresses edits and retries until explicit publication.
+// Retire three PIN creation reads. Preserve exact repair and optional
+// community readbacks. Review two exact reads and one filtered query.
+const changed=Object.freeze({
+  readGoogleAdmissionPolicy:'364a54b2be252c012654ff2967aacd2f0c42a7f3e4fa75d04b9944f2d67c5f19',
+  readGoogleRequest:'fe4fad27c49fdb67fe1d12d64e94dc7abb4847852dcdfb19a07e6ee749e29868',
+  resolveGoogleAccountBinding:'9890285c0b4549911b6c86a7bb90496ccbede266bdce2ab07df1abcec5287bc3',
+  repairMemberAccount:'1e7ebde0da512b8ddbb3d2476f1e3a42738a96625574210c867c0e32f52029a8',
+  decideMemberRequest:'6bb2c15ffb65e842470d61aad363a39690db0c2cdb92eaf22291df94d6b98d72',
+  readPendingGoogleRequests:'5a0701339fc312d59dc67b4a2059ad48080ed7f7d5a348b7d594f6a0d801b517',
+  readOwnerShareVisibility:'b87c05cad0cb7ccefd538b510bfaf686a9e2e73acd41ad3b37d2425e4df0bbe3',
+  writeVerifiedLegacyPublicSnapshot:'ca5b1af5f966d0c8c4101e795f0de0154bfb853ca1969c13886459dbb8ee7d71',
+  syncOwnAuthIndex:'b82a179a4de6ebffadd034fc5f053eea6c86735adc87de5c640496b4cefe3763',
+  loadPublicShareData:'ff9ce225c1847f9829cb2c93e2448e8c59cde8299aee1319e1cfcf60944ba206',
+  prepareDefaultCommunity:'d611be7561b63d2ecb3c0393154057bfa5973f379c6d4ba9a02018129a133a6b',
+  prepareNonDefaultCommunity:'cf6e4bb4ec091462a373226c6b2ebc95769f6d04fa2cdc1629061880dd2dc58c',
+  runLoginHealthCheck:'4ebfa76e278b1bc480a3994ac630eff4259f65c2736fe2c9463db0b141d50091',
+  doLogin:'1ecf6c38b20a1a7c343c7cddf91ae53ff0418c416bfb1c9ffa60145525b9cf75'
+});
+
+function linkingContract(local194Contract){
+  const directReadSites=local194Contract.directReadSites.map(site=>{
+    if(site.handler==='writeVerifiedLegacyPublicSnapshot'&&site.normalizedPath==='backgroundStores/{currentOwnerToken}/visible'){
+      return Object.freeze({...site,handler:'readOwnerShareVisibility',consumer:'readOwnerShareVisibility',
+        justification:'Read the authenticated owner visibility switch for publication or to distinguish a withdrawn list from an interrupted or missing share.'});
+    }
+    if(site.handler!=='runLoginHealthCheck')return site;
+    return Object.freeze({
+      ...site,
+      normalizedPath:'signed-in legacy owner: users/{currentUsername}/authUid; signed-out: loginDirectory/{knownUsername} or loginDirectory',
+      audience:'anonymous directory or authenticated owner',
+      featureGate:'explicit sign-in diagnostic bound to one active dialog and account generation',
+      justification:'Check public sign-in availability or the active legacy owner binding. Provider accounts reuse the bound profile projection.'
+    });
+  });
+  const joins=[
+    ["readGoogleAdmissionPolicy","get(ref(db,'googleAdmission/policy'))","googleAdmission/policy","google_policy","session","signed-in","Google sign-in or review through the certified RTDB authority","Check the authority and admissions switch without consulting any membership data."],
+    ["readGoogleRequest","get(ref(db,`googleAdmission/requests/${uid}`))","googleAdmission/requests/{uid}","google_own_or_decision","session","applicant or owner","Exact requesting UID or the owner verifying an acknowledged decision","Check only the signed-in application or one exact owner decision."],
+    ["readPendingGoogleRequests","get(pending)","googleAdmission/requests?orderBy=status&equalTo=pending","google_owner_pending","legacyAdmin","owner","Protected owner opening Access and Roles or refreshing","List pending Google membership requests. Rules require the same indexed status query."],
+  ].map(([handler,expression,normalizedPath,surfaceId,ownerScope,audience,featureGate,justification])=>Object.freeze({
+    file:'js/app/application.js',handler,expression,normalizedPath,surfaceId,operation:'get',audience,ownerScope,
+    status:'transitional',featureGate,executionSurface:'Google admission',consumer:handler,classification:'A',
+    justification,decision:'retained',redundant:false,activeInProduct:true,canRemoveSafely:false,legacyOnly:false,priorNeedle:expression
+  }));
+  const additions=joins.map(site=>Object.freeze({id:site.surfaceId,path:site.normalizedPath,method:'get',
+    breadth:site.surfaceId==='google_owner_pending'?'dynamic':'exact',ownerScope:site.ownerScope,
+    audience:site.audience,consumers:[site.consumer],status:site.status}));
+  const community=directReadSites.find(s=>s.handler==='createMemberNow'&&s.surfaceId==='community_verification_reads');
+  const reviewed=[joins[0],joins[1],...directReadSites.filter(s=>s.handler!=='createMemberNow').map(s=>
+    s.handler==='resolveGoogleAccountBinding'?Object.freeze({...s,activeInProduct:true,status:'transitional',
+      featureGate:'Bound Google UID after an affirmative canonical or operator-certified RTDB authority read',
+      justification:'Check reciprocal ownership. Errors or missing authority never select the alternate mode.'}):s),
+    Object.freeze({...community,handler:'decideMemberRequest'}),joins[2]];
+  const needles=[...local194Contract.needles.map(row=>{
+    if(row.text==='get(ref(db,`users/${username}`))')return{text:row.text,count:2};
+    if(row.text==='get(ref(db,`loginDirectory/${username}`))')return{text:row.text,count:1};
+    return row;
+  }),...joins.map(row=>({text:row.expression,count:1}))];
+  return Object.freeze({...local194Contract,directReadSites:Object.freeze(reviewed),needles:Object.freeze(needles),localSurfaces:Object.freeze(additions),
+    readHandlerHashes:Object.freeze({...local194Contract.readHandlerHashes,...changed})});
+}
+
+const linkingSource=null; // Registered in the immutable control after the source commit.
+function releaseContract(sha,marker,base){
+  if(sha ? sha!==linkingSource : marker!=='2026-12-17.195')return null;
+  if(marker!=='2026-12-17.195')throw Error('Apri linking source requires its exact release marker');
+  return linkingContract(base);
+}
+module.exports={releaseContract,linkingSource};

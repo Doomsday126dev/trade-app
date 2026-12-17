@@ -29,7 +29,7 @@ for(const fail of [true,false])test('local startup '+(fail?'recovers from HTTP 5
     await user.fill('AuditOwner');await pin.fill('123456');
     if(fail){
       await expect(page.locator('#login-err')).toContainText('temporarily unavailable');
-      expect(warnings.join(' ')).toContain('startup/script-load-failed');
+      expect(warnings).toEqual(['Signed-out shell initialization failed startup/script-load-failed']);
       expect(await page.evaluate(()=>typeof window.__pogoAppReadyPromise)).toBe('undefined');
       await expect(user).toHaveValue('AuditOwner');await expect(pin).toHaveValue('123456');
       unavailable=false;

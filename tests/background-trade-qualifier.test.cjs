@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 
 const root=path.join(__dirname,'..');
-const html=require('../scripts/lib/frontend-source.cjs').readFrontendSource(root);
+const {appFunction}=require('./helpers/application-source.cjs');
 const NEW_YORK='location-gofestnewyorkcity';
 const OSAKA='location-gofestosaka';
 
@@ -72,7 +72,8 @@ test('legacy Have numbers stay numeric and structured qualifiers preserve canoni
 
 
 test('Pokémon GO search strings remain valid by deliberately ignoring background IDs',()=>{
-  const strings=html.slice(html.indexOf('function buildStrings('),html.indexOf('function myListSearchLabel('));
+  const strings=appFunction('buildStrings');
   assert.doesNotMatch(strings,/\[bg:|backgroundDisplayName|backgroundShortLabel/);
-  assert.match(strings,/dexStringFromNumbers|entrySearchFilters/);
+  assert.match(strings,/dexStringFromNumbers/);
+  assert.match(strings,/entrySearchFilters/);
 });

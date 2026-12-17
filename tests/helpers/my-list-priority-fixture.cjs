@@ -2,7 +2,7 @@ const {expect}=require('@playwright/test');
 
 const PRIORITY_REVIEW_NOW=Date.UTC(2026,8,7,16);
 
-// One fixed, entirely synthetic dataset for both the .99 baseline and candidate.
+// One fixed, entirely synthetic dataset across both browsers.
 // Network isolation allows artwork but prevents account/service requests.
 async function installPriorityReviewFixture(page,{theme='dark',large=false}={}){
   await page.route('**/*',route=>{
@@ -44,8 +44,8 @@ async function installPriorityReviewFixture(page,{theme='dark',large=false}={}){
     accountSyncCanonicalEntities=[];
     document.documentElement.dataset.theme=theme;
     document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';
-    document.getElementById('my-un').textContent='Avery';document.getElementById('my-av').textContent='A';
-    document.getElementById('top-un').textContent='Avery';document.getElementById('account-menu-name').textContent='Avery';
+    for(const id of ['my-un','top-un','account-menu-name','settings-account-name'])document.getElementById(id).textContent=cur;
+    refreshOwnedAvatarChrome();
     document.getElementById('my-fc-wrap').innerHTML='';
     renderInterimProductLabels();switchTab('mylist',{render:false});renderMyList();setSyncStatus('online');
     window.__priorityReviewData=JSON.stringify(allData);window.__priorityReviewCopied='';

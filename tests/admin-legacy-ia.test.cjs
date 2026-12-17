@@ -45,11 +45,13 @@ test('Admin summaries and member scans use already-loaded state without new read
 
 test('role and account-maintenance actions are separated and retain safety gates',()=>{
   const render=between('function renderAdmin()','async function repairAccount(');
-  const toggle=between('function toggleAdmin(','async function addUser(');
+  const toggle=between('function toggleAdmin(','function establishedAccountResetBlocked(');
   assert.match(render,/id="admin-role-list"|admin-role-list/);
   assert.match(render,/id="admin-maintenance-list"|admin-maintenance-list/);
   assert.match(render,/user\.canMaintain&&!user\.established/);
   assert.match(render,/admin\.secureRepairRequired/);
+  assert.match(render,/if\(user\.d\.loginMethod==='google'\)return [^\n]*join\.googleOnly/);
+  assert.doesNotMatch(render,/id="nu-(?:pin|admin|name)"|addUser\(/);
   assert.doesNotMatch(render,/disabled[^>]*admin\.establishedResetUnavailable/);
   assert.match(toggle,/if\(u===OWNER\)/);
   assert.match(toggle,/confirm\(i18nCore\.t\('admin\.roleChangeConfirm'/);

@@ -62,7 +62,7 @@ async function installReviewFixture(page,{theme='dark'}={}){
     store.rememberOpened('Morgan',snapshot,now-3600000);store.rememberOpened('Casey',snapshot,now-86400000);
     window.__reviewGroupIds={weekend:weekend.id,regional:regional.id,raid:raid.id};
     window.__reviewPublicReads=[];
-    const projections={};
+    const projections=window.__reviewProjections={};
     names.forEach((name,index)=>{
       const exact=name==='Alice';
       const declarations=publicSharePublicationDomain.publicDeclarations(exact?[
@@ -87,11 +87,11 @@ async function installReviewFixture(page,{theme='dark'}={}){
       {eventID:'review-max',name:'Dynamax Bulbasaur during Max Monday',eventType:'max-mondays',start:new Date(now+6*hour).toISOString(),end:new Date(now+7*hour).toISOString()},
       {eventID:'review-community',name:'Eevee Community Day',eventType:'community-day',start:new Date(now+2*day).toISOString(),end:new Date(now+2*day+3*hour).toISOString()},
       {eventID:'review-raid',name:'Rayquaza Raid Day',eventType:'raid-day',start:new Date(now+4*day).toISOString(),end:new Date(now+4*day+3*hour).toISOString()}
-    ]};_eventLoadState='ready';eventTypeFilter='all';eventCalendarDate='';eventCalendarAnchor=new Date(new Date(now).getFullYear(),new Date(now).getMonth(),1);
+    ]};_eventLoadState='ready';eventTypeFilter='all';eventCalendarDate='';
     document.documentElement.dataset.theme=theme;document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';
-    document.getElementById('my-un').textContent=cur;document.getElementById('my-av').innerHTML=spriteImg(25,48,'', 'Pikachu');
-    document.getElementById('top-un').textContent=cur;document.getElementById('account-menu-name').textContent=cur;
-    document.getElementById('my-fc-wrap').textContent='1111 2222 3333';
+    for(const id of ['my-un','top-un','account-menu-name','settings-account-name'])document.getElementById(id).textContent=cur;
+    refreshOwnedAvatarChrome();
+    updateFcDisplay();
     renderInterimProductLabels();switchTab('mylist',{render:false});renderMyList();setSyncStatus('online');
     window.__reviewDataBefore=JSON.stringify(allData);window.__reviewCopy='';
   },{now:REVIEW_NOW,theme,names:FAVORITES});
@@ -100,6 +100,13 @@ async function installReviewFixture(page,{theme='dark'}={}){
 }
 
 async function showReviewSurface(page,surface){
+  // Closing only the DOM overlay left #settings/profile in the history
+  // stack. The next genuine Back from Import reopened Settings over the list.
+  if(await page.locator('#settings-modal').isVisible()){
+    await page.locator('.settings-modal-close').click();
+    await expect(page.locator('#settings-modal')).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>location.hash.startsWith('#settings'))).toBe(false);
+  }
   await page.evaluate(async surface=>{
     if(_modalActiveId)closeModal(_modalActiveId,{route:false});
     if(surface==='my-list'||surface==='advanced'){
@@ -140,7 +147,7 @@ async function settleReview(page){
   await expect(page.locator('#toast')).toBeHidden({timeout:8000});
 }
 
-async function installPublicReview(page,{theme='dark'}={}){
+async function installPublicReview(page,{theme='dark',extraWants=[]}={}){
   await isolateReviewNetwork(page);
   const declarations=[
     {intent:'lf',category:'wishlist',name:'Pikachu',p:'H',shiny:true,gender:'f'},
@@ -149,7 +156,8 @@ async function installPublicReview(page,{theme='dark'}={}){
     {intent:'lf',category:'wishlist',name:'Lucario',p:'M'},
     {intent:'lf',category:'wishlist',name:'Eevee',p:'M',gender:'f'},
     {intent:'lf',category:'wishlist',name:'Lapras',p:'L',lucky:true},
-    {intent:'lf',category:'costumes',name:'Pikachu (Worlds 2025)',p:'H'}
+    {intent:'lf',category:'costumes',name:'Pikachu (Worlds 2025)',p:'H'},
+    ...extraWants
   ].map(entry=>({mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false,...entry}));
   const projection={version:2,username:'Avery',profile:{friendCode:'1111 2222 3333',bio:'Weekend meetups. Shiny and regional wants.',avatarPokemon:'',lastUpdated:REVIEW_NOW-3600000},
     lists:{wishlist:{},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],declarations,declarationCount:declarations.length,updatedAt:REVIEW_NOW-3600000};
@@ -162,7 +170,7 @@ async function installPublicReview(page,{theme='dark'}={}){
   },theme);
   await page.goto('./?view=Avery');
   await expect(page.locator('#share-view')).toBeVisible();
-  await expect(page.locator('.share-pcard')).toHaveCount(6);
+  await expect(page.locator('.share-pcard')).toHaveCount(6+extraWants.filter(row=>row.category==='wishlist').length);
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
 }
 

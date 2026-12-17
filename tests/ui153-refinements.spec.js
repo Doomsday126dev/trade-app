@@ -1,16 +1,15 @@
-const{test,expect}=require('@playwright/test'),{fixture}=require('./helpers/usability-fixture.cjs'),fs=require('fs');
-const source=fs.readFileSync(require('path').join(__dirname,'apri-presentation.spec.js'),'utf8');const events=eval(source.slice(source.indexOf('const events=')+13,source.indexOf('\nasync function noOverflow')));
-const out='/tmp/trade153-qa',phase=process.env.UI153_PHASE||'after';fs.mkdirSync(out,{recursive:true});
+const{test,expect}=require('@playwright/test'),{fixture}=require('./helpers/usability-fixture.cjs');
+const events=require('./helpers/presentation-events.cjs');
 for(const width of[390,1440])test(`reported UI states at ${width}`,async({page},info)=>{
  await fixture(page);await page.setViewportSize({width,height:width===390?844:1000});
  for(const theme of['light','dark']){
   await page.evaluate(theme=>{applyTheme(theme);switchTab('mylist');allData.wishlist[cur]={Pikachu:'H',Snom:'M'};allData.users[cur].specialTradeBoard={lf:[{name:'Pikachu',no:25,p:'H'}],ft:[]};renderMyList();},theme);
-  await page.screenshot({path:`${out}/${phase}-${info.project.name}-duplicates-${width}-${theme}.png`,animations:'disabled'});
-  await page.evaluate(()=>openProductShare('link'));await page.screenshot({path:`${out}/${phase}-${info.project.name}-share-${width}-${theme}.png`,animations:'disabled'});
-  await page.evaluate(async()=>{const publish=publishPublicShareNow,copy=copyText;publishPublicShareNow=async()=>{rememberPublicLinkConfirmation(publicShareSnapshotForUser(cur).snapshot);return{ok:true,status:'published'};};copyText=async()=>{throw Error('synthetic clipboard failure');};try{await copyShareLink();}finally{publishPublicShareNow=publish;copyText=copy;}});await page.screenshot({path:`${out}/${phase}-${info.project.name}-share-error-${width}-${theme}.png`,animations:'disabled'});
+  await page.screenshot({path:info.outputPath(`${info.project.name}-duplicates-${width}-${theme}.png`),animations:'disabled'});
+  await page.evaluate(()=>openProductShare('link'));await page.screenshot({path:info.outputPath(`${info.project.name}-share-${width}-${theme}.png`),animations:'disabled'});
+  await page.evaluate(async()=>{const publish=publishPublicShareNow,copy=copyText;publishPublicShareNow=async()=>{rememberPublicLinkConfirmation(publicShareSnapshotForUser(cur).snapshot);return{ok:true,status:'published'};};copyText=async()=>{throw Error('synthetic clipboard failure');};try{await copyShareLink();}finally{publishPublicShareNow=publish;copyText=copy;}});await page.screenshot({path:info.outputPath(`${info.project.name}-share-error-${width}-${theme}.png`),animations:'disabled'});
   await page.evaluate(()=>closeModal('product-share-modal'));
-  await page.locator('#wants-combine').evaluate(el=>el.open=true);await page.evaluate(()=>refreshCombinedSearch());const high=page.locator('[data-wants-scope="H"]');await high.click();await high.click();await expect(high).toHaveAttribute('aria-pressed','false');await high.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/${phase}-${info.project.name}-combine-${width}-${theme}.png`,animations:'disabled'});
-  await page.evaluate(events=>{_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventLastAttemptAt=Date.now();eventAllSchedule=true;eventTypeFilter='all';switchTab('schedule');renderEventsOnly();},events);await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`${out}/${phase}-${info.project.name}-events-${width}-${theme}.png`,animations:'disabled'});
+  await page.locator('#wants-combine').evaluate(el=>el.open=true);await page.evaluate(()=>refreshCombinedSearch());const high=page.locator('[data-wants-scope="H"]');await high.click();await high.click();await expect(high).toHaveAttribute('aria-pressed','false');await high.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`${info.project.name}-combine-${width}-${theme}.png`),animations:'disabled'});
+  await page.evaluate(events=>{_eventData={events,raids:[],fetchedAt:Date.now()};_eventLoadState='ready';eventLastAttemptAt=Date.now();eventAllSchedule=true;eventTypeFilter='all';switchTab('schedule');renderEventsOnly();},events);await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:info.outputPath(`${info.project.name}-events-${width}-${theme}.png`),animations:'disabled'});
  }
 });
 test('Share exposes only confirmed links and distinguishes pending, failed publication and failed copy',async({page})=>{
@@ -54,7 +53,7 @@ test('phone category hint has a separate track and never covers scrolled or keyb
   expect(arrow.height).toBeGreaterThanOrEqual(44);
   expect(arrow.x-strip.x-strip.width).toBeGreaterThanOrEqual(3);
   for(const button of await row.locator('button').all()){const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);}
-  await page.screenshot({path:`${out}/arrow-${info.project.name}-${width}-${theme}.png`,animations:'disabled'});
+  await page.screenshot({path:info.outputPath(`arrow-${info.project.name}-${width}-${theme}.png`),animations:'disabled'});
   const next=await row.evaluate(el=>[...el.children].find(btn=>btn.getBoundingClientRect().right>el.getBoundingClientRect().right+1).dataset.type);
   await more.click();
   await expect(row.locator(`[data-type="${next}"]`)).toBeFocused();
@@ -76,12 +75,21 @@ test('active pull indicator has a temporary clear lane above a long phone traine
   const name=page.locator('#tab-mylist .my-uname'),before=await name.boundingBox();
   await page.evaluate(()=>{ptrStart({touches:[{clientY:20}]});ptrMove({touches:[{clientY:110}],preventDefault(){}});});
   const indicator=page.locator('#ptr-indicator');await expect(indicator).toHaveClass(/pulling/);await indicator.evaluate(async el=>{getComputedStyle(el).transform;await Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{})));});const box=await indicator.boundingBox(),title=await name.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(title.y);expect(await page.evaluate(()=>scrollY)).toBe(0);
-  await page.screenshot({path:`${out}/pull-${info.project.name}-390-${theme}.png`,animations:'disabled'});
+  await page.screenshot({path:info.outputPath(`pull-${info.project.name}-390-${theme}.png`),animations:'disabled'});
   await page.evaluate(()=>ptrEnd());await expect(indicator).not.toHaveClass(/visible/);await expect(page.locator('#feedback-status')).toHaveText('View updated.');await expect(page.locator('#toast')).not.toHaveClass(/show/);expect(Math.abs((await name.boundingBox()).y-before.y)).toBeLessThanOrEqual(1);expect(await page.evaluate(()=>__pullRefreshes)).toBe(1);
   await page.evaluate(()=>{ptrStart({touches:[{clientY:20}]});ptrMove({touches:[{clientY:50}],preventDefault(){}});ptrEnd();});await expect(indicator).not.toHaveClass(/visible/);expect(Math.abs((await name.boundingBox()).y-before.y)).toBeLessThanOrEqual(1);expect(await page.evaluate(()=>__pullRefreshes)).toBe(1);
  }
 });
 
+// Tie the rendered count to the generated artwork manifest. Independent
+// generator tests pin its exact rows, and locale tests check the list delta.
+const reviewCount=require('../data/background-art-manifest.json').eventReview.recordCount;
+async function expectCatalogNote(article,locale){
+  const note=article.locator('li').last();
+  await expect(note).toContainText(({en:'Festival of Lights',es:'Festival de las Luces',de:'Lichterfest',ja:'光のフェスティバル'})[locale]);
+  expect(reviewCount).toBeGreaterThan(0);
+  expect((await note.innerText()).match(/\d+/g)).toEqual([String(reviewCount)]);
+}
 for(const width of [390,820,1440])test(`quiet Updates is read-only, localized and returns to More at ${width}`,async({page},info)=>{
  const{normalFixture}=require('./helpers/usability-fixture.cjs');await page.setViewportSize({width,height:width===390?844:1000});await normalFixture(page);
  await expect(page.locator('#toast')).toBeHidden({timeout:7000});
@@ -90,14 +98,27 @@ for(const width of [390,820,1440])test(`quiet Updates is read-only, localized an
  for(const theme of ['light','dark']){
   await page.evaluate(t=>applyTheme(t),theme);await page.locator('#nav-more').click();await page.locator('#more-updates').click();
   await expect(page.locator('#tab-updates')).toBeVisible();await expect(page.locator('#nav-more')).toHaveAttribute('aria-selected','true');await expect(page.locator('#updates-title')).toBeFocused();
-  await expect(page.locator('#updates-list article')).toHaveCount(2);await expect(page.locator('#updates-list li')).toHaveCount(5);await expect(page.locator('#bell-btn,#bell-badge,#whatsnew-modal')).toHaveCount(0);
+  const entries=page.locator('#updates-list article');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.first().locator('li')).toHaveCount(5);
+  await expectCatalogNote(entries.first(),'en');
+  await expect(entries.nth(1).locator('li')).toHaveCount(2);
+  await expect(entries.nth(2).locator('li')).toHaveCount(3);
+  expect(await entries.locator('time').evaluateAll(times=>times.map(node=>node.dateTime))).toEqual(['2026-10-28','2026-10-27']);
+  await expect(page.locator('#bell-btn,#bell-badge,#whatsnew-modal')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const mark=page.locator('#app .brand-mark');await mark.evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Undecoded Apri');});
-  fs.mkdirSync('/tmp/trade-updates-captures',{recursive:true});await page.screenshot({path:`/tmp/trade-updates-captures/after-${info.project.name}-${width}-${theme}.png`,animations:'disabled'});
+  await page.screenshot({path:info.outputPath(`${info.project.name}-${width}-${theme}.png`),animations:'disabled'});
   await page.keyboard.press('Shift+Tab');await expect(page.locator('#updates-back')).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#tab-more')).toBeVisible();await expect(page.locator('#more-updates')).toBeFocused();
  }
  for(const locale of ['es','de','ja','en']){
-  await page.evaluate(locale=>changeInterfaceLocale(locale),locale);await page.locator('#more-updates').click();await expect(page.locator('#updates-list article')).toHaveCount(2);expect(await page.locator('#updates-list').innerText()).not.toContain('updates.');await page.locator('#updates-back').click();
+  await page.evaluate(locale=>changeInterfaceLocale(locale),locale);await page.locator('#more-updates').click();await expect(page.locator('#updates-list article')).toHaveCount(3);
+  const current=page.locator('#updates-list article').first();
+  await expect(current.locator('h3')).toHaveText(({"en":"In this version","de":"In dieser Version","es":"En esta versión","ja":"今回の変更"})[locale]);
+  await expect(current.locator('li')).toHaveCount(5);
+  await expectCatalogNote(current,locale);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await page.locator('#updates-list').innerText()).not.toContain('updates.');await page.locator('#updates-back').click();
  }
  expect(await page.evaluate(()=>({seen:localStorage.getItem('pogoWhatsNewSeen'),accountSeen:allData.users[cur]?.whatsNewSeen||null}))).toEqual(before);
  expect(await page.evaluate(()=>__updatesWrites)).toBe(0);

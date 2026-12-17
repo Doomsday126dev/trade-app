@@ -24,8 +24,16 @@ test('only the eighteen reviewed Scatterbug identities share species 664 art',()
 test('finite Dynamax equivalence preserves every underlying visible form',()=>{
   assert.equal(window.POGO_TRADE_DB,undefined,'anonymous public shell must not need data.js');
   const max=sourceWindow.POGO_TRADE_DB.dynamax;
-  assert.equal(max.length,157);
-  assert.equal(window.PogoDomain.publicPokemonDex.dynamaxSize,157);
+  // Match the complete ordered .194 identity and display-name set as well
+  // as the one supported addition, so an unrelated replacement also fails.
+  const identities=Array.from(max,entry=>[entry.no,entry.name,entry.displayName]);
+  const original=identities.filter(([no])=>no!==678);
+  assert.equal(original.length,157);
+  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(original)).digest('hex'),
+    'ceb38f3b812e93557e44cf90f9b59ba30d04bff6a88cfeffc23d55684a24f77f');
+  assert.deepEqual(identities.filter(([no])=>no===678),[[678,'Meowstic','Meowstic']]);
+  assert.equal(max.length,158);
+  assert.equal(window.PogoDomain.publicPokemonDex.dynamaxSize,158);
   for(const entry of max){
     const name=`${entry.name} (Dynamax)`;
     assert.equal(sprites.reviewedDynamaxBase(name,entry.no),entry.name,name);

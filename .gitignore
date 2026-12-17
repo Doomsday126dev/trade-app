@@ -27,3 +27,10 @@ functions/favorite-resolver/.env*
 /catalogue-reconciliation.json
 /release-discovery.json
 /release-discovery.md
+/costume-freshness.json
+/costume-freshness.md
+/costume-maintenance.json
+/costume-maintenance.md
+/background-freshness.json
+/background-freshness.md
+/background-observation.json

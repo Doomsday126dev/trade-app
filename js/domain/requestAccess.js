@@ -56,6 +56,43 @@
     };
   }
 
+
+  // A reference helps the owner identify the right request. It is never
+  // exchanged for access. Only the requesting Google UID can use the grant.
+  const AUTHORITY='google-reviewed-rtdb-v1';
+  const reserved=new Set(['constructor','prototype','tostring','valueof','hasownproperty','tolocalestring','isprototypeof','propertyisenumerable']);
+  function acceptsName(name){
+    return typeof name==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(name)&&!reserved.has(name.toLowerCase());
+  }
+  function validUid(uid){
+    return typeof uid==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(uid)&&!reserved.has(uid.toLowerCase());
+  }
+  function reference(){
+    const bytes=global.crypto.getRandomValues(new Uint8Array(6));
+    return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  function reviewed(value){
+    if(!value||typeof value!=='object'||Array.isArray(value)||!acceptsName(value.username)||
+       !['pending','denied','approved'].includes(value.status)||typeof value.reference!=='string'||
+       !/^[a-f0-9]{12}$/.test(value.reference)||!Number.isSafeInteger(value.requestedAt)||value.requestedAt<1||
+       typeof value.note!=='string'||value.note.length>NOTE_MAX_LENGTH||CONTROL_CHARACTER_PATTERN.test(value.note))return null;
+    const {username,note,status,reference,requestedAt}=value;
+    return Object.freeze({username,note,status,reference,requestedAt});
+  }
+  function decision(uid,value,status,timestamp){
+    const row=reviewed(value);
+    if(!validUid(uid)||!row||row.status!=='pending'||!['approved','denied'].includes(status))throw Error('Invalid request decision');
+    const result={['googleAdmission/requests/'+uid]:{...row,status}};
+    if(status==='approved'){
+      const name=row.username;
+      result['users/'+name]={authUid:uid,loginMethod:'google',joined:timestamp,isAdmin:false,isOwner:false};
+      result['authIndex/'+uid]={username:name,isAdmin:false,isOwner:false};
+      result['googleAdmission/names/'+name.toLowerCase()]=uid;
+    }
+    return result;
+  }
+  root.googleAdmission=Object.freeze({AUTHORITY,acceptsName,validUid,reference,reviewed,decision});
+
   root.requestAccess=Object.freeze({
     REQUEST_ID_PATTERN,
     CONTROL_CHARACTER_PATTERN,

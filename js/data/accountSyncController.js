@@ -247,7 +247,10 @@
         if(execution.value?.ok===false||['pending','queued','deferred'].includes(execution.value?.status))throw new Error('account-sync/public-projection-not-confirmed');
         await journal.removeMeta(PUBLICATION_PENDING_META);
         publicationPending=false;publicationAttempts=0;
-        if(lastProjectionError){lastProjectionError='';emit(false);}return Object.freeze({ok:true,status:'published',count:projection.length});
+        if(lastProjectionError){lastProjectionError='';emit(false);}
+        // Respect a deliberate unpublish. There is no public write to retry or confirm.
+        if(execution.value?.status==='withheld')return Object.freeze({ok:true,status:'withheld',count:0});
+        return Object.freeze({ok:true,status:'published',count:projection.length});
       }catch(error){publicationPending=true;publicationAttempts++;lastProjectionError=String(error?.code||error?.message||'account-sync/public-projection-failed');emit(false);return model.failure('account-sync/public-projection-failed','Private sync succeeded, but the public list projection is pending');}
     }
     function publishAcceptedProjection(operation,authority=listenerAuthority()){

@@ -18,10 +18,6 @@ jobs:
   contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      PRODUCT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      PRODUCT_PREVIOUS_SHA: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -33,6 +29,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - id: selection
+        env:
+          PRODUCT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PRODUCT_PREVIOUS_SHA: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/select-product-checks.cjs --plan
       - name: Owning Functions test dependencies
         if: steps.selection.outputs.functions == 'true'
@@ -46,17 +46,22 @@ jobs:
           test -x "$JAVA_HOME_21_X64/bin/java"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-      - name: Prefer official HTTPS archive for browser OS dependencies
+      - name: Use the Ubuntu Azure mirror over HTTPS for runner packages
         if: steps.selection.outputs.browser_dependencies == 'true'
         run: |
           if test -f /etc/apt/apt-mirrors.txt; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
       - if: steps.selection.outputs.browser_dependencies == 'true'
         run: npx playwright install --with-deps chromium webkit
       - name: Syntax, hygiene and changed-area contracts
+        env:
+          PRODUCT_BASE_SHA: ${{ steps.selection.outputs.qualified_base }}
         run: node scripts/ci/product-evidence.cjs node
       - name: Discover and balance the complete browser inventory
+        id: inventory
+        env:
+          PRODUCT_BASE_SHA: ${{ steps.selection.outputs.qualified_base }}
         run: node scripts/ci/product-browser-shards.cjs plan
       - name: Retain exact browser shard plan
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -81,6 +86,7 @@ jobs:
           retention-days: 30
     outputs:
       browser: ${{ steps.selection.outputs.browser }}
+      batches: ${{ steps.inventory.outputs.batches }}
   browser:
     needs: contracts
     if: needs.contracts.outputs.browser == 'true'
@@ -90,6 +96,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
+        batch: ${{ fromJSON(needs.contracts.outputs.batches) }}
         shard:
           - 1
           - 2
@@ -110,23 +117,30 @@ jobs:
         with:
           name: product-browser-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: product-browser-plan/
-      - name: Prefer official HTTPS archive for browser OS dependencies
+      - name: Use the Ubuntu Azure mirror over HTTPS for runner packages
         run: |
           if test -f /etc/apt/apt-mirrors.txt; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install browsers for the assigned desktop tests
+        env:
+          PLAN: product-browser-plan/batch-${{ matrix.batch }}-shard-${{ matrix.shard }}.txt
+        run: |
+          test -f "$PLAN"
+          # The desktop project runs Chromium. The UI consolidation spec also
+          # launches WebKit directly. Keep both engines for its entire suite.
+          engines=(chromium)
+          if grep -Eiq 'ui-consolidation[.]spec[.]js|webkit' "$PLAN"; then engines+=(webkit); fi
+          npx playwright install --with-deps "${engines[@]}"
       - name: Prepare reviewed browser sprites
         run: |
           node scripts/prepare-recent-catalog-sprite-fixture.cjs --selectable-repair
-          mkdir -p /tmp/max-originals /tmp/trade-recent-catalog-evidence
-          curl -fsSL https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png -o /tmp/max-originals/pikachu.png
-          curl -fsSL https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/shiny/female/133.png -o /tmp/max-originals/eevee-female-shiny.png
       - name: Exact single-worker browser shard
         env:
           CATALOG_SPRITE_CACHE: /tmp/trade-recent-catalog-sprite-cache
           PRODUCT_BROWSER_WORKERS: "1"
           PRODUCT_BROWSER_SHARD: ${{ matrix.shard }}
+          PRODUCT_BROWSER_BATCH: ${{ matrix.batch }}
         run: |
           if test "$(node scripts/ci/product-browser-shards.cjs requires-background-emulator "$PRODUCT_BROWSER_SHARD")" = true; then
             npx --yes firebase-tools@13.31.2 emulators:exec --only auth,database \
@@ -144,7 +158,7 @@ jobs:
         if: always() && steps.evidence.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: product-contracts-${{ github.run_id }}-${{ github.run_attempt }}-browser-${{ matrix.shard }}
+          name: product-contracts-${{ github.run_id }}-${{ github.run_attempt }}-browser-${{ matrix.shard }}-${{ matrix.batch }}
           path: |
             product-ci-artifacts/
             test-results/

@@ -34,6 +34,19 @@ test('real crosswalk distinguishes base/costume and current Gigantamax ID; upcom
  assert.equal(register.knownIssues.filter(r=>r.kind==='missing-exact-art').length,3);assert.equal(register.knownIssues.filter(r=>['qualified-early-want-addition','battle-state-scope-decision','state-art-and-scope-decision'].includes(r.kind)).length,8);
  for(const name of ['Greavard','Mega Chandelure']){const r=register.knownIssues.find(r=>r.name===name);assert.equal(r.autoPromote,false);assert.equal(r.timeBasis,'event-local');}
  assert.equal(register.knownIssues.find(r=>r.name==='Greavard').localStart,'2026-11-01T10:00:00');assert(context.identities.all.some(r=>r.name==='Greavard'));
+ const greavard=register.knownIssues.find(r=>r.name==='Greavard');
+ assert.equal(greavard.kind,'reviewed-shiny-release');
+ assert.equal(greavard.corroboration,'https://db.pokemongohub.net/pokemon/971');
+ assert.match(greavard.source,/pokemongo\.com\/news\/halloween-part-2-2026$/);
+ assert.equal(context.identities.all.filter(r=>r.name==='Greavard'&&r.no===971).length,1);
+ const sprites=require('../scripts/check-released-catalog.cjs').loadPublicSpriteRoutes();
+ for(const shiny of [false,true]){
+  const url='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/'+(shiny?'shiny/':'')+'971.png';
+  assert.equal(sprites.publicSpriteUrls('Greavard','',971,shiny)[0],url);
+  const proof=require('../data/catalogue-art-checks.json').records.find(r=>r.url===url);
+  assert.equal(proof.status,'verified-bytes');assert.equal(proof.decoded,true);
+  assert.equal(greavard.sha256[shiny?'shiny':'normal'],proof.sha256);
+ }
  const now=new Date('2026-10-28T14:00:00Z'),raw=require('../scripts/reconcile-catalogue.cjs').build(now),before=JSON.stringify(raw);const result=summarize(raw,register,context);assert.equal(result.rows.length,raw.queue.length);assert.equal(JSON.stringify(raw),before);assert.equal(Object.values(result.counts).reduce((a,b)=>a+b,0),raw.queue.length);assert(result.knownIssues.some(r=>r.kind==='missing-exact-art'));
 });
 test('sprite fingerprint ignores unrelated UI but observes resolver bodies, call arguments and constants',()=>{
@@ -51,6 +64,37 @@ test('discovery summary puts missing Max names and changed miner compare link be
  const summary=summarize(f.report,f.register,f.context),md=markdown(summary);assert.equal(actionable(f.report).length,2);assert(md.indexOf('dynamax Mawile')<md.indexOf('Mimikyu'));assert.match(md,/compare\/a{40}\.\.\.b{40}/);assert.equal(summary.rows.length,3);
  const note=annotation({...f.report,sourceIssues:[],actionSummary:summary});assert.match(note,/dynamax Mawile/);assert.match(annotation({queue:[],sourceIssues:[{source:'feed\n::warning::injected',kind:'failed'}]}),/%0A::warning/);
 });
+test('a dated announcement returns to the review list when due, without promoting the sprite or changing earlier rows',()=>{
+ const {readHolds,compareDiscovery}=require('../scripts/check-release-discovery.cjs');
+ const {actionable,annotation}=require('../scripts/catalogue-review-summary.cjs');
+ const baseline=require('../data/release-discovery-snapshot.json');
+ const {loadCatalog}=require('../scripts/check-released-catalog.cjs');
+ const holds=readHolds(require('../data/recent-release-review-holds.json'));
+ const candidates=holds.filter(s=>s.id==='form:852:clobbopus-shiny'||s.id==='winter-holiday-2026:costumes-and-rolycoly');
+ assert.equal(candidates.length,2);
+ // Supplemental costume rows originate in a separate VM. Compare both
+ // complete snapshots in this realm so prototype identity is immaterial.
+ const db=structuredClone(loadCatalog()),saved=structuredClone(db);
+ const findings=compareDiscovery(baseline,baseline,db,new Date(baseline.observedAt),holds);
+ const queue=findings.filter(s=>s.kind==='known-release-review-hold')
+  .map(finding=>({source:'official-go',sourceUrl:finding.source,name:finding.name,releaseState:finding.releaseStatus,finding}));
+ const original=structuredClone(queue);
+ const check=checkedAt=>({status:'review-required',checkedAt,sourceIssues:[],queue});
+ const names=date=>actionable(check(date)).map(r=>r.name);
+ const [holiday,shiny]=candidates.map(s=>s.name);
+ assert.deepEqual(names('2026-12-21T23:59:59Z'),[]);
+ assert.deepEqual(names('2026-12-22T00:00:00Z'),[holiday]);
+ assert.deepEqual(names('2027-01-04T23:59:59Z'),[holiday]);
+ const report=check('2027-01-05T09:17:00Z');
+ assert.deepEqual(names(report.checkedAt),[holiday,shiny]);
+ const due=actionable(report)[1];
+ assert.deepEqual([due.source,due.state,due.kind],[candidates[1].source,'announced','release-review-due']);
+ assert.match(due.action,/local start/);
+ assert.match(annotation(report),/Clobbopus/);
+ assert.deepEqual(queue,original);
+ assert.deepEqual(db,saved);
+});
+
 test('CI source diagnostics keep live HTTP and schema errors distinct from stale cached evidence',()=>{
  const {annotation,statusMarkdown}=require('../scripts/catalogue-review-summary.cjs');
  const http={source:'news',kind:'live-source-failed',error:'HTTP 503'};
@@ -72,4 +116,106 @@ test('CI names separate review expiry and announced candidates without turning t
  assert.doesNotMatch(output,/Coverage is unknown/);
  assert.match(statusMarkdown({...pending,mode:'offline-integrity-only'}),/no live source observation/);
  assert.match(statusMarkdown({sourceIssues:[{source:'season',kind:'live-source-failed',error:'invalid <script>\ncontent'}]}),/invalid &lt;script&gt; content/);
+});
+
+test('a shared resolver change requests proof again without manufacturing source changes',()=>{
+ const f=fixture();
+ const original=summarize(f.report,f.register,f.context);
+ assert.deepEqual(original.delta,{unreviewed:0,sourceChanges:0,runtimeChanges:0,missingSelectors:0,retained:1,bySource:[]});
+ f.context.fingerprint=()=>hash('changed resolver');
+ const updated=summarize(f.report,f.register,f.context);
+ assert.deepEqual(updated.delta,{...original.delta,retained:0,runtimeChanges:1});
+ assert.equal(updated.rows[0].variants.normal.runtimeArtQualified,false);
+ assert.equal(updated.counts['changed-review'],1);
+ assert.match(markdown(updated),/0 source rows need first review/);
+ assert.match(markdown(updated),/1 runtime check/);
+ f.context.identities.all.length=0;
+ const missing=summarize(f.report,f.register,f.context);
+ assert.deepEqual(missing.delta,{...original.delta,retained:0,missingSelectors:1});
+ assert.match(markdown(missing),/1 missing selector/);
+});
+
+test('a discovery report separates new evidence, source drift, and pins absent from this queue',()=>{
+ const f=fixture();
+ const {annotation}=require('../scripts/catalogue-review-summary.cjs');
+ f.register.rows.push({...f.register.rows[0],id:'absent'});
+ f.report.queue[0].files[1].gitBlobSha='another hash';
+ f.report.queue.push({id:'new-a',source:'shiny-inventory'},{id:'new-b',source:'pokemod'});
+ const s=summarize(f.report,f.register,f.context);
+ assert.deepEqual(s.delta,{unreviewed:2,sourceChanges:1,runtimeChanges:0,missingSelectors:0,retained:0,
+   bySource:[{source:'pokemod',unreviewed:1,sourceChanges:1},{source:'shiny-inventory',unreviewed:1,sourceChanges:0}]});
+ assert.deepEqual(s.reviewRowsNotObservedInRun,['absent']);
+ assert.equal(s.rows.length,3);
+ assert.equal(s.counts['changed-review'],3);
+ const msg=markdown(s);
+ assert.match(msg,/2 source rows need first review/);
+ assert.match(msg,/pokemod.+1.+1/);
+ assert.match(msg,/1 previous review row/);
+ assert.match(annotation({...f.report,actionSummary:s}),/2 unreviewed, 1 changed/);
+ assert.deepEqual(summarize({queue:[...f.report.queue].reverse()},f.register,f.context).delta,s.delta);
+});
+
+test('review joins honor each current first-choice model, decoded pixels and exact form proof',()=>{
+ const {joinedHomeProofs}=require('../scripts/catalogue-review-summary.cjs');
+ const base={no:20,name:'Raticate',catalogId:'kanto'},regional={...base,name:'A-Raticate',catalogId:'alola'};
+ const url=(model,shiny)=>'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/'+(shiny?'shiny/':'')+model+'.png';
+ const receipt=(no,shiny)=>({no,shiny,url:url(no,shiny),gender:'',decoded:true,bytes:100,width:512,height:512,visiblePixels:256,pixelHash:shiny?'e791':'8791',sha256:(shiny?'e':'a').repeat(64),status:'verified-bytes'});
+ const normal=receipt(10092,false),shiny=receipt(10092,true);
+ const identities={all:[base,regional],publicSpriteUrls:(name,gender,no,s)=>[url(name===regional.name?10092:no,s)]};
+ const binding={name:regional.name,no:20,id:10092};
+ const proof=(rows=[normal,shiny],bindings=[binding],api=identities)=>joinedHomeProofs(rows,api,bindings);
+ assert.deepEqual(proof().map(x=>[x.item.catalogId,x.variant,x.art.url]),[['alola','normal',normal.url],['alola','shiny',shiny.url]]);
+ assert.equal(proof(undefined,[]).length,0);
+ assert.equal(proof(undefined,[{...binding,no:25}]).length,0);
+ assert.equal(proof(undefined,[binding,{...binding,id:10091}]).length,0);
+ assert.equal(proof(undefined,undefined,{...identities,publicSpriteUrls:(_,g,no,s)=>[url(no,s),url(10092,s)]}).length,0);
+ for(const change of [{no:20},{shiny:false},{decoded:false},{sha256:normal.sha256},{pixelHash:normal.pixelHash},{gender:'f'},{visiblePixels:0}]){
+   assert.equal(proof([normal,{...shiny,...change}]).some(r=>r.variant==='shiny'),false);
+ }
+ assert.equal(proof([normal,shiny,{...shiny,sha256:'5'.repeat(64)}]).some(r=>r.variant==='shiny'),false);
+ const stale={...shiny,status:'unverified',sha256:'6'.repeat(64)};
+ assert.equal(proof([normal,shiny,stale]).find(r=>r.variant==='shiny')?.art.sha256,shiny.sha256);
+});
+
+test('verified catalogue joins preserve artwork restrictions and do not qualify retired regional paths',()=>{
+ const c=loadContext(path.resolve(__dirname,'..'));
+ const proof=name=>c.proofs.get(c.identities.all.find(x=>x.name===name).catalogId)||[];
+ for(const [name,model] of [['A-Raticate',10092],['A-Rattata',10091],['A-Raichu',10100],['H-Sliggoo',10241],['H-Goodra',10242],['Electrode',101],['Sinistcha',1013]]){
+  const rows=proof(name);
+  for(const color of ['','shiny/'])assert.ok(rows.some(r=>r.url.endsWith('/other/home/'+color+model+'.png')),name+' '+color);
+  assert.equal(rows.some(r=>r.url.endsWith('/sprites/pokemon/'+model+'.png')),false,name);
+ }
+ for(const name of ['Pikachu (Clone)','Pikachu (Mimikyu)','Pikachu (Detective Hat 2019)']){
+   assert.ok(proof(name).some(r=>r.assetKey==='default'));
+   assert.equal(proof(name).some(r=>/^female/.test(r.assetKey)),false);
+ }
+ for(const name of ['Spinda','Urshifu (Gigantamax)'])assert.equal(proof(name).length,0,name);
+ for(const name of ['Pikachu (Detective)','Venusaur (Clone)','Charizard (Clone)','Blastoise (Clone)']){
+   assert.equal(proof(name).some(r=>r.variant==='shiny'),false,name);
+ }
+});
+
+// The nightly discovery queue only contains currently observed leads. Even a
+// clean offline report can omit some of the archival rows or have stale pins.
+test('all reviewed runtime fingerprints still resolve, including rows absent from the current queue',()=>{
+ const root=path.resolve(__dirname,'..');
+ const {rows,provenance:{apri194RuntimeReview:review}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
+ const context=loadContext(root);
+ const available=new Set(context.identities.all.map(item=>item.catalogId));
+ const fingerprints=new Map();
+ const mismatches=[];
+ let checked=0;
+ for(const row of rows){
+  if(!row.catalogId){assert.ok(!row.runtimeFingerprint,row.id);continue;}
+  checked++;
+  assert.ok(available.has(row.catalogId),'Missing picker identity for '+row.id);
+  if(!fingerprints.has(row.catalogId))fingerprints.set(row.catalogId,context.fingerprint(row.catalogId));
+  if(row.runtimeFingerprint!==fingerprints.get(row.catalogId))mismatches.push(row.id);
+ }
+ assert.equal(checked,1198);
+ assert.equal(fingerprints.size,677);
+ assert.equal(mismatches.length,0,
+  'Recheck affected sprite paths and evidence before updating the register. '+mismatches.length+' stale of '+checked+', starting with '+mismatches.slice(0,3).join(', '));
+ assert.equal(context.resolverHash,review.candidateResolver);
+ assert.equal(hash(rows.map(({runtimeFingerprint,...observation})=>observation)),review.observationDigest);
 });

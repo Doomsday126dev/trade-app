@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
+const {appFunction}=require('./helpers/application-source.cjs');
 const test=require('node:test');
 const vm=require('node:vm');
 
@@ -70,22 +71,15 @@ test('export domain owns only content-derived dense geometry',()=>{
 
 test('canvas renderer uses reviewed sprites without decorative Shiny markers and with aligned vector gender badges',()=>{
   const source=readFileSync(path.join(root,'js','app','application.js'),'utf8');
-  const start=source.indexOf('async function renderSpecialBoardImage');
-  const end=source.indexOf('// ── READ-ONLY SHARE VIEW',start);
-  const renderer=source.slice(start,end);
+  const renderer=appFunction('renderSpecialBoardImage');
   assert.match(source,/function ensureSpecialTradeBoardExportDomain\(\)/);
   assert.match(source,/specialTradeBoardExport\.js\?v=\$\{encodeURIComponent\(window\.__POGO_RELEASE_ID\|\|''\)\}/);
   assert.match(renderer,/specialTradeBoardExportDomain\.buildLayout\(drawableBoard\)/);
-  assert.match(renderer,/drawShinySparkles/);
-  assert.match(renderer,/drawStarburst/);
-  assert.doesNotMatch(renderer,/drawDiamond|shadowBlur/);
-  assert.match(renderer,/drawStarburst\(x\+6,y\+2,2\.4,\.65,'#67e8f9'\)/);
-  assert.match(renderer,/const shinyMarkerY=/);
-  assert.match(renderer,/for\(let markerY=7;markerY>=1;markerY--\)/);
-  assert.doesNotMatch(renderer,/if\(entry.shiny\)drawShinySparkles/);
-  assert.doesNotMatch(renderer,/drawStarburst\(x-5\.2,y\+4\.4/);
-  assert.match(renderer,/drawGenderMarker/);
-  const genderMarker=renderer.slice(renderer.indexOf('const drawGenderMarker'),renderer.indexOf('const drawEntryMarkers'));
+  assert.doesNotMatch(renderer,/drawDiamond|shadowBlur|drawShinySparkles|drawStarburst|shinyMarkerY|spriteMask|markerRectHasSprite/);
+  assert.match(renderer,/drawGenderMarker\(gender,cx\+gridCellW\/2,cy\+61\)/);
+  const badge=renderer.indexOf('const drawGenderMarker'),grid=renderer.indexOf('const drawGridSection');
+  assert.ok(badge>=0&&grid>badge);
+  const genderMarker=renderer.slice(badge,grid);
   assert.match(genderMarker,/roundedRect\(ctx,x-7,y-7,14,14,4\)/);
   assert.match(genderMarker,/ctx\.arc/);
   assert.match(genderMarker,/ctx\.moveTo/);
@@ -106,13 +100,13 @@ test('canvas renderer uses reviewed sprites without decorative Shiny markers and
 
 test('Board curation reflects declarations without resurrecting retired inline editors',()=>{
   const source=readFileSync(path.join(root,'js','app','application.js'),'utf8');
-  const start=source.indexOf('function renderSpecialBoard()');
-  const end=source.indexOf('async function addSpecialEntry(',start);
-  const editor=source.slice(start,end);
+  const editor=appFunction('renderSpecialBoard');
+  assert.doesNotMatch(source,/addSpecialEntry|removeSpecialEntry|toggleSpecialFlag|clearSpecialBoard|_specialAcItems|_ensureSpecialAcItems/);
   assert.match(editor,/productDeclarations\(\)\.entries/);
   assert.match(editor,/type="checkbox"[^>]+toggleBoardSelection/);
   assert.match(editor,/spriteImg\(e\.no,34,'sb-row-sprite',e\.name,e\.gender/);
-  assert.match(editor,/e\.shiny\?/);
+  assert.match(editor,/tradeIntentQualifierTokens\(e\)/);
+  assert.match(source,/if\(intent\.shiny\)tokens\.push\(\{label:i18nCore\.t\('share\.flagShiny'\)/);
   assert.doesNotMatch(editor,/sb-row-gender|toggleSpecialFlag|sb-row-rm/);
   assert.doesNotMatch(editor,/sb-row-background|setSpecialBackground|sb-row-note|setSpecialNote|sb-row-qty|setSpecialQty|mirror/);
   const globals=source.slice(source.indexOf('Object.assign(window,{'));

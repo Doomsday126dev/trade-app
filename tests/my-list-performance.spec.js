@@ -42,13 +42,20 @@ test.describe('isolated My List scale profile',()=>{
     await page.evaluate(()=>window.__pogoEnsureFullApp('my-list-focus-test'));
     await page.waitForFunction(()=>typeof renderMyList==='function'&&window.__pogoStartup?.firebaseStartupSettledAt>0);
     await installListFixture(page,120);
-    const result=await page.evaluate(()=>{
-      const row=[...document.querySelectorAll('#combined-list .myrow')].find(node=>node.dataset.name==='Synthetic Pokemon 0119');
-      const control=row.querySelector('.myrow-edit');control.focus();
-      renderMyList('Synthetic Pokemon 0119',{reason:'filter'});
-      return{focused:document.activeElement===control,connected:control.isConnected,visible:[...document.querySelectorAll('#combined-list .myrow')].filter(node=>!node.hidden).length};
-    });
-    expect(result).toEqual({focused:true,connected:true,visible:1});
+    for(const selector of ['.wants-name','.myrow-edit']){
+      if(selector==='.myrow-edit')await page.locator('#wants-layout').click();
+      const result=await page.evaluate(selector=>{
+        const row=[...document.querySelectorAll('#combined-list .myrow')].find(node=>node.dataset.name==='Synthetic Pokemon 0119');
+        const control=row.querySelector(selector);control.focus();
+        const started=document.activeElement===control;
+        renderMyList('Synthetic Pokemon 0119',{reason:'filter'});
+        const focused=document.activeElement===control,connected=control.isConnected;
+        const visible=[...document.querySelectorAll('#combined-list .myrow')].filter(node=>!node.hidden).length;
+        renderMyList('',{reason:'filter'});
+        return{started,focused,connected,visible,restored:document.activeElement===control};
+      },selector);
+      expect(result,selector).toEqual({started:true,focused:true,connected:true,visible:1,restored:true});
+    }
   });
 
   test('correctness and structural bounds remain stable through 1,000 entries',async({page},testInfo)=>{
@@ -89,6 +96,8 @@ test.describe('isolated My List scale profile',()=>{
       });
       expect(update.rows).toBeLessThanOrEqual(count);expect(update.ms).toBeLessThan(100);
       await page.evaluate(()=>waitForMyListRender());
+      await expect(page.locator('#combined-list.compact-wants .myrow button')).toHaveCount(Math.min(count,120));
+      await page.locator('#wants-layout').click();
       await page.locator('#combined-list .myrow-edit').first().click();
       await expect(page.locator('#combined-editor-modal')).toBeVisible();
       if(await page.locator('#combined-editor-modal details').getAttribute('open')===null)await page.locator('#combined-editor-modal details > summary').click();
@@ -98,6 +107,8 @@ test.describe('isolated My List scale profile',()=>{
       await expect(page.locator('#wants-remove')).toBeVisible();
       await expect(page.locator('#combined-list .myrow-remove')).toHaveCount(Math.min(count,120));
       await page.evaluate(()=>closeModal('combined-editor-modal'));
+      await page.locator('#wants-layout').click();
+      await expect(page.locator('#combined-list.compact-wants .myrow .mctrl')).toHaveCount(0);
       measurements.push({...measurement,filterMs:filter.ms,rowUpdateMs:update.ms});
     }
     console.log(`MY_LIST_PERF ${JSON.stringify(measurements)}`);

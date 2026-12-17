@@ -91,3 +91,32 @@ test('Google implementation requests no extra scopes and contains no secret or t
   assert.doesNotMatch(source,/localStorage|sessionStorage|indexedDB|clientSecret|refreshToken/);
   assert.doesNotMatch(source,/linkWithRedirect|signInWithRedirect/);
 });
+
+test('a lost link response rechecks only the original UID and never retries the link',async()=>{
+  for(const result of ['confirmed','absent','unavailable','switched','replaced']){
+    const h=harness({linkError:'auth/network-request-failed'}),original=h.auth.currentUser;
+    let checks=0;
+    original.reload=async()=>{
+      checks++;
+      if(result==='unavailable')throw codedError('auth/network-request-failed');
+      if(result==='absent')return;
+      original.providerData.push({providerId:'google.com',email:'fixture@example.test'});
+      if(result==='switched')h.auth.currentUser=user('uid-b');
+      if(result==='replaced')h.auth.currentUser=user(original.uid);
+    };
+    const link=h.adapter.linkCurrentUser({providerKey:'google'});
+    if(result==='confirmed'){
+      const state=await link;
+      assert.equal(state.status,'already-linked');
+      assert.equal(state.uid,original.uid);
+      assert.deepEqual([...state.providerIds],['password','google.com']);
+      assert.doesNotMatch(JSON.stringify(state),/example\.test/);
+    }else{
+      const code=['absent','unavailable'].includes(result)?'provider-link/network-failed':'provider-link/uid-changed';
+      await assert.rejects(link,error=>error.code===code);
+    }
+    assert.equal(checks,1);
+    assert.equal(h.calls.filter(([type])=>type==='link').length,1);
+    assert.ok(!h.calls.some(([type])=>['unlink','sign-in'].includes(type)));
+  }
+});

@@ -15,12 +15,14 @@ for(const width of [320,390])for(const locale of ['en','ja','es','de'])for(const
     await page.locator('.settings-modal-close').click();
     if(enlarged)await page.evaluate(()=>{
       document.documentElement.style.fontSize='200%';
-      for(const el of document.querySelectorAll('.wants-add-form button,.wants-add-form button span,.wants-add-form .add-pri-label')){
+      // Options replaced the old Add and Advanced pair. Exercise all four
+      // persistent actions in this toolbar, even when they wrap to two rows.
+      for(const el of document.querySelectorAll('.wants-add-form button,.wants-list-toolbar>button,.wants-list-tools>summary')){
         el.style.fontSize=`${parseFloat(getComputedStyle(el).fontSize)*2}px`;
       }
     });
     const result=await page.locator('.wants-add-form').evaluate(form=>{
-      const input=form.querySelector('#wants-add-name'),buttons=[form.querySelector('.add-actions .bsave'),form.querySelector('.add-advanced-toggle')];
+      const input=form.querySelector('#wants-add-name'),buttons=[form.querySelector('.add-actions .bsave'),...document.querySelectorAll('.wants-list-toolbar>button,.wants-list-tools>summary')];
       const controls=buttons.map(button=>{
         const box=button.getBoundingClientRect(),textRects=[],walker=document.createTreeWalker(button,NodeFilter.SHOW_TEXT);
         while(walker.nextNode()){
@@ -34,6 +36,7 @@ for(const width of [320,390])for(const locale of ['en','ja','es','de'])for(const
     });
     expect(result.searchWidth).toBeGreaterThanOrEqual(140);
     expect(result.documentOverflow).toBe(false);
+    expect(result.controls).toHaveLength(4);
     for(const control of result.controls){
       expect(control.height).toBeGreaterThanOrEqual(44);
       expect(control.textRects.length).toBeGreaterThan(0);
@@ -58,16 +61,24 @@ for(const width of [320,390])for(const locale of ['en','ja','es','de'])for(const
   });
 }
 
-test('desktop Add controls retain the accepted horizontal layout',async({page})=>{
+test('desktop Add search and list actions share a full horizontal control row',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await installVisualFixture(page);
   await page.evaluate(()=>openAccountSettingsSection('language'));
   await page.locator('#settings-language').selectOption('de');
   await page.locator('.settings-modal-close').click();
   const boxes=await page.locator('.wants-add-form').evaluate(form=>{
     const search=form.querySelector('#wants-add-name').getBoundingClientRect(),add=form.querySelector('.bsave').getBoundingClientRect();
-    return{search:{left:search.left,right:search.right,top:search.top},add:{left:add.left,top:add.top},formWidth:form.getBoundingClientRect().width};
+    const toolbar=form.nextElementSibling.getBoundingClientRect(),row=form.closest('.list-controls').getBoundingClientRect();
+    return{search:{left:search.left,right:search.right,top:search.top,width:search.width},add:{left:add.left,top:add.top,right:add.right},
+      toolbar:{left:toolbar.left,right:toolbar.right,top:toolbar.top},rowRight:row.right};
   });
   expect(boxes.search.right).toBeLessThan(boxes.add.left);
   expect(Math.abs(boxes.search.top-boxes.add.top)).toBeLessThan(16);
-  expect(boxes.formWidth).toBeGreaterThan(700);
+  // The 12-column row now holds the account (3), Add (5) and Share,
+  // Select and List tools (4). Verify usable input and exact alignment.
+  expect(boxes.search.width).toBeGreaterThanOrEqual(300);
+  expect(boxes.toolbar.left-boxes.add.right).toBeCloseTo(12,0);
+  expect(Math.abs(boxes.toolbar.top-boxes.add.top)).toBeLessThanOrEqual(2);
+  expect(boxes.toolbar.right).toBeCloseTo(boxes.rowRight,0);
+  expect(boxes.toolbar.right-boxes.search.left).toBeGreaterThan(700);
 });

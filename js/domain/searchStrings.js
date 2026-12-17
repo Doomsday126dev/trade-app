@@ -113,7 +113,8 @@
     const catalog=root.pokemonCatalog,dex=root.publicPokemonDex;
     if(!dex?.dex)return Object.freeze({resolved:false,explicit:false,category:'identity-unavailable',speciesId:number});
     const legacy=catalog?.resolveLegacyKey?.(name);
-    const canonicalName=legacy?.canonicalKey||name;
+    const canonicalName=legacy?.canonicalKey||
+      (entry.category==='gmax'&&root.spriteSlugs?.reviewedGmaxName?.(name,number))||name;
     if(dex.dex(canonicalName)!==number&&dex.dex(name)!==number)return Object.freeze({resolved:false,explicit:false,category:'unresolved-catalog',speciesId:number});
     const canonical=catalog?.decorateCatalogEntry?.({...entry,no:number,name:canonicalName,displayName:canonicalName,dn:canonicalName});
     return Object.freeze({resolved:true,explicit:false,category:'catalog-identity',catalogId:canonical?.catalogId||'',speciesId:number});

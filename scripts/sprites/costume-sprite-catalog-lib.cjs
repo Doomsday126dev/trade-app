@@ -23,10 +23,14 @@ function sha256File(file){return crypto.createHash('sha256').update(fs.readFileS
 function fail(message){throw new Error(message);}
 
 function validateCatalog(catalog,root){
+  return validateEntries(catalog,root,proofRegister(root));
+}
+
+function validateEntries(catalog,root,variantReviews){
   if(catalog?.schemaVersion!==SCHEMA_VERSION)fail(`Unsupported costume sprite catalog schema: ${catalog?.schemaVersion}`);
   if(catalog?.source?.id!==SOURCE_ID)fail(`Unexpected costume sprite source: ${catalog?.source?.id}`);
   if(!Array.isArray(catalog.entries)||!catalog.entries.length)fail('Costume sprite catalog must contain entries');
-  const aliases=new Map(),variantReviews=proofRegister(root);
+  const aliases=new Map();
   for(const entry of catalog.entries){
     if(!Number.isInteger(entry.no)||entry.no<=0)fail('Every costume sprite entry needs a positive integer dex number');
     if(!Array.isArray(entry.names)||!entry.names.length)fail(`Costume sprite entry ${entry.no} has no lookup names`);
@@ -100,9 +104,24 @@ function validateCatalog(catalog,root){
       if(root){const reviewed=JSON.parse(fs.readFileSync(path.join(root,'data/pokeminers-thailand-costume-assets.json'))).records[0];if(['sourceCommit','sourceFiles','assets','sha256','gitBlobShas','availableGenders','artProof'].some(key=>JSON.stringify(reviewed[key])!==JSON.stringify(entry[key])))fail('Thailand artwork proof changed');}
     }
     if(entry.sourceProvider==='dittobase-reviewed'){
-      const forms={'Pikachu (PokeXciting Taiwan)':'pikachu-anniversary-2026-taiwan-01','Pikachu (PokeXciting Philippines)':'pikachu-anniversary-2026-philippine-01','Gimmighoul (10th Anniversary Coin)':'gimmighoul-10th-anniversary-coin','Pikachu (Hat and Capelet)':'pikachu-halloween-2026','Zubat (Top Hat)':'zubat-top-hat','Pikachu (Astronaut)':'pikachu-astronaut','Pikachu (Cosmog Spacesuit)':'pikachu-pxp-2026','Pikachu (Worlds 2026)':'pikachu-wcs-2026',"Pikachu (Professor Willow's Assistant)":'pikachu-anniversary-2026','Pikachu (PokeXciting Turquoise)':'pikachu-anniversary-2026-malaysia-01','Pikachu (PokeXciting Blue)':'pikachu-anniversary-2026-singapore-01'};
-      const stem=forms[entry.names[0]];if(!stem||entry.no!==(entry.names[0]==='Gimmighoul (10th Anniversary Coin)'?999:entry.names[0]==='Zubat (Top Hat)'?41:25)||entry.sourceUrl!=='https://assets.dittobase.com/go/pokemon-unpadded/'+entry.no+'-'+stem+'.png'||entry.sourcePage!=='https://www.dittobase.com/pokemon-go/pokedex/'+stem)fail('Unreviewed Dittobase identity/source');
-      for(const[key,suffix]of Object.entries({default:'',shiny:'-shiny',female:'-female',femaleShiny:'-female-shiny'})){
+      const forms={'Machamp (Modern Jacket)':'machamp-modern-jacket','Pikachu (PokeXciting Taiwan)':'pikachu-anniversary-2026-taiwan-01','Pikachu (PokeXciting Philippines)':'pikachu-anniversary-2026-philippine-01','Gimmighoul (10th Anniversary Coin)':'gimmighoul-10th-anniversary-coin','Pikachu (Hat and Capelet)':'pikachu-halloween-2026','Zubat (Top Hat)':'zubat-top-hat','Pikachu (Astronaut)':'pikachu-astronaut','Pikachu (Cosmog Spacesuit)':'pikachu-pxp-2026','Pikachu (Worlds 2026)':'pikachu-wcs-2026',"Pikachu (Professor Willow's Assistant)":'pikachu-anniversary-2026','Pikachu (PokeXciting Turquoise)':'pikachu-anniversary-2026-malaysia-01','Pikachu (PokeXciting Blue)':'pikachu-anniversary-2026-singapore-01'};
+      const stem=forms[entry.names[0]];
+      const dex=({'machamp-modern-jacket':68,'gimmighoul-10th-anniversary-coin':999,'zubat-top-hat':41})[stem]||25;
+      if(!Object.hasOwn(forms,entry.names[0])||entry.no!==dex||entry.sourceUrl!=='https://assets.dittobase.com/go/pokemon-unpadded/'+entry.no+'-'+stem+'.png'||entry.sourcePage!=='https://www.dittobase.com/pokemon-go/pokedex/'+stem)fail('Unreviewed Dittobase identity/source');
+      const neutral=stem==='machamp-modern-jacket';
+      const suffixes={default:'',shiny:'-shiny',female:neutral?'':'-female',femaleShiny:neutral?'-shiny':'-female-shiny'};
+      if(neutral){
+        if(entry.reviewIdentityId!=='pokemon:68:costume:modern-jacket-2026'||entry.shinyAvailability!=='released'||
+           entry.sha256.default===entry.sha256.shiny||entry.evidence?.model?.url!==entry.sourcePage)
+          fail('Unverified jacket release or model evidence');
+        for(const [slot,suffix] of Object.entries(suffixes)){
+          const filename=dex+'-'+stem+suffix+'.png';
+          const proof=entry.evidence[suffix?'shiny':'normal'];
+          if(entry.assets[slot]!=='assets/sprites/go/dittobase-'+filename||entry.sha256[slot]!==proof?.sha256||
+             proof?.url!=='https://assets.dittobase.com/go/pokemon-unpadded/'+filename)fail('Incorrect jacket sprite lane');
+        }
+      }
+      for(const[key,suffix]of Object.entries(suffixes)){
         if((key==='default'||key==='shiny')&&!entry.assets[key])fail('Missing Dittobase exact variant');
         if(entry.assets[key]&&entry.sourceFiles?.[key]!==entry.no+'-'+stem+suffix+'.png')fail('Unreviewed Dittobase variant');
       }
@@ -130,13 +149,22 @@ function validateCatalog(catalog,root){
   return catalog;
 }
 
+// Missing restrictions allow either gender. A reviewed empty set means
+// genderless, so a legacy gender must never fall back to the default art.
+function runtimeGenders(entry,reviews){
+  if(entry.availableGenders!==undefined||!entry.variantArtworkReview)return entry.availableGenders;
+  const proof=reviews.find(r=>r.name===entry.variantArtworkReview&&r.name===entry.names[0]&&r.no===entry.no);
+  return proof?.artAllowedGenders.length===0?[]:undefined;
+}
+
 function runtimeSource(catalog){
-  validateCatalog(catalog);
+  const reviews=proofRegister();
+  validateEntries(catalog,undefined,reviews);
   const rows=catalog.entries.map(entry=>({
     no:entry.no,
     ...(entry.identityStatus?{identityStatus:entry.identityStatus}:{}),
     names:entry.names,
-    ...(entry.availableGenders?{availableGenders:entry.availableGenders}:{}),
+    availableGenders:runtimeGenders(entry,reviews),
     ...(entry.shinyAvailability?{shinyAvailability:entry.shinyAvailability}:{}),
     status:entry.status,
     defaultUrl:entry.assets?.default||'',
@@ -149,4 +177,4 @@ function runtimeSource(catalog){
   return`(function(global){\n  'use strict';\n  const root=global.PogoDomain=global.PogoDomain||{};\n  const rows=${JSON.stringify(rows)};\n  function normalize(value=''){return String(value||'').normalize('NFKC').trim().toLowerCase().replace(/\\s+/g,' ');}\n  const byName=new Map();\n  for(const row of rows)for(const name of row.names)byName.set(normalize(name),Object.freeze(row));\n  function resolve(input={}){\n    const names=Array.isArray(input.names)?input.names:[input.name];\n    for(const name of names){const row=byName.get(normalize(name));if(row)return row;}\n    return null;\n  }\n  function resolution(input={}){\n    const row=resolve(input);\n    if(!row)return Object.freeze({knownVariant:false,status:'unknown',urls:Object.freeze([]),record:null});\n    if(row.status!=='exact')return Object.freeze({knownVariant:true,status:'unavailable',urls:Object.freeze([]),record:row});\n    const requested=String(input.gender||'').toLowerCase();\n    if(requested&&row.availableGenders&&!row.availableGenders.includes(requested))return Object.freeze({knownVariant:true,status:'unavailable',reason:'invalid-gender',urls:Object.freeze([]),record:row});\n    const gender=requested||((row.availableGenders?.length===1)?row.availableGenders[0]:'');\n    const urls=[];\n    if(gender==='f'&&row.femaleArtworkUnavailable)return Object.freeze({knownVariant:true,status:'unavailable',urls:Object.freeze([]),record:row});\n    if(input.shiny===true&&row.shinyAvailability&&row.shinyAvailability!=='released')return Object.freeze({knownVariant:true,status:'unavailable',reason:row.shinyAvailability,urls:Object.freeze([]),record:row});\n    if(input.shiny===true){const url=gender==='f'?row.femaleShinyUrl:row.shinyUrl;return Object.freeze({knownVariant:true,status:url?'exact':'unavailable',urls:Object.freeze(url?[url]:[]),record:row});}\n    if(gender==='f'&&row.femaleUrl)urls.push(row.femaleUrl);\n    if(!urls.length&&row.defaultUrl)urls.push(row.defaultUrl);\n    return Object.freeze({knownVariant:true,status:'exact',urls:Object.freeze(urls),record:row});\n  }\n  root.costumeSpriteCatalog=Object.freeze({schemaVersion:${SCHEMA_VERSION},sourceId:${JSON.stringify(SOURCE_ID)},normalize,resolve,resolution,records:Object.freeze(rows)});\n})(window);\n`;
 }
 
-module.exports={SCHEMA_VERSION,SOURCE_ID,normalizeLookupKey,stableJson,sha256File,validateCatalog,runtimeSource};
+module.exports={SCHEMA_VERSION,SOURCE_ID,normalizeLookupKey,stableJson,sha256File,validateCatalog,runtimeGenders,runtimeSource};

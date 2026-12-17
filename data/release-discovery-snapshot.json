@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-12-13T01:36:12.173Z",
-  "qualification": "Current hashed English/Korean index and season observations. All 56 newly observed official article URLs have individually reviewed source receipts and bounded dispositions. Not a claim of complete local availability, eligibility, or approved art. Supplemental sources remain separate.",
+  "observedAt": "2026-12-15T22:27:10.626Z",
+  "qualification": "Two public indexes and one season page. The prior receipt covers 56 previously reviewed URLs. The follow-up covers all eight newly listed English and Korean articles. A scheduled event does not establish a release or approve artwork.",
   "news": [
     {
       "url": "https://pokemongo.com/news",
@@ -12,10 +12,9 @@
         "https://pokemongo.com/news/clefable-super-mega-raid-day-2026",
         "https://pokemongo.com/news/clone-special-raid-day-2026",
         "https://pokemongo.com/news/community-day-december-2026",
-        "https://pokemongo.com/news/community-meetups-go-wild-area-2026-details-asia-pacific",
+        "https://pokemongo.com/news/communityday-january-2027-charcadet",
+        "https://pokemongo.com/news/communitydayclassic-treecko-jan-2027",
         "https://pokemongo.com/news/duolingo-2026",
-        "https://pokemongo.com/news/forever-stamp-rally-go-wild-area-2026",
-        "https://pokemongo.com/news/get-ready-for-gowildarea-2026",
         "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
         "https://pokemongo.com/news/go-battle-league-daydream-destinations",
         "https://pokemongo.com/news/go-pass-december-2026",
@@ -25,6 +24,7 @@
         "https://pokemongo.com/news/latin-america-international-championships-2026",
         "https://pokemongo.com/news/live-events-ticketing-improvements-2026",
         "https://pokemongo.com/news/monthly-content-update-dec2026",
+        "https://pokemongo.com/news/monthly-content-update-jan2027",
         "https://pokemongo.com/news/new-years-2027",
         "https://pokemongo.com/news/paid-gifts-2026",
         "https://pokemongo.com/news/pikachus-indonesia-journey-2026",
@@ -33,7 +33,8 @@
         "https://pokemongo.com/news/pokemon-go-summer-splash-2026",
         "https://pokemongo.com/news/save-the-date-s25",
         "https://pokemongo.com/news/tropical-paradise-2026",
-        "https://pokemongo.com/news/winter-holiday-2026"
+        "https://pokemongo.com/news/winter-holiday-2026",
+        "https://pokemongo.com/news/winter-marathon-warming-up-2027"
       ]
     },
     {
@@ -45,21 +46,20 @@
         "https://pokemongo.com/ko/news/clone-special-raid-day-2026",
         "https://pokemongo.com/ko/news/community-day-december-2026",
         "https://pokemongo.com/ko/news/community-meetups-go-wild-area-2026-details-asia-pacific",
-        "https://pokemongo.com/ko/news/communityday-november-2026-pawniard",
+        "https://pokemongo.com/ko/news/communityday-january-2027-charcadet",
+        "https://pokemongo.com/ko/news/communitydayclassic-treecko-jan-2027",
         "https://pokemongo.com/ko/news/duolingo-2026",
-        "https://pokemongo.com/ko/news/dynamax-trails-eternamax-eternatus-2026",
         "https://pokemongo.com/ko/news/forever-stamp-rally-go-wild-area-2026",
         "https://pokemongo.com/ko/news/get-ready-for-gowildarea-2026",
         "https://pokemongo.com/ko/news/gigantamax-inteleon-max-battle-day-2026",
         "https://pokemongo.com/ko/news/go-battle-league-daydream-destinations",
         "https://pokemongo.com/ko/news/go-pass-december-2026",
-        "https://pokemongo.com/ko/news/go-pass-november-2026",
-        "https://pokemongo.com/ko/news/go-wild-area-stamp-rally-details-2026",
         "https://pokemongo.com/ko/news/gowildarea-2026-timed-research",
         "https://pokemongo.com/ko/news/ko-fossil-museum",
         "https://pokemongo.com/ko/news/ko-gowa-global-on-site-event-2026",
         "https://pokemongo.com/ko/news/live-events-ticketing-improvements-2026",
         "https://pokemongo.com/ko/news/monthly-content-update-dec2026",
+        "https://pokemongo.com/ko/news/monthly-content-update-jan2027",
         "https://pokemongo.com/ko/news/new-years-2027",
         "https://pokemongo.com/ko/news/paid-gifts-2026",
         "https://pokemongo.com/ko/news/pgo-explorer-gadget-2026-update",
@@ -68,7 +68,8 @@
         "https://pokemongo.com/ko/news/save-the-date-s25",
         "https://pokemongo.com/ko/news/tropical-paradise-2026",
         "https://pokemongo.com/ko/news/twilight-wishes-2026",
-        "https://pokemongo.com/ko/news/winter-holiday-2026"
+        "https://pokemongo.com/ko/news/winter-holiday-2026",
+        "https://pokemongo.com/ko/news/winter-marathon-warming-up-2027"
       ]
     }
   ],
@@ -101,22 +102,98 @@
   "observations": [
     {
       "url": "https://pokemongo.com/news",
+      "effectiveUrl": "https://pokemongo.com/news",
       "status": 200,
-      "observedAt": "2026-12-13T01:36:09.567Z",
-      "sha256": "b58e1a6e157d69e14344e12c554fc2256c4101c96471e0d1219a1f0f8dd79401"
+      "attempts": 1,
+      "observedAt": "2026-12-15T22:27:09.823Z",
+      "sha256": "d9178a4152f6e3b11e8634dfb0a16b6f3e6281a0e94a38093b2548dc847e1f3e"
     },
     {
       "url": "https://pokemongo.com/ko/news",
+      "effectiveUrl": "https://pokemongo.com/ko/news",
       "status": 200,
-      "observedAt": "2026-12-13T01:36:11.464Z",
-      "sha256": "9c3c6a3f22df48f301fd987628866549b4d2550bf75a3c93c9602cb2f8a656c4"
+      "attempts": 1,
+      "observedAt": "2026-12-15T22:27:10.340Z",
+      "sha256": "eb0fc3530405da2a77f6ce0b4b58b9f4df2fc9ebd4a26a001b8eb825994532bc"
     },
     {
       "url": "https://pokemongo.com/seasons",
+      "effectiveUrl": "https://pokemongo.com/seasons/daydream-destinations",
       "status": 200,
-      "observedAt": "2026-12-13T01:36:12.173Z",
-      "sha256": "95282de383f86a3f51cbf3edf5f49f52a97338356625584d54646e916d007668"
+      "attempts": 1,
+      "observedAt": "2026-12-15T22:27:10.625Z",
+      "sha256": "ac7e238e62d09ec60e106be829db8092ea5fbbf58306fb0d3b7851a4a174bfc7"
     }
   ],
-  "reviewReceipt": "docs/verification/costume-official-announcement-review-2026-12-12.tsv"
+  "reviewReceipt": "docs/verification/costume-official-announcement-review-2026-12-12.tsv",
+  "followUp": {
+    "previousObservation": "2026-12-13T01:36:12.173Z",
+    "reviewed": [
+      {
+        "topic": "communityday-january-2027-charcadet",
+        "sources": [
+          {
+            "url": "https://pokemongo.com/news/communityday-january-2027-charcadet",
+            "at": "2026-12-15T22:26:28.448Z",
+            "sha256": "d59ea69571a269138430720462c9eac3a86e6f4ece10db2cd5112d629ab05242"
+          },
+          {
+            "url": "https://pokemongo.com/ko/news/communityday-january-2027-charcadet",
+            "at": "2026-12-15T22:26:28.651Z",
+            "sha256": "a65d48ffb195206b7fb9881a71c6e352831e29ed6844bd2c9599857e3ef62cf3"
+          }
+        ],
+        "decision": "January 16, 2027, 2–5 PM in each event region. Preserve current Charcadet choices. Hold the announced Community Day design until release, exact artwork and variant evidence."
+      },
+      {
+        "topic": "communitydayclassic-treecko-jan-2027",
+        "sources": [
+          {
+            "url": "https://pokemongo.com/news/communitydayclassic-treecko-jan-2027",
+            "at": "2026-12-15T22:26:28.890Z",
+            "sha256": "e212aca6926931a149f546c67eab35304dd5e6fc2598e81416b286135181cddc"
+          },
+          {
+            "url": "https://pokemongo.com/ko/news/communitydayclassic-treecko-jan-2027",
+            "at": "2026-12-15T22:26:29.080Z",
+            "sha256": "e32190f4ca5d0f750d08c88e58222be7fe835f4d7891962f216942236ca4bc7f"
+          }
+        ],
+        "decision": "January 2, 2027, 2–5 PM in each event region. Preserve current Treecko choices. Hold the announced Classic design until release, exact artwork and variant evidence."
+      },
+      {
+        "topic": "monthly-content-update-jan2027",
+        "sources": [
+          {
+            "url": "https://pokemongo.com/news/monthly-content-update-jan2027",
+            "at": "2026-12-15T22:26:29.465Z",
+            "sha256": "b3b21a66fd5d519cce412605b152cf26092175892e7c981e25a346ebf4922664"
+          },
+          {
+            "url": "https://pokemongo.com/ko/news/monthly-content-update-jan2027",
+            "at": "2026-12-15T22:26:29.938Z",
+            "sha256": "ada9d26cff685ab20b6ce8162e448172110f26e3baa1872d7c8670b002b6616a"
+          }
+        ],
+        "decision": "January calendar and gameplay updates only. Keep Max checks separate. An event name or schedule cannot qualify an exact form, artwork or background."
+      },
+      {
+        "topic": "winter-marathon-warming-up-2027",
+        "sources": [
+          {
+            "url": "https://pokemongo.com/news/winter-marathon-warming-up-2027",
+            "at": "2026-12-15T22:24:14.674Z",
+            "sha256": "a88b707f33c12e02db17af3228870fce166b7c1a7a88169e9916739981546f30"
+          },
+          {
+            "url": "https://pokemongo.com/ko/news/winter-marathon-warming-up-2027",
+            "at": "2026-12-15T22:24:14.915Z",
+            "sha256": "65cf735f81ea7971c3a0ee02fdb5b6aaad55c9c549a65c0b43196eb05a063477"
+          }
+        ],
+        "decision": "January 5–11, 2027. Reuse the existing marathon visor Pikachu identity. Keep Shiny Clobbopus under release review and do not infer an evolution or background.",
+        "holdId": "form:852:clobbopus-shiny"
+      }
+    ]
+  }
 }

@@ -83,7 +83,7 @@ The three unmatched Dynamax species remain the already documented November annou
 
 An additional read-only evidence check found the public PokeMiners HEAD at `c2a686eb08ace6e890d8fe3d2134c76988db87b5` (October 8, 2026), newer than Pokemod's June 8 HEAD. Its complete Pokémon subtree contains 5,733 PNGs; all paths also exist in the 5,920-PNG Pokemod inventory, with different content hashes. Therefore path overlap is not proof of identical artwork. The observation is retained for source review; no second scheduler or monitoring framework is introduced.
 
-The denied female Alolan Raticate URL was not retried or accessed through another route. Its optional female-art issue remains open. The previously denied PoGoAPI endpoints also remain excluded.
+The Alolan Raticate review now uses two independent gender references and exact normal and Shiny hashes in `regional-species-coverage.json`. The blocked provider and the previously denied PoGoAPI endpoints remain excluded.
 
 ## Coverage limits
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-13",
+  "asOf": "2026-12-15",
   "scope": "Reviewed release expectations, including reported Max omissions and evolutions; not a global completeness claim.",
   "records": [
     {
@@ -366,6 +366,21 @@
       "availabilityBasis": "November 23 local Max Monday. Dated event schedule and Shiny encounter listing corroborated by a first-person post-start New Zealand catch showing Shiny Espurr and the in-game Dynamax badge. No evolution or background asset qualification."
     },
     {
+      "id": "dynamax:678",
+      "collection": "dynamax",
+      "no": 678,
+      "name": "Meowstic",
+      "releasedOn": "2026-11-23",
+      "releasedShiny": true,
+      "sources": [
+        "https://www.serebii.net/pokemongo/maxbattles.shtml",
+        "https://www.dittobase.com/pokemon-go/pokedex/meowstic-dynamax",
+        "https://digancy.com/dynamax-espurr/",
+        "https://leekduck.com/events/max-mondays-2026-11-23/"
+      ],
+      "availabilityBasis": "Evolution availability follows the dated Espurr debut. The evolution guide identifies both forms, the Max Battles inventory lists #678 separately and Dittobase marks Shiny Dynamax Meowstic available. Evolution only."
+    },
+    {
       "id": "gmax:818:shiny",
       "collection": "gmax",
       "no": 818,
@@ -398,6 +413,135 @@
         "reviewedAt": "2026-12-13T01:47:56.664Z",
         "browser": "143.0.7499.0",
         "method": "Existing picker and anonymous normal/Shiny cards plus classic and cards image exports qualified with hash-verified pinned PNGs fulfilled at current route URLs. Current PokeAPI master and pinned Git blob bytes match for both files. A direct mutable raw CDN request returned 403 in this environment; no live CDN uptime claim and no app/asset change."
+      }
+    },
+    {
+      "id": "form:705:hisuian",
+      "collection": "wishlist",
+      "no": 705,
+      "name": "H-Sliggoo",
+      "releasedOn": "2026-11-06",
+      "releasedShiny": true,
+      "sources": [
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://leekduck.com/events/pokemon-go-wild-area-2026-sendai-japan/"
+      ],
+      "availabilityBasis": "Ticketed encounter; official page explicitly included a chance of Shiny Hisuian Sliggoo. Ticketed Sendai debut. No claim of current encounters or trading eligibility.",
+      "officialEvidence": {
+        "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "retrievedAt": "2026-12-12T04:38:00Z",
+        "sha256": "4d970dbc04635889f549ca97201c7488873777c99d5f963086130cbee4ac1d71",
+        "method": "encounter",
+        "localEncounter": {
+          "date": "2026-11-06",
+          "start": "10:00",
+          "end": "18:00",
+          "timeZone": "Asia/Tokyo"
+        },
+        "window": {
+          "start": "2026-11-06T10:00:00+09:00",
+          "lastDay": "2026-11-08",
+          "dailyEnd": "18:00:00",
+          "timezone": "Asia/Tokyo",
+          "scope": "ticketed Sendai gameplay on each purchased date"
+        }
+      },
+      "exactHomeArtwork": {
+        "id": 10241,
+        "sourceCommit": "d8c2fb78563e28ad7b3abe938cf6e79998d04e90",
+        "normalSha256": "a7fe1604ecb1539e7b4f30a9fd6fd5731270ab37125dc6b0ea0c7fe77438905d",
+        "shinySha256": "bb75529e07c20b3bbbf7689b4c52b2ed87e9c8f4e1e7a66424dc2fe766529a99",
+        "registry": "data/catalogue-art-checks.json"
+      }
+    },
+    {
+      "id": "form:706:hisuian",
+      "collection": "wishlist",
+      "no": 706,
+      "name": "H-Goodra",
+      "releasedOn": "2026-11-06",
+      "releasedShiny": true,
+      "sources": [
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://leekduck.com/events/pokemon-go-wild-area-2026-sendai-japan/"
+      ],
+      "availabilityBasis": "Official evolution from Hisuian Sliggoo with 100 Goomy Candy; no separate direct encounter claimed. Shiny is acquired by evolving eligible Shiny Hisuian Sliggoo; no direct Shiny Goodra encounter was advertised. Ticketed Sendai debut. No claim of current encounters or trading eligibility.",
+      "officialEvidence": {
+        "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "retrievedAt": "2026-12-12T04:38:00Z",
+        "sha256": "4d970dbc04635889f549ca97201c7488873777c99d5f963086130cbee4ac1d71",
+        "method": "evolution",
+        "localEncounter": {
+          "date": "2026-11-06",
+          "start": "10:00",
+          "end": "18:00",
+          "timeZone": "Asia/Tokyo"
+        },
+        "window": {
+          "start": "2026-11-06T10:00:00+09:00",
+          "lastDay": "2026-11-08",
+          "dailyEnd": "18:00:00",
+          "timezone": "Asia/Tokyo",
+          "scope": "ticketed Sendai gameplay on each purchased date"
+        },
+        "from": "form:705:hisuian",
+        "candy": 100
+      },
+      "exactHomeArtwork": {
+        "id": 10242,
+        "sourceCommit": "d8c2fb78563e28ad7b3abe938cf6e79998d04e90",
+        "normalSha256": "47f2f9f14c02c59420c34e18eb3990d9cb4dfd44856cfc4b888d43dc3ecdb08f",
+        "shinySha256": "1c83cb6b09ab9554c1718b2a23d2f7c74b57e9fd9021a44e9e70b436e74f0042",
+        "registry": "data/catalogue-art-checks.json"
+      }
+    },
+    {
+      "id": "gmax:884",
+      "collection": "gmax",
+      "no": 884,
+      "name": "Duraludon (Gigantamax)",
+      "releasedOn": "2026-11-06",
+      "releasedShiny": true,
+      "sources": [
+        "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "https://pokemongo.com/gowildarea/global",
+        "https://leekduck.com/pokemon-go-wild-area/shiny/",
+        "https://leekduck.com/events/pokemon-go-wild-area-2026-sendai-japan/"
+      ],
+      "availabilityBasis": "Six-star Gigantamax Max Battles and ticketed research with a Location Background; source explicitly marked Shiny eligible. Ticketed Sendai debut. No claim of current encounters or trading eligibility.",
+      "officialEvidence": {
+        "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+        "retrievedAt": "2026-12-12T04:38:00Z",
+        "sha256": "4d970dbc04635889f549ca97201c7488873777c99d5f963086130cbee4ac1d71",
+        "method": "max-battle",
+        "localEncounter": {
+          "date": "2026-11-06",
+          "start": "10:00",
+          "end": "18:00",
+          "timeZone": "Asia/Tokyo"
+        },
+        "window": {
+          "start": "2026-11-06T10:00:00+09:00",
+          "lastDay": "2026-11-08",
+          "dailyEnd": "18:00:00",
+          "timezone": "Asia/Tokyo",
+          "scope": "ticketed Sendai gameplay on each purchased date"
+        },
+        "laterGlobalRecurrence": {
+          "source": "https://pokemongo.com/gowildarea/global",
+          "sourceSha256": "c2816bef582c4be9aa05285407c18e7e0b3b16127d3e5cb71a8384b6c0789a17",
+          "retrievedAt": "2026-12-12T04:38:26Z",
+          "firstDay": "2026-11-14",
+          "lastDay": "2026-11-15",
+          "localHours": "10:00\u201318:00"
+        }
+      },
+      "exactHomeArtwork": {
+        "id": 10225,
+        "sourceCommit": "d8c2fb78563e28ad7b3abe938cf6e79998d04e90",
+        "normalSha256": "aff7b545e3774a947c6307d1025680b0ffbfbf306b34ccbda7ac0edfadfa901a",
+        "shinySha256": "fbe9dd2f636ffab5140129cb7deda37d30410d576c977e48dec5e47c8414c4d2",
+        "registry": "data/catalogue-art-checks.json"
       }
     }
   ]

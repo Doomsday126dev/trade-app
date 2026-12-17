@@ -2,8 +2,8 @@
   const root=global.PogoDomain=global.PogoDomain||{};
   const {alphaCompare}=root.username||{};
   if(!alphaCompare)throw new Error('Username helpers failed to load');
-  const {AC_RESULT_LIMIT,acMatchScore}=root.autocompleteMatching||{};
-  if(!AC_RESULT_LIMIT||!acMatchScore)throw new Error('Autocomplete matching helpers failed to load');
+  const {AC_RESULT_LIMIT,autocompleteScorer}=root.autocompleteMatching||{};
+  if(!AC_RESULT_LIMIT||!autocompleteScorer)throw new Error('Autocomplete matching helpers failed to load');
 
   function autocompleteDexSortValue(e){
     return parseInt(e.no)||9999;
@@ -16,7 +16,8 @@
 
   function rankAutocompleteItems(items,rawQuery,opts={}){
     const limit=opts.limit??AC_RESULT_LIMIT;
-    const ranked=items.map(e=>({e,score:acMatchScore(e,rawQuery)}))
+    const score=autocompleteScorer(rawQuery);
+    const ranked=items.map(e=>({e,score:score(e)}))
       .filter(x=>x.score>=0)
       .sort((a,b)=>compareAutocompleteMatches(a,b,opts));
     const seen=new Set(),out=[];

@@ -77,11 +77,11 @@ test('validation, durable-write failure and retry preserve the editable draft; c
   // A real journal failure puts the existing runtime into sync-error. Its
   // established recovery boundary is a restarted runtime, not a fake success.
   await page.keyboard.press('Escape');await page.evaluate(async()=>{await stopAccountSyncRuntime();await ensureAccountSyncRuntime();});await settled(page);
-  await addDialog(page,'Squirtle');await size(page,'xxl');await save(page);await edit(page,'Squirtle');await page.locator('#wants-remove').click();await expect(page.locator(modal)).toBeHidden();await settled(page);expect((await declarations(page)).some(e=>e.name==='Squirtle')).toBe(false);
+  await addDialog(page,'Squirtle');await size(page,'xxl');await save(page);await edit(page,'Squirtle');await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();await expect(page.locator(modal)).toBeHidden();await settled(page);expect((await declarations(page)).some(e=>e.name==='Squirtle')).toBe(false);
   // The edit review exposes removal: cancel preserves the entry,
   // while the explicitly selected Remove action removes it.
   await edit(page,'Rotom');await page.locator('#combined-close').click();expect((await declarations(page)).some(e=>e.name==='Rotom')).toBe(true);
-  await edit(page,'Rotom');await page.locator('#wants-remove').click();await settled(page);await expect(page.locator('.wants-row[data-name="Rotom"]')).toHaveCount(0);
+  await edit(page,'Rotom');await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();await settled(page);await expect(page.locator('.wants-row[data-name="Rotom"]')).toHaveCount(0);
 });
 
 test('cancel, stale runtime/session and repeated activation cannot commit the wrong draft',async({page})=>{
@@ -109,8 +109,8 @@ test('cancel, stale runtime/session and repeated activation cannot commit the wr
 test('exact form, background and multiline legacy notes survive no-op and only requested edits',async({page})=>{
   await install(page);await addDialog(page,'Rotom (Frost)');await priority(page,'H');await openPreferences(page);await page.locator('#combined-note').fill('Exact Frost form\nKeep both lines');await save(page);
   await page.evaluate(async()=>{const e=accountSyncCanonicalEntities.find(e=>accountSyncCatalogEntryForId(e.identity.catalogId)?.name==='Rotom (Frost)');const a=await accountSyncMutationAuthority();const result=await applyAccountSyncTradeMutations([{kind:'patch',entityType:'tradeEntry',entityId:e.entityId,patch:{backgroundId:'location-background',note:'Legacy CRLF\r\n'+('Complete older public note. '.repeat(4)),quantity:2,mirror:true}}],a.controller);if(!result.ok)throw Error(JSON.stringify(result));});await settled(page);
-  const before=await entities(page);await page.locator('.wants-row[data-name="Rotom (Frost)"] .myrow-edit').click();await expect(page.locator('#combined-identity')).toContainText('Frost');await openPreferences(page);await save(page);expect(await entities(page)).toEqual(before);
-  await page.locator('.wants-row[data-name="Rotom (Frost)"] .myrow-edit').click();await priority(page,'M');await save(page);
+  const before=await entities(page);await page.locator('.wants-row[data-name="Rotom (Frost)"] .wants-name').click();await expect(page.locator('#combined-identity')).toContainText('Frost');await openPreferences(page);await save(page);expect(await entities(page)).toEqual(before);
+  await page.locator('.wants-row[data-name="Rotom (Frost)"] .wants-name').click();await priority(page,'M');await save(page);
   const after=await entities(page),old=before.find(e=>e.values.backgroundId==='location-background'),updated=after.find(e=>e.entityId===old.entityId);expect(updated.values).toEqual({...old.values,priority:'M'});
   await edit(page,'Psyduck');await save(page);await edit(page,'Psyduck');await openPreferences(page);await page.locator('#combined-mod').fill('Retained legacy details');await save(page);expect((await declarations(page)).find(e=>e.name==='Psyduck')).toMatchObject({p:'',mod:'Retained legacy details'});
 });
@@ -121,7 +121,16 @@ test('Max edit identity shows its localized category without changing the exact 
   const before=await entities(page);
   for(const locale of ['en','ja','es','de']){
     await page.evaluate(locale=>changeInterfaceLocale(locale),locale);
-    for(const row of rows){await page.locator(`.wants-row[data-name="${row.name}"] .myrow-edit`).first().click();const expected=await page.evaluate(category=>i18nCore.t(category==='dynamax'?'list.dynamax':'list.gigantamax'),row.category);const exactFormMarker=row.category==='gmax'?'Gigantamax|Gmax|キョダイマックス':'Dynamax|Dmax|ダイマックス';await expect(page.locator('#combined-identity')).toContainText(new RegExp(`${expected}|${exactFormMarker}`,'i'));await expect(page.locator('#combined-name')).toHaveValue(row.name);await page.keyboard.press('Escape');}
+    for(const row of rows){
+      const card=page.locator(`.wants-row[data-name="${row.name}"]`).first();
+      const expected=await page.evaluate(category=>i18nCore.t(category==='dynamax'?'list.dynamax':'list.gigantamax'),row.category);
+      const symbol=card.locator('.sprite-max-symbol img');
+      await expect(symbol).toHaveAttribute('alt',expected);await expect(symbol).toHaveAttribute('title',expected);
+      await card.locator('.wants-name').click();
+      await expect(page.locator('#combined-identity-form')).toHaveText(expected);
+      await expect(page.locator('#combined-name')).toHaveValue(row.name);
+      await page.keyboard.press('Escape');
+    }
   }
   expect(await entities(page)).toEqual(before);
 });
@@ -151,7 +160,7 @@ test('a completed journal write cannot close or reset a subsequently opened edit
 
 test('keyboard stays contained, native radio and checkbox selection work, Escape restores the trigger',async({page})=>{
   await install(page);await page.setViewportSize({width:390,height:520});
-  const trigger=page.locator('.wants-row[data-name="Rotom"] .myrow-edit');await trigger.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  const trigger=page.locator('.wants-row[data-name="Rotom"] .wants-name');await trigger.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
   const visited=[];
   for(let i=0;i<16;i++){visited.push(await page.evaluate(()=>document.activeElement.id||(document.activeElement.name==='combined-size'?'size:'+document.activeElement.value:document.activeElement.tagName)));await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.querySelector('#combined-editor-modal').contains(document.activeElement)),`visited=${visited.join(',')} active=${await page.evaluate(()=>document.activeElement.outerHTML.slice(0,250))}`).toBe(true);}
   expect(visited).toEqual(expect.arrayContaining(['combined-close','combined-shiny','size:','SUMMARY','combined-save','wants-remove']));
@@ -166,7 +175,9 @@ for(const activation of ['pointer','keyboard','simulated non-focusing pointer'])
   await install(page);const before=await entities(page),observations=[];
   const entries=[['row-name','.wants-row[data-name="Rotom"] .myrow-name','cancel'],['edit','.wants-row[data-name="Rotom"] .myrow-edit','close'],['Add review','.wants-add-form [type=submit]','escape']];
   for(const [entry,selector,dismissal]of entries){
+    if(entry==='edit')await page.locator('#wants-layout').click();
     const trigger=page.locator(selector);
+    await expect(trigger).toBeVisible();
     // Pointer paths never focus the trigger first. Preventing pointerdown's
     // default is a deterministic simulation, not a native Safari/device claim.
     await page.locator('#wants-add-name').focus();
@@ -186,7 +197,7 @@ for(const activation of ['pointer','keyboard','simulated non-focusing pointer'])
 test('editor focus survives row replacement/removal and programmatic or keyboard quick-add',async({page})=>{
   await install(page);
   await edit(page,'Rotom');await priority(page,'H');await save(page);await expect(page.locator('#wants-add-name')).toBeFocused();
-  await edit(page,'Rotom');await page.locator('#wants-remove').click();await expect(page.locator(modal)).toBeHidden();await settled(page);await expect(page.locator('#wants-add-name')).toBeFocused();await expect(page.locator('#app')).not.toHaveAttribute('inert','');
+  await edit(page,'Rotom');await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();await expect(page.locator(modal)).toBeHidden();await settled(page);await expect(page.locator('#wants-add-name')).toBeFocused();await expect(page.locator('#app')).not.toHaveAttribute('inert','');
   await page.locator('#wants-add-name').fill('Squirtle');await page.locator('#wants-add-name').focus();await page.keyboard.press('Enter');
   await expect(page.locator(modal)).toBeVisible();await priority(page,'M');await save(page);await expect(page.locator('.wants-add-form [type=submit]')).toBeFocused();
   await page.locator('#wants-add-name').fill('Eevee');await page.evaluate(()=>submitWantsAdd());await expect(page.locator(modal)).toBeVisible();await priority(page,'M');await save(page);await expect(page.locator('.wants-add-form [type=submit]')).toBeFocused();
@@ -201,7 +212,7 @@ test('localized Add and populated Edit fit desktop, narrow, short and enlarged-t
     await page.setViewportSize({width,height:900});await page.evaluate(async locale=>{await changeInterfaceLocale(locale);applyTheme('dark');},locale);await expect(page.locator('#toast')).toBeHidden();
     await addDialog(page,'Rotom');
     await page.screenshot({path:path.join(out,`add-${locale}-${width}.png`)});await page.keyboard.press('Escape');
-    await page.locator('.wants-row[data-name="Rotom"] .myrow-edit').click();
+    await page.locator('.wants-row[data-name="Rotom"] .wants-name').click();
     // Unsaved synthetic long draft; real persisted-note opening is covered above.
     await openPreferences(page);await page.locator('#combined-mod').fill('Exact form — langer öffentlicher Zusatz / 長い条件');await openPreferences(page);await page.locator('#combined-note').fill('Public note with exact details\nÖffentliche Notiz mit vollständigen Bedingungen.');
     await page.locator('#combined-shiny').check();await openPreferences(page);await page.locator('#combined-lucky').check();

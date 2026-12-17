@@ -9,7 +9,8 @@ const {collectReadSites,reconcileReadSites}=require('../scripts/lib/firebase-rea
 const controlRoot=path.join(__dirname,'..');
 const root=path.resolve(process.env.PAGES_RUNTIME_ROOT||controlRoot);
 const tagged='671579c07e8c14c2f1c7d5c6c149332c550a225c';
-const hasConditionalObservation=collectReadSites(root).some(site=>site.handler==='observePublicShareForConditionalWrite');
+const checkedSites=collectReadSites(root);
+const hasConditionalObservation=checkedSites.some(site=>site.handler==='observePublicShareForConditionalWrite');
 const audit177='88a7ba3016432fd61a43489caaed99b4063c8fe0';
 const favorites179='e0582c9988b31a9d2f0e4ae535b6544fde8d1d89';
 const compact178='fde027e0cd8d14c651a740930fd42bf45e9aeb10';
@@ -40,7 +41,7 @@ const localImage181=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-28\.181';
 const localMaxBackground182=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-29\.182';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localCalendar183=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-29\.183';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localExport184=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-29\.184';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
-const localApri194=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-14\.194';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
+const localApri194=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-(?:14|17)\.194';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localApri193=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-14\.193';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localApri192=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-14\.192';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localApri191=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-14\.191';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
@@ -49,14 +50,18 @@ const localApri189=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-13\.189';/
 const localApri188=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-12\.188';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localCompare186=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-12-12\.(?:186|187)';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
 const localExport185=!requestedRuntimeSha&&/\bconst RELEASE_ID='2026-11-29\.185';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
-const localBackground=localApri194||requestedRuntimeSha===release194||localApri193||requestedRuntimeSha===release193||localApri192||requestedRuntimeSha===release192||localApri191||requestedRuntimeSha===release191||localApri190||requestedRuntimeSha===release190||localApri189||requestedRuntimeSha===release189||localApri188||requestedRuntimeSha===release188||localCompare186||requestedRuntimeSha===release187||requestedRuntimeSha===compare186||localExport185||requestedRuntimeSha===export185||localExport184||requestedRuntimeSha===export184||localCalendar183||requestedRuntimeSha===calendar183||localMaxBackground182||requestedRuntimeSha===maxBackground182||localImage181||requestedRuntimeSha===image181||localDynamax180||requestedRuntimeSha===dynamax180||localFavorites179||requestedRuntimeSha===favorites179||localCompact178||requestedRuntimeSha===compact178||localAudit177||requestedRuntimeSha===audit177||/(?:2026-10-30\.169|2026-10-31\.(?:170|171)|2026-11-10\.(?:172|173)|2026-11-16\.(?:174|175|176))/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
-const current=requestedRuntimeSha||(localApri194?release194:null)||(localApri193?release193:null)||(localApri192?release192:null)||(localApri191?release191:null)||(localApri190?release190:null)||(localApri189?release189:null)||(localApri188?release188:null)||(localCompare186?compare186:null)||(localExport185?export185:null)||(localExport184?export184:null)||(localCalendar183?calendar183:null)||(localMaxBackground182?maxBackground182:null)||(localImage181?image181:null)||(localDynamax180?dynamax180:null)||(localFavorites179?favorites179:null)||(localCompact178?compact178:null)||(localAudit177?audit177:null)||(localBackground?'8384284d4483a4abcebcc9756e9ecaf92c2893d7':null)||(localCatalogue?'ef0d1fcaa26827564fb29c1029ba6e9a77d6923f':localRecovery?'27c4bdc3b5266c653b7a0f88df65b90bba0bf2a8':hasConditionalObservation?'a'.repeat(40):'f585cb2523ad65f2bbdcbe15ff8b5837a0366269');
+const localBackground=requestedRuntimeSha==='283c0b8e139bacab36c8b69e9d27859a6bac96d1'||/\bconst RELEASE_ID='2026-12-17\.195';/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'))||localApri194||requestedRuntimeSha===release194||localApri193||requestedRuntimeSha===release193||localApri192||requestedRuntimeSha===release192||localApri191||requestedRuntimeSha===release191||localApri190||requestedRuntimeSha===release190||localApri189||requestedRuntimeSha===release189||localApri188||requestedRuntimeSha===release188||localCompare186||requestedRuntimeSha===release187||requestedRuntimeSha===compare186||localExport185||requestedRuntimeSha===export185||localExport184||requestedRuntimeSha===export184||localCalendar183||requestedRuntimeSha===calendar183||localMaxBackground182||requestedRuntimeSha===maxBackground182||localImage181||requestedRuntimeSha===image181||localDynamax180||requestedRuntimeSha===dynamax180||localFavorites179||requestedRuntimeSha===favorites179||localCompact178||requestedRuntimeSha===compact178||localAudit177||requestedRuntimeSha===audit177||/(?:2026-10-30\.169|2026-10-31\.(?:170|171)|2026-11-10\.(?:172|173)|2026-11-16\.(?:174|175|176))/.test(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'));
+const selectedRelease=requestedRuntimeSha||(localApri194?release194:null)||(localApri193?release193:null)||(localApri192?release192:null)||(localApri191?release191:null)||(localApri190?release190:null)||(localApri189?release189:null)||(localApri188?release188:null)||(localCompare186?compare186:null)||(localExport185?export185:null)||(localExport184?export184:null)||(localCalendar183?calendar183:null)||(localMaxBackground182?maxBackground182:null)||(localImage181?image181:null)||(localDynamax180?dynamax180:null)||(localFavorites179?favorites179:null)||(localCompact178?compact178:null)||(localAudit177?audit177:null)||(localBackground?'8384284d4483a4abcebcc9756e9ecaf92c2893d7':null)||(localCatalogue?'ef0d1fcaa26827564fb29c1029ba6e9a77d6923f':localRecovery?'27c4bdc3b5266c653b7a0f88df65b90bba0bf2a8':hasConditionalObservation?'a'.repeat(40):'f585cb2523ad65f2bbdcbe15ff8b5837a0366269');
 const productionRollback='62482523588e5f7a3065936c93bfa043d4d31fb5';
 const rollback='df20ddbc5a273b8fef0832c4e38b3de86b69a2dd';
 const window={};
 vm.runInNewContext(fs.readFileSync(path.join(controlRoot,'js/data/firebaseReadRegistry.js'),'utf8'),{window});
 const newContract=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACT;
-const contract=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[current]||newContract;
+const historical=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[selectedRelease];
+const marker=/\bconst RELEASE_ID='([0-9.-]+)';/.exec(fs.readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'))?.[1];
+const review=require('../scripts/lib/apri-195-reads.cjs').releaseContract(requestedRuntimeSha,marker,window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194]);
+const current=review?requestedRuntimeSha:selectedRelease;
+const contract=review||historical||newContract;
 function fixture(t,sourceRoot=root){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'firebase-read-contract-'));
   for(const file of ['index.html','css','js'])fs.cpSync(path.join(sourceRoot,file),path.join(dir,file),{recursive:true});
@@ -805,3 +810,60 @@ test('clarification161 rejects reverted identity adapters, private paths and an 
 function clarification161FinalFixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clarification161Final-read-contract-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));execFileSync('git',['archive','cb96b14274d0c5e6f05972697e35a6abb8f0da02','index.html','css','js'],{cwd:root,stdio:['ignore',fs.openSync(path.join(dir,'source.tar'),'w'),'pipe']});execFileSync('tar',['-xf',path.join(dir,'source.tar'),'-C',dir]);return dir;}
 test('clarification161Final exact source retains all 24 owner-scoped read sites under the existing reviewed adapter',t=>{const r=check(clarification161FinalFixture(t),'cb96b14274d0c5e6f05972697e35a6abb8f0da02');assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).directReads.length,24)});
 test('clarification161Final rejects reverted identity adapters, private paths and an unregistered source SHA',t=>{for(const [before,after]of [['catalogIdentity:(type,name,raw)=>accountSyncLegacyCatalogIdentity(type,name,raw)','catalogIdentity:(type,name,raw)=>accountSyncCatalogIdentity(type,name,raw)'],['get(ref(db,`accountSync/${owner}`))','get(ref(db,`users/${owner}`))']]){const d=clarification161FinalFixture(t);change(d,'js/app/application.js',before,after);assert.notEqual(check(d,'cb96b14274d0c5e6f05972697e35a6abb8f0da02').status,0);}assert.notEqual(check(clarification161FinalFixture(t),'0123456789012345678901234567890123456789').status,0);});
+
+test('Apri .195 pins all 35 direct calls without accepting them as the .194 release',t=>{
+  const dir=fixture(t,controlRoot);
+  const result=checkWithoutRuntimeSha(dir);
+  assert.equal(result.status,0,result.stderr);
+  const sites=JSON.parse(result.stdout).directReads;
+  const base=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194];
+  assert.equal(sites.length,35);
+  const moved='backgroundStores/{currentOwnerToken}/visible';
+  const actual=sites.map(s=>[s.handler,s.operation,s.expression,s.audience,s.normalizedPath]);
+  const expected=Array.from(base.directReadSites,s=>[
+    s.normalizedPath===moved?'readOwnerShareVisibility':s.handler,s.operation,s.expression,
+    s.handler==='runLoginHealthCheck'?'anonymous directory or authenticated owner':s.audience,
+    s.handler==='runLoginHealthCheck'?'signed-in legacy owner: users/{currentUsername}/authUid; signed-out: loginDirectory/{knownUsername} or loginDirectory':s.normalizedPath
+  ]);
+  const community=expected.find(([name,,,,p])=>name==='createMemberNow'&&p.startsWith('communities/'));
+  assert.ok(community);
+  const reviewed=[
+    ["readGoogleAdmissionPolicy","get","get(ref(db,'googleAdmission/policy'))","signed-in","googleAdmission/policy"],
+    ["readGoogleRequest","get","get(ref(db,`googleAdmission/requests/${uid}`))","applicant or owner","googleAdmission/requests/{uid}"],
+    ...expected.filter(([name])=>name!=='createMemberNow'),
+    ['decideMemberRequest',...community.slice(1)],
+    ["readPendingGoogleRequests","get","get(pending)","owner","googleAdmission/requests?orderBy=status&equalTo=pending"]
+  ];
+  assert.deepEqual(actual,reviewed);
+  assert.equal(sites.filter(s=>s.normalizedPath===moved).length,1);
+  const changes=new Set(sites.filter(s=>s.handlerHash!==base.readHandlerHashes[s.handler]).map(s=>s.handler));
+  assert.deepEqual([...changes].sort(),['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot']);
+  const published=sites.filter(s=>s.handler==='writeVerifiedLegacyPublicSnapshot'||s.handler==='readOwnerShareVisibility');
+  assert.equal(published[0].handler,'readOwnerShareVisibility');
+  assert.equal(published[0].ownerScope,'session');
+  assert.equal(published.length,4);
+  assert.ok(published.every(s=>s.operation==='get'&&s.audience==='owner'));
+  assert.deepEqual(published.map(s=>s.normalizedPath),[
+    'backgroundStores/{currentOwnerToken}/visible',
+    ...Array(3).fill('publicShares/{currentUsername}')
+  ]);
+  const health=sites.find(s=>s.handler==='runLoginHealthCheck');
+  assert.match(health.normalizedPath,/users\/\{currentUsername\}\/authUid/);
+  assert.equal(health.ownerScope,'screen');
+  assert.notEqual(check(dir,release194).status,0);
+  assert.notEqual(check(dir,'c'.repeat(40)).status,0);
+  for(const [member,args] of [
+    ['readGoogleAdmissionPolicy',''],['readGoogleRequest','uid'],['resolveGoogleAccountBinding','uid'],
+    ['repairMemberAccount','username,opts={}'],['decideMemberRequest','uid,row,status,session,opts={}'],['readPendingGoogleRequests','']
+  ]){
+    const local=fixture(t,controlRoot);
+    const header='async function '+member+'('+args+'){';
+    change(local,'js/app/application.js',header,header+'const reviewedBodyChanged=true;');
+    assert.match(checkWithoutRuntimeSha(local).stderr,/path bindings or execution semantics changed/);
+  }
+  const visibility=fixture(t,controlRoot);
+  change(visibility,'js/app/application.js','function readOwnerShareVisibility(backgroundRuntime){','function readOwnerShareVisibility(backgroundRuntime){const revised=0;');
+  assert.match(checkWithoutRuntimeSha(visibility).stderr,/path bindings or execution semantics changed/);
+  change(dir,'js/app/application.js','function runLoginHealthCheck(){','function runLoginHealthCheck(){const extraLocal=0;');
+  assert.match(checkWithoutRuntimeSha(dir).stderr,/path bindings or execution semantics changed/);
+});

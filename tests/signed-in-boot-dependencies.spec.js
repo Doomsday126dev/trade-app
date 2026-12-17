@@ -2,65 +2,8 @@ const {test,expect}=require('@playwright/test');
 const candidates=/\/(?:data\/firebaseReadRegistry|domain\/trainerPreferenceSync|data\/trainerPreferencesRepository|data\/trainerPreferenceSyncQueue|ui\/trainerTagPanel|app\/publicShareApp)\.js(?:\?|$)/;
 const identity={uid:'boot-qualification-uid',username:'BootQualification'};
 
-// Fake only Firebase SDK/transport, never the application login or session code.
-// Every credential and record here is synthetic; no production endpoint is used.
-async function installLoginTransport(page){
-  await page.route('**/*',route=>{
-    const url=new URL(route.request().url());
-    if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
-    return route.abort();
-  });
-  await page.route('**/sw.js*',route=>route.abort());
-  await page.addInitScript(()=>{
-    localStorage.setItem('pogoTourSeen',JSON.stringify(Date.now()));
-    localStorage.setItem('pogoWhatsNewSeen',JSON.stringify(Date.now()));
-  });
-  const fulfill=(route,body)=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body});
-  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js',route=>fulfill(route,'export function initializeApp(){return {name:"boot-qualification"}}'));
-  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js',route=>fulfill(route,`
-    const user={uid:${JSON.stringify(identity.uid)},providerData:[{providerId:'password'}]};
-    const auth={currentUser:localStorage.getItem('__bootMockAuthenticated')?user:null},listeners=new Set();
-    function emit(value){auth.currentUser=value;for(const listener of listeners)listener(value)}
-    export function getAuth(){return auth}
-    export function onAuthStateChanged(_auth,listener){listeners.add(listener);queueMicrotask(()=>listener(auth.currentUser));return()=>listeners.delete(listener)}
-    export async function signInWithEmailAndPassword(_auth,email,pin){
-      if(pin!=='123456')throw Object.assign(new Error('wrong synthetic PIN'),{code:'auth/wrong-password'});
-      globalThis.__bootSignIns=(globalThis.__bootSignIns||0)+1;
-      localStorage.setItem('__bootMockAuthenticated','true');user.email=email;emit(user);return{user};
-    }
-    export async function createUserWithEmailAndPassword(){throw new Error('Account creation is outside this fixture')}
-    export async function signOut(){localStorage.removeItem('__bootMockAuthenticated');emit(null)}
-    export async function updatePassword(){}export async function deleteUser(){}
-  `));
-  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-app-check.js',route=>fulfill(route,'export class ReCaptchaEnterpriseProvider{}export function initializeAppCheck(){return {}}'));
-  const remote={
-    loginDirectory:{[identity.username]:{authReady:true,authVersion:1}},
-    authIndex:{[identity.uid]:{username:identity.username}},
-    users:{[identity.username]:{authUid:identity.uid,authVersion:1,pinHashed:true}},
-    wishlist:{[identity.username]:{Pikachu:'H'}},dynamax:{[identity.username]:{}},gmax:{[identity.username]:{}},costumes:{[identity.username]:{}}
-  };
-  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js',route=>fulfill(route,`
-    const remote=JSON.parse(localStorage.getItem('__bootMockRemote')||${JSON.stringify(JSON.stringify(remote))}),listeners=new Set();
-    const clone=value=>value==null?null:structuredClone(value);
-    const read=path=>path?path.split('/').reduce((node,key)=>node?.[key],remote)??null:remote;
-    const snapshot=path=>({exists:()=>read(path)!=null,val:()=>clone(read(path))});
-    const put=(path,value)=>{const parts=path.split('/'),last=parts.pop();let node=remote;for(const part of parts)node=node[part]??={};node[last]=clone(value)};
-    const notify=()=>{localStorage.setItem('__bootMockRemote',JSON.stringify(remote));for(const item of listeners)queueMicrotask(()=>item.listener(snapshot(item.path)))};
-    globalThis.__bootReads=[];globalThis.__bootWrites=[];
-    export function getDatabase(){return {}}export function ref(_db,path=''){return {path}}
-    export async function get({path}){__bootReads.push(path);return snapshot(path)}
-    export function onValue({path},listener){const item={path,listener};listeners.add(item);queueMicrotask(()=>listener(snapshot(path)));return()=>listeners.delete(item)}
-    export async function set({path},value){__bootWrites.push(path);put(path,value);notify()}
-    export async function update({path},value){__bootWrites.push(path);for(const [key,item] of Object.entries(value))put([path,key].filter(Boolean).join('/'),item);notify()}
-    export async function runTransaction({path},updater){const next=updater(clone(read(path)));if(next===undefined)return {committed:false,snapshot:snapshot(path)};__bootWrites.push(path);put(path,next);notify();return {committed:true,snapshot:snapshot(path)}}
-    export function serverTimestamp(){return Date.now()}
-  `));
-  // Exercise the real readiness boundary instead of relying on local SDK speed.
-  await page.route('https://www.gstatic.com/firebasejs/12.14.0/firebase-database.js',async route=>{
-    await new Promise(resolve=>setTimeout(resolve,150));
-    await route.fallback();
-  });
-}
+const {installLoginTransport}=require('./helpers/login-transport.cjs');
+
 async function assertReducedRuntime(page,expected){
   // The verified .153 baseline loads 85 same-origin scripts (86 with German).
   // The independent traffic script is counted separately; no catalogue script is added.
@@ -76,7 +19,7 @@ async function assertReducedRuntime(page,expected){
 
 test('fresh Username/PIN login and restored authenticated session use the reduced graph',async({page})=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await installLoginTransport(page);
+  await installLoginTransport(page,identity);
   await page.goto('./?boot-login-qualification');
   await expect(page.locator('#login-user')).toBeEnabled();
   await page.locator('#login-user').focus();
@@ -99,7 +42,7 @@ test('fresh Username/PIN login and restored authenticated session use the reduce
 });
 
 test('non-English feature loading retains translations without disabled modules',async({page})=>{
-  await installLoginTransport(page);
+  await installLoginTransport(page,identity);
   await page.addInitScript(()=>localStorage.setItem('pogoUiLocale:v1','de'));
   await page.goto('./?boot-german-qualification');
   await page.evaluate(()=>__pogoEnsureFullApp('boot-german-qualification'));

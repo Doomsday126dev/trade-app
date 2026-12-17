@@ -15,7 +15,7 @@ test('design tokens define the bounded spacing, container, radius, type, control
   for(const [name,value] of Object.entries({
     'space-1':'4px','space-2':'8px','space-3':'12px','space-4':'16px','space-5':'24px','space-6':'32px',
     'container-narrow':'480px','container-standard':'760px','container-wide':'1120px',
-    'radius-sm':'6px','radius-md':'10px','radius-lg':'16px','radius-pill':'999px',
+    'radius-sm':'7px','radius-md':'11px','radius-lg':'18px','radius-pill':'999px',
     'control-min':'48px'
   }))assert.match(css,new RegExp(`--${name}:${value.replace(/[()]/g,'\\$&')}`));
   for(const role of ['page','section','card','body','meta','utility'])assert.match(css,new RegExp(`--type-${role}:`));
@@ -30,17 +30,19 @@ test('consumer shell uses shared surface, motion, gutter, and navigation primiti
   assert.match(css,/\.tab-icon-slot\{[^}]*display:flex[^}]*align-items:center[^}]*justify-content:center[^}]*width:22px[^}]*height:22px[^}]*flex:0 0 22px/);
   assert.match(css,/\.tab-icon-slot \.tab-icon\{[^}]*width:20px[^}]*height:20px[^}]*flex:none/);
   assert.match(css,/\.tab \.notif-badge\{[^}]*position:absolute/);
-  for(const id of ['nav-mylist','nav-find','nav-events','admin-tab']){
+  for(const id of ['nav-mylist','nav-find','nav-events','nav-more','admin-tab']){
     const button=html.match(new RegExp(`<button[^>]+id="${id}"[\\s\\S]*?<\\/button>`))?.[0]||'';
     assert.equal((button.match(/class="ui-icon tab-icon"/g)||[]).length,1,id);
     assert.equal((button.match(/class="tab-icon-slot"/g)||[]).length,1,id);
     assert.equal((button.match(/class="tab-label"/g)||[]).length,1,id);
-    assert.equal((button.match(/class="tab-short-label"/g)||[]).length,id==='nav-events'?0:1,id);
+    assert.doesNotMatch(button,/tab-short-label|data-short=/,id);
+    const key=button.match(/class="tab-label" data-i18n="([^"]+)"/)?.[1];
+    assert.ok(key&&button.includes('data-i18n-aria-label="'+key+'"'),id);
   }
   assert.doesNotMatch(css,/\.tab\[data-tab=[^\]]+\]::before\{content:/);
   for(const locale of locales)assert.doesNotMatch(locale,/'nav\.(?:myList|findTrainer|events|admin)(?:Short)?':'[^']*[📋🔍📅⚙️]/u);
   for(const icon of ['list','search','calendar','shield','settings','copy','sliders','chevron-right','chevron-down','upload','users','user-plus','key','wrench','activity','archive','grip'])assert.match(html,new RegExp(`id="ui-icon-${icon}"`));
-  for(const icon of ['list','search','calendar','shield']){
+  for(const icon of ['list','grid','filter','search','calendar','shield']){
     const symbol=html.match(new RegExp(`<symbol id="ui-icon-${icon}"[^>]+>[\\s\\S]*?<\\/symbol>`))?.[0]||'';
     assert.match(symbol,/viewBox="0 0 24 24"/,icon);
   }
@@ -70,7 +72,10 @@ test('container and typography primitives cover the active hierarchy',()=>{
 
 test('button hierarchy exposes five distinct reusable roles with one primary in touched dialogs',()=>{
   for(const role of ['primary','secondary','ghost','icon','destructive'])assert.match(css,new RegExp(`\\.btn-${role}(?:\\{|,)`));
-  assert.match(html,/class="lbtn btn btn-primary" id="login-btn"/);
+  const login=html.slice(html.indexOf('id="google-login-option"'),html.indexOf('id="google-onboarding"'));
+  assert.match(login,/class="provider-login-button btn btn-primary" id="google-login-button"/);
+  assert.match(login,/class="lbtn btn btn-secondary" id="login-btn"/);
+  assert.equal((login.match(/btn-primary/g)||[]).length,1,'Google leads and PIN stays available for existing users');
   assert.match(html,/class="organizer-close btn btn-icon"/);
   assert.match(html,/class="organizer-actions"><button class="bpri btn btn-primary"/);
   const organizerActions=html.match(/class="organizer-actions">([\s\S]*?)<\/div>/)?.[1]||'';
@@ -93,7 +98,10 @@ test('shared Pokémon autocomplete rows reset native controls onto themed surfac
   assert.match(css,/\.ac-item\{[^}]*appearance:none[^}]*background:var\(--surface-raised\)[^}]*color:var\(--text\)/);
   assert.match(css,/\.ac-item:hover,\.ac-item\.focused,\.ac-item\[aria-selected="true"\]\{[^}]*background:var\(--surface-hover\)/);
   assert.match(css,/\.ac-item-no\{[^}]*color:var\(--muted\)/);
-  assert.match(css,/\.ac-item-variant\{[^}]*color:var\(--muted\)/);
+  assert.match(css,/\.ac-item-no\{[^}]*font-size:12px[^}]*white-space:nowrap/);
+  assert.match(css,/\.ac-item-name\{[^}]*color:inherit[^}]*overflow-wrap:anywhere/);
+  assert.match(css,/\.ac-item-note\{[^}]*color:var\(--muted\)/);
+  assert.doesNotMatch(html+css,/\bac-item-variant\b/);
   assert.doesNotMatch(css,/\.ac-(?:dropdown|item)[^}]*background:\s*(?:#fff|white)/i);
   assert.match(html,/list.setAttribute\('role','listbox'\)/);assert.match(css,/\.wants-picker\{[^}]*background:var\(--bg2\)/);
   assert.match(html,/id="favorite-browse-suggestions" role="listbox"/);
@@ -142,7 +150,8 @@ test('application chrome and wanted rows use an explicit edit action with direct
   assert.match(html,/function applyTheme[\s\S]*?uiIconMarkup\(effective==='dark'\?'moon':'sun'/);
   const rows=html.slice(html.indexOf('template.innerHTML=`<article class="myrow wants-row'),html.indexOf('function refreshCombinedSearch'));
   assert.match(rows,/class="myrow-edit"/);assert.match(rows,/uiIconMarkup\('sliders'/);
-  assert.match(rows,/class="myrow-remove wants-remove-direct"/);assert.match(html,/id="wants-remove"[^>]*onclick="saveCombinedEditor\(true\)"/);
+  assert.match(rows,/class="myrow-remove wants-remove-direct"/);assert.match(html,/id="wants-remove"[^>]*onclick="wantDecision\.remove\(\)"/);
+  assert.match(html,/button\('confirm-want-remove','myList\.remove',[\s\S]{0,200}saveCombinedEditor\(true\)/);
   assert.match(html,/setAttribute\('aria-label',i18nCore.t\('myList.removeEntry'/);
   assert.match(rows,/openCombinedEditor/);assert.match(rows,/myrow-active-traits/);
   assert.match(css,/\.myrow-edit,\.myrow-remove\{[^}]*min-width:48px[^}]*min-height:44px/);

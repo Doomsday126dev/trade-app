@@ -3,7 +3,7 @@ const {mkdirSync,writeFileSync}=require('node:fs');
 const path=require('node:path');
 
 const baseline=process.env.MY_LIST_VISUAL_BASELINE==='89';
-const screenshots=process.env.MY_LIST_VISUAL_DIR;
+const visualDir=process.env.MY_LIST_VISUAL_DIR;
 async function fixture(page){
   await page.route('https://**/*',route=>route.request().resourceType()==='image'?route.continue():route.abort());
   await page.route('**/sw.js*',route=>route.abort());
@@ -31,11 +31,13 @@ async function fixture(page){
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__visualCopied=value;}}});
   });
   await page.evaluate(()=>waitForMyListRender());
+  if(!baseline)await page.locator('#wants-layout').click();
   await expect(page.locator('#toast')).toBeHidden({timeout:8000});
 }
 
-test('desktop and mobile visual review evidence',async({page})=>{
-  test.skip(!screenshots,'Screenshots are an explicit review artifact.');
+test('desktop and mobile visual review evidence',async({page},info)=>{
+  test.skip(!visualDir,'Screenshots are an explicit review artifact.');
+  const screenshots=path.join(visualDir,info.project.name);
   mkdirSync(screenshots,{recursive:true});
   await fixture(page);
   const metrics=[];
@@ -68,7 +70,16 @@ test('restored rows remain bounded and details stay optional',async({page})=>{
   const high=page.locator('#combined-list > [data-wants-section="H"]');
   await expect(high.locator('textarea')).toBeHidden();
   await expect(high.getByRole('button',{name:'Copy search string',exact:true})).toBeVisible();
-  const data=await page.evaluate(()=>JSON.stringify(allData));
+  await expect(high.locator('.wants-search-details')).toBeHidden();
+  const query=await high.locator('[data-contextual-copy]').getAttribute('data-contextual-copy');
+  // The three known High species all resolve. Include a legacy omission
+  // to exercise the actual disclosure, keeping the copied IDs identical.
+  const data=await page.evaluate(()=>{
+    allData.users[cur].specialTradeBoard.lf.push({name:'Missing legacy variant',no:null,p:'H'});
+    renderMyList();return JSON.stringify(allData);
+  });
+  await expect(high.locator('.wants-search-details summary')).toHaveText('1 not included');
+  await expect(high.locator('[data-contextual-copy]')).toHaveAttribute('data-contextual-copy',query);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -77,13 +88,15 @@ test('restored rows remain bounded and details stay optional',async({page})=>{
       return{height:box.height,spriteWidth:parseFloat(getComputedStyle(row.querySelector('.myrow-sprite-wrap')).width),ordered:sprite.right<=name.left&&name.right<=controls.left};
     });
     expect(geometry.height).toBeLessThanOrEqual(64);
-    expect(geometry.spriteWidth).toBe(width<=600?32:34);
+    expect(geometry.spriteWidth).toBe(42);
     expect(geometry.ordered).toBe(true);
   }
   await high.locator('.wants-search-details > summary').click();
   await expect(high.locator('textarea')).toBeVisible();
   await expect(high.locator('.contextual-search-body')).toContainText('These species could not be resolved and are not included in copied searches.');
   await expect(high.locator('.contextual-manual')).toHaveCount(0);
+  await expect(high.locator('.contextual-omitted')).toHaveText('Missing legacy variant');
+  await expect(high.locator('textarea')).toHaveValue(query);
   expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(data);
 });
 
@@ -102,24 +115,55 @@ test('restored add draft clears across an identity boundary',async({page})=>{
   test.skip(baseline);
   await fixture(page);
   await page.locator('#wants-add-name').fill('Charmander');
-  await page.locator('[data-wants-add-priority="H"]').click();
+  await page.locator('.wants-add-form [type=submit]').click();
+  await expect(page.locator('#combined-name')).toHaveValue('Charmander');
+  await page.locator('#combined-priorities input[value=H]').check();
+  await page.locator('#combined-shiny').check();
+  await page.locator('input[name=combined-size][value=xxs]').check();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
   await page.evaluate(()=>resetSessionTransientUi('visual_identity_boundary'));
   await expect(page.locator('#wants-add-name')).toHaveValue('');
-  await expect(page.locator('[data-wants-add-priority="H"]')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#combined-editor-modal')).toBeHidden();
+  await expect(page.locator('#combined-name')).toHaveValue('');
+  await expect(page.locator('#combined-priority')).toHaveValue('');
+  await expect(page.locator('#wants-add-name-suggestions')).toBeEmpty();
+  await expect(page.locator('#combined-name-suggestions')).toBeEmpty();
+  await expect(page.locator('#combined-priorities input[value=H]')).not.toBeChecked();
+  await expect(page.locator('#combined-shiny')).not.toBeChecked();
+  await expect(page.locator('input[name=combined-size][value=xxs]')).not.toBeChecked();
+  await expect(page.locator('#combined-xxs')).not.toBeChecked();
   await expect(page.locator('#combined-list')).toBeEmpty();
 });
 
 test('a finishing add cannot clear a new account draft',async({page})=>{
   test.skip(baseline);
-  await fixture(page);
+  const {install,priority}=require('./helpers/want-editor-application.cjs');
+  await install(page);
   await page.locator('#wants-add-name').fill('Charmander');
+  await page.locator('.wants-add-form [type=submit]').click();
+  await priority(page,'H');
   await page.evaluate(()=>{
-    saveCombinedEditor=()=>new Promise(resolve=>{window.__finishAdd=resolve;});
-    window.__pendingAdd=submitWantsAdd();
+    // Keep the real save and delay its local authority read until the new
+    // account has already entered a draft.
+    const save=saveCombinedEditor;
+    saveCombinedEditor=(...args)=>window.__pendingAdd=save(...args);
+    __editorFixture.holdReads=true;
   });
-  await expect(page.locator('.wants-add-form [type="submit"]')).toBeDisabled();
-  await page.evaluate(()=>{resetSessionTransientUi('identity_switch');cur='OtherFixture';auth={currentUser:{uid:'other-fixture'}};});
+  await page.locator('#combined-save').click();
+  await expect.poll(()=>page.evaluate(()=>__editorFixture.readWaiters.length)).toBeGreaterThan(0);
+  await expect(page.locator('#combined-save')).toBeDisabled();
+  await page.evaluate(()=>{
+    cur='OtherFixture';auth={currentUser:{uid:'other-fixture'}};
+    activateOwnedSession(auth.currentUser.uid,cur);
+  });
+  await expect(page.locator('#combined-editor-modal')).toBeHidden();
+  await expect(page.locator('#wants-add-name')).toHaveValue('');
   await page.locator('#wants-add-name').fill('Eevee');
-  await page.evaluate(async()=>{window.__finishAdd();await window.__pendingAdd;});
+  await page.evaluate(async()=>{
+    __editorFixture.holdReads=false;
+    __editorFixture.readWaiters.splice(0).forEach(resolve=>resolve());
+    await window.__pendingAdd;
+  });
   await expect(page.locator('#wants-add-name')).toHaveValue('Eevee');
+  expect(await page.evaluate(()=>__editorFixture.writes.some(path=>path.includes('other-fixture')))).toBe(false);
 });

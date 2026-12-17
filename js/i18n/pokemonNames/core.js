@@ -13,6 +13,7 @@
   });
 
   function localeKey(value){
+    if(supported.includes(value))return value;
     const normalized=String(value||'en').trim().toLowerCase().replaceAll('_','-');
     const base=normalized.split('-')[0];
     return supported.includes(normalized)?normalized:supported.includes(base)?base:'en';
@@ -24,7 +25,7 @@
   function speciesName(entry,locale){
     const id=String(Number(entry?.no)||'');
     const requested=localeKey(locale);
-    return catalogs[requested]?.[id]||catalogs[requested.split('-')[0]]?.[id]||catalogs.en?.[id]||'';
+    return catalogs[requested]?.[id]||catalogs.en?.[id]||'';
   }
   const englishSpeciesIds=Object.freeze(Object.fromEntries(Object.entries(catalogs.en||{}).map(([id,name])=>[normalizeSpeciesLookup(name),Number(id)])));
   function normalizeSpeciesLookup(value){return String(value||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[.'’]/g,'').replace(/[^\p{L}\p{N}♀♂]+/gu,' ').trim();}
@@ -65,6 +66,9 @@
     const start=primary.indexOf('(');
     let descriptor=start>=0&&primary.endsWith(')')?primary.slice(start+1,-1):primary.replace(/^Galarian /,'').replace(/^([AGHP])[-_]\s*/,'');
     if(descriptor.toLowerCase().startsWith(english.toLowerCase()+' '))descriptor=descriptor.slice(english.length).trim();
+    // Some canonical keys split a descriptor, e.g. “(Dapper) Goggles - Blue”.
+    // The localized display supplies the outer parentheses.
+    descriptor=descriptor.replace(/^\(([^()]+)\)\s+(.*)$/u,'$1 $2');
     if(record.no===163&&record.sourceLabel==='New Year Hat')descriptor=record.sourceLabel;
     if(!descriptor||descriptor===english)return null;
     const lang=localeKey(locale),known=structuredEntries[`${record.no}|${primary}`];
@@ -74,6 +78,16 @@
     const fullTranslation=translated&&normalizeSpeciesLookup(translated).includes(normalizeSpeciesLookup(species));
     return Object.freeze({text:fullTranslation?translated:composedVariantLabel(base,detail,lang),status:lang==='en'||translated?'full':'partial',category:'app-specific-costume'});
   }
+  function isSpeciesLabel(entry,original,english){
+    if(!english)return false;
+    // Avoid repeated Unicode normalization for ordinary names in long lists.
+    if(entry?.name===english||original===english)return true;
+    const canonical=String(entry?.name||'').replaceAll('_',' ').replace(/\s+/g,' ').trim();
+    if((entry?.no===29&&/^Nidoran[- ]?F$/i.test(canonical))||(entry?.no===32&&/^Nidoran[- ]?M$/i.test(canonical)))return true;
+    const normalized=normalizeSpeciesLookup(english);
+    return normalizeSpeciesLookup(canonical)===normalized||
+      (original!==canonical&&normalizeSpeciesLookup(original)===normalized);
+  }
   function resolveDisplayName(entry,{locale='en'}={}){
     const original=originalLabel(entry),lang=localeKey(locale);
     if(!original)return Object.freeze({text:'',status:'fallback',category:'unparseable'});
@@ -82,10 +96,7 @@
     const localizedSpecies=speciesName(entry,lang);
     if(!localizedSpecies)return Object.freeze({text:original,status:'fallback',category:'unknown-species'});
     const englishSpecies=String(catalogs.en?.[String(Number(entry?.no)||'')]||'');
-    const canonical=String(entry?.name||'').replaceAll('_',' ').replace(/\s+/g,' ').trim();
-    const genderAlias=(entry?.no===29&&/^Nidoran[- ]?F$/i.test(canonical))||(entry?.no===32&&/^Nidoran[- ]?M$/i.test(canonical));
-    const plain=!!englishSpecies&&(normalizeSpeciesLookup(canonical)===normalizeSpeciesLookup(englishSpecies)||normalizeSpeciesLookup(original)===normalizeSpeciesLookup(englishSpecies)||genderAlias);
-    if(plain)return Object.freeze({text:localizedSpecies,status:'full',category:'ordinary-species'});
+    if(isSpeciesLabel(entry,original,englishSpecies))return Object.freeze({text:localizedSpecies,status:'full',category:'ordinary-species'});
     const known=structuredEntries[variantKey(entry)];
     if(known){
       const descriptor=known.labels?.[lang];
@@ -114,10 +125,16 @@
   function displayName(entry,{locale='en'}={}){
     return resolveDisplayName(entry,{locale}).text;
   }
+  // Retain the breed or costume after a regional prefix, e.g. P-Tauros
+  // (Aqua). This alias is for lookup only and never becomes a saved key.
+  function regionalSearchName(entry){
+    const region=regionalParts(entry);
+    return region?formNames.en[region.code]+' '+region.base.replaceAll('_',' ').trim():'';
+  }
   function searchLabels(entry,{locale='en'}={}){
     return Object.freeze([...new Set([
       displayName(entry,{locale}),speciesName(entry,locale),originalLabel(entry),String(entry?.name||'').replaceAll('_',' '),
-      ...(entry?.legacyAliases||[]),...(entry?.searchAliases||[]),String(entry?.no||'')
+      regionalSearchName(entry),...(entry?.legacyAliases||[]),...(entry?.searchAliases||[]),String(entry?.no||'')
     ].map(value=>String(value||'').trim()).filter(Boolean))]);
   }
   // Four immutable locale comparators; no per-comparison Intl allocation.
@@ -141,5 +158,5 @@
     return Object.freeze(summary);
   }
 
-  root.pokemonNames=Object.freeze({costumeDisplayName,localeKey,identity,originalLabel,speciesName,speciesIdByEnglishName,normalizeSpeciesLookup,displayName,resolveDisplayName,searchLabels,compareDisplay,coverage,variantCoverage,regionalParts,variantSource:variantCatalog.source||null,structuredFormSource:structuredForms.source||null});
+  root.pokemonNames=Object.freeze({costumeDisplayName,localeKey,identity,originalLabel,speciesName,speciesIdByEnglishName,normalizeSpeciesLookup,displayName,resolveDisplayName,regionalSearchName,searchLabels,compareDisplay,coverage,variantCoverage,regionalParts,variantSource:variantCatalog.source||null,structuredFormSource:structuredForms.source||null});
 })(window);

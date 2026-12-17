@@ -54,3 +54,22 @@ test('performance CI uses immutable reviewed action revisions',()=>{
 test('constrained browser profiles run serially to avoid synthetic CPU contention',()=>{
   assert.match(packageManifest.scripts['test:performance:browser'],/--workers=1(?:\s|$)/u);
 });
+
+test('every performance run applies the candidate budgets without branch-specific shell code',()=>{
+  const workflow=require('yaml').parse(performanceWorkflow);
+  assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
+  assert.ok(workflow.on.pull_request.branches.includes('main'));
+  assert.deepEqual(workflow.permissions,{contents:'read'});
+  const {steps,if:condition}=workflow.jobs.performance;
+  assert.equal(condition,undefined);
+  for(const job of Object.values(workflow.jobs)){
+    for(const step of job.steps)assert.doesNotMatch(step.run||'',/github\.head_ref|github\.ref_name/u);
+  }
+  assert.match(steps.find(step=>step.id==='selection').run,/select-product-checks\.cjs --performance/u);
+  const gate="steps.selection.outputs.performance == 'true'";
+  for(const task of ['test:performance:static','test:performance:browser','profile:frontend-assets','profile:service-worker-install']){
+    const step=steps.find(step=>step.run?.split('\n').some(line=>line.trim()==='npm run '+task));
+    assert.equal(step?.if,gate,task);
+  }
+  assert.equal(steps.find(step=>step.name==='Run constrained browser budgets').run,'npm run test:performance:browser');
+});

@@ -12,7 +12,9 @@ const releaseAssets=new Set([...worker.matchAll(/^\s+'([^']+)',?$/gm)].map(match
 test('Connected Accounts keeps provider actions hidden initially and separates the guarded PIN panel',()=>{
   const start=html.indexOf('id="settings-account-security"'),end=html.indexOf('</section>',start),panel=html.slice(start,end);
   assert.match(panel,/data-i18n-aria-label="security\.methodsLabel"/);
-  assert.match(panel,/data-provider="username-pin"/);assert.match(panel,/data-provider="username-pin"[\s\S]*data-i18n="security\.connected"/);
+  assert.match(panel,/data-provider="username-pin"/);assert.match(panel,/data-provider="username-pin"[\s\S]*?data-provider-status-label>Connected</);
+  assert.doesNotMatch(panel,/data-provider-(?:status-label|detail) data-i18n=/);
+  assert.match(application,/label\.textContent=i18nCore\.t\(presentation\.labelKey/);
   for(const provider of['google','discord'])assert.match(panel,new RegExp(`account-security-provider-development[^>]+data-provider="${provider}" hidden`));
   assert.doesNotMatch(panel,/data-provider="email"|data-provider="legacy-pin"/);
   const primary=panel.slice(panel.indexOf('data-provider="username-pin"'),panel.indexOf('data-provider="google"'));

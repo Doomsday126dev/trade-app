@@ -1,81 +1,7 @@
 const {test,expect}=require('@playwright/test');
 test.use({serviceWorkers:'block'});
 
-// Only the Firebase transport/auth boundary is simulated. Admission, migration,
-// IndexedDB, repository transactions, product actions and publication are real.
-async function install(page,state=null,{profileOnly=false,emulator=''}={}){
-  // Keep real SDK imports, but do not send local-fixture attestations, Auth
-  // traffic, Functions/Run calls or analytics to production during startup.
-  // Context-level routes also cover reopened pages; PWA caching is tested in
-  // its separate service-worker-enabled file.
-  await page.context().route(url=>/(?:^|\.)(?:firebaseio\.com|firebasedatabase\.app|firebaseapp\.com|googleapis\.com|cloudfunctions\.net|run\.app|cloudflareinsights\.com)$/.test(url.hostname)||url.pathname.includes('/recaptcha/'),route=>route.abort());
-  await page.goto('./?normal-sync-qualification');
-  await page.waitForFunction(()=>typeof window.__pogoEnsureFullApp==='function');
-  await page.evaluate(()=>window.__pogoEnsureFullApp('normal-sync-qualification'));
-  await page.waitForFunction(()=>typeof ensureAccountSyncRuntime==='function'&&window.__pogoStartup?.firebaseStartupSettledAt!=null);
-  return page.evaluate(async ({saved,profileOnly,emulator})=>{
-    managedSubscriptions.unsubscribeAll?.();managedListenerLifecycle.deactivateSession('normal-sync-fixture');managedOwnedDataCoordinator?.reset();
-    await stopAccountSyncRuntime();
-    const uid='normal-product-uid',username='NormalProduct';
-    const original={lf:[],ft:[{name:'Eevee',no:133,shiny:false,qty:1}]};
-    const remote=saved||{authIndex:{[uid]:{username}},users:{[username]:{authUid:uid,specialTradeBoard:original}},wishlist:{[username]:{Pikachu:'H'}},dynamax:{[username]:{}},gmax:{[username]:{}},costumes:{[username]:{}}};
-    const listeners=new Set(),writes=[],reads=[];
-    const clone=value=>value==null?null:structuredClone(value);
-    const read=path=>path.split('/').reduce((value,key)=>value?.[key],remote)??null;
-    const snapshot=path=>({val:()=>clone(read(path)),exists:()=>read(path)!=null});
-    const put=(path,value)=>{const parts=path.split('/'),last=parts.pop();let parent=remote;for(const part of parts)parent=parent[part]??={};parent[last]=clone(value);};
-    ref=(_db,path)=>path;get=async path=>{reads.push(path);return snapshot(path);};serverTimestamp=()=>Date.now();
-    onValue=(path,onData)=>{const item={path,onData};listeners.add(item);queueMicrotask(()=>onData(snapshot(path)));return()=>listeners.delete(item);};
-    const notify=changed=>{for(const {path,onData} of listeners)if(path===changed||changed.startsWith(path+'/')||path.startsWith(changed+'/'))onData(snapshot(path));};
-    runTransaction=async(path,fn,options)=>{
-      if(!path.startsWith(`accountSync/${uid}/`)&&!path.startsWith(`authIndex/${uid}/accountSyncRecoveryReviews/`)&&path!==`users/${username}/canonicalListActivity`)throw new Error(`Unexpected transaction: ${path}`);
-      if(options?.applyLocally!==false)throw new Error('Unverified local transaction');
-      const next=fn(clone(read(path)));if(next===undefined)return{committed:false,snapshot:snapshot(path)};
-      writes.push(path);put(path,next);notify(path);return{committed:true,snapshot:snapshot(path)};
-    };
-    set=async(path,value)=>{if(window.__normal?.failPublication&&path===`publicShares/${username}`)throw Object.assign(new Error('simulated disconnect'),{code:'db/public-share-timeout'});if(path!==`publicShares/${username}`&&path!==`users/${username}/canonicalListActivity`)throw new Error(`Legacy or identity write: ${path}`);writes.push(path);put(path,value);};
-    update=async()=>{throw new Error('Unexpected legacy update');};
-    if(emulator){
-      if(!/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(emulator))throw new Error('Local emulator required');
-      const ns='demo-trade-investigation-default-rtdb',seconds=Math.floor(Date.now()/1000);
-      const encode=value=>btoa(JSON.stringify(value)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
-      const token=encode({alg:'none',typ:'JWT'})+'.'+encode({sub:uid,user_id:uid,aud:'demo-trade-investigation',iss:'https://securetoken.google.com/demo-trade-investigation',iat:seconds,exp:seconds+3600,email:'safe@example.test',firebase:{sign_in_provider:'password'}})+'.';
-      const endpoint=(path,authenticated=true)=>`${emulator}/${path?path+'.json':'.json'}?ns=${ns}${authenticated?'&auth='+token:''}`;
-      const seed=saved?{ok:true}:await fetch(endpoint('',false),{method:'PUT',headers:{authorization:'Bearer owner','content-type':'application/json'},body:JSON.stringify(remote)});if(!seed.ok)throw new Error('Emulator fixture seed failed');
-      const readServer=async path=>{const response=await fetch(endpoint(path),{headers:{'X-Firebase-ETag':'true'}});if(!response.ok)throw new Error('Emulator read failed: '+response.status);return{value:await response.json(),etag:response.headers.get('etag')};};
-      get=async path=>{reads.push(path);const {value}=await readServer(path);return{exists:()=>value!=null,val:()=>clone(value)};};
-      serverTimestamp=()=>({'.sv':'timestamp'});
-      runTransaction=async(path,fn,options)=>{
-        if(options?.applyLocally!==false)throw new Error('Unverified local transaction');
-        const current=await readServer(path),next=fn(clone(current.value));if(next===undefined)return{committed:false,snapshot:{val:()=>current.value}};
-        const response=await fetch(endpoint(path),{method:'PUT',headers:{'content-type':'application/json','if-match':current.etag},body:JSON.stringify(next)});if(!response.ok)throw new Error('Emulator transaction rejected: '+response.status);
-        const value=await response.json();put(path,value);writes.push(path);notify(path);return{committed:true,snapshot:snapshot(path)};
-      };
-      set=async(path,value)=>{
-        if(window.__normal?.failPublication&&path===`publicShares/${username}`)throw Object.assign(new Error('simulated disconnect'),{code:'db/public-share-timeout'});
-        const response=await fetch(endpoint(path),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(value)});if(!response.ok)throw new Error('Emulator write rejected: '+response.status);
-        put(path,await response.json());writes.push(path);
-      };
-      update=async(path,fields)=>{
-        const response=await fetch(endpoint(path),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(fields)});if(!response.ok)throw new Error('Emulator profile update rejected: '+response.status);
-        for(const [field,value]of Object.entries(await response.json()))put(path+'/'+field,value);writes.push(path);notify(path);
-      };
-    }
-    auth={currentUser:{uid}};cur=username;currentAuthUid=uid;_authStateKnown=true;firebaseDataProtectionReady=true;db={};fbOn=true;activeCanonicalIdentity=null;
-    activateOwnedSession(uid,username);
-    if(!saved){allData=normalizeData(clone(remote));saveLocal(allData);}
-    for(const surface of (profileOnly?['profile']:publicSharePublicationDomain.REQUIRED_SOURCE_SURFACES))managedPublicSharePublication.markLoaded(activePublicShareHydrationToken,surface);
-    _pathLoadState={wishlist:'loaded',dynamax:'loaded',gmax:'loaded',costumes:'loaded',have:'loaded'};
-    document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';
-    document.getElementById('my-un').textContent=username;switchTab('mylist',{render:false});
-    const canary=await accountSyncCanaryMember(),started=await ensureAccountSyncRuntime();renderMyList();setSyncStatus('online');
-    window.__normal={remote,writes,reads,original};
-    return{canary,started,state:await managedAccountSyncRuntime.snapshot(),authority:(await accountSyncMutationAuthority()).mode};
-  },{saved:state,profileOnly,emulator});
-}
-async function settled(page){
-  await expect.poll(()=>page.evaluate(async()=>{await managedAccountSyncRuntime.controller.drain();return(await managedAccountSyncRuntime.snapshot()).state;})).toBe('saved');
-}
+const {install,settled,mountDemoDatabase}=require('./helpers/normal-sync.cjs');
 
 test('legacy account preserves inert FT while wants edits and publication survive IndexedDB reopen',async({page,context})=>{
   const result=await install(page);expect(result.canary).toBe(false);expect(result.started.ok).toBe(true);expect(result.authority).toBe('canonical');await settled(page);
@@ -184,7 +110,7 @@ test('canonical publication ignores unneeded legacy reads, reports failure and a
 });
 
 
-test('emulator canonical save publishes under deployed rules and survives independent server read and reopen',async({page,context,request,browser})=>{
+test('emulator canonical save publishes under the captured rules and survives independent server read and reopen',async({page,context,request,browser})=>{
   const emulator=process.env.POGO_DATABASE_EMULATOR;test.skip(!emulator,'Run with a local RTDB emulator and the reviewed rules loaded');
   expect(emulator).toMatch(/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/);
   await install(page,null,{profileOnly:true,emulator});await settled(page);
@@ -206,10 +132,11 @@ test('emulator canonical save publishes under deployed rules and survives indepe
   const viewerContext=await browser.newContext({viewport,userAgent,deviceScaleFactor,isMobile,hasTouch,baseURL,serviceWorkers:'block'});
   const viewer=await viewerContext.newPage();
   try{
+  await mountDemoDatabase(viewer,emulator);
   await viewer.route('**/sw.js*',route=>route.abort());
   await viewer.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:'export function initializeApp(){return{}}'}));
   await viewer.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:'export class ReCaptchaEnterpriseProvider{};export function initializeAppCheck(){return{}};export async function getToken(){return{token:"emulator-only"}}'}));
-  await viewer.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:`export function getDatabase(){return{}};export function ref(db,path){return path};export async function get(path){const response=await fetch(${JSON.stringify(emulator)}+'/'+path+'.json?ns=demo-trade-investigation-default-rtdb');if(!response.ok)throw new Error('emulator read failed');const value=await response.json();return{exists:()=>value!=null,val:()=>value}}`}));
+  await viewer.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:`export function getDatabase(){return{}};export function ref(db,path){return path};export async function get(path){const response=await fetch('/__normal_database/'+path+'.json?ns=demo-trade-investigation-default-rtdb');if(!response.ok)throw new Error('emulator read failed');const value=await response.json();return{exists:()=>value!=null,val:()=>value}}`}));
   await viewer.goto('./?view=NormalProduct');await expect(viewer.locator('#share-list-out')).toContainText('Squirtle');
   await viewer.reload();await expect(viewer.locator('#share-list-out')).toContainText('Squirtle');
   }finally{await viewerContext.close();}
@@ -287,16 +214,40 @@ test('auth binding preserves the newer server activity summary',async({page})=>{
     const fresh={schemaVersion:1,updatedAt:Date.now()+2000,listed:12};
     if(emulator)await runTransaction(ref(db,`users/${cur}/canonicalListActivity`),()=>fresh,{applyLocally:false});
     else __normal.remote.users[cur].canonicalListActivity=fresh;
-    const apply=(path,value)=>{const parts=path.split('/'),key=parts.pop();let node=__normal.remote;for(const part of parts)node=node[part]??={};node[key]=structuredClone(value);};
-    // Auth-directory provisioning is outside this synthetic member fixture; the profile write and read use real emulator rules.
-    const serverSet=set;
-    set=async(path,value)=>{if(path.startsWith('loginDirectory/'))return apply(path,value);if(emulator)return serverSet(path,value);apply(path,value);};
-    if(!emulator)update=async(path,fields)=>{for(const [field,value]of Object.entries(fields))apply(path+'/'+field,value);};
-    await bindAuthUserNow(cur,{authUid:'normal-product-uid'});
-    return{fresh,remote:emulator?(await get(ref(db,`users/${cur}`))).val():__normal.remote.users[cur]};
+    const uid='normal-product-uid',indexPath=`authIndex/${uid}`,profilePath=`users/${cur}`;
+    const before=(await get(ref(db,profilePath))).val();
+    const stale={...before,canonicalListActivity:{schemaVersion:1,updatedAt:fresh.updatedAt-5000,listed:1},
+      specialTradeBoard:{lf:[{name:'Squirtle',no:7,p:'H'}]}};
+    const patches=[],serverUpdate=update;
+    update=async(path,fields)=>{
+      if(emulator)await serverUpdate(path,fields);
+      else{
+        const target=path.split('/').reduce((node,key)=>node[key],__normal.remote);
+        Object.assign(target,structuredClone(fields));
+      }
+      patches.push([path,Object.keys(fields)]);
+    };
+    // Existing login only. Keep both metadata writes and their reads under the
+    // real demo rules. Only Firebase Auth is stubbed in this member fixture.
+    signInWithEmailAndPassword=async client=>({user:client.currentUser});
+    const ident=await ensureFirebaseIdentity(cur,'0'.repeat(6),stale);
+    const index=await syncOwnAuthIndex(cur,ident,stale);
+    const lastSeen=Date.now();
+    await writeUserNow(cur,{...stale,authEmail:ident.email,authVersion:ident.version,authUid:ident.uid,lastSeen});
+    return{fresh,patches,index,lastSeen,before,remote:(await get(ref(db,profilePath))).val(),
+      binding:(await get(ref(db,indexPath))).val()};
   },emulator);
+  expect(result.index.status).toBe('refreshed');
+  expect(result.binding).toMatchObject({username:'NormalProduct',lastSeen:result.index.lastSeen});
+  expect(result.patches).toEqual([['authIndex/normal-product-uid',['lastSeen']],['users/NormalProduct',expect.arrayContaining(['authUid','lastSeen'])]]);
+  expect(result.patches[1][1]).not.toContain('canonicalListActivity');
+  expect(result.patches[1][1]).not.toContain('specialTradeBoard');
+  expect(result.before.canonicalListActivity).toEqual(result.fresh);
   expect(result.remote.canonicalListActivity).toEqual(result.fresh);
   expect(result.remote.authUid).toBe('normal-product-uid');
+  expect(result.remote.lastSeen).toBe(result.lastSeen);
+  expect(result.before.specialTradeBoard.ft[0].name).toBe('Eevee');
+  expect(result.remote.specialTradeBoard).toEqual(result.before.specialTradeBoard);
   await page.evaluate(()=>stopAccountSyncRuntime());
 });
 

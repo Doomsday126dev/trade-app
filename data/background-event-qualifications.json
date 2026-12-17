@@ -1,0 +1,2597 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-16",
+  "coverageComplete": false,
+  "baseRecords": 3749,
+  "baseRecordsSha256": "197607577938f096d6b6c82a70dbc4a7403d36ba254fa989999f58befe572135",
+  "evidenceRule": "Confirmed exact encounter and art from a publisher or two corroborating event indexes. Every Shiny lane also requires an explicit form and event flag. Retain the same background on confirmed evolutions. No inferred costumes, temporary battle states, cross-event substitutions or date-based releases. A retained Special Research encounter requires its own reviewed evidence for the exact design and later Shiny catch. It leaves the original event flag unchanged.",
+  "index": {
+    "url": "https://www.dittobase.com/pokemon-go/backgrounds",
+    "sha256": "db56088519b91aad1728e03e5291ef6124a7cfa5ef2c355048663d62a8f34028",
+    "at": "2026-12-15T04:41:40.315Z"
+  },
+  "sources": {
+    "mexico": {
+      "url": "https://pokemongo.com/gowildarea/mexico-city/gameplay",
+      "at": "2026-12-15T04:49:38.067Z",
+      "sha256": "27f407d58e433fc9d4f0ec2b0d18014798f2c33f38b48e1aa5299f40bc698290"
+    },
+    "serebii": {
+      "url": "https://www.serebii.net/pokemongo/backgrounds.shtml",
+      "at": "2026-12-15T04:49:41.431Z",
+      "sha256": "48de2eb486e90cddb2f39e3dabfbd18bd5d69a7963cbfec9bc0b91e7f4df6aae"
+    },
+    "sendai": {
+      "url": "https://pokemongo.com/gowildarea/sendai/gameplay",
+      "at": "2026-12-15T04:49:38.914Z",
+      "sha256": "74cf7d4e43612ece27598e8da5dcd934a116cc8517dc99117b6d95b77f18a54b"
+    },
+    "wild": {
+      "url": "https://pokemongo.com/gowildarea/global",
+      "at": "2026-12-15T04:49:39.661Z",
+      "sha256": "a53c90ff7c4b6cfe8303df749c2eb94df86bb879f534f589b6e23ab42815e8ac"
+    },
+    "indo": {
+      "url": "https://pokemongo.com/news/pikachus-indonesia-journey-2026",
+      "at": "2026-12-15T04:59:03.322Z",
+      "sha256": "d61a128aef5d85e7df2f44f5722d7dec7226c005a919cd7542502a12204f55f9"
+    },
+    "dia": {
+      "url": "https://pokemongo.com/news/dia-de-muertos-2026",
+      "at": "2026-12-15T04:59:03.916Z",
+      "sha256": "c94a6af5d3f7b389705b6f36035348e5d0004929592dd0edc009d40dde462788"
+    },
+    "dia2022": {
+      "url": "https://pokemongo.com/news/dia-de-muertos-2022",
+      "at": "2026-12-15T05:07:46.131Z",
+      "sha256": "5c5e86c4a4a38c9bcb21ec89261de134397a2f846093e2b7898032dac37e31e4"
+    },
+    "esa": {
+      "url": "https://pokemongo.com/news/european-space-agency-event",
+      "at": "2026-12-15T04:49:40.263Z",
+      "sha256": "11bdc9780f4f618953f2457882f889f97b9d0f7e3f53c7a7cbd98e3e9c02e439"
+    },
+    "fest25": {
+      "url": "https://pokemongo.com/gofestmaxfinale",
+      "at": "2026-12-15T05:04:17.826Z",
+      "sha256": "58fa996915fbc18d0b190c01a50ef51e18e39a2624bd86d44d9e276f472c01dc"
+    },
+    "radar": {
+      "url": "https://pokeradar.app/dex/location-backgrounds",
+      "at": "2026-12-15T05:01:45.244Z",
+      "sha256": "5b9b1ada4120df1eef804db834b36b1cf7819406143748a3ddbba6c7356668e0"
+    },
+    "jersey": {
+      "url": "https://leekduck.com/events/pokemon-go-fest-2025-jersey-city-united-states/",
+      "at": "2026-12-15T05:04:36.777Z",
+      "sha256": "536fcb5c8f2bcc9a4aaff0eb5a14c2bbe835d9fd7d0ac67cd4e2c2aa4c7d32c9"
+    },
+    "festj": {
+      "url": "https://leekduck.com/events/pokemon-go-fest-2025-osaka-japan/",
+      "at": "2026-12-15T05:05:59.752Z",
+      "sha256": "540b3a313bf376ddc287fe234028dbf7a634e543533746d48dcf16e9cf22bc46"
+    },
+    "festp": {
+      "url": "https://leekduck.com/events/pokemon-go-fest-2025-paris-france/",
+      "at": "2026-12-15T05:06:00.303Z",
+      "sha256": "239bb93b5a5c70e69d17a30c96b3898dbb0976375d00d87ff3cbb0ddcf2f9026"
+    },
+    "madrid": {
+      "url": "https://leekduck.com/events/pokemon-go-fest-2024-madrid-spain/",
+      "at": "2026-12-15T05:04:45.300Z",
+      "sha256": "7030e2d187003038beb9e2128b36af51e100dcf0325adafd203cf58c560bf9a6"
+    },
+    "sun": {
+      "url": "https://www.serebii.net/pokemongo/reallifeevents/pokemongofest2024madrid.shtml",
+      "at": "2026-12-15T05:01:46.974Z",
+      "sha256": "35b46117b12665f270bf62f93bb03a7dadf4afc54c84a2f5fa047c4db8f933cd"
+    },
+    "lab": {
+      "url": "https://pokemongo.com/news/assistant_pikachu",
+      "at": "2026-12-15T05:05:56.460Z",
+      "sha256": "5edd51ca1a4840a79b01781209800ba31a1ff07e9293161d2ef342cddbbece5d"
+    },
+    "wing": {
+      "url": "https://www.serebii.net/pokemongo/reallifeevents/gofest2026tokyo.shtml",
+      "at": "2026-12-15T05:01:46.437Z",
+      "sha256": "b2ab4cf149977416feddbb5ce88e92d6b16bbb8bf2e201e803710c5bd9ff67ef"
+    },
+    "ultra": {
+      "url": "https://pokemongo.com/news/ultraunlock-10th-anniversary-edition",
+      "at": "2026-12-15T04:59:04.528Z",
+      "sha256": "e93c63bed249aaaa48fa8b810ba362b203faa52b69d5369f916a5b92f60dfa51"
+    },
+    "eighth": {
+      "url": "https://pokemongo.com/news/pokemongo-8th-anniversary",
+      "at": "2026-12-15T05:07:46.731Z",
+      "sha256": "12e8197728222ddfbd65369298dfe3a998cd520665179809c4d5943825063da8"
+    },
+    "team": {
+      "url": "https://pokemongo.com/news/global-events-gofest2026-overlays",
+      "at": "2026-12-15T04:59:05.696Z",
+      "sha256": "0675c41ddf92bef6e2fdefd0754a18b5b66c4cc1f8ea264ed1e419fa41ed2bc8"
+    },
+    "triumph": {
+      "url": "https://pokemongo.com/news/triumph-together-2024",
+      "at": "2026-12-15T05:04:38.013Z",
+      "sha256": "c17753a88a0f816b83f03a0acd2fc6efec786d44db27e7e2cb190d7f5abc6095"
+    },
+    "sf": {
+      "url": "https://leekduck.com/events/pokemon-world-championships-2026-san-francisco/",
+      "at": "2026-12-15T05:05:55.120Z",
+      "sha256": "86cefb8361ff771a37b95363f42279a8181aa0f0e83e287af2576322c6aef738"
+    },
+    "tox": {
+      "url": "https://pokemongo.com/news/get-ready-for-go-wild-area-2024",
+      "at": "2026-12-15T05:05:55.850Z",
+      "sha256": "390c6f2c13db89769bf2b44ab6f6935be5b229d82fede037a9b421b78733f859"
+    },
+    "wild24": {
+      "url": "https://leekduck.com/events/pokemon-go-wild-area-2024-global/",
+      "at": "2026-12-15T05:04:45.854Z",
+      "sha256": "6fecef1f69c47d754a1a0ef4c1f754544390c91fc3e33ba982534d75eb53c6ed"
+    },
+    "fukuoka": {
+      "url": "https://www.serebii.net/pokemongo/reallifeevents/gowildareafukuoka.shtml",
+      "at": "2026-12-15T05:04:18.432Z",
+      "sha256": "e6b38bab72287983bf02ebc20e82eb703602989cddc99727cad0d5468f7255c8"
+    },
+    "sgk": {
+      "url": "https://serebii.net/pokemongo/reallifeevents/gofest2026copenhagen.shtml",
+      "at": "2026-12-15T05:13:15.870Z",
+      "sha256": "8021f98903a494f568859954bf664ecccb117cc8c91aa72af7e5b6cf08a0b2b7"
+    },
+    "sgt": {
+      "url": "https://serebii.net/pokemongo/reallifeevents/gofest2026tokyo.shtml",
+      "at": "2026-12-15T05:13:15.335Z",
+      "sha256": "b2ab4cf149977416feddbb5ce88e92d6b16bbb8bf2e201e803710c5bd9ff67ef"
+    },
+    "spec": {
+      "url": "https://pokeradar.app/dex/special-backgrounds",
+      "at": "2026-12-15T05:13:14.218Z",
+      "sha256": "fe0c0716d97480e3fdedf03c960249c93f1880e50b10cb3387b8ad912af9be65"
+    },
+    "mega": {
+      "url": "https://pokemongo.com/gofest/megafinale",
+      "at": "2026-12-15T04:59:09.599Z",
+      "sha256": "3d63ab0d08143b94e9171483dcb1979b643b2ccc224a53b49930f55ced25a852"
+    },
+    "goMega": {
+      "url": "https://leekduck.com/gofest/go-pass/",
+      "at": "2026-12-15T05:09:00.717Z",
+      "sha256": "0915c6d457c568d41be4d10b97b2f8809f8cf20dcb81803327ec84d1379b4c34"
+    },
+    "gobgs": {
+      "url": "https://leekduck.com/gofest/special-backgrounds/",
+      "at": "2026-12-15T05:17:49.582Z",
+      "sha256": "c3d28fb61ebf73e1ac023e6fb3fc043931c2c5280fb4169ae0d25e3c54939a32"
+    },
+    "kor": {
+      "url": "https://pokemongo.com/news/ko-summer-water-festival-2025",
+      "at": "2026-12-15T05:05:54.554Z",
+      "sha256": "016836a973d3e0cf37dea2f7cc700bc9d282395b303a2772f8aed30046401b2e"
+    },
+    "nagaleek": {
+      "url": "https://leekduck.com/events/pokemon-go-wild-area-2025-nagasaki-japan/",
+      "at": "2026-12-15T05:04:36.234Z",
+      "sha256": "6e0836f9b1a28b039f9faa77b78e5909d37ef8b80a8616546241368fdeb743ef"
+    },
+    "naga": {
+      "url": "https://www.serebii.net/pokemongo/reallifeevents/gowildarea2025nagasaki.shtml",
+      "at": "2026-12-15T05:01:47.513Z",
+      "sha256": "c915f51a05c160af26b322c441b3da02fb845f8ce7594aaf5c338c66f861472b"
+    },
+    "diwali": {
+      "url": "https://pokemongo.com/en/news/festival-of-lights-2026",
+      "sha256": "ce66cce488657a24ecbd94381a2115da8e29f8c11b3fde36fe21e83cc48090e2",
+      "at": "2026-12-15T05:20:05.075Z"
+    },
+    "labShop": {
+      "url": "https://shop.pokemon.co.jp/ja/shop/common/events/202610/000604.html?shop=pokemoncenter-megatokyo",
+      "at": "2026-12-15T18:43:24.303Z",
+      "sha256": "d24e9324b387cf2614c5e4515e076ae4820b0b1de71ed430748d95bee13d5e5e"
+    },
+    "labGuide": {
+      "url": "https://pokemongo-raku.com/post164497",
+      "at": "2026-12-15T18:43:26.610Z",
+      "sha256": "ad2b2066f049f922e153c5d84e9be8b344fbb73693a2bda60b622ffb4ef5e492"
+    },
+    "fukuokaReport": {
+      "url": "https://ameblo.jp/katyan1114/entry-12880877371.html",
+      "at": "2026-12-15T20:08:39.227Z",
+      "sha256": "2d68f7e0d0142055cbf41eee24c17fbf8edd4c03d4296981875e37ee50361dfe"
+    },
+    "fukuokaIndex": {
+      "url": "https://www.dittobase.com/pokemon-go/backgrounds/lc-gowildarea-2024-fukuoka",
+      "at": "2026-12-15T20:08:39.473Z",
+      "sha256": "94ebfa9a96e61a6fd406a0b331ff4fc65e8677f075f89af28685359c53e6e1c3"
+    },
+    "nycCatch": {
+      "url": "https://www.comicsbeat.com/pokemon-go-lit-up-new-york-from-times-square-to-bryant-park/",
+      "at": "2026-12-15T20:18:32.031Z",
+      "sha256": "ee43ef4fe328f5bcae579ee8099915324603c82d8e0968a9d099bd0fba3751bd",
+      "representation": "Rendered text of the paragraph containing SHUNDO, NFC, whitespace collapsed to single spaces, trimmed UTF-8."
+    },
+    "nycIndex": {
+      "url": "https://www.dittobase.com/pokemon-go/backgrounds/lc-times-square-2026",
+      "at": "2026-12-15T20:17:56.240Z",
+      "sha256": "5ae7ec03b866f853f35963798d5adca71e3e71310e2dfa77cb5ac80f1c86f897"
+    },
+    "nycPress": {
+      "url": "https://www.globenewswire.com/news-release/2026/07/10/3325448/0/en/Pok%C3%A9mon-GO-celebrates-its-10-year-anniversary-by-transforming-Times-Square-into-an-immersive-real-world-adventure.html",
+      "at": "2026-12-15T20:17:57.457Z",
+      "sha256": "82e3765d1ce6f74f38c6b3d90a5aaa0fa5e66456e96fb0363c2e525465ccc6fb"
+    },
+    "chiIndex": {
+      "url": "https://www.dittobase.com/pokemon-go/backgrounds/lc-go-fest-2026-chicago",
+      "at": "2026-12-15T20:28:04.248Z",
+      "sha256": "2db531fb252b8eb4bc3fe3f0d01fb69c0f734a4783f780ff33e2c10547d47c63"
+    },
+    "chiWiki": {
+      "url": "https://pokemongo.fandom.com/wiki/Pok%C3%A9mon_GO_Fest_2026%3A_Chicago",
+      "sha256": "ca656e6ff4524b01021505af897c0753bb0592bf34e1ed5ed829593de51aac1f",
+      "at": "2026-12-15T20:28:56.205Z",
+      "representation": "Archived web text of Chicago Complete from the Timed Research availability sentence through Spark Elekid. Omit images and render ordinal superscripts inline. NFC, whitespace collapsed to single spaces, trimmed UTF-8."
+    },
+    "chiCatch": {
+      "url": "https://www.reddit.com/r/pokemongo/comments/1u16yz3/spark_hooked_me_up/",
+      "sha256": "a61d021ac678bbadaf00df372b3fb78558cf0ce3c08910672db9839e1dbc799c",
+      "at": "2026-12-15T20:28:56.205Z",
+      "representation": "Archived web text of the June 9 reply about the guaranteed background and Shiny catch, excluding the date and vote count. NFC, whitespace collapsed to single spaces, trimmed UTF-8."
+    },
+    "valorIndex": {
+      "url": "https://www.dittobase.com/pokemon-go/backgrounds/sb-team-leader-red",
+      "at": "2026-12-15T20:35:31.791Z",
+      "sha256": "0ad177ef238c4ace279b7561681dc346c17f073090345e05457b416930a56529"
+    },
+    "ninth": {
+      "url": "https://pokemongo.com/news/pokemongo-9th-anniversary",
+      "at": "2026-12-15T20:35:32.438Z",
+      "sha256": "5610cce9391333de94cb51db0387f4e8775b51412438fdcd94ba350dccefe19a"
+    },
+    "valorCatch": {
+      "url": "https://www.reddit.com/r/TheSilphRoad/comments/1v1ve6u/shadow_pokemon_can_have_team_background_for_ultra/",
+      "sha256": "288af7fcee23369b1be31f899374a20e5dc4559f3ea5eea9a459d8ab322eb5d4",
+      "at": "2026-12-15T20:35:32.136Z",
+      "representation": "Archived text of the July 21 comment identifying the party hat Bulbasaur and Valor background, excluding date and vote count. Trimmed UTF-8."
+    },
+    "esaTasks": {
+      "url": "https://www.nwtv.nl/322513/dit-zijn-de-european-space-agency-event-timed-en-field-research-tasks",
+      "sha256": "b4074c228f97060afdb0376910a62d12fb515fd55d52104db66aa4440c35a21f",
+      "at": "2026-12-15T23:51:16.554Z"
+    },
+    "eventIndex": {
+      "url": "https://godex.site/changelog?from=9.20",
+      "sha256": "85d3575cd1f8d3834677249153b5cca821de421422af81281ca576012b2d774e",
+      "at": "2026-12-15T23:51:19.672Z"
+    },
+    "releaseIndex": {
+      "url": "https://godex.site/changelog?from=9.5",
+      "sha256": "ec817ebd73d174125e0966d0b0ab3202acf614cd64c595fd4a8392ee40010bbe",
+      "at": "2026-12-15T23:52:11.431Z"
+    },
+    "rewardIndex": {
+      "url": "https://pogokit.com/backgrounds/",
+      "sha256": "c68bf911734833b44df0a18fc0463c1cdff508986219b5dc9eeb72ea052f3290",
+      "at": "2026-12-15T23:54:34.780Z"
+    },
+    "league": {
+      "url": "https://pokemongo.com/news/mlb-2026",
+      "sha256": "3a77853df451aa7d5534defe2edb099a34dd91aa0af5e2bcdf7e8c781b4b1743",
+      "at": "2026-12-15T05:01:40.668Z"
+    },
+    "sunCatch": {
+      "url": "https://www.reddit.com/r/pokemongo/comments/1vbm8l4/people_who_saved_the_background_solgaleo_for_over/",
+      "sha256": "2351162eac9eb52351ab23b860a2526f5d094c1641c8d6aacf515ab22340fc06",
+      "representation": "NFC post title, vertical bar and visible numeric CP. Trimmed UTF-8. The capture was reviewed visually.",
+      "at": "2026-12-16T00:09:32.000Z"
+    },
+    "moonCatch": {
+      "url": "https://www.reddit.com/r/TheSilphRoad/comments/1xxi6hv/shiny_bg_lunala/",
+      "sha256": "d7de1395f6f5b95c911a01e2f62ab04e5e7936e7d76d657268c69c475856a9d7",
+      "representation": "NFC post title, vertical bar and visible numeric CP. Trimmed UTF-8. The capture was reviewed visually.",
+      "at": "2026-12-16T00:09:32.000Z"
+    },
+    "moonSecond": {
+      "url": "https://www.reddit.com/r/pokemongobrag/comments/1xxh653/1_of_none_background_shiny/",
+      "sha256": "3f5f69c54da6c1e908a3d8db3114ca4d68482b8a112a5c09db290f55319be44f",
+      "representation": "NFC post title, vertical bar and visible numeric CP. Trimmed UTF-8. The capture was reviewed visually.",
+      "at": "2026-12-16T00:09:32.000Z"
+    },
+    "oldTicket": {
+      "url": "https://pokemongo.com/news/special-backgrounds?hl=en",
+      "sha256": "089b91667597ecc1165f1e55ae328841b9e850f2eeccf1ef70dd59ac98dc275b",
+      "at": "2026-12-16T00:11:18.843Z"
+    }
+  },
+  "forms": {
+    "machamp-modern-jacket": "pokemon:68:costume:modern-jacket-2026",
+    "pikachu-tshirt-03": "pokemon:25:standard:legacy:Pikachu%20(Batik%20Shirt)",
+    "gengar-gigantamax": "pokemon:94:gmax:legacy:Gengar%20(Gigantamax)",
+    "duskull-fall-2022": "pokemon:355:standard:legacy:Duskull%20(Cempasuchil)",
+    "dusclops-fall-2022": "pokemon:356:standard:legacy:Dusclops%20Cempasuchil%20Crown",
+    "dusknoir-fall-2022": "pokemon:477:standard:legacy:Dusknoir%20Cempasuchil%20Crown",
+    "lunatone": "pokemon:337:standard:legacy:Lunatone",
+    "rillaboom-gigantamax": "pokemon:812:gmax:legacy:Rillaboom%20(Gigantamax)",
+    "cinderace-gigantamax": "pokemon:815:gmax:legacy:Cinderace%20(Gigantamax)",
+    "inteleon-gigantamax": "pokemon:818:gmax:legacy:Inteleon%20(Gigantamax)",
+    "pheromosa": "pokemon:795:standard:legacy:Pheromosa",
+    "pikachu": "pokemon:25:standard:legacy:Pikachu",
+    "raichu": "pokemon:26:standard:legacy:Raichu",
+    "bulbasaur": "pokemon:1:standard:legacy:Bulbasaur",
+    "ivysaur": "pokemon:2:standard:legacy:Ivysaur",
+    "venusaur": "pokemon:3:standard:legacy:Venusaur",
+    "charmander": "pokemon:4:standard:legacy:Charmander",
+    "charmeleon": "pokemon:5:standard:legacy:Charmeleon",
+    "charizard": "pokemon:6:standard:legacy:Charizard",
+    "squirtle": "pokemon:7:standard:legacy:Squirtle",
+    "wartortle": "pokemon:8:standard:legacy:Wartortle",
+    "blastoise": "pokemon:9:standard:legacy:Blastoise",
+    "wingull": "pokemon:278:standard:legacy:Wingull",
+    "pelipper": "pokemon:279:standard:legacy:Pelipper",
+    "marill": "pokemon:183:standard:legacy:Marill",
+    "azumarill": "pokemon:184:standard:legacy:Azumarill",
+    "lapras": "pokemon:131:standard:legacy:Lapras",
+    "slowpoke": "pokemon:79:standard:legacy:Slowpoke",
+    "slowbro": "pokemon:80:standard:legacy:Slowbro",
+    "slowking": "pokemon:199:standard:legacy:Slowking",
+    "grimer-anniversary-2024": "pokemon:88:standard:legacy:Grimer%20(Party%20Hat)",
+    "muk-anniversary-2024": "pokemon:89:standard:legacy:Muk%20Party%20Hat",
+    "ponyta-spring-2023-valor": "pokemon:77:standard:legacy:Ponyta%20(Candela)",
+    "rapidash-spring-2023-valor": "pokemon:78:standard:legacy:Rapidash%20Candela%20motif",
+    "elekid-spring-2023-instinct": "pokemon:239:standard:legacy:Elekid%20(Spark)",
+    "electabuzz-spring-2023-instinct": "pokemon:125:standard:legacy:Electabuzz%20Spark%20motif",
+    "electivire-spring-2023-instinct": "pokemon:466:standard:legacy:Electivire%20Spark%20motif",
+    "altaria": "pokemon:334:standard:legacy:Altaria",
+    "beedrill": "pokemon:15:standard:legacy:Beedrill",
+    "gyarados": "pokemon:130:standard:legacy:Gyarados",
+    "toxtricity-amped": "pokemon:849:standard:legacy:Toxtricity%20(Amped)",
+    "toxtricity-gigantamax": "pokemon:849:gmax:legacy:Toxtricity%20(Gigantamax)",
+    "lapras-spring-2023-mystic": "pokemon:131:standard:legacy:Lapras%20(Blanche)",
+    "chespin": "pokemon:650:standard:legacy:Chespin",
+    "quilladin": "pokemon:651:standard:legacy:Quilladin",
+    "chesnaught": "pokemon:652:standard:legacy:Chesnaught",
+    "fennekin": "pokemon:653:standard:legacy:Fennekin",
+    "braixen": "pokemon:654:standard:legacy:Braixen",
+    "delphox": "pokemon:655:standard:legacy:Delphox",
+    "froakie": "pokemon:656:standard:legacy:Froakie",
+    "frogadier": "pokemon:657:standard:legacy:Frogadier",
+    "greninja": "pokemon:658:standard:legacy:Greninja",
+    "pikachu-jan-2020": "pokemon:25:costume:red-party-hat-2020",
+    "popplio": "pokemon:728:standard:legacy:Popplio",
+    "brionne": "pokemon:729:standard:legacy:Brionne",
+    "primarina": "pokemon:730:standard:legacy:Primarina",
+    "deino": "pokemon:633:standard:legacy:Deino",
+    "zweilous": "pokemon:634:standard:legacy:Zweilous",
+    "hydreigon": "pokemon:635:standard:legacy:Hydreigon",
+    "impidimp": "pokemon:859:standard:legacy:Impidimp",
+    "morgrem": "pokemon:860:standard:legacy:Morgrem",
+    "grimmsnarl": "pokemon:861:standard:legacy:Grimmsnarl",
+    "houndoom": "pokemon:229:standard:legacy:Houndoom",
+    "absol": "pokemon:359:standard:legacy:Absol",
+    "weavile": "pokemon:461:standard:legacy:Weavile",
+    "obstagoon": "pokemon:862:standard:legacy:Obstagoon",
+    "meowscarada": "pokemon:908:standard:legacy:Meowscarada",
+    "granbull": "pokemon:210:standard:legacy:Granbull",
+    "mawile": "pokemon:303:standard:legacy:Mawile",
+    "gardevoir": "pokemon:282:standard:legacy:Gardevoir",
+    "hatterene": "pokemon:858:standard:legacy:Hatterene",
+    "ninetales-alola": "pokemon:38:standard:legacy:A-Ninetales",
+    "pikachu-anniversary-2026": "pokemon:25:costume:PIKACHU_ANNIVERSARY_2026",
+    "mewtwo": "pokemon:150:standard:legacy:Mewtwo",
+    "bulbasaur-jan-2020": "pokemon:1:standard:legacy:Bulbasaur%20(Red%20Party)",
+    "ivysaur-jan-2020": "pokemon:2:standard:legacy:Ivysaur%20Party%20Hat",
+    "venusaur-jan-2020": "pokemon:3:standard:legacy:Venusaur%20Party%20Hat",
+    "elgyem": "pokemon:605:standard:legacy:Elgyem",
+    "beheeyem": "pokemon:606:standard:legacy:Beheeyem",
+    "charmander-jan-2020": "pokemon:4:standard:legacy:Charmander%20(Red%20Party)",
+    "charmeleon-jan-2020": "pokemon:5:standard:legacy:Charmeleon%20Party%20Hat",
+    "charizard-jan-2020": "pokemon:6:standard:legacy:Charizard%20Party%20Hat",
+    "squirtle-jan-2020": "pokemon:7:standard:legacy:Squirtle%20(Red%20Party)",
+    "wartortle-jan-2020": "pokemon:8:standard:legacy:Wartortle%20Party%20Hat",
+    "blastoise-jan-2020": "pokemon:9:standard:legacy:Blastoise%20Party%20Hat",
+    "solgaleo": "pokemon:791:standard:legacy:Solgaleo",
+    "lunala": "pokemon:792:standard:legacy:Lunala"
+  },
+  "groups": [
+    {
+      "id": "lc-wild-area-mexico-city-2026",
+      "event": 4337,
+      "eventName": "Pokémon GO Wild Area: Mexico City",
+      "sourceDate": "2026-11-06",
+      "artSha256": "772c5d2142499ea0f01ff523f35b722c3f315e393c1a2d2947ac76b587265aec",
+      "sources": [
+        "mexico",
+        "serebii"
+      ],
+      "note": "In-person jacket raids in Mexico City. Excludes the distinct City Safari design.",
+      "entries": [
+        {
+          "slug": "machamp-modern-jacket",
+          "speciesId": 68,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-wild-area-sendai-2026",
+      "event": 4336,
+      "eventName": "Pokémon GO Wild Area: Sendai・Tohoku",
+      "sourceDate": "2026-11-06",
+      "artSha256": "010d6912f3db2b7264c7669fcf70705ea96e857464bd230d7379373c78bdc7ba",
+      "sources": [
+        "sendai",
+        "serebii"
+      ],
+      "note": "In-person jacket raids in Sendai.",
+      "entries": [
+        {
+          "slug": "machamp-modern-jacket",
+          "speciesId": 68,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "sb-wild-area-global-2026",
+      "event": 4361,
+      "eventName": "Pokémon GO Wild Area: Global",
+      "sourceDate": "2026-11-14",
+      "artSha256": "ece24c2225e0cc3c605d48204cabd9bf47804849accc13e6addd8e1595c812ff",
+      "sources": [
+        "wild",
+        "serebii"
+      ],
+      "note": "Weekend jacket raids with the global Special Background.",
+      "entries": [
+        {
+          "slug": "machamp-modern-jacket",
+          "speciesId": 68,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-air-adv-2024-jakarta",
+      "event": 4370,
+      "eventName": "Pikachu’s Indonesia Journey: 2026",
+      "sourceDate": "2026-12-10",
+      "artSha256": "71bab5d2a6f62bcdf6e562a8dafd33d1674806d65065f445f42d984970878d21",
+      "sources": [
+        "indo"
+      ],
+      "note": "On-site Jakarta rewards name the batik shirt and the Jakarta location card. The numbered shirt belongs to this event.",
+      "entries": [
+        {
+          "slug": "pikachu-tshirt-03",
+          "speciesId": 25,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-city-safari-2023-mexico-city",
+      "event": 4357,
+      "eventName": "Día de Muertos 2026 - Mexico City",
+      "sourceDate": "2026-10-31",
+      "artSha256": "38a2a3a1612d81f6c69688608f5fd73f518ebf0b9ea430cfa759ba5943602ce5",
+      "sources": [
+        "dia",
+        "dia2022",
+        "serebii"
+      ],
+      "note": "Paseo de la Reforma location rewards use the earlier Mexico City artwork. The seasonal paper-cutout design is separate.",
+      "entries": [
+        {
+          "slug": "gengar-gigantamax",
+          "speciesId": 94,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "duskull-fall-2022",
+          "speciesId": 355,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "dusclops-fall-2022",
+          "speciesId": 356,
+          "costume": true,
+          "variant": "both",
+          "parent": "duskull-fall-2022",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "dusknoir-fall-2022",
+          "speciesId": 477,
+          "costume": true,
+          "variant": "both",
+          "parent": "dusclops-fall-2022",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-esa-cite-de-espace",
+      "event": 4330,
+      "eventName": "European Space Agency and Pokémon GO",
+      "sourceDate": "2026-10-04",
+      "artSha256": "e98ae5d1cfcd3a8ba5d351236bc3f77bd140c26a887a7e85afda3caa634ddb4f",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3946
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3948
+        }
+      ]
+    },
+    {
+      "id": "lc-esa-ciudaddelasartes",
+      "event": 4329,
+      "eventName": "European Space Agency and Pokémon GO",
+      "sourceDate": "2026-10-04",
+      "artSha256": "f7e8bf69f6011a6ffed5d19e788216250a7e1cf909b9489cd9514c751b4b1e48",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3950
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3952
+        }
+      ]
+    },
+    {
+      "id": "esa-euro-space-center",
+      "event": 4328,
+      "eventName": "European Space Agency and Pokémon GO",
+      "sourceDate": "2026-10-04",
+      "artSha256": "c60fdac0978ba7a11f13aa98999203570d421b86993076cd8eb96b231488c556",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3954
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3956
+        }
+      ]
+    },
+    {
+      "id": "lc-esa-space-center-germany",
+      "event": 4327,
+      "eventName": "European Space Agency and Pokémon GO",
+      "sourceDate": "2026-10-04",
+      "artSha256": "f0516c182e8e2852eaa6d4d1e591b953c264bd8b7797613086358a4f5c728fe2",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3958
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3960
+        }
+      ]
+    },
+    {
+      "id": "lc-esa-science-museum-london",
+      "event": 4326,
+      "eventName": "European Space Agency and Pokémon GO",
+      "sourceDate": "2026-10-04",
+      "artSha256": "68e449fec0ea5b0affe2ca3332fe1f7871d59740c530a484fb1d9b161990d87e",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3962
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3964
+        }
+      ]
+    },
+    {
+      "id": "lc-esa-spaceexpo-nl",
+      "event": 4325,
+      "eventName": "Netherlands Space Expo",
+      "sourceDate": "2026-10-04",
+      "artSha256": "e9769f0113b68300d5163ed456ccb0ae9fe71a6d0daec36c81cd986deb77a116",
+      "sources": [
+        "esa",
+        "serebii",
+        "esaTasks",
+        "eventIndex"
+      ],
+      "note": "The museum roster and exact event index both include Lunatone. Applies only to the six participating museums. Field Research lists Elgyem with the location card. The separate event index pairs both colors of Elgyem and Beheeyem with this museum. No agency office is included.",
+      "entries": [
+        {
+          "slug": "lunatone",
+          "speciesId": 337,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "elgyem",
+          "speciesId": 605,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3966
+        },
+        {
+          "slug": "beheeyem",
+          "speciesId": 606,
+          "costume": false,
+          "variant": "both",
+          "parent": "elgyem",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3968
+        }
+      ]
+    },
+    {
+      "id": "sb-season-19-delightful-days",
+      "event": 2391,
+      "eventName": "Gigantamax Journey Timed Research",
+      "sourceDate": "2025-07-22",
+      "artSha256": "7bba07c8ba31e127a3461b10f0e48a9de568075f26d153d7dcdfc1685f5873af",
+      "sources": [
+        "fest25",
+        "serebii"
+      ],
+      "note": "The GOFESTMAX research offered a choice of three Gigantamax partners with the seasonal card.",
+      "entries": [
+        {
+          "slug": "rillaboom-gigantamax",
+          "speciesId": 812,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        },
+        {
+          "slug": "cinderace-gigantamax",
+          "speciesId": 815,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        },
+        {
+          "slug": "inteleon-gigantamax",
+          "speciesId": 818,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2025-jersey-city",
+      "event": 2221,
+      "eventName": "Pokémon GO Fest 2025: Jersey City",
+      "sourceDate": "2025-06-06",
+      "artSha256": "78ed68fa676692e0878600f51677b446fe2a250bb268164ff894d8d373356afd",
+      "sources": [
+        "serebii",
+        "radar",
+        "jersey"
+      ],
+      "note": "The event roster and city indexes match the local Gigantamax debut. No Shiny permission.",
+      "entries": [
+        {
+          "slug": "cinderace-gigantamax",
+          "speciesId": 815,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2025-osaka",
+      "event": 2222,
+      "eventName": "Pokémon GO Fest 2025: Osaka",
+      "sourceDate": "2025-05-29",
+      "artSha256": "a4d2d1f456f73bbf615a9a2e89c2ba635c77fd12a4d43a8ad72f8beeadfecd6e",
+      "sources": [
+        "serebii",
+        "radar",
+        "festj"
+      ],
+      "note": "The event roster and city indexes match the local Gigantamax debut. No Shiny permission.",
+      "entries": [
+        {
+          "slug": "rillaboom-gigantamax",
+          "speciesId": 812,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2025-paris",
+      "event": 2223,
+      "eventName": "Pokémon GO Fest 2025: Paris",
+      "sourceDate": "2025-06-13",
+      "artSha256": "3eae88e37d14e57da3bea90044691b2a100bc078e282fb95a6ed9c6a54397247",
+      "sources": [
+        "serebii",
+        "radar",
+        "festp"
+      ],
+      "note": "The event roster and city indexes match the local Gigantamax debut. No Shiny permission.",
+      "entries": [
+        {
+          "slug": "inteleon-gigantamax",
+          "speciesId": 818,
+          "costume": false,
+          "variant": "normal",
+          "providerShiny": false,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2024-madrid",
+      "event": 2218,
+      "eventName": "Pokémon GO Fest 2024: Madrid",
+      "sourceDate": "2024-06-14",
+      "artSha256": "d9538832319da1d8e5323b29a387dbf9621ea5eceac782e87c43de36b9dbb137",
+      "sources": [
+        "radar",
+        "madrid",
+        "sun"
+      ],
+      "note": "Madrid’s roster and raid list corroborate the Pheromosa raid and Shiny debut. Serebii includes the raid but omits it from its background table.",
+      "entries": [
+        {
+          "slug": "pheromosa",
+          "speciesId": 795,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-pokecenter-kyoto",
+      "event": 4273,
+      "eventName": "Pokémon Center Japan",
+      "sourceDate": "2026-07-01",
+      "artSha256": "192c9dc29baae7bea9f741c310901e6a74fe6268bd6c99819fcfed2c1dfd9de1",
+      "sources": [
+        "lab",
+        "serebii",
+        "radar"
+      ],
+      "note": "Pikachu is already approved in both lanes. The Kyoto index lists standard Raichu. This addition requires evolution from Pikachu and does not assume a separate Raichu catch.",
+      "entries": [
+        {
+          "slug": "raichu",
+          "speciesId": 26,
+          "costume": false,
+          "variant": "both",
+          "parent": "pikachu",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-pokecenter-yokohama",
+      "event": 4258,
+      "eventName": "Pokémon Center Japan",
+      "sourceDate": "2026-07-01",
+      "artSha256": "d072745b507f35d516bbea7862e8bbd89d891164a00abbca115ac22f51541ce8",
+      "sources": [
+        "lab",
+        "radar"
+      ],
+      "note": "Yokohama Pikachu is in the venue roster. The event index lists the Shiny and its evolved reward.",
+      "entries": [
+        {
+          "slug": "pikachu",
+          "speciesId": 25,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "raichu",
+          "speciesId": 26,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "pikachu",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2025-expo-1",
+      "event": 2310,
+      "eventName": "EXPO 2025 - Osaka",
+      "sourceDate": "2025-04-13",
+      "artSha256": "5be83de83fa3ba44c4fb02e2eb4c78aaa39fa9fa6ab38c163cb38fcff817f58c",
+      "sources": [
+        "serebii",
+        "radar"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "pikachu",
+          "speciesId": 25,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "raichu",
+          "speciesId": 26,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "pikachu",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2025-expo-2",
+      "event": 2311,
+      "eventName": "EXPO 2025 - Osaka",
+      "sourceDate": "2025-04-13",
+      "artSha256": "93f011d88c807ea4c9ae45e5d00ac3bf5b33f345fda7b7e3656b10434323722b",
+      "sources": [
+        "serebii",
+        "radar"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "bulbasaur",
+          "speciesId": 1,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "ivysaur",
+          "speciesId": 2,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "bulbasaur",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "venusaur",
+          "speciesId": 3,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "ivysaur",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "charmander",
+          "speciesId": 4,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "charmeleon",
+          "speciesId": 5,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "charmander",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "charizard",
+          "speciesId": 6,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "charmeleon",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "squirtle",
+          "speciesId": 7,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "wartortle",
+          "speciesId": 8,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "squirtle",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "blastoise",
+          "speciesId": 9,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "wartortle",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2025-suita",
+      "event": 2313,
+      "eventName": "Suita City Stamp Rally",
+      "sourceDate": "2025-04-13",
+      "artSha256": "d23b559d739e3f25c43e6c96d0fd67d41fd63d6d2a794eed3d68b591f6f7b498",
+      "sources": [
+        "serebii",
+        "radar"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "pikachu",
+          "speciesId": 25,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "raichu",
+          "speciesId": 26,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "pikachu",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2026-tokyo-koto",
+      "event": 2317,
+      "eventName": "Tokyo: Koto City Stamp Rally",
+      "sourceDate": "2026-05-24",
+      "artSha256": "4cb714d92793ac1b1b1284316060e03704038172b982a0bdbb6142f5ec56753e",
+      "sources": [
+        "wing",
+        "radar",
+        "serebii"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "wingull",
+          "speciesId": 278,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "pelipper",
+          "speciesId": 279,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "wingull",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "squirtle",
+          "speciesId": 7,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "wartortle",
+          "speciesId": 8,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "squirtle",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "blastoise",
+          "speciesId": 9,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "wartortle",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2026-tokyo-minato",
+      "event": 2318,
+      "eventName": "Tokyo: Minato City Stamp Rally",
+      "sourceDate": "2026-05-24",
+      "artSha256": "4609e78e2349411e08c1a64f36f01f8a83c166b8887279da9cafa66c21aa2930",
+      "sources": [
+        "wing",
+        "radar",
+        "serebii"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "marill",
+          "speciesId": 183,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "azumarill",
+          "speciesId": 184,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "marill",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "lapras",
+          "speciesId": 131,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "bulbasaur",
+          "speciesId": 1,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "ivysaur",
+          "speciesId": 2,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "bulbasaur",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "venusaur",
+          "speciesId": 3,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "ivysaur",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-stamp-rally-2026-tokyo-shinagawa",
+      "event": 2319,
+      "eventName": "Tokyo: Shinagawa City Stamp Rally",
+      "sourceDate": "2026-05-24",
+      "artSha256": "95ca9a83d23178ca109fdac2f8605bd021e3953710a9f9f8b8354a779fa44ba5",
+      "sources": [
+        "wing",
+        "radar",
+        "serebii"
+      ],
+      "note": "The named stamp reward matches the exact event index. Add only the Shiny counterparts of verified normal requests.",
+      "entries": [
+        {
+          "slug": "slowpoke",
+          "speciesId": 79,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "slowbro",
+          "speciesId": 80,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "slowpoke",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "slowking",
+          "speciesId": 199,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "slowpoke",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "charmander",
+          "speciesId": 4,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "charmeleon",
+          "speciesId": 5,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "charmander",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "charizard",
+          "speciesId": 6,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "charmeleon",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-red",
+      "event": 4310,
+      "eventName": "Ultra Unlock: 10th Anniversary Edition",
+      "sourceDate": "2026-07-21",
+      "artSha256": "9004dc3243d48bdaeb265c5ec8f49497a35cae97b6e22e1c2f87e1b11fe33452",
+      "sources": [
+        "ultra",
+        "eighth",
+        "serebii",
+        "ninth",
+        "valorIndex",
+        "valorCatch",
+        "releaseIndex"
+      ],
+      "note": "The party-hat Grimer raid carries the team card. The exact event index links only the same costume evolution here. A July 21 catch report independently confirms the party hat Bulbasaur on the Valor card. The existing costume line retains this artwork on evolution. The July 23 index names all nine Kanto party hats on the three team designs with Shiny available. The exact event roster corroborates these costumes. Visors and Dynamax encounters are distinct.",
+      "entries": [
+        {
+          "slug": "muk-anniversary-2024",
+          "speciesId": 89,
+          "costume": true,
+          "variant": "both",
+          "parent": "grimer-anniversary-2024",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "bulbasaur-jan-2020",
+          "speciesId": 1,
+          "costume": true,
+          "variant": "normal",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3943
+        },
+        {
+          "slug": "ivysaur-jan-2020",
+          "speciesId": 2,
+          "costume": true,
+          "variant": "normal",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3944,
+          "parent": "bulbasaur-jan-2020"
+        },
+        {
+          "slug": "venusaur-jan-2020",
+          "speciesId": 3,
+          "costume": true,
+          "variant": "normal",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3945,
+          "parent": "ivysaur-jan-2020"
+        },
+        {
+          "slug": "bulbasaur-jan-2020",
+          "speciesId": 1,
+          "costume": true,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3970
+        },
+        {
+          "slug": "ivysaur-jan-2020",
+          "speciesId": 2,
+          "costume": true,
+          "variant": "shiny",
+          "parent": "bulbasaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3971
+        },
+        {
+          "slug": "venusaur-jan-2020",
+          "speciesId": 3,
+          "costume": true,
+          "variant": "shiny",
+          "parent": "ivysaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3972
+        },
+        {
+          "slug": "charmander-jan-2020",
+          "speciesId": 4,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3973
+        },
+        {
+          "slug": "charmeleon-jan-2020",
+          "speciesId": 5,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmander-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3975
+        },
+        {
+          "slug": "charizard-jan-2020",
+          "speciesId": 6,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmeleon-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3977
+        },
+        {
+          "slug": "squirtle-jan-2020",
+          "speciesId": 7,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3979
+        },
+        {
+          "slug": "wartortle-jan-2020",
+          "speciesId": 8,
+          "costume": true,
+          "variant": "both",
+          "parent": "squirtle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3981
+        },
+        {
+          "slug": "blastoise-jan-2020",
+          "speciesId": 9,
+          "costume": true,
+          "variant": "both",
+          "parent": "wartortle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3983
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-blue",
+      "event": 4311,
+      "eventName": "Ultra Unlock: 10th Anniversary Edition",
+      "sourceDate": "2026-07-21",
+      "artSha256": "6512a6780ca37f1b60e1d2780782b4873072b3ec37e808eb1b01d8037ebce6b2",
+      "sources": [
+        "ultra",
+        "eighth",
+        "serebii",
+        "ninth",
+        "releaseIndex"
+      ],
+      "note": "The party-hat Grimer raid carries the team card. The exact event index links only the same costume evolution here. The July 23 index names all nine Kanto party hats on the three team designs with Shiny available. The exact event roster corroborates these costumes. Visors and Dynamax encounters are distinct.",
+      "entries": [
+        {
+          "slug": "muk-anniversary-2024",
+          "speciesId": 89,
+          "costume": true,
+          "variant": "both",
+          "parent": "grimer-anniversary-2024",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "bulbasaur-jan-2020",
+          "speciesId": 1,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3985
+        },
+        {
+          "slug": "ivysaur-jan-2020",
+          "speciesId": 2,
+          "costume": true,
+          "variant": "both",
+          "parent": "bulbasaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3987
+        },
+        {
+          "slug": "venusaur-jan-2020",
+          "speciesId": 3,
+          "costume": true,
+          "variant": "both",
+          "parent": "ivysaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3989
+        },
+        {
+          "slug": "charmander-jan-2020",
+          "speciesId": 4,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3991
+        },
+        {
+          "slug": "charmeleon-jan-2020",
+          "speciesId": 5,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmander-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3993
+        },
+        {
+          "slug": "charizard-jan-2020",
+          "speciesId": 6,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmeleon-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3995
+        },
+        {
+          "slug": "squirtle-jan-2020",
+          "speciesId": 7,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3997
+        },
+        {
+          "slug": "wartortle-jan-2020",
+          "speciesId": 8,
+          "costume": true,
+          "variant": "both",
+          "parent": "squirtle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3999
+        },
+        {
+          "slug": "blastoise-jan-2020",
+          "speciesId": 9,
+          "costume": true,
+          "variant": "both",
+          "parent": "wartortle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4001
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-yellow",
+      "event": 4312,
+      "eventName": "Ultra Unlock: 10th Anniversary Edition",
+      "sourceDate": "2026-07-21",
+      "artSha256": "c25e8964b5c50be6f9b14db379be2862909a680c839844febd51bf9196815869",
+      "sources": [
+        "ultra",
+        "eighth",
+        "serebii",
+        "ninth",
+        "releaseIndex"
+      ],
+      "note": "The party-hat Grimer raid carries the team card. The exact event index links only the same costume evolution here. The July 23 index names all nine Kanto party hats on the three team designs with Shiny available. The exact event roster corroborates these costumes. Visors and Dynamax encounters are distinct.",
+      "entries": [
+        {
+          "slug": "muk-anniversary-2024",
+          "speciesId": 89,
+          "costume": true,
+          "variant": "both",
+          "parent": "grimer-anniversary-2024",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "bulbasaur-jan-2020",
+          "speciesId": 1,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 4003
+        },
+        {
+          "slug": "ivysaur-jan-2020",
+          "speciesId": 2,
+          "costume": true,
+          "variant": "both",
+          "parent": "bulbasaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4005
+        },
+        {
+          "slug": "venusaur-jan-2020",
+          "speciesId": 3,
+          "costume": true,
+          "variant": "both",
+          "parent": "ivysaur-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4007
+        },
+        {
+          "slug": "charmander-jan-2020",
+          "speciesId": 4,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 4009
+        },
+        {
+          "slug": "charmeleon-jan-2020",
+          "speciesId": 5,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmander-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4011
+        },
+        {
+          "slug": "charizard-jan-2020",
+          "speciesId": 6,
+          "costume": true,
+          "variant": "both",
+          "parent": "charmeleon-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4013
+        },
+        {
+          "slug": "squirtle-jan-2020",
+          "speciesId": 7,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 4015
+        },
+        {
+          "slug": "wartortle-jan-2020",
+          "speciesId": 8,
+          "costume": true,
+          "variant": "both",
+          "parent": "squirtle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4017
+        },
+        {
+          "slug": "blastoise-jan-2020",
+          "speciesId": 9,
+          "costume": true,
+          "variant": "both",
+          "parent": "wartortle-jan-2020",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4019
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-red",
+      "event": 4251,
+      "eventName": "Candela’s Quest for Victory",
+      "sourceDate": "2026-06-09",
+      "artSha256": "9004dc3243d48bdaeb265c5ec8f49497a35cae97b6e22e1c2f87e1b11fe33452",
+      "sources": [
+        "team",
+        "triumph",
+        "serebii"
+      ],
+      "note": "Evolve the existing Candela Ponyta on its team card.",
+      "entries": [
+        {
+          "slug": "rapidash-spring-2023-valor",
+          "speciesId": 78,
+          "costume": true,
+          "variant": "both",
+          "parent": "ponyta-spring-2023-valor",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "sb-team-leader-yellow",
+      "event": 4250,
+      "eventName": "Spark’s Caretaking Quest",
+      "sourceDate": "2026-06-02",
+      "artSha256": "c25e8964b5c50be6f9b14db379be2862909a680c839844febd51bf9196815869",
+      "sources": [
+        "team",
+        "triumph",
+        "serebii"
+      ],
+      "note": "Evolve the existing Spark Elekid on its team card.",
+      "entries": [
+        {
+          "slug": "electabuzz-spring-2023-instinct",
+          "speciesId": 125,
+          "costume": true,
+          "variant": "both",
+          "parent": "elekid-spring-2023-instinct",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "electivire-spring-2023-instinct",
+          "speciesId": 466,
+          "costume": true,
+          "variant": "both",
+          "parent": "electabuzz-spring-2023-instinct",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-wcs-2026-san-francisco",
+      "event": 4257,
+      "eventName": "Pokémon World Championships 2026",
+      "sourceDate": "2026-08-28",
+      "artSha256": "62498e493b01baaf15fbc680f61e4fb3e1e54874a80b91b9d052f991baf13242",
+      "sources": [
+        "sf",
+        "radar"
+      ],
+      "note": "The San Francisco event indexes agree on these exact raid forms. Use the ordinary caught forms on the venue artwork.",
+      "entries": [
+        {
+          "slug": "altaria",
+          "speciesId": 334,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "beedrill",
+          "speciesId": 15,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "gyarados",
+          "speciesId": 130,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "sb-gowildarea-2024-global",
+      "event": 2369,
+      "eventName": "Pokémon GO Wild Area 2024: Global",
+      "sourceDate": "2024-11-23",
+      "artSha256": "c2ad491dc934ef48d3aac08a48db31b3937bf6eb8cd84aaf7a1a65c40b970823",
+      "sources": [
+        "tox",
+        "wild24",
+        "serebii"
+      ],
+      "note": "The global event includes Max Battle Toxtricity and four-star raids. Only the existing exact Gigantamax and standard Amped requests gain Shiny counterparts.",
+      "entries": [
+        {
+          "slug": "toxtricity-amped",
+          "speciesId": 849,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "toxtricity-gigantamax",
+          "speciesId": 849,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-gowildarea-2024-fukuoka",
+      "event": 2234,
+      "eventName": "Pokémon GO Wild Area 2024: Fukuoka",
+      "sourceDate": "2024-11-16",
+      "artSha256": "47c5722efda66623c4f3c33b1f6c10c2ef43cfbcd85df62994dab080bc7de8d7",
+      "sources": [
+        "fukuoka",
+        "radar",
+        "fukuokaReport",
+        "fukuokaIndex"
+      ],
+      "note": "Fukuoka names the Amped Form independently. Add its Shiny counterpart on the Fukuoka card. A separate local catch shows Shiny Gigantamax Toxtricity with the same skyline. The Nov 17 Max Battle journal at 13:23 matches CP 1424. The earlier CP 1430 catch is distinct. No Dynamax or Global inference.",
+      "entries": [
+        {
+          "slug": "toxtricity-amped",
+          "speciesId": 849,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "toxtricity-gigantamax",
+          "speciesId": 849,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "jointShiny": "max-battle-catch",
+          "record": 3935,
+          "proof": {
+            "date": "2024-11-17",
+            "localTime": "13:23",
+            "cp": 1424,
+            "card": "https://ameblo.jp/katyan1114/image-12880877371-15528768212.html",
+            "journal": "https://ameblo.jp/katyan1114/image-12880877371-15528905698.html"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2026-copenhagen",
+      "event": 2226,
+      "eventName": "Pokémon GO Fest 2026: Copenhagen",
+      "sourceDate": "2026-06-11",
+      "artSha256": "586bfa49111ebe34d6224edae8592e7cb7e4d46f27c8f21b211108d21962c1c6",
+      "sources": [
+        "sgk",
+        "radar"
+      ],
+      "note": "The Copenhagen research artwork identifies Candela Ponyta. Both location indexes list the encounter. Keep the evolved costume on that same card.",
+      "entries": [
+        {
+          "slug": "ponyta-spring-2023-valor",
+          "speciesId": 77,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "rapidash-spring-2023-valor",
+          "speciesId": 78,
+          "costume": true,
+          "variant": "both",
+          "parent": "ponyta-spring-2023-valor",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2026-tokyo",
+      "event": 2227,
+      "eventName": "Pokémon GO Fest 2026: Tokyo",
+      "sourceDate": "2026-05-25",
+      "artSha256": "2d376c670f5206ab3f3db4b0a02b3abdfa15caa91a6134dbde961b7af6e71f25",
+      "sources": [
+        "sgt",
+        "radar"
+      ],
+      "note": "The Tokyo research artwork identifies Blanche Lapras. Both location indexes list the encounter on the Tokyo card. Do not assign this costume to the separate Minato rally card.",
+      "entries": [
+        {
+          "slug": "lapras-spring-2023-mystic",
+          "speciesId": 131,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-x",
+      "event": 2366,
+      "eventName": "Kalos Starters Promo Code",
+      "sourceDate": "2026-02-27",
+      "artSha256": "0a23dfd15bcfa10d678b661c87ea832a0e8cb97bf1b6d147e395aa3690ba6ffe",
+      "sources": [
+        "spec"
+      ],
+      "note": "Both published indexes name the three starters on this version of the Kalos card. The index distinguishes the code encounters from the main Tour raids. Retain that exact version through evolution.",
+      "entries": [
+        {
+          "slug": "chespin",
+          "speciesId": 650,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "quilladin",
+          "speciesId": 651,
+          "costume": false,
+          "variant": "both",
+          "parent": "chespin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "chesnaught",
+          "speciesId": 652,
+          "costume": false,
+          "variant": "both",
+          "parent": "quilladin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "fennekin",
+          "speciesId": 653,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "braixen",
+          "speciesId": 654,
+          "costume": false,
+          "variant": "both",
+          "parent": "fennekin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "delphox",
+          "speciesId": 655,
+          "costume": false,
+          "variant": "both",
+          "parent": "braixen",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "froakie",
+          "speciesId": 656,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "frogadier",
+          "speciesId": 657,
+          "costume": false,
+          "variant": "both",
+          "parent": "froakie",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "greninja",
+          "speciesId": 658,
+          "costume": false,
+          "variant": "both",
+          "parent": "frogadier",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-y",
+      "event": 2368,
+      "eventName": "Kalos Starters Promo Code",
+      "sourceDate": "2026-02-27",
+      "artSha256": "d4f22198161bb0e62b242fa309e7a528ed521ae7127b1c47e86caf8822b2fa15",
+      "sources": [
+        "spec"
+      ],
+      "note": "Both published indexes name the three starters on this version of the Kalos card. The index distinguishes the code encounters from the main Tour raids. Retain that exact version through evolution.",
+      "entries": [
+        {
+          "slug": "chespin",
+          "speciesId": 650,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "quilladin",
+          "speciesId": 651,
+          "costume": false,
+          "variant": "both",
+          "parent": "chespin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "chesnaught",
+          "speciesId": 652,
+          "costume": false,
+          "variant": "both",
+          "parent": "quilladin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "fennekin",
+          "speciesId": 653,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "braixen",
+          "speciesId": 654,
+          "costume": false,
+          "variant": "both",
+          "parent": "fennekin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "delphox",
+          "speciesId": 655,
+          "costume": false,
+          "variant": "both",
+          "parent": "braixen",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "froakie",
+          "speciesId": 656,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "frogadier",
+          "speciesId": 657,
+          "costume": false,
+          "variant": "both",
+          "parent": "froakie",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "greninja",
+          "speciesId": 658,
+          "costume": false,
+          "variant": "both",
+          "parent": "frogadier",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "sb-go-tour-2026-mega",
+      "event": 4313,
+      "eventName": "Pokémon GO Fest 2026: Mega Finale",
+      "sourceDate": "2026-09-05",
+      "artSha256": "3886e5b6a16c08772305dc718f37d53296630f917ddf5b070acdc969daefd476",
+      "sources": [
+        "mega",
+        "goMega",
+        "gobgs",
+        "spec"
+      ],
+      "note": "The Mega Finale pass documents the partner rewards. The separate background index lists the Mega card for each partner. Require a positive Shiny flag in that Finale event, separate from the X and Y cards.",
+      "entries": [
+        {
+          "slug": "chespin",
+          "speciesId": 650,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "quilladin",
+          "speciesId": 651,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "chespin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "chesnaught",
+          "speciesId": 652,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "quilladin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "fennekin",
+          "speciesId": 653,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "braixen",
+          "speciesId": 654,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "fennekin",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "delphox",
+          "speciesId": 655,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "braixen",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "froakie",
+          "speciesId": 656,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "frogadier",
+          "speciesId": 657,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "froakie",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "greninja",
+          "speciesId": 658,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "frogadier",
+          "providerShiny": true,
+          "providerEvolved": true
+        }
+      ]
+    },
+    {
+      "id": "lc-jangheung-water-festival-2025",
+      "event": 2237,
+      "eventName": "Summer Water Festival 2025",
+      "sourceDate": "2025-07-28",
+      "artSha256": "e9e96be39da290c4b851b5e6df486f10c6fe0d194ecefd73c76fa0072f553772",
+      "sources": [
+        "kor"
+      ],
+      "note": "The publisher specifies the party hat on the Korean location reward. The event index identifies the red hat. Excludes the summer-style costume in the older table.",
+      "entries": [
+        {
+          "slug": "pikachu-jan-2020",
+          "speciesId": 25,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        }
+      ]
+    },
+    {
+      "id": "lc-gowildarea-2025-nagasaki",
+      "event": 2235,
+      "eventName": "Pokémon GO Wild Area 2025 Nagasaki",
+      "sourceDate": "2025-11-07",
+      "artSha256": "64c3f6b58a9061ec8a15f4263ee2df33835427759cf93c06a6e819dc4a696fa7",
+      "sources": [
+        "nagaleek",
+        "radar",
+        "naga"
+      ],
+      "note": "Nagasaki stamp encounters and both timed research paths give location cards. The research roster explicitly names Alolan Ninetales. Do not apply the index’s ordinary Ninetales Shiny flag to the Alolan reward.",
+      "entries": [
+        {
+          "slug": "popplio",
+          "speciesId": 728,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "brionne",
+          "speciesId": 729,
+          "costume": false,
+          "variant": "both",
+          "parent": "popplio",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "primarina",
+          "speciesId": 730,
+          "costume": false,
+          "variant": "both",
+          "parent": "brionne",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "deino",
+          "speciesId": 633,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "zweilous",
+          "speciesId": 634,
+          "costume": false,
+          "variant": "both",
+          "parent": "deino",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "hydreigon",
+          "speciesId": 635,
+          "costume": false,
+          "variant": "both",
+          "parent": "zweilous",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "impidimp",
+          "speciesId": 859,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "morgrem",
+          "speciesId": 860,
+          "costume": false,
+          "variant": "both",
+          "parent": "impidimp",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "grimmsnarl",
+          "speciesId": 861,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "morgrem",
+          "providerShiny": true,
+          "providerEvolved": true
+        },
+        {
+          "slug": "houndoom",
+          "speciesId": 229,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "absol",
+          "speciesId": 359,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "weavile",
+          "speciesId": 461,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "obstagoon",
+          "speciesId": 862,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "meowscarada",
+          "speciesId": 908,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "granbull",
+          "speciesId": 210,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "mawile",
+          "speciesId": 303,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "gardevoir",
+          "speciesId": 282,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "hatterene",
+          "speciesId": 858,
+          "costume": false,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false
+        },
+        {
+          "slug": "ninetales-alola",
+          "speciesId": 38,
+          "costume": false,
+          "variant": "normal",
+          "replacesSourceForm": "ninetales"
+        }
+      ]
+    },
+    {
+      "id": "lc-pokecenter-golab",
+      "event": 4265,
+      "eventName": "Pokémon Center Japan",
+      "sourceDate": "2026-07-01",
+      "rewardDate": "2026-10-09",
+      "artSha256": "cb4a9dda52ac24780832b73ab66f39d8e6221684e76e7269264816b8965dc9ec",
+      "sources": [
+        "labShop",
+        "labGuide"
+      ],
+      "note": "The Pokémon Center identifies the Ikebukuro Timed Research reward and its guaranteed GO Lab card. The event guide confirms the same reward can be Shiny. The location series began in July. This costume reward began in October.",
+      "entries": [
+        {
+          "slug": "pikachu-anniversary-2026",
+          "speciesId": 25,
+          "variant": "shiny",
+          "costume": true,
+          "providerShiny": true,
+          "providerEvolved": false,
+          "jointShiny": "timed-research"
+        }
+      ]
+    },
+    {
+      "id": "lc-times-square-2026",
+      "event": 4278,
+      "eventName": "10th Anniversary Times Square",
+      "sourceDate": "2026-07-09",
+      "artSha256": "e6b79156c8502ac2598cc8ac2ff10f88e1e11129b238cded423f2990207c20ac",
+      "sources": [
+        "nycPress",
+        "nycIndex",
+        "nycCatch"
+      ],
+      "note": "Scopely documents the July 9 Times Square battle. The event roster identifies Mewtwo. The Beat reports a Shiny catch with the event background during the first raid. This qualifies the ordinary post-battle Mewtwo identity, separate from Mega forms and the later global research.",
+      "entries": [
+        {
+          "slug": "mewtwo",
+          "speciesId": 150,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "jointShiny": "times-square-catch",
+          "record": 3936
+        }
+      ]
+    },
+    {
+      "id": "lc-go-fest-2026-chicago",
+      "event": 2225,
+      "eventName": "Pokémon GO Fest 2026: Chicago",
+      "sourceDate": "2026-06-04",
+      "artSha256": "19ba0e0fdcf8a7cd1c370c27e58623da03df4733c606e294778f2c543a7b2c6f",
+      "sources": [
+        "chiIndex",
+        "chiWiki",
+        "chiCatch"
+      ],
+      "note": "Chicago Complete awarded Spark’s Elekid. The exact event roster and a recipient’s June 9 account link the Shiny accessory to the Chicago skyline. Retain that card on the two eligible evolutions. The Team Instinct card belongs to a separate reward.",
+      "entries": [
+        {
+          "slug": "elekid-spring-2023-instinct",
+          "speciesId": 239,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 3937,
+          "jointShiny": "chicago-complete"
+        },
+        {
+          "slug": "electabuzz-spring-2023-instinct",
+          "speciesId": 125,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3939,
+          "parent": "elekid-spring-2023-instinct"
+        },
+        {
+          "slug": "electivire-spring-2023-instinct",
+          "speciesId": 466,
+          "costume": true,
+          "variant": "both",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 3941,
+          "parent": "electabuzz-spring-2023-instinct"
+        }
+      ]
+    },
+    {
+      "id": "lc-mlb-tampabayrays2",
+      "event": 4332,
+      "eventName": "Pokémon GO Night 2026",
+      "sourceDate": "2026-09-13",
+      "artSha256": "1e779d0f2bccadab2391801f94d4c94bebb0d3734ecfc85436db1fec5ca0c1d7",
+      "sources": [
+        "league",
+        "rewardIndex",
+        "eventIndex"
+      ],
+      "note": "The publisher dates the Rays game to September 13 in Florida. The Taiwan listing dates the same game to September 14. Both indexes explicitly pair Shiny Pikachu and Raichu with the 2026 Tropicana card. The previous stadium and baseball costumes are separate.",
+      "entries": [
+        {
+          "slug": "pikachu",
+          "speciesId": 25,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": true,
+          "providerEvolved": false,
+          "record": 4021
+        },
+        {
+          "slug": "raichu",
+          "speciesId": 26,
+          "costume": false,
+          "variant": "shiny",
+          "parent": "pikachu",
+          "providerShiny": true,
+          "providerEvolved": true,
+          "record": 4022
+        }
+      ]
+    },
+    {
+      "id": "sb-go-fest-2024-radiance",
+      "event": 2336,
+      "eventName": "Pokémon GO Fest 2024: Global",
+      "sourceDate": "2024-07-13",
+      "artSha256": "43f6f0dbdcc91a1dce103bf184e6dcf4d0db186e43af303fdd74f1ebf8484c06",
+      "sources": [
+        "oldTicket",
+        "releaseIndex",
+        "rewardIndex",
+        "sunCatch"
+      ],
+      "note": "The ticketed 2024 Global Special Research awarded this exact card. The original index did not list a Shiny for 2024. The 2026 Shiny release, a second index for this design and a capture (CP 1696) of Shiny Solgaleo on Radiance support the later claim. This does not extend to cities, raids, fusions or other years.",
+      "entries": [
+        {
+          "slug": "solgaleo",
+          "speciesId": 791,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": false,
+          "providerEvolved": false,
+          "record": 4023,
+          "jointShiny": "retained-ticket-research"
+        }
+      ]
+    },
+    {
+      "id": "sb-go-fest-2024-umbra",
+      "event": 2337,
+      "eventName": "Pokémon GO Fest 2024: Global",
+      "sourceDate": "2024-07-13",
+      "artSha256": "ac639bf42d7ccc33fd27241d680176153f4b3e6851099628f7dd1120e81e37b7",
+      "sources": [
+        "oldTicket",
+        "releaseIndex",
+        "rewardIndex",
+        "moonCatch",
+        "moonSecond"
+      ],
+      "note": "The ticketed 2024 Global Special Research awarded this exact card. The original index did not list a Shiny for 2024. The 2026 Shiny release, a second index for this design and two distinct captures (CP 1696 and 3095) of Shiny Lunala on Umbra support the later claim. This does not extend to cities, raids, fusions or other years.",
+      "entries": [
+        {
+          "slug": "lunala",
+          "speciesId": 792,
+          "costume": false,
+          "variant": "shiny",
+          "providerShiny": false,
+          "providerEvolved": false,
+          "record": 4024,
+          "jointShiny": "retained-ticket-research"
+        }
+      ]
+    }
+  ],
+  "publisherGroups": [
+    {
+      "id": "serebii:festivaloflights",
+      "label": "Festival of Lights 2026",
+      "event": "festival-of-lights-2026",
+      "sourceDate": "2026-11-01",
+      "endDate": "2026-11-08",
+      "sources": [
+        "diwali",
+        "serebii",
+        "spec"
+      ],
+      "note": "Branched Timed Research starts November 1. Both choices have the background and an explicit Shiny chance. The main event runs November 6–8. The March Festival of Colors card is distinct.",
+      "asset": {
+        "url": "assets/backgrounds/48906c26ec4b3f6ac9f50f9c2ce2d6971e83342cc8d6eca7f4615bf71cbccdc1.jpg",
+        "sha256": "48906c26ec4b3f6ac9f50f9c2ce2d6971e83342cc8d6eca7f4615bf71cbccdc1",
+        "bytes": 70408,
+        "sourceUrl": "https://www.serebii.net/pokemongo/locationcard/festivaloflights.jpg",
+        "sourceBlob": "5cc0a20cf9130a1380ec9e2a1425b438f8650d51"
+      },
+      "entries": [
+        {
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Kurta)",
+          "variant": "both",
+          "jointShiny": "timed-research"
+        },
+        {
+          "catalogId": "pokemon:25:standard:legacy:Pikachu%20(Saree)",
+          "variant": "both",
+          "jointShiny": "timed-research"
+        }
+      ],
+      "firstRecord": 3930
+    }
+  ]
+}

@@ -1,5 +1,6 @@
-const {test,expect}=require('@playwright/test');const fs=require('fs');const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');const controls=require('./helpers/current-want-controls.cjs');
-const source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8');const install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');
+const {install}=require('./helpers/normal-sync.cjs');
+const {test,expect}=require('@playwright/test');const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');const controls=require('./helpers/current-want-controls.cjs');
+
 async function choose(page,name){await page.locator('#wants-add-name').fill(name.slice(0,-1));await page.locator('#wants-add-name-suggestions').getByRole('option',{name,exact:true}).click();await page.keyboard.press('Escape');}
 for(const width of [390,820,1440])test(`approved options are legible, exact and optional at ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:width===390?844:1000});await normalFixture(page);await page.route('https://raw.githubusercontent.com/PokeAPI/**/25.png',r=>r.fulfill({path:require('node:path').join(__dirname,'fixtures/art/pikachu-normal.png'),contentType:'image/png'}));await page.evaluate(()=>{combinedRowCache.clear();renderMyList();});

@@ -93,3 +93,22 @@ test('Compare search details retain styled keyboard targets, empty state and exa
   await manualCopy(second);
   await fitsViewport(panel.locator('.contextual-search-body'));
 });
+
+test('shared comparison has a single reachable return, including short phones and desktop',async({page})=>{
+  await page.setViewportSize({width:320,height:640});await openShared(page);
+  const trigger=page.locator('#apri-share-compare');
+  await trigger.click();
+  const modal=page.locator('#trade-match-modal');
+  const back=modal.locator('button[onclick="closeTradeMatchModal()"]:visible');
+  for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900],[568,320]]){
+    await page.setViewportSize({width,height});
+    await expect(back).toHaveCount(1);
+    await expect(back).toBeInViewport({ratio:1});
+    await expect(back).toHaveAccessibleName(/Shared list/i);
+    await expect(back).toBeFocused();
+    await fitsViewport(back);
+    await fitsViewport(modal.getByRole('button',{name:'Edit My List'}));
+  }
+  await back.press('Enter');
+  await expect(modal).toBeHidden();await expect(trigger).toBeFocused();
+});

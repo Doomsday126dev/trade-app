@@ -97,6 +97,7 @@
   // These relationships come from the reviewed identifier-level costume audit.
   // Historical names remain aliases; only the selectable surface is consolidated.
   const VERIFIED_IDENTITIES=Object.freeze([
+    identity('pokemon:68:costume:modern-jacket-2026','','Machamp (Modern Jacket)',[],['Machamp wearing a modern jacket','Jacket Machamp','GO Wild Area Machamp'],68),
     identity('pokemon:25:costume:halloween-2026','','Pikachu (Hat and Capelet)',['Pikachu (Halloween 2026)'],['Halloween 2026 Pikachu','Hat and Capelet Pikachu']),
     identity('pokemon:41:costume:halloween-2026','','Zubat (Top Hat)',[],['Top Hat Zubat','Halloween 2026 Zubat'],41),
     identity('pokemon:854:costume:bow-2026:phony','','Sinistea (Bow, Phony)',[],['Phony Bow Sinistea','Halloween Bow Phony Sinistea'],854),
@@ -221,6 +222,7 @@
 
 
   const verifiedMissingEntries=Object.freeze([
+    Object.freeze({no:68,name:'Machamp (Modern Jacket)',displayName:'Machamp (Modern Jacket)',users:{}}),
     Object.freeze({"no":555,"name":"Darmanitan (Zen Mode)","displayName":"Darmanitan (Zen Mode)","users":{}}),
     Object.freeze({"no":555,"name":"Darmanitan (Galarian Zen Mode)","displayName":"Darmanitan (Galarian Zen Mode)","users":{}}),
     Object.freeze({"no":658,"name":"Ash-Greninja","displayName":"Ash-Greninja","users":{}}),

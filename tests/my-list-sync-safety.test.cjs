@@ -48,7 +48,7 @@ function syncHelperHarness({exactReads=true,authUid='uid-a',activeOwner={uid:'ui
   };
   context.accountSyncProjectionReady=()=>false;
   vm.runInNewContext(
-    between('function resetOwnedHydrationState','async function writeList(type,u,list,{previousList,orderModel}={})'),
+    between('function resetOwnedHydrationState','async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={})'),
     context
   );
   return{context,subscriptions,notices,queued,setHydrated:value=>{hydrated=value;}};
@@ -112,7 +112,7 @@ test('queue flush rejects restored whole-list replacements and uses atomic updat
   assert.match(queueBlock,/queueItemIsCurrent\(path,item\)/);
   assert.doesNotMatch(queueBlock,/syncQueue\[path\]=item/);
 
-  const writeBlock=between('async function writeList(type,u,list,{previousList,orderModel}={})','function refreshAddPokemonChoices');
+  const writeBlock=between('async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={})','function refreshAddPokemonChoices');
   assert.match(writeBlock,/requireOwnedListHydration\(type,u\)/);
   assert.match(writeBlock,/writeList\.pending/);
   assert.match(writeBlock,/accountSyncProduct\.rebaseListEdit/);
@@ -150,7 +150,7 @@ function queueRuntimeHarness({setAdapter=async()=>{},updateAdapter=async()=>{},s
   context.accountSyncMigratedLegacyQueueItem=()=>false;
   vm.runInContext(between('function isDerivedProfileQueuePath','async function accountSyncPreserveLegacyBoard'),context);
   vm.runInContext(between('function unsafeWholeListQueueEntry','function showSyncDot'),context);
-  vm.runInContext(between('function listEntryValuesEqual','async function writeList(type,u,list,{previousList,orderModel}={})'),context);
+  vm.runInContext(between('function listEntryValuesEqual','async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={})'),context);
   return context;
 }
 
@@ -234,7 +234,7 @@ function mutationHarness({queueResult={ok:true,status:'queued',changed:1},initia
     i18nCore:{t:key=>key},cur:'TrainerA',Date
   };
   vm.runInNewContext(
-    between('async function writeList(type,u,list,{previousList,orderModel}={})','function refreshAddPokemonChoices'),
+    between('async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={})','function refreshAddPokemonChoices'),
     context
   );
   return{context,effects,state:()=>JSON.parse(JSON.stringify(state))};
@@ -296,14 +296,35 @@ test('add, import, bulk, and delete UI state changes remain after the write-succ
   const add=between('function addEntry(){','function allCostumeEntries');
   const tray=between('function confirmAddTray(){','document.addEventListener');
   const imported=between('function confirmImport(){','// ── GLOBAL KEYBOARD SHORTCUTS');
-  const bulk=between('function bulkSetPri(){','// ── VOICE INPUT');
   const remove=between('function removeEntry(name){','// ── SEARCH STRINGS');
-  assert.ok(add.indexOf('if(!writeList(myListType,cur,list))return;')<add.indexOf("document.getElementById('ac-input').value='';"));
-  assert.ok(tray.indexOf('if(!writeList(myListType,cur,list))return;')<tray.indexOf('addTray=[];'));
-  assert.ok(imported.indexOf('if(!writeList(myListType,cur,list))return;')<imported.indexOf("closeModal('import-modal')"));
-  const firstBulkWrite=bulk.indexOf('if(!writeList(myListType,cur,list))return;');
-  assert.ok(firstBulkWrite<bulk.indexOf("sel.value='';",firstBulkWrite));
-  assert.ok(bulk.lastIndexOf('if(!writeList(myListType,cur,list))return;')<bulk.indexOf('undoStack=',bulk.lastIndexOf('if(!writeList(myListType,cur,list))return;')));
+  // Check each path separately, including both add branches. Old comparisons
+  // treated a missing synchronous guard (index -1) as a success.
+  const listGuard='if(!await writeList(myListType,cur,list))return;';
+  const clearInput="document.getElementById('ac-input').value='';";
+  const guarded=(block,guard,effect)=>{
+    const at=block.indexOf(guard);
+    assert.ok(at>=0&&block.indexOf(effect)>at,`expected ${guard} before ${effect}`);
+  };
+  const ordinary=add.indexOf('list[name]=priValue(');
+  assert.ok(ordinary>0);
+  guarded(add.slice(0,ordinary),'if(!await addManagedIntentEntries(side,[entry]))return;',clearInput);
+  guarded(add.slice(ordinary),listGuard,clearInput);
+  guarded(tray,listGuard,'addTray=[];');
+  // The modal owns its category. Require the asynchronous write, both guards
+  // and the close itself. An absent substring must never count as "before".
+  const write=imported.indexOf('saved=await writeList(importCategory,cur,list,{previousList,addOnly:true});');
+  const valid=imported.indexOf('if(!current())return;');
+  const check=imported.indexOf('if(!saved)');
+  const close=imported.indexOf("closeModal('import-modal'");
+  assert.ok(write>=0&&write<valid&&valid<check&&check<close);
+  assert.match(imported.slice(check,close),/^if\(!saved\)\{[^{}]*return;\}\s*$/);
+  assert.doesNotMatch(imported.slice(0,write),/closeModal|importMatches\s*=\s*\[\]/);
+  const priority=between('function bulkSetPri(){','function bulkToggleFlag(');
+  const change=priority.indexOf('bulkSelected.forEach(');
+  assert.ok(change>0);
+  guarded(priority.slice(change),listGuard,"sel.value='';");
+  guarded(between('function bulkToggleFlag(','function bulkDelete('),listGuard,"toast(i18nCore.t(turnOn?");
+  guarded(between('function bulkDelete(){','// ── VOICE INPUT'),listGuard,'undoStack=');
   assert.match(remove,/if\(!await writeListItem\(myListType,cur,name,null\)\)/);
   assert.doesNotMatch(remove,/writeList\(|undoStack|showUndo/);
   assert.match(remove,/else document\.getElementById\('mylist-filter'\)\?\.focus\(\)/);
@@ -312,8 +333,13 @@ test('add, import, bulk, and delete UI state changes remain after the write-succ
   assert.match(confirmation,/removeEntry\(name\);\s*return true/);
   assert.match(confirmation,/myList\.confirmRemove/);
   assert.match(remove,/if\(row\)row\.style\.transform=''/);
-  const swipe=between('function swipeEnd(ev){','// ── PULL TO REFRESH');
-  assert.match(swipe,/!confirmRemove\(n,row\.dataset\.full\|\|n\)\)row\.style\.transform=''/);
+  // The list no longer installs swipe removal. A swipe cannot bypass
+  // the editor confirmation and a dismissed prompt cannot be replayed.
+  assert.doesNotMatch(source,/function (?:attachSwipeHandlers|swipeEnd)\(/);
+  const decision=between("actions.append(cancel,button('confirm-want-remove'","function exact(draft,authority,candidate)");
+  assert.match(decision,/if\(!isCurrent\(draft\)\|\|draft\.saving\|\|!field\('confirm-want-remove'\)\)return;\s*clear\(\);saveCombinedEditor\(true\)/);
+  assert.match(decision,/cancel\.focus\(\)/);
+  assert.equal(source.match(/saveCombinedEditor\(true\)/g)?.length,1);
 });
 
 test('another-client Pokemon remains unchanged when this client updates a different Pokemon',async()=>{

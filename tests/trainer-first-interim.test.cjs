@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
+const {appFunction}=require('./helpers/application-source.cjs');
 const vm=require('node:vm');
 
 const root=path.join(__dirname,'..');
@@ -89,7 +90,9 @@ test('Find Trainer autocomplete uses the public directory while selected and Fav
   assert.match(source,/trainerDiscoveryDomain\.fold\(name\)===trainerDiscoveryDomain\.fold\(value\)/);
   assert.match(source,/bestTrainerSuggestion\(combinedTrainerDirectoryNames\(\)/);
   assert.match(source,/resolved=resolvedTrainerSearchValue\(requested\)/);
-  assert.match(source,/catch\(error\)\{showTrainerSearchError\(\);return;\}/);
+  const request=between('async function openTrainerPublicShare','async function readShare(requestId)');
+  assert.match(request,/await ensureProviderTrainerDirectory\(lookup\);\s*if\(!stillRequested\(\)\)return;\s*resolved=resolvedTrainerSearchValue\(requested\)/);
+  assert.match(request,/catch\(error\)\{if\(stillRequested\(\)\)showTrainerSearchError\(\);return;\}/);
   assert.doesNotMatch(find,/allData\.users\?\.|wishlist\[|have\[/);
 });
 
@@ -105,7 +108,7 @@ test('favorites are owner-scoped local state and event cards use grouped present
 test('retired Inventory URLs redirect to wants and expose no inventory edit/export surface',()=>{
   const list=between('<!-- MY LIST -->','<!-- SCHEDULE -->');assert.doesNotMatch(list,/have-ac-input|have-toggle-row|have-bulk-bar/);
   assert.doesNotMatch(source,/id="tab-have"|onclick="openSettingsTool\('inventory'\)"|function openLegacyInventoryTool/);
-  const routing=between('function switchTab(','let productShareScope=');
+  const routing=appFunction('switchTab');
   const ids=[],context={taskToolOrigin:null,activeTabName:()=> 'mylist',closeExistingPinReset:()=>{},protectedOwnerSession:()=>false,matchMedia:()=>({matches:false}),window:{scrollTo:()=>{}},document:{querySelectorAll:()=>[],querySelector:()=>null,getElementById:id=>{ids.push(id);return{classList:{add:()=>{}}};}}};
   vm.runInNewContext(routing,context);context.switchTab('have',{render:false});assert.deepEqual(ids,['tab-mylist']);
   const writer=between('async function writeHave(','function _nameToSpriteEntry(');assert.match(writer,/LEGACY_INVENTORY_READ_ONLY/);
@@ -137,4 +140,28 @@ test('new unavailable and read-only states use locale keys',()=>{
   assert.match(source,/publicShareStatusMessageKey/);
   assert.doesNotMatch(source,/private or unavailable/);
   assert.match(source,/i18nCore\.t\('inventory\.legacyReadOnly'\)/);
+});
+
+test('retained strings disclosure reads only the active trainer and handles an empty list',()=>{
+  const host={},read=[];
+  const ctx=vm.createContext({
+    document:{getElementById:id=>id==='strings-out'?host:null},
+    allData:{users:{Arlo:{bio:'Near the station'},Kai:{bio:'Park meetups'}},wishlist:{Arlo:{Pikachu:'M'},Kai:{Eevee:'H'}}},
+    strListType:'wishlist',cur:'Arlo',i18nCore:{t:key=>key,formatNumber:String},
+    buildStrings:(type,user)=>{read.push([type,user]);return '25';},
+    strLevelsHtml:code=>code,escAttr:String,escHtml:String,userAvatarHtml:()=>'<div class="av" style="width:26px"></div>',
+    freshnessColor:()=>'gray',freshnessClass:()=>'',freshnessLabel:()=>'',publicSharePriorityLabel:String,
+    pokemonGoSearchLocale:()=> 'en',emptyHtml:title=>title
+  });
+  vm.runInContext(between('function _renderStringsInner(){','// ── EXPORT'),ctx);
+  vm.runInContext('_renderStringsInner()',ctx);
+  assert.deepEqual(read,[['wishlist','Arlo']]);
+  assert.match(host.innerHTML,/aria-controls="user-str-body-Arlo"/i);
+  assert.match(host.innerHTML,/Near the station/);
+  assert.match(host.innerHTML,/style="border:2px solid gray;width:26px"/);
+  assert.doesNotMatch(host.innerHTML,/Kai|Park meetups|openDiffModal|user-str-actions|diff-summary/);
+  ctx.allData.wishlist.Arlo={};
+  vm.runInContext('_renderStringsInner()',ctx);
+  assert.equal(host.innerHTML,'strings.noSearchStrings');
+  assert.equal(read.length,1);
 });

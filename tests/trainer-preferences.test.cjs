@@ -172,7 +172,7 @@ test('local organizer storage has no network, logging, URL, clipboard, or export
 });
 
 test('tag deletion is confirmed and stable IDs preserve assignments across rename',()=>{
-  const html=require('../scripts/lib/frontend-source.cjs').readFrontendSource(path.join(__dirname,'..')),deletion=html.slice(html.indexOf('function deleteLocalTrainerTag'),html.indexOf('function saveTrainerOrganizer'));
+  const deletion=require('./helpers/application-source.cjs').appFunction('deleteLocalTrainerTag');
   assert.match(deletion,/confirm\(i18nCore\.t\('organizer\.deleteConfirm'/);
   const value=domain(),created=value.createTag({tags:{}},'Raid',{tagId:'tag_stable',now:1});
   const renamed=value.renameTag({tags:created.tags},'tag_stable','レイド',{now:2});

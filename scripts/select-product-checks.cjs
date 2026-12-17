@@ -1,5 +1,6 @@
 const {execFileSync,spawnSync}=require('node:child_process');
-const {existsSync,appendFileSync}=require('node:fs');
+const {existsSync,appendFileSync,lstatSync,readdirSync,readFileSync}=require('node:fs');
+const path=require('node:path');
 
 const PRODUCT=['tests/trade-list-comparison.test.cjs','tests/account-sync-product.test.cjs','tests/i18n.test.cjs','tests/public-share-localization.test.cjs','tests/pokemon-go-search-syntax.test.cjs'];
 const SYNC=['tests/account-sync-domain.test.cjs','tests/account-sync-eligibility.test.cjs','tests/account-sync-product.test.cjs','tests/account-sync-repository.test.cjs','tests/account-sync-runtime.test.cjs','tests/account-sync-recovery.test.cjs','tests/my-list-sync-safety.test.cjs'];
@@ -29,12 +30,53 @@ const legacyResetFile=file=>/^functions\/legacy-pin-reset\//.test(file)||[
   'docs/LEGACY-IDENTITY-REPAIR.md',...LEGACY_RESET
 ].includes(file);
 const favoriteResolverFile=file=>/^functions\/favorite-resolver\//.test(file)||/^firebase\.favorite-resolver/.test(file)||file==='tests/firebase/database.rules.favorite-resolver.json'||file==='scripts/build-favorite-resolver-rules.cjs';
+// Inventory the same literal CommonJS edges used by the frontend fixtures.
+// Inspect regular files in the two suite directories. Never load a test module
+// to decide whether to run it. The PIN emulator has its own isolated route.
+function frontendConsumers(files){
+  const affected=new Set(files.filter(file=>/^tests\/helpers\/[\w-]+\.c?js$/.test(file)&&!legacyResetFile(file)));
+  if(!affected.size)return [];
+  const {parse}=require('acorn'),parents=new Map();
+  for(const folder of ['tests','tests/helpers']){
+    const directory=path.resolve(__dirname,'..',folder);
+    if(!lstatSync(directory).isDirectory())throw Error('Expected a test directory: '+folder);
+    for(const entry of readdirSync(directory,{withFileTypes:true})){
+      if(!entry.isFile()||!/\.c?js$/.test(entry.name))continue;
+      if(folder==='tests'&&!/\.(?:test\.cjs|spec\.js)$/.test(entry.name))continue;
+      const file=folder+'/'+entry.name,source=readFileSync(path.join(directory,entry.name),'utf8');
+      if(folder==='tests'&&!source.includes('helpers/'))continue;
+      function visit(node){
+        if(!node||typeof node!=='object')return;
+        if(node.type==='CallExpression'&&node.callee.name==='require'&&node.arguments.length===1){
+          const ref=node.arguments[0].value;
+          if(typeof ref==='string'&&ref.startsWith('.')){
+            const dependency=path.posix.join(folder,ref);
+            if(!parents.has(dependency))parents.set(dependency,new Set());
+            parents.get(dependency).add(file);
+          }
+        }
+        for(const child of Object.values(node))visit(child);
+      }
+      visit(parse(source,{ecmaVersion:'latest',sourceType:'commonjs'}));
+    }
+  }
+  // Set iteration visits newly discovered parents once, even through cycles.
+  for(const file of affected)for(const parent of parents.get(file)||[])affected.add(parent);
+  return [...affected].filter(file=>!file.startsWith('tests/helpers/')&&!files.includes(file));
+}
+// The performance job plans before installing any dependencies.
+function performanceAffected(files){
+  return files.some(file=>/^(?:index\.html|css\/|js\/|sw\.js|data\.js|data\/|package(?:-lock)?\.json|playwright\.config\.js|scripts\/performance\/|tests\/.*performance|\.github\/workflows\/frontend-performance\.yml)/.test(file));
+}
 function select(files,{exists=existsSync,checkDeletedOwners=true}={}){
   const node=new Set(['tests/product-check-selection.test.cjs']),browser=new Set(),commands=[],errors=[];
   const any=pattern=>files.some(file=>pattern.test(file));
   const add=tests=>tests.forEach(file=>node.add(file));
   if(any(/^(?:tests\/fixtures\/events-source\/|scripts\/events\/|data\/event-detail)/)){add(['tests/events-ia.test.cjs','tests/events-request-lifecycle.test.cjs','tests/events-compact.test.cjs']);browser.add('tests/events-current-source.spec.js');}
   if(files.some(favoriteResolverFile))add(['tests/favorite-additions.test.cjs','tests/favorite-recovery-preview.test.cjs','tests/favorite-write-transport.test.cjs']);
+  if(any(/^(?:scripts\/ci\/(?:product-browser-(?:shards\.cjs|timings\.json)|product-evidence\.cjs|sanitize-product-evidence\.py)|\.github\/workflows\/product-review\.yml)$/)){
+    add(['tests/product-browser-shards.test.cjs','tests/product-ci-evidence.test.cjs','tests/verification-routing-workflow.test.cjs']);
+  }
   const legacyReset=files.some(legacyResetFile);
   const resetOnly=legacyReset&&files.every(file=>legacyResetFile(file)||['tests/account-sync-runtime.test.cjs',
     'scripts/select-product-checks.cjs','tests/product-check-selection.test.cjs','.github/workflows/product-review.yml'].includes(file));
@@ -74,8 +116,8 @@ function select(files,{exists=existsSync,checkDeletedOwners=true}={}){
   if(files.includes('tests/firebase/database.rules.provider-public-projection.json'))commands.push(['bash',['scripts/check-provider-public-projection-rules.sh']]);
   if(files.some(file=>!publicContract(file)&&!legacyResetFile(file)&&!favoriteResolverFile(file)&&/database.*rules|SECURITY-RULES|build-sec02-production-rules/.test(file)))commands.push(['npm',['run','check:sec02-production-rules']]);
   if(files.some(file=>/^(?:tests\/firebase\/(?:database\.rules\.background-current\.json|firebase\.background-current\.json|narrow-read-rules\.test\.cjs|narrow-read-surface-map\.json)|scripts\/check-narrow-read-(?:contract\.js|rules\.sh))$/.test(file)))commands.push(['npm',['run','check:narrow-read-rules']]);
-  if(any(/^\.github\/workflows\/frontend-performance\.yml$/))add(['tests/performance-observability.test.cjs']);
-  for(const file of files){
+  if(any(/^(?:\.github\/workflows\/frontend-performance\.yml|scripts\/select-product-checks\.cjs)$/))add(['tests/performance-observability.test.cjs']);
+  for(const file of [...files,...frontendConsumers(files)]){
     if(resetOnly&&file==='tests/account-sync-runtime.test.cjs')continue;
     if(BACKEND_TEST_SUPPORT[file])add(BACKEND_TEST_SUPPORT[file].map(name=>`functions/test/${name}.test.cjs`));
     else if(/^functions\/test\/.+\.(?:c?js|mjs|json)$/.test(file)&&!file.endsWith('.test.cjs'))errors.push(`Backend test support needs declared consumers: ${file}`);
@@ -111,7 +153,7 @@ function select(files,{exists=existsSync,checkDeletedOwners=true}={}){
     }
   }
   return{node:[...node].sort(),browser:[...browser].sort(),commands:safeCommands,errors,legacyReset,functions:[...node].some(file=>file.startsWith('functions/test/')||['tests/e1-client-foundation-canary.test.cjs','tests/provider-account-foundation.test.cjs'].includes(file))||safeCommands.some(([command,args])=>args.some(arg=>arg==='functions'||arg.startsWith('functions/')&&!arg.startsWith('functions/legacy-pin-reset'))),rules:legacyReset||commands.some(([command,args])=>args.some(arg=>/rules|firestore-authority/.test(arg))),sensitive:any(/accountSync|functions\/|rules|provider/i),
-    performance:any(/^(?:index\.html|css\/|js\/|sw\.js|data\.js|data\/|package(?:-lock)?\.json|playwright\.config\.js|scripts\/performance\/|tests\/.*performance|\.github\/workflows\/frontend-performance\.yml)/),
+    performance:performanceAffected(files),
     syntax:files.filter(file=>/\.(?:c?js|mjs)$/.test(file)&&exists(file))};
 }
 function changedFiles(base,{cwd=process.cwd()}={}){
@@ -144,10 +186,16 @@ if(require.main===module){
   if(!/^[a-f0-9]{40}$/.test(requestedBase||''))throw new Error('PRODUCT_BASE_SHA must be an exact base commit');
   const base=reviewBase(requestedBase);console.log(`Qualified comparison base: ${base}`);
   const files=changedFiles(base);
+  if(process.argv.includes('--performance')){
+    const value=performanceAffected(files);
+    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`performance=${value}\n`);
+    console.log('Performance checks:',value);
+    process.exit(0);
+  }
   const plan=select(files);console.log(JSON.stringify(plan,null,2));
   if(plan.errors.length)throw new Error(plan.errors.join('\n'));
   if(process.argv.includes('--plan')){
-    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`browser=${plan.browser.length>0}\nbrowser_dependencies=${plan.browser.length>0||plan.node.includes('tests/account-sync-indexeddb.test.cjs')}\nperformance=${plan.performance}\nfunctions=${plan.functions}\nrules=${plan.rules}\nlegacyReset=${plan.legacyReset}\n`);
+    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`qualified_base=${base}\nbrowser=${plan.browser.length>0}\nbrowser_dependencies=${plan.browser.length>0||plan.node.includes('tests/account-sync-indexeddb.test.cjs')}\nperformance=${plan.performance}\nfunctions=${plan.functions}\nrules=${plan.rules}\nlegacyReset=${plan.legacyReset}\n`);
   }else if(process.argv.includes('--browser')){
     if(plan.browser.length)run(process.execPath,browserArgs(plan.browser));
   }else{

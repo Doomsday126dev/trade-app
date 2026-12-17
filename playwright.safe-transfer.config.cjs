@@ -12,7 +12,8 @@ module.exports=defineConfig({
   reporter:[['list']],
   use:{baseURL,trace:'retain-on-failure',screenshot:'only-on-failure'},
   webServer:useLocalServer?{
-    command:'python3 -m http.server 4174',
+    command:'python3 -m http.server 4174 --bind 127.0.0.1',
+    cwd:__dirname,
     url:'http://localhost:4174',
     reuseExistingServer:!process.env.CI,
     timeout:10_000

@@ -98,19 +98,22 @@ test('login cache normalization no longer manufactures directory rows from priva
 test('routine profile persistence cannot write or downgrade the directory for ordinary users',()=>{
   const writeUser=source.slice(source.indexOf('async function writeUser(u,data){'),source.indexOf('async function writeUserNow'));
   const writeNow=source.slice(source.indexOf('async function writeUserNow(u,data){'),source.indexOf('async function writeUserStrict'));
-  for(const block of [writeUser,writeNow])assert.match(block,/if\(canWriteLoginDirectoryNow\(\)\).*normalizedLoginDirectoryRecord/);
+  for(const block of [writeUser,writeNow])assert.match(block,/if\(canWriteLoginDirectoryNow\(u\)\).*normalizedLoginDirectoryRecord/);
+  const guard=source.slice(source.indexOf('function canWriteLoginDirectoryNow('),source.indexOf('async function writeUserNow'));
+  assert.match(guard,/users\?\.\[target\]\?\.loginMethod==='google'\)return false/);
+  assert.match(guard,/auth\?\.currentUser&&cur&&localUser\?\.isAdmin/);
 });
 
 test('a loaded directory cannot fall back to a stale private user for login eligibility',()=>{
   const login=source.slice(source.indexOf('async function doLogin(){'),source.indexOf('function logout(){'));
-  const unknownGuard=login.indexOf("if(!dirEntry){err.textContent=i18nCore.t('login.directoryUnknown');return;}");
+  const unknownGuard=login.indexOf("if(!dirEntry){loginFeedback('login.directoryUnknown','user');return;}");
   const cachedUserRead=login.indexOf('let ud=allData.users?.[u]');
   assert.ok(unknownGuard>=0,'missing authoritative directory rows must hard-stop login');
   assert.ok(unknownGuard<cachedUserRead,'directory eligibility must be checked before cached private user state');
 });
 
 test('directory repair preserves richer reverse-index membership metadata and stronger roles',()=>{
-  const repair=source.slice(source.indexOf('async function repairMemberAccount'),source.indexOf('async function createMemberNow'));
+  const repair=source.slice(source.indexOf('async function repairMemberAccount'),source.indexOf('function generatedFirstTimePin'));
   assert.match(repair,/existingReverse/);
   assert.match(repair,/role:strongerCommunityRole\(existingReverse\.role,proposed\.role\)/);
   assert.match(repair,/joinedAt:existingReverse\.joinedAt\|\|proposed\.joinedAt/);

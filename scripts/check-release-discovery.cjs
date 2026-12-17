@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const {readSource}=require('./assets/source.cjs');
 // Read-only discovery. Announcement != release authorization, and no assets or
 // catalog records are imported by this job. Reviewed snapshots are manual inputs.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
@@ -57,24 +58,28 @@ function compareDiscovery(snapshot,observed,database,now=new Date(),holds=[]){
  }
  return findings;
 }
-async function observe(snapshot,fetchImpl=fetch){
+async function observe(snapshot,fetchImpl=fetch,{wait}={}){
  const output={news:[],season:null,observations:[]};
+ const options={fetchImpl,wait,expectHtml:true,limit:3000000,acceptRedirect:true};
  for(const source of [...snapshot.news,snapshot.season]){
-  const options={signal:AbortSignal.timeout(15000),redirect:'manual',headers:{'user-agent':'PoGo-Trades read-only release discovery'}};
-  let response;
+  if(!/^https:\/\/pokemongo\.com\/(?:(?:[a-z]{2}\/)?news|seasons(?:\/[a-z0-9-]+)?)$/.test(source.url))throw Error('Unreviewed announcement URL');
   try{
-    response=await fetchImpl(source.url,options);
-    if([301,302,307,308].includes(response.status)){
-      const next=new URL(response.headers.get('location')||'',source.url);
-      if(source!==snapshot.season||next.origin!=='https://pokemongo.com'||!/^\/seasons\/[a-z0-9-]+$/.test(next.pathname)||next.search||next.hash)throw Error('Unreviewed source redirect');
-      response=await fetchImpl(next.href,{...options,signal:AbortSignal.timeout(15000)});
-    }
-  }catch(error){throw Error(`${source.url}: ${error.message}${error.cause?.code?' ('+error.cause.code+')':''}; coverage is unknown`);}
-  if(!response.ok)throw Error(`${source.url}: HTTP ${response.status}; coverage is unknown`);
-  if(!/text\/html/i.test(response.headers.get('content-type')||''))throw Error(`${source.url}: unexpected content type`);
-  const html=await response.text();output.observations.push({url:source.url,status:response.status,observedAt:new Date().toISOString(),sha256:crypto.createHash('sha256').update(html).digest('hex')});if(html.length>3000000)throw Error('Source exceeded bounded response size');
-  if(source===snapshot.season)output.season={url:source.url,entries:parseSeason(html)};
-  else output.news.push({url:source.url,links:parseNews(html,source.url)});
+   let result=await readSource(source.url,options),effectiveUrl=source.url;
+   if(result.redirect!==undefined){
+    const next=new URL(result.redirect,source.url);
+    if(source!==snapshot.season||next.origin!=='https://pokemongo.com'||!/^\/seasons\/[a-z0-9-]+$/.test(next.pathname)||next.search||next.hash)throw Error('Unreviewed source redirect');
+    effectiveUrl=next.href;
+    result=await readSource(effectiveUrl,{...options,acceptRedirect:false});
+   }
+   const html=result.bytes.toString('utf8');
+   if(source===snapshot.season)output.season={url:effectiveUrl,entries:parseSeason(html)};
+   else output.news.push({url:source.url,links:parseNews(html,source.url)});
+   output.observations.push({url:source.url,effectiveUrl,status:result.status,attempts:result.attempts,observedAt:new Date().toISOString(),sha256:crypto.createHash('sha256').update(result.bytes).digest('hex')});
+  }catch(error){
+   const problem=new Error(source.url+': '+error.message+'; coverage is unknown');
+   problem.observations=[...output.observations,{url:source.url,status:'failed',attempts:error.attempts||1,error:error.message}];
+   throw problem;
+  }
  }
  return output;
 }
@@ -83,6 +88,12 @@ function readHolds(document){
  const ids=new Set();
  for(const row of document.entries){
   if(!row.id||ids.has(row.id)||!row.name||!row.releaseStatus||!row.action||!/^https:\/\//.test(row.source||''))throw Error('Incomplete release-review hold; coverage is unknown');
+  if(Object.hasOwn(row,'releaseOnOrAfter')){
+   const date=row.releaseOnOrAfter;
+   const time=typeof date==='string'?Date.parse(date+'T00:00:00Z'):NaN;
+   if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==date)
+    throw Error('Invalid release review date for '+row.id+'; coverage is unknown');
+  }
   ids.add(row.id);
  }
  return document.entries;
@@ -92,7 +103,7 @@ async function main(){
  const offline=process.argv.includes('--offline'),now=new Date();
  const holds=readHolds(JSON.parse(fs.readFileSync(path.join(root,'data/recent-release-review-holds.json'),'utf8')));
  let official={findings:holds.map(row=>({kind:'known-release-review-hold',...row})),observation:null};const officialIssues=[];
- if(!offline){try{const observation=await observe(snapshot);official={observation,findings:compareDiscovery(snapshot,observation,loadCatalog(),now,holds)};}catch(error){officialIssues.push({source:'official-go-announcements',kind:'live-source-failed',error:error.message});}}
+ if(!offline){try{const observation=await observe(snapshot);official={observation,findings:compareDiscovery(snapshot,observation,loadCatalog(),now,holds)};}catch(error){official.observation={observations:error.observations||[]};officialIssues.push({source:'official-go-announcements',kind:'live-source-failed',error:error.message});}}
  const sources=offline?catalogue.loadSources(now):await observeInventories(catalogue.loadSources(now),{now});
  sources.issues.push(...officialIssues);
  const report=catalogue.build(now,sources);report.queue.push(...sources.removed||[],...sources.assetChanges||[]);

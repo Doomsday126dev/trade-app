@@ -120,6 +120,7 @@
     if(key==='BACKGROUND')return !!(entry.backgroundId||entry.isBackgroundV2);
     if(key==='SPARKLE')return entry.shiny===true;
     if(key==='SHINY')return isSpecialTradeWant(entry);
+    if(key==='UNRANKED')return !isSpecialTradeWant(entry)&&!['H','M','L'].includes(entry.p);
     return !isSpecialTradeWant(entry)&&(key==='EVERYDAY'||entry.p===key);
   }
   const dexNames=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});

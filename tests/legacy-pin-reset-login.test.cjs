@@ -16,7 +16,11 @@ test('unchanged cached legacy PIN hash cannot bypass Firebase credential validat
 test('normal ready-directory login uses Firebase success instead of the stale legacy hash and never unlocks on a hash alone',()=>{
   const login=extract('doLogin');
   assert.match(login,/const ok=ident\?true:await verifyPin\(p,ud\.pin\)/);
-  assert.ok(login.indexOf('if(!ident?.uid)')<login.indexOf('activateOwnedSession(ident.uid,u)'));
-  assert.ok(login.indexOf("err.textContent='❌ Wrong PIN'")<login.indexOf('await verifyPin'));
+  const guard=login.indexOf('if(!ident?.uid)'),activate=login.indexOf('activateOwnedSession(ident.uid,u)');
+  const mismatch=login.indexOf('auth?.currentUser?.uid!==ident.uid');
+  assert.ok(guard>=0&&mismatch>guard&&activate>mismatch);
+  const wrong=login.indexOf("return fail('login.wrongPin')");
+  const interrupt=login.indexOf("return fail('login.interrupted')",wrong);
+  assert.ok(wrong>=0&&interrupt>wrong&&login.indexOf('await verifyPin')>interrupt);
   assert.match(source,/async function ensureFirebaseIdentity/);
 });

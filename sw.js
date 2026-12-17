@@ -5,7 +5,7 @@
 //     trimmed by max entry count to keep storage bounded
 //   - Firebase realtime endpoints: never cached (always network)
 
-const RELEASE='2026-12-14.194';
+const RELEASE='2026-12-17.195';
 const VERSION=`pogo-trades-${RELEASE}`;
 const SHELL_CACHE=`shell-${VERSION}`;
 const SPRITE_CACHE=`sprites-${VERSION}`;
@@ -238,7 +238,7 @@ function isObsoleteTradeAppCache(name){
 
 function keepCacheWorkAlive(event,work){
   const handled=Promise.resolve(work).catch(error=>{
-    console.warn('Service-worker cache maintenance failed',error);
+    console.warn('Service-worker cache maintenance failed');
   });
   event.waitUntil(handled);
   return handled;

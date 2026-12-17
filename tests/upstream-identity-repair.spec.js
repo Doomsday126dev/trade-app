@@ -1,9 +1,11 @@
+const {selectableCount}=require('./helpers/catalogue-snapshot.cjs');
+const {install}=require('./helpers/normal-sync.cjs');
 const{test,expect}=require('@playwright/test'),fs=require('fs'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs');test.use({serviceWorkers:'block'});
 const records=require('../data/upstream-identity-repair.json').records.map(r=>({...r,name:r.names[0]}));
 for(const shiny of [false,true])test('nine exact upstream identities select, persist and render in editor, list and export '+shiny,async({page},info)=>{
  test.setTimeout(150000);
  await normalFixture(page);
- const expected=require('../scripts/reconcile-catalogue.cjs').loadIdentities().all.map(r=>r.catalogId).sort();expect(await page.evaluate(()=>_specialAllItems().map(r=>r.catalogId).sort())).toEqual(expected);expect(expected.length).toBe(1765);
+ const expected=require('../scripts/reconcile-catalogue.cjs').loadIdentities().all.map(r=>r.catalogId).sort();expect(await page.evaluate(()=>_specialAllItems().map(r=>r.catalogId).sort())).toEqual(expected);expect(expected.length).toBe(selectableCount);
  const names=records.map(r=>r.name);expect(await page.evaluate(names=>names.filter(name=>!_specialAllItems().some(e=>e.name===name)),names)).toEqual([]);
  expect(await page.evaluate(({names,shiny})=>addManagedIntentEntries('lf',names.map(name=>({name,p:'H',shiny}))),{names,shiny})).toBe(true);await page.evaluate(()=>managedAccountSyncRuntime.controller.drain());await settled(page);
  const result=await page.evaluate(async({names,shiny})=>{
@@ -12,7 +14,7 @@ for(const shiny of [false,true])test('nine exact upstream identities select, per
   const blob=await renderProductShareImage(entries,'Ordinary catalogue');return{routes,labels,editor,count:entries.length,blobType:blob.type,blobBytes:blob.size};
  },{names,shiny});expect(result.count).toBe(9);for(const r of result.labels)expect(r.label).toBe('');expect(result.blobType).toBe('image/png');expect(result.blobBytes).toBeGreaterThan(10000);
  for(const row of records){const expected=row.assets[shiny?'shiny':'default'],r=result.routes.find(r=>r.name===row.name),editor=result.editor.find(r=>r.name===row.name);expect(r.shiny).toBe(shiny);expect(r.inline).toBe(expected);expect(r.public[0]).toBe(expected);expect(r.list).toBe(expected);expect(r.export[0]).toContain(expected);expect(editor).toMatchObject({name:row.name,shiny,url:expected});expect(editor.width).toBeGreaterThan(0);if(shiny)expect(r.public.some(url=>/\/home\/(?!shiny\/)/.test(url))).toBe(false);}
- fs.mkdirSync('/tmp/trade165-evidence',{recursive:true});fs.writeFileSync('/tmp/trade165-evidence/runtime-'+info.project.name+'-'+shiny+'.json',JSON.stringify(result,null,2));const saved=await page.evaluate(()=>structuredClone(__normal.remote)),source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');await install(page,saved);await settled(page);expect(await page.evaluate(({names,shiny})=>productDeclarations().entries.filter(e=>names.includes(e.name)&&e.shiny===shiny).length,{names,shiny})).toBe(9);await page.evaluate(()=>stopAccountSyncRuntime());
+ fs.writeFileSync(info.outputPath('runtime-'+shiny+'.json'),JSON.stringify(result,null,2));const saved=await page.evaluate(()=>structuredClone(__normal.remote));await install(page,saved);await settled(page);expect(await page.evaluate(({names,shiny})=>productDeclarations().entries.filter(e=>names.includes(e.name)&&e.shiny===shiny).length,{names,shiny})).toBe(9);await page.evaluate(()=>stopAccountSyncRuntime());
 });
 
  test('return-year aliases search one canonical picker option and retain saved choices',async({page})=>{await normalFixture(page);const families=require('../data/upstream-identity-repair.json').duplicateFamilies;for(const g of families)for(const name of g.names.slice(1)){await page.locator('#wants-add-name').fill(name);await expect(page.locator('#wants-add-name-suggestions').getByRole('option'),name).toHaveCount(1,{timeout:1000});const rows=await page.locator('#wants-add-name').evaluate(el=>el._pickerRows);expect(rows.length).toBe(1);expect(rows[0].name).toBe(g.names[0]);}await page.evaluate(()=>stopAccountSyncRuntime());});

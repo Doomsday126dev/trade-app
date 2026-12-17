@@ -13,10 +13,10 @@ test('ADMIN-01 retires community product controls while retaining dormant compat
   assert.match(html,/const MULTI_COMMUNITY_OWNER_PREVIEW_AVAILABLE=false/);
   const render=between('function renderAdmin','async function repairAccount');
   assert.doesNotMatch(render,/renderCommunityMigrationPanel/);
-  const pending=between('function renderPendingRequests','async function approveRequest');
+  const pending=between('function renderPendingRequests','function showFirstLogin');
   assert.doesNotMatch(pending,/approve-community|preparedNonDefaultCommunities|enrollInto/);
-  const approve=between('async function approveRequest','async function copyApprovedLogin');
-  assert.match(approve,/createMemberNow\(username,pin,false,reqId\)/);
+  const approve=between('function admissionReviewCard','function renderPendingRequests');
+  assert.match(approve,/await decideMemberRequest\(uid,row,status,session\)/);
   assert.doesNotMatch(approve,/communityIds|approve-community/);
   assert.doesNotMatch(html,/id="community-migration-panel"/);
   assert.match(html,/function renderCommunityMigrationPanel/);

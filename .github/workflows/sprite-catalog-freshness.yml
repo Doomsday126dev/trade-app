@@ -6,6 +6,19 @@ on:
     - cron: '17 9 * * *'
   pull_request:
     paths:
+      - 'data/background*.json'
+      - 'assets/backgrounds/**'
+      - 'js/domain/backgroundPersistence.js'
+      - 'js/app/application.js'
+      - 'scripts/pages/frontend-files.json'
+      - 'scripts/backgrounds/**'
+      - 'scripts/*background*'
+      - 'scripts/assets/**'
+      - 'tests/asset-*.test.cjs'
+      - 'tests/background-*.test.cjs'
+      - 'tests/halloween2026-art.test.cjs'
+      - 'tests/early-want-forms.test.cjs'
+      - 'data/*shiny*'
       - 'data/*costume*'
       - 'assets/sprites/go/**'
       - 'js/domain/costumeSpriteCatalog.js'
@@ -49,9 +62,11 @@ permissions:
 jobs:
   reviewed-sprite-catalog:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 22
@@ -62,7 +77,7 @@ jobs:
           node scripts/generate-costume-sprite-runtime.cjs --check
           node scripts/generate-public-sprite-dex.cjs --check
           node --test tests/costume-sprite-freshness.test.cjs tests/costume-sprite-catalog.test.cjs tests/sprite-resolution.test.cjs tests/deployed-costume-catalog.test.cjs tests/costume-gap-deltas.test.cjs
-          node --test tests/costume-sprite-freshness.test.cjs tests/costume-sprite-catalog.test.cjs tests/sprite-resolution.test.cjs tests/deployed-costume-catalog.test.cjs
+          node --test tests/asset-generation.test.cjs tests/asset-source.test.cjs tests/asset-workflow.test.cjs tests/halloween2026-art.test.cjs tests/early-want-forms.test.cjs tests/catalogue-monitor-followup.test.cjs
       - name: Reconcile independent released inventory and validate discovery failure handling
         run: |
           node scripts/check-released-catalog.cjs
@@ -86,6 +101,7 @@ jobs:
         if: always()
         with:
           name: costume-maintenance-review
+          if-no-files-found: error
           path: |
             costume-freshness.json
             costume-freshness.md
@@ -96,19 +112,38 @@ jobs:
             release-discovery.md
       - name: Publish review summary even when attention is required
         if: always()
+        run: node scripts/assets/catalog-summary.cjs costume-freshness.md costume-maintenance.md release-discovery.md >> "$GITHUB_STEP_SUMMARY"
+  reviewed-background-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Verify form eligibility, release files and reviewed background art
         run: |
-          if test -f costume-freshness.md; then
-            cat costume-freshness.md >> "$GITHUB_STEP_SUMMARY"
-          else
-            printf '%s\n' 'Costume check could not produce a report. Inspect the failed validation step; do not treat this run as current.' >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          if test -f costume-maintenance.md; then
-            cat costume-maintenance.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          if test -f release-discovery.md; then
-            cat release-discovery.md >> "$GITHUB_STEP_SUMMARY"
-          elif test "${{ github.event_name }}" != "pull_request"; then
-            printf '%s\n' 'Release discovery produced no report. Coverage is unknown; inspect the failed discovery step.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          node scripts/check-background-catalog.cjs
+          node scripts/backgrounds/december-2026-supplement.cjs
+          node --test tests/background-catalog.test.cjs tests/background-discovery.test.cjs tests/background-event-review.test.cjs tests/background-reviewed-runtime.test.cjs tests/background-december.test.cjs tests/background-intrinsic-identity.test.cjs tests/background-evolution-joins.test.cjs tests/background-export-coverage.test.cjs
+      - name: Check local background evidence without contacting sources
+        if: always() && github.event_name == 'pull_request'
+        run: node scripts/update-background-catalog.cjs --offline
+      - name: Discover changes to backgrounds, rosters, news and images
+        if: always() && github.event_name != 'pull_request'
+        run: node scripts/update-background-catalog.cjs --check-upstream
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: background-maintenance-review
+          if-no-files-found: error
+          path: |
+            background-freshness.md
+            background-freshness.json
+            background-observation.json
+      - name: Show the review queue even after source or validation failure
+        if: always()
+        run: node scripts/assets/catalog-summary.cjs background-freshness.md >> "$GITHUB_STEP_SUMMARY"

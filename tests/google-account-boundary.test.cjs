@@ -98,7 +98,7 @@ const ast=acorn.parse(application,{ecmaVersion:'latest'});
 function extract(name){const node=ast.body.find(item=>item.type==='FunctionDeclaration'&&item.id.name===name);assert.ok(node,name);return application.slice(node.start,node.end);}
 function readinessFixture({projectionReady,profileReady=true,state={}}={}){
   const user={uid:'uid-a'},runtime={ownerUid:'uid-a',projectionReady,profileReady,snapshot:async()=>({state:'saved',active:true,listenerHealthy:true,controllerHealthy:true,lastError:'',pendingCount:0,blockedCount:0,conflictCount:0,...state})};
-  const context=vm.createContext({auth:{currentUser:user},cur:'Trainer',_sessionTransientGeneration:7,managedAccountSyncRuntime:runtime,
+  const context=vm.createContext({GOOGLE_REVIEW_ENABLED:false,initialListLoad:null,auth:{currentUser:user},cur:'Trainer',_sessionTransientGeneration:7,managedAccountSyncRuntime:runtime,
     accountSyncUiState:{},ensureAccountSyncRuntime:async()=>({ok:true,status:'active'}),accountSyncClearStaleRecoveryPresentation(){},refreshSyncUi(){},
     accountSyncProjectionReady:()=>runtime.projectionReady===true&&runtime.profileReady===true,
     accountLinkingModelDomain:{failure:code=>Object.assign(new Error(code),{code})}});
@@ -113,8 +113,42 @@ test('partially hydrated PIN snapshots are rejected before fingerprinting',async
 });
 
 test('fully hydrated stable PIN and Google sessions reach the same readiness boundary',async()=>{
-  for(const fixture of [readinessFixture({projectionReady:true}),readinessFixture({projectionReady:true})]){
+  const pin=readinessFixture({projectionReady:true}),google=readinessFixture({projectionReady:true});
+  let checks=0;
+  google.context.GOOGLE_REVIEW_ENABLED=true;
+  google.context.readGoogleAdmissionPolicy=async()=>{checks++;return {accepting:false};};
+  for(const fixture of [pin,google]){
     const ready=await fixture.context.providerAccountBoundaryReadiness('uid-a');
     assert.equal(ready.runtime,fixture.runtime);assert.equal(ready.state.listenerHealthy,true);assert.equal(ready.state.pendingCount,0);
+  }
+  assert.equal(checks,1,'even with new requests paused, check Google return authority before linking');
+});
+
+test('a missing authority or owner switch cannot prepare a Google link',async()=>{
+  const {context}=readinessFixture({projectionReady:true});
+  context.GOOGLE_REVIEW_ENABLED=true;
+  context.readGoogleAdmissionPolicy=async()=>{throw Error('Authority offline');};
+  context.ensureAccountSyncRuntime=async()=>assert.fail('cannot prepare the link');
+  await assert.rejects(context.providerAccountBoundaryReadiness('uid-a'),{code:'provider-link/return-unverified'});
+  context.readGoogleAdmissionPolicy=async()=>{context._sessionTransientGeneration++;return {accepting:true};};
+  await assert.rejects(context.providerAccountBoundaryReadiness('uid-a'),{code:'provider-link/auth-lifecycle-changed'});
+});
+
+test('link waits for this login, then rechecks session and journal even after successful initialization',async()=>{
+  for(const outcome of ['healthy','switch','blocked']){
+    const {context,runtime}=readinessFixture({projectionReady:false,state:{blockedCount:outcome==='blocked'?1:0}});
+    const {promise,resolve}=Promise.withResolvers();
+    context.initialListLoad={current:()=>true,ready:promise};
+    let starts=0;
+    context.ensureAccountSyncRuntime=async()=>{starts++;return {ok:true,status:'active'};};
+    const result=context.providerAccountBoundaryReadiness('uid-a');
+    await Promise.resolve();
+    assert.equal(starts,0);
+    runtime.projectionReady=true;
+    if(outcome==='switch')context._sessionTransientGeneration++;
+    resolve(true);
+    if(outcome==='healthy')assert.equal((await result).runtime,runtime);
+    else await assert.rejects(result,{code:outcome==='switch'?'provider-link/auth-lifecycle-changed':'provider-link/account-boundary-not-ready'});
+    assert.equal(starts,outcome==='switch'?0:1);
   }
 });

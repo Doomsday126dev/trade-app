@@ -48,8 +48,20 @@ for(const [width,height] of [[320,640],[390,640],[430,740],[820,900],[1440,900]]
     await expect(page.locator('#combined-editor-modal')).toBeHidden();
     const rows=await page.evaluate(()=>productDeclarations().entries.filter(e=>e.name==='Squirtle'));
     expect(rows).toMatchObject([{p:'L',shiny:true,note:'Keep my exact note'}]);
-    await expect(page.locator('.update-banner-btn')).toBeVisible();
-    await page.locator('.wants-row[data-name=Squirtle] .myrow-edit').click();
+    const notice=page.locator('#app > .tabs + #update-banner');
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveCSS('pointer-events','auto');
+    await expect(notice).toHaveCSS('position',/static|relative/);
+    await expect(notice).toHaveCSS('z-index','auto');
+    for(const selector of ['.update-banner-btn','.update-banner-dismiss']){
+      const control=notice.locator(selector);
+      await control.scrollIntoViewIfNeeded();
+      const bounds=await control.boundingBox();
+      expect(bounds.width).toBeGreaterThanOrEqual(48);
+      expect(bounds.height).toBeGreaterThanOrEqual(48);
+      await control.click({trial:true});
+    }
+    await page.locator('.wants-row[data-name=Squirtle] .wants-name').click();
     await expect(page.locator('.update-banner-btn')).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(page.locator('.update-banner-btn')).toBeVisible();
@@ -88,4 +100,35 @@ test('offline journal keeps refresh deferred until retry drains',async({page})=>
   await editor.settled(page);
   await expect(page.locator('.update-banner-btn')).toBeVisible();
   await expect(page.locator('.wants-row[data-name=Squirtle]')).toHaveCount(1);
+});
+
+test('a queued Back from Cancel cannot close the next want or lose its history step',async({page})=>{
+  await normalFixture(page);
+  await add(page);
+  await expect.poll(()=>page.evaluate(()=>history.state?.apriEditor)).toBe(true);
+  // Reproduce a fast second action during the browser's asynchronous traversal.
+  // Leave the actual history methods, popstate and both button handlers intact.
+  await page.evaluate(()=>{
+    window.__traversed=0;
+    addEventListener('popstate',()=>++__traversed);
+    document.querySelector('#combined-close').addEventListener('click',()=>{
+      queueMicrotask(()=>document.querySelector('#combined-list .wants-row .wants-name').click());
+    },{once:true});
+  });
+  const name=await page.locator('#combined-list .wants-row').first().getAttribute('data-name');
+  await page.locator('#combined-close').click();
+  await expect.poll(()=>page.evaluate(()=>__traversed)).toBe(1);
+  await expect(page.locator('#combined-editor-modal')).toBeVisible({timeout:2500});
+  await expect(page.locator('#combined-name')).toHaveValue(name);
+  expect(await page.evaluate(()=>history.state?.apriEditor)).toBe(true);
+  const section=page.locator('#combined-preferences');
+  if(!await section.evaluate(el=>el.open))await section.locator('summary').click();
+  await page.locator('#combined-note').fill('Only the second draft');
+  await page.goBack();
+  await expect(page.locator('#combined-editor-modal')).toBeHidden();
+  expect(await page.evaluate(()=>__traversed)).toBe(2);
+  expect(await page.evaluate(()=>history.state?.apriEditor)).toBeFalsy();
+  await page.locator('[data-draft-action=resume]').click();
+  await expect(page.locator('#combined-name')).toHaveValue(name);
+  await expect(page.locator('#combined-note')).toHaveValue('Only the second draft');
 });

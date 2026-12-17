@@ -177,6 +177,7 @@ test('protected admin reads every explicitly registered Admin collection and rem
 
 test('health-check access is public directory before login and exact owner or Admin users after login',async()=>{
   await succeeds(db('GET','loginDirectory',undefined),'anonymous health directory');
+  await succeeds(db('GET',`users/${NAMES.ordinary}/authUid`,undefined,TOKENS.ordinary),'exact owner health binding');
   await succeeds(db('GET',`users/${NAMES.ordinary}`,undefined,TOKENS.ordinary),'owner health record');
   await succeeds(db('GET','users',undefined,TOKENS.admin),'admin health collection');
   await fails(db('GET','users',undefined,TOKENS.ordinary),'ordinary health collection');

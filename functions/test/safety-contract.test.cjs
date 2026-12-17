@@ -228,3 +228,17 @@ test('emulator integration seeds the same default RTDB namespace used by Functio
   assert.match(runtime, /DATABASE_URL/);
   assert.match(runtime, /127\\\.0\\\.0\\\.1\|localhost/);
 });
+
+test('Functions dependencies retain registry provenance and SHA-512 integrity on clean installs', () => {
+  const lock = JSON.parse(fs.readFileSync(path.join(functionsRoot, 'package-lock.json'), 'utf8'));
+  assert.equal(lock.lockfileVersion, 3);
+  const { '': root, ...packages } = lock.packages;
+  assert.ok(Object.keys(root.dependencies).length);
+  for (const name of Object.keys(root.dependencies)) assert.ok(packages['node_modules/' + name], name);
+  for (const [key, entry] of Object.entries(packages)) {
+    const name = entry.name || key.split('node_modules/').pop();
+    const tarball = name.split('/').pop() + '-' + entry.version + '.tgz';
+    assert.equal(entry.resolved, 'https://registry.npmjs.org/' + name + '/-/' + tarball, key);
+    assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/, key);
+  }
+});

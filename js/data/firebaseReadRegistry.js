@@ -55,7 +55,7 @@
     {id:'legacy_provisioning_freeze_read',path:'legacyProvisioningFreeze',method:'get',breadth:'exact',ownerScope:'legacyAdmin',audience:'admin',consumers:['legacy_creation_guard'],status:'candidate_inactive'},
     {id:'admin_verification_reads',path:'users/{username} + loginDirectory/{username}',method:'get',breadth:'exact',ownerScope:'legacyAdmin',audience:'admin',consumers:['account_repair','member_creation'],status:'transitional'},
     {id:'community_verification_reads',path:'communities/{communityId}',method:'get',breadth:'exact',ownerScope:'legacyAdmin',audience:'admin',consumers:['community_admin'],status:'planned_retirement'},
-    {id:'health_check_read',path:'users or loginDirectory',method:'get',breadth:'dynamic',ownerScope:'legacyAdmin',audience:'anonymous_or_authenticated',consumers:['health_check'],status:'transitional'}
+    {id:'health_check_read',path:'users/{currentUsername}/authUid or loginDirectory',method:'get',breadth:'dynamic',ownerScope:'screen',audience:'anonymous_or_authenticated',consumers:['health_check'],status:'transitional'}
   ].map(freezeEntry));
 
   const profiles={
@@ -247,6 +247,7 @@
   });
   const SOURCE_CALL_CONTRACTS=Object.freeze({
     // .189 changes backgrounds only; .188 read sites, owner gates and handlers are identical.
+    '283c0b8e139bacab36c8b69e9d27859a6bac96d1':APRI188_SOURCE_CALL_CONTRACT,
     '67974fd07787b14c75223e3a5fb77fabdcd5cbba':APRI188_SOURCE_CALL_CONTRACT,
     '4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce':APRI188_SOURCE_CALL_CONTRACT,
     'a0555616417f92dc80fe41046b24d7d7b4a2d58b':APRI188_SOURCE_CALL_CONTRACT,

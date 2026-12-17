@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+const {expectLocalStyles}=require('./helpers/loaded-styles.cjs');
 const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');
 
 test('Select all uses the same native activation on label, box and keyboard',async({page},info)=>{
@@ -12,17 +13,23 @@ test('Select all uses the same native activation on label, box and keyboard',asy
   const label=page.locator('.select-all-row'),master=page.locator('#select-all-chk');
   const eligible=page.locator('.import-preview-row input:enabled');
   const count=await eligible.count();
+  await expectLocalStyles(page,'.import-preview-row');
+  const selectedRows=page.locator('.import-preview-row.is-selected');
+  await expect(selectedRows).toHaveCount(0);
   expect(count).toBeGreaterThan(1);
   await expect(master).toHaveAccessibleName('Select all ('+count+')');
   await expect(page.locator('.import-preview-row input:disabled')).toHaveCount(1);
   await expect(page.locator('#import-confirm-btn')).toBeDisabled();
   await eligible.first().check();
+  await expect(selectedRows).toHaveCount(1);
   await expect(master).toHaveJSProperty('indeterminate',true);
   await label.locator('span').click();
   await expect(master).toBeChecked();
   await expect(page.locator('.import-preview-row input:checked')).toHaveCount(count);
+  await expect(selectedRows).toHaveCount(count);
   await expect(page.locator('.import-preview-row input:disabled:checked')).toHaveCount(0);
   await master.press('Space');await expect(master).not.toBeChecked();
+  await expect(selectedRows).toHaveCount(0);
   await expect(page.locator('#import-confirm-btn')).toBeDisabled();
   if(await page.evaluate(()=>navigator.maxTouchPoints>0))await label.tap();
   else await label.click();
@@ -35,4 +42,115 @@ test('Select all uses the same native activation on label, box and keyboard',asy
   await expect(page.locator('.wants-row[data-name=Bulbasaur]')).toHaveCount(1);
   await expect(page.locator('.wants-row[data-name=Pikachu]')).toHaveCount(1);
   await expect(page.locator('.wants-row')).toHaveCount(2);
+});
+
+async function openPreview(page,raw){
+  await normalFixture(page);
+  const original=await page.evaluate(()=>JSON.stringify(accountSyncCanonicalEntities));
+  await page.locator('#wants-list-tools summary').click();
+  await page.locator('[data-i18n="myList.importAction"]').click();
+  await page.locator('#import-str-input').fill(raw);
+  await page.locator('#import-step1 .bpri').click();
+  await expect(page.locator('#import-step2')).toBeVisible();
+  return original;
+}
+
+test('number review shows exact shiny art, single size and distinct unmatched numbers',async({page})=>{
+  const before=await openPreview(page,'466&shiny&xxs,9999,9999');
+  const costume=page.locator('.import-preview-row').filter({hasText:'Spark motif'});
+  const sprite=costume.locator('img.import-sprite');
+  await costume.scrollIntoViewIfNeeded();
+  expect(await sprite.getAttribute('src')).toBe('assets/sprites/go/pogorewind-consolidated-0466-00-00-01-shiny.png');
+  await sprite.evaluate(img=>img.decode());
+  expect((await costume.innerText()).match(/xxs/ig)).toHaveLength(1);
+  await expect(costume).toContainText('Shiny only');
+  await expect(page.locator('#import-warn-box')).toContainText('Unmatched (1) · 9999');
+  await expect(page.locator('#import-filter')).toBeHidden();
+  await costume.click();
+  await page.locator('#import-step2 .bghost').click();
+  await expect(page.locator('#import-str-input')).toHaveValue('466&shiny&xxs,9999,9999');
+  await page.locator('#import-step1 .bghost').click();
+  expect(await page.evaluate(()=>JSON.stringify(accountSyncCanonicalEntities))).toBe(before);
+});
+
+test('short screen keeps actions in reach through the last variant and scopes selection to shown matches',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  const before=await openPreview(page,'25&shiny&female,9999,9999,201,7');
+  const confirm=page.locator('#import-confirm-btn'),rows=page.locator('.import-preview-row');
+  const visible=page.locator('.import-preview-row:visible'),filter=page.locator('#import-filter');
+  const master=page.locator('#select-all-chk');
+  expect(await rows.count()).toBeGreaterThan(100);
+  await expect(confirm).toBeInViewport({ratio:1,timeout:2500});
+  expect(await page.locator('.import-preview-row.skip').first().evaluate(row=>row.getBoundingClientRect().top-row.previousElementSibling.getBoundingClientRect().bottom)).toBe(0);
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(rows.last()).toBeInViewport({ratio:1});
+  await expect(confirm).toBeInViewport({ratio:1});
+  await filter.fill('Unown Z');
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toContainText('Unown (Z)');
+  await expect(master).toHaveAccessibleName('Select shown (1)');
+  await filter.press('Enter');
+  await expect(visible.locator('input')).toBeFocused();
+  await expect(visible).toBeInViewport({ratio:1});
+  await master.press('Space');
+  await expect(visible.locator('input')).toBeChecked();
+  await filter.fill('dapper goggles blue');
+  await expect(visible).toHaveCount(1);
+  await expect(visible).toContainText('Pikachu (Dapper Goggles - Blue)');
+  await expect(visible).toContainText('Female');
+  await expect(master).not.toBeChecked();
+  await expect(page.locator('#import-summary')).toContainText('1 selected outside results');
+  await master.check();
+  await filter.fill('#0025');
+  expect(await visible.count()).toBeGreaterThan(80);
+  await expect(master).toHaveJSProperty('indeterminate',true);
+  await master.check();
+  await expect(page.locator('.import-preview-row.skip input:checked')).toHaveCount(0);
+  await master.uncheck();
+  await filter.fill('no such variant');
+  await expect(visible).toHaveCount(0);
+  await expect(master).toBeDisabled();
+  await expect(page.locator('.select-all-row')).toHaveClass(/\bis-disabled\b/);
+  await expect(page.locator('#import-preview-list')).toContainText('No matches');
+  await expect(confirm).toHaveText('Import 1');
+  await filter.press('Escape');
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue('');
+  await expect(visible).toHaveCount(await rows.count());
+  await expect(visible.filter({has:page.locator('input:checked')})).toHaveText([/Unown \(Z\)/]);
+  await filter.fill('Dapper');
+  await page.locator('#import-filter-clear').click();
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue('');
+  await expect(confirm).toBeInViewport({ratio:1});
+  expect(await page.locator('#import-modal .modal').evaluate(d=>[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight])).toEqual([0,0]);
+  await page.locator('#import-step2 .bghost').click();
+  await page.locator('#import-step1 .bpri').click();
+  await expect(filter).toHaveValue('');
+  await expect(page.locator('.import-preview-row input:checked')).toHaveCount(1);
+  expect(await page.evaluate(()=>JSON.stringify(accountSyncCanonicalEntities))).toBe(before);
+  await confirm.click();
+  await expect(page.locator('#import-modal')).toBeHidden();
+  await settled(page);
+  await expect(page.locator('.wants-row[data-name="Unown (Z)"]')).toHaveCount(1);
+  await expect(page.locator('.wants-row')).toHaveCount(2);
+});
+
+test('region-qualified numbers match base species and exact forms without widening the request',async({page})=>{
+  const before=await openPreview(page,'1&kanto,kalos&650,galar&874,paldea&910,26&alola,222&galar,555&galar,1&sinnoh,808&alola,sinnoh&1');
+  const preview=page.locator('#import-preview-list');
+  for(const name of ['Bulbasaur','Chespin','Stonjourner','Crocalor','A-Raichu','Corsola','Darmanitan']){
+    await expect(preview).toContainText(name,{timeout:2000});
+  }
+  const keys=await page.evaluate(()=>importMatches.map(e=>e.name));
+  expect(keys.filter(k=>k.includes('Raichu'))).toEqual(['A-Raichu']);
+  expect(keys.filter(k=>k.includes('Corsola')).sort()).toEqual(['G-Corsola','Galarian Corsola Pink Sunglasses']);
+  expect(keys.filter(k=>k.includes('Darmanitan')).sort()).toEqual(['Darmanitan (Galarian Form)','Darmanitan (Galarian Zen Mode)']);
+  expect(keys.some(k=>k.includes('Meltan'))).toBe(false);
+  await expect(page.locator('.import-preview-row').filter({hasText:'Corsola'}).locator('input:checked')).toHaveCount(0);
+  await expect(page.locator('.import-preview-row').filter({hasText:'Darmanitan'}).locator('input:checked')).toHaveCount(0);
+  await expect(page.locator('#import-warn-box')).toContainText('Unmatched (2) · 1&sinnoh, 808&alola');
+  await page.locator('#import-step2 .bghost').click();
+  await page.locator('#import-step1 .bghost').click();
+  expect(await page.evaluate(()=>JSON.stringify(accountSyncCanonicalEntities))).toBe(before);
 });

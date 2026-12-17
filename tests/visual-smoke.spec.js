@@ -69,51 +69,12 @@ async function captureBackground(page,name){
   await page.screenshot({path:path.join(backgroundScreenshotDir,`${name}.png`),fullPage:false});
 }
 
-function isLocalAuthBaseURL() {
-  const raw = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:4174';
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'file:' || ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-async function signIn(page) {
-  const user = process.env.POGO_TEST_USER;
-  const pin = process.env.POGO_TEST_PIN;
-  test.skip(
-    isLocalAuthBaseURL(),
-    'Authenticated Firebase smoke tests run against deployed GitHub Pages. Use PLAYWRIGHT_BASE_URL=https://doomsday126dev.github.io/trade-app/.'
-  );
-  test.skip(!user || !pin, 'Set POGO_TEST_USER and POGO_TEST_PIN to run authenticated visual smoke tests.');
-
-  await page.addInitScript(() => {
-    const now = Date.now();
-    localStorage.setItem('pogoTourSeen', JSON.stringify(now));
-    localStorage.setItem('pogoWhatsNewSeen', JSON.stringify(now));
+async function signIn(page){
+  await require('./helpers/login-transport.cjs').signInLocally(page,{
+    directory:['TestTrainer','AlphaTrainer','BetaTrainer'],
+    lists:{wishlist:{Pikachu:'H',Bulbasaur:'M',Squirtle:'L'},have:{Eevee:{qty:2}}}
   });
-  await page.goto(`./?pw=${Date.now()}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#login-user, #app', { state: 'visible', timeout: 25_000 });
-  if (await page.locator('#app').isVisible().catch(() => false)) return;
-
-  await page.waitForFunction(
-    username => {
-      const options = Array.from(document.querySelectorAll('#login-user-list option'));
-      return options.some(option => option.value === username);
-    },
-    user,
-    { timeout: 25_000 }
-  );
-  await page.locator('#login-user').fill(user);
-  await page.locator('#login-pin').fill(pin);
-  await page.locator('#login-btn').click();
-  try {
-    await expect(page.locator('#app')).toBeVisible({ timeout: 25_000 });
-  } catch (err) {
-    const loginError = await page.locator('#login-err').innerText().catch(() => '');
-    throw new Error(`Login did not reach the app. login-err="${loginError.trim()}"`);
-  }
+  await expect(page.locator('#combined-list .wants-row')).toHaveCount(3);
 }
 
 async function openMainTab(page, tab) {
@@ -125,18 +86,6 @@ async function expectAppNotBlank(page) {
   await expect(page.locator('#app')).toBeVisible();
   await expect(page.locator('.tab.active')).toBeVisible();
   await expect(page.locator('.page.active')).toBeVisible();
-}
-
-async function expectAutocompleteResult(page, inputSelector, dropdownSelector, query, expected) {
-  await page.locator(inputSelector).fill(query);
-  await expect(page.locator(`${dropdownSelector}.open`)).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(`${dropdownSelector}.open .ac-item, ${dropdownSelector}.open .ac-item-muted`).first()).toBeVisible();
-  await expect(page.locator(dropdownSelector)).toContainText(expected);
-}
-
-async function expectAutocompleteClears(page, inputSelector, dropdownSelector) {
-  await page.locator(inputSelector).fill('');
-  await expect(page.locator(`${dropdownSelector}.open`)).toHaveCount(0);
 }
 
 async function waitForStableLocalOrganizerStartup(page) {
@@ -381,7 +330,7 @@ test.describe('visual smoke', () => {
     await isolateAuthenticatedMyListFixture(page,{username:'OwnerNavFixture',uid:'uid-owner-nav-fixture'});
     // Admin is a protected More destination, not a primary tab.
 
-    for(const [width,height] of [[375,700],[390,700],[430,760],[768,800],[1440,900]]){
+    for(const [width,height] of [[375,700],[390,700],[430,760],[701,760],[767,760],[768,800],[1440,900]]){
       await page.setViewportSize({width,height});
       const ids=await page.locator('.tabs .tab:visible').evaluateAll(nodes=>nodes.map(n=>n.id));
       expect(ids).toEqual(['nav-mylist','nav-find','nav-events','nav-more']);
@@ -401,9 +350,7 @@ test.describe('visual smoke', () => {
             const slot=item.querySelector('.tab-icon-slot');
             const svg=item.querySelector('.tab-icon');
             const use=svg.querySelector('use');
-            const shortLabel=item.querySelector('.tab-short-label');
-            const fullLabel=item.querySelector('.tab-label');
-            const label=!shortLabel||getComputedStyle(shortLabel).display==='none'?fullLabel:shortLabel;
+            const label=item.querySelector('.tab-label');
             const itemBox=item.getBoundingClientRect();
             const slotBox=slot.getBoundingClientRect();
             const svgBox=svg.getBoundingClientRect();
@@ -966,10 +913,18 @@ test.describe('visual smoke', () => {
   });
 
   test('Settings route restores the latest same-session scroll across close, Escape, Back, Forward, locale, and surfaces',async({page})=>{
+    // A local sign-in transport keeps the signed-out chrome consistent while
+    // the account panel lays out its friend-code row for the first time.
+    await require('./helpers/login-transport.cjs').installLoginTransport(page);
     for(const surface of ['share','login','account']){
       await page.goto(`./?settings-scroll-lifecycle=${surface}-${Date.now()}`,{waitUntil:'domcontentloaded'});
       await installSettingsScrollFixture(page,surface,900);
-      await page.evaluate(context=>openSettingsPanel(context),surface==='account'?'account':'public');
+      const origin=await page.evaluate(context=>{
+        const before=window.scrollY;
+        openSettingsPanel(context);
+        return {before,snapshot:_settingsScrollSnapshot?.y};
+      },surface==='account'?'account':'public');
+      expect(origin.snapshot).toBe(origin.before);
       await expect(page.locator('#settings-modal')).toBeVisible();
       await expectSettingsScrollNear(page,900);
       await activeSettingsClose(page).click();
@@ -1341,6 +1296,14 @@ test.describe('visual smoke', () => {
       const menuRect=rect(menu),cardRect=rect(card),previousRect=rect(previous),actionRect=rect(action);
       const point={x:actionRect.left+(actionRect.width/2),y:actionRect.top+(actionRect.height/2)};
       const hit=document.elementFromPoint(point.x,point.y);
+      // The first item's center can now land two rows up. Require an
+      // actual hit on the strip where it covers the immediately prior row
+      // as well as at its center and on the second item's center.
+      const top=Math.max(previousRect.top,actionRect.top),bottom=Math.min(previousRect.bottom,actionRect.bottom);
+      const overlapPoint={x:point.x,y:(top+bottom)/2};
+      const overlapHit=document.elementFromPoint(overlapPoint.x,overlapPoint.y);
+      const second=menu.querySelectorAll('[role="menuitem"]')[1],nextRect=rect(second);
+      const secondHit=document.elementFromPoint(nextRect.left+nextRect.width/2,nextRect.top+nextRect.height/2);
       const clippingAncestors=[];
       for(let node=menu.parentElement;node;node=node.parentElement){
         const style=getComputedStyle(node);
@@ -1353,7 +1316,10 @@ test.describe('visual smoke', () => {
       }
       return{
         menuRect,cardRect,previousRect,actionRect,clippingAncestors,
-        overlapsPrevious:point.y>=previousRect.top&&point.y<=previousRect.bottom,
+        overlapsPrevious:bottom>top&&point.x>previousRect.left&&point.x<previousRect.right,
+        overlapHit:action.contains(overlapHit),
+        overlapOffset:{x:overlapPoint.x-actionRect.left,y:overlapPoint.y-actionRect.top},
+        secondHit:second.contains(secondHit),
         actionHit:hit===action||action.contains(hit),
         insideViewport:menuRect.left>=0&&menuRect.top>=0&&menuRect.right<=innerWidth&&menuRect.bottom<=innerHeight
       };
@@ -1363,7 +1329,9 @@ test.describe('visual smoke', () => {
     expect(geometry.clippingAncestors).toEqual([]);
     expect(geometry.insideViewport).toBe(true);
     expect(geometry.actionHit).toBe(true);
-    await action.click();
+    expect(geometry.overlapHit).toBe(true);
+    expect(geometry.secondHit).toBe(true);
+    await action.click({position:geometry.overlapOffset});
     await expect(page.locator('#trainer-organizer-modal')).toBeVisible();
   });
 
@@ -1404,7 +1372,7 @@ test.describe('visual smoke', () => {
             :{wishlist:{Palkia:'L'},dynamax:{},gmax:{},costumes:{}};
         return{ok:true,value:share(username,lists)};
       }};
-      favoriteShareSessionCache=null;favoriteBrowseState={selected:null,suggestions:[],focusIndex:-1,busy:false,error:false,generation:0,expanded:false};
+      favoriteShareSessionCache=null;favoriteBrowseState={selected:null,suggestions:[],focusIndex:-1,busy:false,error:false,generation:0};
       allData.loginDirectory={};
       switchTab('find',{render:false});
       openTrainerPublicShare=async username=>{window.__favoriteBrowseFixture.opened=username;};
@@ -1438,9 +1406,11 @@ test.describe('visual smoke', () => {
     await expect(page.locator('#favorite-browse-results')).toHaveAttribute('aria-busy','true');
     await expect(page.locator('.favorite-browse-progress')).toContainText(/3/);
     await expect(page.locator('.favorite-browse-row')).toHaveCount(3); // Alpha has two distinct variants.
-    const maxRow=page.locator('.favorite-browse-row').filter({hasText:'Dynamax'});await expect(maxRow).toContainText('TrainerAlpha');await expect(maxRow).toContainText('Special trades');
-    await expect(page.locator('.favorite-browse-row').first()).toContainText('NYC');
-    await expect(page.locator('.favorite-browse-row').first().locator('[data-trainer-action="open"]')).toHaveText('TrainerAlpha');
+    const alpha=page.locator('.who-trainer').first();
+    await expect(alpha.locator('[data-trainer-action="open"]')).toHaveText('TrainerAlpha');
+    await expect(alpha.locator('.favorite-browse-row')).toHaveCount(2);
+    await expect(alpha.locator('.favorite-browse-row').filter({hasText:'Dynamax'})).toContainText('Special trades');
+    await expect(alpha).toContainText('NYC');
     await expect(page.locator('.group-availability')).toContainText('TrainerGamma');
     const beforeRetry=await page.evaluate(()=>({...window.__favoriteBrowseFixture.reads}));
     await page.locator('[data-favorite-action="refresh-browse"]').click();
@@ -1454,7 +1424,9 @@ test.describe('visual smoke', () => {
 
     const readsBeforeTag=await page.evaluate(()=>JSON.stringify(window.__favoriteBrowseFixture.reads));
     await page.evaluate(()=>{window.__favoriteBrowseFixture.state.favorites[0].tagIds=['soon'];renderFavoriteBrowseResults();});
-    for(const row of await page.locator('.favorite-browse-row').filter({hasText:'TrainerAlpha'}).all())await expect(row).toContainText('Trade soon');
+    await expect(page.locator('.who-trainer').filter({hasText:'TrainerAlpha'})).toHaveCount(1);
+    await expect(alpha.locator('.favorite-browse-row')).toHaveCount(2);
+    await expect(alpha.locator('.type-meta')).toContainText('Trade soon');
     expect(await page.evaluate(()=>JSON.stringify(window.__favoriteBrowseFixture.reads))).toBe(readsBeforeTag);
     await page.locator('.favorite-browse-main [data-trainer-action="open"]').first().click();
     await expect.poll(()=>page.evaluate(()=>window.__favoriteBrowseFixture.opened)).not.toBe('');
@@ -1464,7 +1436,7 @@ test.describe('visual smoke', () => {
     expect(await page.evaluate(()=>JSON.stringify(window.__favoriteBrowseFixture.reads))).toBe(readsBeforeKeystrokes);
     await expect(page.locator('#favorite-browse-suggestions.open .ac-item').first()).toBeVisible();
     await page.locator('#favorite-browse-input').press('Enter');
-    await expect(page.locator('#favorite-browse-results')).toContainText('No current permitted wants match this selection.');
+    await expect(page.locator('#favorite-browse-results')).toContainText('No matches in the shared lists you can view.');
     expect(await page.evaluate(()=>JSON.stringify(window.__favoriteBrowseFixture.reads))).toBe(readsBeforeKeystrokes);
     await page.evaluate(()=>{const input=document.getElementById('find-trainer-input');if(input)input.value='';});
 
@@ -1485,12 +1457,12 @@ test.describe('visual smoke', () => {
     await page.keyboard.press('Escape');
     await page.evaluate(()=>applyTheme('dark'));
 
-    await page.evaluate(()=>{favoriteBrowseState.selected=null;favoriteBrowseState.expanded=false;document.getElementById('favorite-browse-input').value='';const trainerInput=document.getElementById('find-trainer-input');if(trainerInput)trainerInput.value='';resetSessionTransientUi('fixture_capture');renderFavoriteBrowseResults();});
+    await page.evaluate(()=>{favoriteBrowseState.selected=null;document.getElementById('favorite-browse-input').value='';const trainerInput=document.getElementById('find-trainer-input');if(trainerInput)trainerInput.value='';resetSessionTransientUi('fixture_capture');renderFavoriteBrowseResults();});
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>focusTrainerDiscoveryMode('pokemon',{lookup:true}));
     await captureFavoriteBrowse(page,'02-mobile-idle');
     await captureFavoriteBrowse(page,'03-mobile-before-selection');
-    await page.evaluate(()=>{favoriteBrowseState.selected={name:'Palkia',dn:'Palkia',no:484};favoriteBrowseState.expanded=true;document.getElementById('favorite-browse-input').value='Palkia';renderFavoriteBrowseResults();});
+    await page.evaluate(()=>{favoriteBrowseState.selected={name:'Palkia',dn:'Palkia',no:484};document.getElementById('favorite-browse-input').value='Palkia';renderFavoriteBrowseResults();});
     await expect(page.locator('.favorite-browse-row')).toHaveCount(4);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
     await captureFavoriteBrowse(page,'04-mobile-populated-results');
@@ -1506,14 +1478,13 @@ test.describe('visual smoke', () => {
       await expect(page.locator('.favorite-browse-row')).toHaveCount(4);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
       const openBox=await page.locator('.favorite-browse-main [data-trainer-action="open"]').first().boundingBox();
-      // Current species results use a compact inline trainer link (32px), not
-      // the retired standalone 48px Open button. Retain actual hit/focus proof.
-      expect(openBox?.height).toBeGreaterThanOrEqual(32);
+      expect(openBox?.height).toBeGreaterThanOrEqual(44);
+      expect(openBox?.width).toBeGreaterThanOrEqual(44);
       const open=page.locator('.favorite-browse-main [data-trainer-action="open"]').first();await open.scrollIntoViewIfNeeded();await open.focus();await expect(open).toBeFocused();
       expect(await open.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
     }
     await page.evaluate(async()=>{window.__favoriteBrowseFixture.unpublished=true;ensureFavoriteShareSessionCache().invalidate();await hydrateFavoriteBrowse({force:true});});
-    await expect(page.locator('#favorite-browse-results')).toContainText('No current permitted wants match this selection.');
+    await expect(page.locator('#favorite-browse-results')).toContainText('No matches in the shared lists you can view.');
     await expect(page.locator('.group-availability li')).toHaveCount(3);
     await page.evaluate(()=>{window.__favoriteBrowseFixture.state.favorites=[];renderFavoriteBrowseResults();});
     await expect(page.locator('#favorite-browse-results')).toContainText(/No Favorites|Keine Favoriten|Sin favoritos|お気に入り/);
@@ -1537,8 +1508,8 @@ test.describe('visual smoke', () => {
         projectSnapshot:favoritePokemonBrowseDomain.projectSnapshot,
         concurrency:4,maxFavorites:favoriteShareSessionCacheData.DEFAULT_MAX_FAVORITES,readDeadlineMs:25
       });
-      favoriteBrowseState={selected:{name:'Cascoon',dn:'Cascoon',no:268},suggestions:[],focusIndex:-1,busy:false,error:false,generation:0,expanded:true};
-      switchTab('find',{render:false});setTrainerDiscoveryMode('pokemon');document.getElementById('favorite-browse-input').value='Cascoon';syncFavoriteBrowseDisclosure();
+      favoriteBrowseState={selected:{name:'Cascoon',dn:'Cascoon',no:268},suggestions:[],focusIndex:-1,busy:false,error:false,generation:0};
+      switchTab('find',{render:false});setTrainerDiscoveryMode('pokemon');document.getElementById('favorite-browse-input').value='Cascoon';
       const pending=hydrateFavoriteBrowse();
       await new Promise(resolve=>setTimeout(resolve,0));
       const loading=document.getElementById('favorite-browse-results').textContent;
@@ -1565,7 +1536,7 @@ test.describe('visual smoke', () => {
         ensureTrainerHistoryStore=()=>({read:()=>state,filterFavorites:()=>favorites,snapshotFor:()=>null,updateCanonicalName:()=>false,favoriteFor:name=>favorites.find(item=>item.displayName===name)||null});
         let reads=0,active=0,maxActive=0;
         managedPublicShareRepository={read:async username=>{reads++;active++;maxActive=Math.max(maxActive,active);await new Promise(resolve=>setTimeout(resolve,count===100?20:1));active--;return{ok:true,value:{version:1,username,profile:{},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:1}};}};
-        favoriteShareSessionCache=null;favoriteBrowseState.selected={name:'Pikachu',dn:'Pikachu',no:25};favoriteBrowseState.expanded=true;
+        favoriteShareSessionCache=null;favoriteBrowseState.selected={name:'Pikachu',dn:'Pikachu',no:25};
         document.getElementById('favorite-browse-input').value='Pikachu';
         closeFavoriteBrowseSuggestions();
         const started=performance.now();await hydrateFavoriteBrowse();const firstDuration=performance.now()-started;
@@ -1576,6 +1547,7 @@ test.describe('visual smoke', () => {
       expect(result.reads).toBe(count);expect(result.afterHydrate).toBe(count);expect(result.maxActive).toBeLessThanOrEqual(4);expect(result.results).toBe(Math.min(60,count));expect(result.overflow).toBe(false);expect(result.firstDuration).toBeLessThan(2500);
       if(count===100){
         await page.locator('[data-lookup-more]').click();await expect(page.locator('.favorite-browse-row')).toHaveCount(100);
+        await expect(page.locator('.who-trainer button').nth(60)).toBeFocused();
         await page.evaluate(()=>{ensureFavoriteShareSessionCache().invalidate();window.__p1BrowseHydration=hydrateFavoriteBrowse({force:true});closeFavoriteBrowseSuggestions();});
         await expect(page.locator('#favorite-browse-results')).toHaveAttribute('aria-busy','true');
         await expect(page.locator('.favorite-browse-progress')).toContainText(/100/);
@@ -1621,7 +1593,7 @@ test.describe('visual smoke', () => {
         if(username==='Trainer 001')return{ok:false,error:{code:'permission-denied'}};
         return{ok:true,value:{version:1,username,profile:{},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:1}};
       }};
-      favoriteShareSessionCache=null;favoriteBrowseState={selected:null,suggestions:[],focusIndex:-1,busy:false,error:false,generation:0,expanded:false};
+      favoriteShareSessionCache=null;favoriteBrowseState={selected:null,suggestions:[],focusIndex:-1,busy:false,error:false,generation:0};
       window.__favoriteReadBoundary={state,store,allFavorites,metrics:()=>({reads,active,maxActive,perTrainer:{...perTrainer}}),profileReads:[]};
       switchTab('find',{render:false});
       const counts={};
@@ -1642,11 +1614,17 @@ test.describe('visual smoke', () => {
       trainerOrganizerState.query='trainer 09';await renderTrainerQuickLists();
       trainerOrganizerState.query='';trainerOrganizerState.tagIds=['even'];await renderTrainerQuickLists();
       trainerOrganizerState.tagIds=[];await renderTrainerQuickLists();
-      toggleFavoriteBrowse();favoriteBrowseInput('Pika');favoriteBrowseInput('Pikachu');
       queueTrainerSuggestions('Tra',true);await new Promise(resolve=>setTimeout(resolve,20));
       return{reads:fixture.metrics().reads-before,cards:document.querySelectorAll('.favorite-card-shell').length};
     });
     expect(localInteractions).toEqual({reads:0,cards:100});
+    await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
+    await expect(page.locator('#favorite-browse-panel')).toBeVisible();
+    const search=page.locator('#favorite-browse-input');
+    await expect(search).toBeFocused();
+    await search.fill('Pika');await search.fill('Pikachu');
+    await expect(page.locator('#favorite-browse-suggestions.open .ac-item').first()).toBeVisible();
+    expect(await page.evaluate(()=>__favoriteReadBoundary.metrics().reads)).toBe(0);
 
     const browse=await page.evaluate(async()=>{
       const fixture=window.__favoriteReadBoundary;
@@ -1747,7 +1725,11 @@ test.describe('visual smoke', () => {
       expect(rowBox?.height).toBeLessThan(84);
 
       const recentBox=await firstRecent.locator('.recent-trainer-chevron').boundingBox();
-      for(const box of [addBox,moreBox,recentBox]){expect(box?.width).toBeGreaterThanOrEqual(48);expect(box?.height).toBeGreaterThanOrEqual(48);}
+      for(const [control,box] of Object.entries({addBox,moreBox,recentBox})){
+        const note=control+' at '+locale+' '+width+'×'+height;
+        expect(box?.width,note).toBeGreaterThanOrEqual(48);
+        expect(box?.height,note).toBeGreaterThanOrEqual(48);
+      }
 
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
       if(width>=768){
@@ -1830,6 +1812,7 @@ test.describe('visual smoke', () => {
   test('My List compact add controls stay responsive and keyboard reachable',async({page})=>{
 
     await currentList(page);
+    await page.locator('#wants-layout').click();
     for(const width of [320,390,1024,1440]){
       await page.setViewportSize({width,height:900});
       const input=page.locator('#wants-add-name'),details=page.getByRole('button',{name:'Options',exact:true}),tools=page.locator('#wants-list-tools > summary');
@@ -1863,9 +1846,11 @@ test.describe('visual smoke', () => {
       await page.locator('#combined-lucky').focus();await page.keyboard.press('Space');await expect(page.locator('#combined-lucky')).not.toBeChecked();await page.keyboard.press('Space');
       expect(await editorFixture.entities(page)).toEqual(before);await noOverflow(page);await currentSave(page);
       const entries=await page.evaluate(()=>productDeclarations().entries);
-      expect(entries).toHaveLength(1);expect(entries[0]).toMatchObject({name:'Pikachu',p:'',gender:'f',mod:'winter costume',lucky:true,shiny:true,xxl:true,xxs:false,note:'First public line\nSecond public line'});
+      expect(entries).toHaveLength(1);expect(entries[0]).toMatchObject({name:'Pikachu',p:'M',gender:'f',mod:'winter costume',lucky:true,shiny:true,xxl:true,xxs:false,note:'First public line\nSecond public line'});
+      // Special trades group the entry without erasing its saved priority.
       await expect(page.locator('.wants-row')).toHaveCount(1);
-      await page.locator('.wants-row .myrow-edit').click();await page.locator('#wants-remove').click();await editorFixture.settled(page);await expect(page.locator('.wants-row')).toHaveCount(0);
+      await expect(page.locator('[data-wants-section="SHINY"] .wants-row')).toHaveAttribute('data-name',/Pikachu/);
+      await page.locator('.wants-row .wants-name').click();await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();await editorFixture.settled(page);await expect(page.locator('.wants-row')).toHaveCount(0);
     }
 
   });
@@ -1895,10 +1880,10 @@ test.describe('visual smoke', () => {
     const background='location-gofestnewyorkcity';
     await currentList(page,{wishlist:{Rayquaza:'M[shiny][bg:'+background+']',Necrozma:'H[bg:location-nationaltrustfountainsabbeyestate]'}});
     const before=await editorFixture.entities(page);
-    await page.locator('.wants-row[data-name="Rayquaza"] .myrow-edit').click();
+    await page.locator('.wants-row[data-name="Rayquaza"] .wants-name').click();
     await expect(page.locator('#combined-editor-modal [data-background-id],#background-picker-modal:visible')).toHaveCount(0);
     await currentSave(page);expect(await editorFixture.entities(page)).toEqual(before);
-    await page.locator('.wants-row[data-name="Rayquaza"] .myrow-edit').click();
+    await page.locator('.wants-row[data-name="Rayquaza"] .wants-name').click();
     await expect(page.locator('.combined-priority-field')).toBeHidden();
     await page.locator('#combined-preferences').evaluate(el=>el.open=true);
     await page.locator('#combined-note').fill('Keep background');await currentSave(page);
@@ -1919,7 +1904,7 @@ test.describe('visual smoke', () => {
       await currentFind(page);await page.locator('#combined-filter').fill('Pikachu');await page.keyboard.press('Escape');await expect(high.locator('.mylist-priority-toggle')).toHaveAttribute('aria-expanded','false');
       await medium.locator('.mylist-priority-toggle').click();await editorFixture.addDialog(page,'Squirtle');await editorFixture.priority(page,'M');await currentSave(page);
       await expect(medium.locator('.mylist-priority-toggle')).toHaveAttribute('aria-expanded','true');await expect(medium.locator('[data-name="Squirtle"]')).toBeVisible();await expect(high.locator('.mylist-priority-toggle')).toHaveAttribute('aria-expanded','false');await noOverflow(page);
-      await high.locator('.mylist-priority-toggle').click();await medium.locator('[data-name="Squirtle"] .myrow-edit').click();await page.locator('#wants-remove').click();await editorFixture.settled(page);
+      await high.locator('.mylist-priority-toggle').click();await medium.locator('[data-name="Squirtle"] .wants-name').click();await page.locator('#wants-remove').click();await page.locator('#confirm-want-remove').click();await editorFixture.settled(page);
     }
 
   });
@@ -1950,7 +1935,8 @@ test.describe('visual smoke', () => {
       // Compare both current states; freezing the reference during its blur
       // transition makes the expected color an unreachable intermediate value.
       await expect.poll(async()=>JSON.stringify(await styles(details))===JSON.stringify(await styles(reference))).toBe(true);await details.fill('winter costume');await expect(details).toHaveValue('winter costume');
-      for(const input of [details,reference]){await input.focus();await expect(input).toBeFocused();await expect(input).toHaveCSS('outline-width','2px');await expect(input).toHaveCSS('outline-offset','2px');}
+      const {expectFieldFocus}=require('./helpers/field-focus.cjs');
+      for(const input of [details,reference])await expectFieldFocus(input);
       await noOverflow(page);await page.locator('#combined-close').click();await expect(page.locator('#combined-editor-modal')).toBeHidden();
     }
 
@@ -1967,7 +1953,7 @@ test.describe('visual smoke', () => {
         await expect(section.locator('.myrow-trait.shiny')).toHaveCount(key==='SHINY'?2:0);
       }
       await expect(page.locator('.wants-row')).toHaveCount(7);
-      await page.locator('.wants-row[data-name="Psyduck"] .myrow-edit').click();await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-mod').fill('updated variant');await currentSave(page);
+      await page.locator('.wants-row[data-name="Psyduck"] .wants-name').click();await page.locator('#combined-preferences').evaluate(el=>el.open=true);await page.locator('#combined-mod').fill('updated variant');await currentSave(page);
       const entries=await page.evaluate(()=>productDeclarations().entries);expect(entries).toHaveLength(7);expect(entries.find(e=>e.name==='Psyduck')).toMatchObject({p:'',lucky:true,shiny:true,xxl:true,mod:'updated variant'});
       await expect(page.locator('.wants-row[data-name="Psyduck"]')).toHaveCount(1);await noOverflow(page);
     }
@@ -2083,13 +2069,9 @@ test.describe('visual smoke', () => {
     await openMainTab(page, 'find');
     await page.locator('#find-trainer-input').fill('Tes');
     await expect(page.locator('#find-trainer-suggestions.open')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.trainer-suggestion').first()).toContainText(/TestUser/i);
-    await page.evaluate(()=>{
-      allData.loginDirectory={AlphaTrainer:{ready:true},BetaTrainer:{ready:true}};
-      const input=document.getElementById('find-trainer-input');
-      input.value='Alpha';queueTrainerSuggestions('Alpha');
-      input.value='Beta';queueTrainerSuggestions('Beta');
-    });
+    await expect(page.locator('.trainer-suggestion').first()).toContainText(/TestTrainer/i);
+    await page.locator('#find-trainer-input').fill('Alpha');
+    await page.locator('#find-trainer-input').fill('Beta');
     await expect(page.locator('.trainer-suggestion')).toHaveCount(1);
     await expect(page.locator('.trainer-suggestion').first()).toContainText('BetaTrainer');
     await expect(page.locator('.trainer-suggestion').first()).not.toContainText('AlphaTrainer');
@@ -2276,6 +2258,8 @@ test.describe('visual smoke', () => {
     await close.click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();
     await page.keyboard.press('Enter');await expect(close).toBeFocused();await page.keyboard.press('Shift+Tab');
     await expect(modal.getByRole('button',{name:'Edit My List',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(close).toBeFocused();
+    await page.keyboard.press(keyboardTab);await expect(modal.locator('.aw-theme')).toBeFocused();
+    await page.keyboard.press('Shift+'+keyboardTab);await expect(close).toBeFocused();
     await page.keyboard.press('Escape');await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();
     await page.keyboard.press('Enter');await expect(close).toBeFocused();
     const backdropPoint={x:2,y:2};
@@ -2433,11 +2417,19 @@ test.describe('visual smoke', () => {
     }
   });
 
-  test('my list renders embedded search strings', async ({ page }) => {
+  test('my list copies each priority search in place, with only that section included',async({page})=>{
     await signIn(page);
-    await openMainTab(page, 'mylist');
-    await expect(page.locator('#my-strings-out')).toBeVisible();
-    await expect(page.locator('#my-strings-out .str-level').first()).toBeVisible({ timeout: 20_000 });
+    await openMainTab(page,'mylist');
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__ownerCommand=value;}}}));
+    for(const [key,dex] of [['H','25'],['M','1'],['L','7']]){
+      const copy=page.locator('#combined-list [data-wants-section="'+key+'"] [data-contextual-copy]');
+      await expect(copy).toBeVisible();
+      const value=await copy.getAttribute('data-contextual-copy');
+      expect(value.split('&').at(-1)).toBe(dex);
+      expect(value).toContain('!traded');
+      await copy.click();
+      await expect.poll(()=>page.evaluate(()=>window.__ownerCommand)).toBe(value);
+    }
   });
 
   test('public trainer search commands stay collapsed until explicitly requested',async({page})=>{
@@ -2457,35 +2449,52 @@ test.describe('visual smoke', () => {
 
   });
 
-  test('my list add pokemon autocomplete shows normalized and dex results', async ({ page }) => {
+  test('my list add pokemon autocomplete shows normalized and dex results',async({page})=>{
     await signIn(page);
-    await openMainTab(page, 'mylist');
-    await expect(page.locator('#ac-input')).toBeVisible();
-
-    await expectAutocompleteResult(page, '#ac-input', '#ac-dropdown', 'pika', /Pikachu/i);
-    await expectAutocompleteResult(page, '#ac-input', '#ac-dropdown', 'Unown ?', /Unown\s*\(\?\)|Unown.*Question/i);
-    await expectAutocompleteResult(page, '#ac-input', '#ac-dropdown', '25', /Pikachu/i);
-    await expect(page.locator('#ac-dropdown')).toContainText('#25');
-
-    await expectAutocompleteClears(page, '#ac-input', '#ac-dropdown');
-    await expect(page.locator('#add-pmon-sel')).toHaveValue('');
+    await openMainTab(page,'mylist');
+    const input=page.locator('#wants-add-name'),options=page.locator('#wants-add-name-suggestions');
+    for(const [query,expected] of [['pika',/^Pikachu$/i],['Unown ?',/Unown\s*\(\?\)|Unown.*Question/i],['25',/^Pikachu\s*#25$/i],['#25',/^Pikachu\s*#25$/i]]){
+      await input.fill(query);
+      await expect(input).toHaveAttribute('aria-expanded','true');
+      const first=options.getByRole('option').first();
+      await expect(first).toBeVisible();
+      await expect(first).toHaveText(expected);
+    }
+    await input.press('ArrowDown');
+    await expect(options.getByRole('option').first()).toHaveAttribute('aria-selected','true');
+    await input.press('Enter');
+    await expect(input).toHaveValue('Pikachu');
+    await input.clear();
+    await expect(input).toHaveAttribute('aria-expanded','false');
+    await expect(input).not.toHaveAttribute('aria-activedescendant',/.+/);
+    await expect(options).toBeHidden();
+    await expect(input).toHaveValue('');
+    await expect(page.locator('#combined-list .wants-row')).toHaveCount(3);
   });
 
-  test('legacy inventory is read-only and export remains available', async ({ page }) => {
+  test('sign-in migration keeps legacy inventory private and unchanged on reload',async({page})=>{
     await signIn(page);
-    await openMainTab(page, 'have');
-    await expect(page.locator('#have-mine-view')).toBeVisible();
-    await expect(page.locator('#have-mine-out')).toBeVisible();
-    await expect(page.locator('#legacy-inventory-export')).toBeVisible();
-    await expect(page.locator('.legacy-archive-notice')).toBeVisible();
-    await expect(page.locator('.have-toggle-row')).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.__bootMockRemote).publicShares?.AuditOwner?.declarationCount)).toBe(3);
+    await page.reload();
+    await expect(page.locator('#app')).toBeVisible();
+    await expect(page.locator('#combined-list .wants-row')).toHaveCount(3);
+    const readback=await page.evaluate(()=>{
+      const data=JSON.parse(localStorage.__bootMockRemote);
+      return {have:data.have.AuditOwner,public:JSON.stringify(data.publicShares.AuditOwner),writes:__bootWrites.filter(key=>key.startsWith('have/'))};
+    });
+    expect(readback.have).toEqual({Eevee:{qty:2}});
+    expect(readback.public).toContain('Pikachu');
+    expect(readback.public).not.toContain('Eevee');
+    expect(readback.writes).toEqual([]);
   });
 
-  test('legacy inventory editing controls stay retired', async ({ page }) => {
+  test('legacy inventory editing controls stay retired in the active tabs',async({page})=>{
     await signIn(page);
-    await openMainTab(page, 'have');
-    await expect(page.locator('#have-ac-input, #have-bulk-bar, #have-browse-view')).toHaveCount(0);
-    await expect(page.locator('#legacy-inventory-export')).toBeVisible();
+    for(const tab of ['mylist','find','more']){
+      await openMainTab(page,tab);
+      await expect(page.locator('#tab-have,.have-toggle-row,#have-ac-input,#have-bulk-bar,#have-browse-view,#legacy-inventory-export')).toHaveCount(0);
+    }
+    expect(await page.evaluate(()=>__bootWrites.filter(key=>key.startsWith('have/')))).toEqual([]);
   });
 
   test('Admin IA remains scannable across responsive widths and locales',async({page})=>{
@@ -2600,7 +2609,12 @@ test.describe('visual smoke', () => {
       window.__securityExecuted=0;
       allData=normalizeData({
         users:{SecurityAdmin:{isAdmin:true,authUid:'uid-security-admin'}},
-        requests:Object.fromEntries(payloads.map((value,index)=>[`req_${index}`,{username:value,note:value,requestedAt:Date.now(),status:'pending'}])),
+        requests:{
+          // Old records require a timestamp and suffix. Keep a malformed ID as a negative control.
+          req_0:{username:'Incomplete request',note:'Missing suffix',requestedAt:0,status:'pending'},
+          ...Object.fromEntries(payloads.map((value,index)=>[`req_${1700000000000+index}_qa`,
+            {username:value,note:value,requestedAt:1700000000000+index,status:'pending'}]))
+        },
         communities:{},memberships:{},wishlist:{},dynamax:{},gmax:{},costumes:{}
       });
       cur='SecurityAdmin';auth={currentUser:{uid:'uid-security-admin'}};
@@ -2609,7 +2623,12 @@ test.describe('visual smoke', () => {
       renderPendingRequests();
     },payloads);
     await expect(page.locator('#pending-requests-list .req-card')).toHaveCount(payloads.length);
-    expect(await page.locator('#pending-requests-list .req-card-name').allTextContents()).toEqual(payloads.map(value=>`🎮 ${value}`));
+    await expect(page.locator('#reqcard-req_0')).toHaveCount(0);
+    expect(await page.locator('#pending-requests-list .req-card-name').allTextContents()).toEqual(payloads);
+    expect(await page.locator('#pending-requests-list .req-card-note').allTextContents()).toEqual(payloads.map(value=>`"${value}"`));
+    // The legacy queue can dismiss a request. It cannot create a new PIN login.
+    await expect(page.locator('#pending-requests-list button')).toHaveCount(payloads.length);
+    await expect(page.locator('#pending-requests-list button.btn-deny')).toHaveCount(payloads.length);
     expect(await page.locator('#pending-requests-list img, #pending-requests-list svg, #pending-requests-list script').count()).toBe(0);
     expect(await page.evaluate(()=>window.__securityExecuted)).toBe(0);
   });
@@ -2713,7 +2732,7 @@ test.describe('visual smoke', () => {
     expect(await page.evaluate(()=>window.__securitySetCalls)).toEqual([]);
   });
 
-  test('Legacy Inventory fixture exposes only archive filtering and export',async({page})=>{
+  test('Legacy Inventory survives wants edits and stays out of current CSV exports',async({page})=>{
 
     // The archive page was retired before Settings; its saved inventory is not
     // authority for wants and must never be silently rewritten by this editor.
@@ -2727,24 +2746,22 @@ test.describe('visual smoke', () => {
 
   });
 
-  test('events renders responsive grouped cards', async ({ page }) => {
+  test('events renders responsive grouped cards after normal sign in',async({page})=>{
+    await page.clock.setFixedTime(new Date('2026-10-26T15:00:00Z'));
     await signIn(page);
-    await openMainTab(page, 'schedule');
-    await expect(page.locator('.event-filter-row')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.event-card, #events-out .empty').first()).toBeVisible({ timeout: 20_000 });
+    await openMainTab(page,'schedule');
+    await expect(page.locator('.event-filter-row')).toBeVisible();
+    await expect(page.locator('.event-group[data-group="day"] .event-card').first()).toBeVisible();
+    await page.locator('.event-view-mode [data-event-action="all-schedule"]').click();
+    await expect(page.locator('.event-group[data-group="now"] .event-card').first()).toBeVisible();
     await expectAppNotBlank(page);
   });
 
   test('Events timeline keeps chronology compact and distinguishes loading empty filter and error states',async({page})=>{
     // The compact Raid Hour fixture is same-day, independent of runner time.
     // A wall-clock start near midnight changed it into a multi-day date range.
-    const baselineCommit='4e8c96ae407d3ac68da8756a18d5ce6c5eb2d1ce'; // Reviewed .193 source, including the current agenda and detail controls.
-    const baselineSource=require('node:child_process').execFileSync('git',['show',baselineCommit+':js/app/application.js'],{encoding:'utf8',maxBuffer:4*1024*1024});
-    const candidateSource=require('node:fs').readFileSync(path.join(__dirname,'../js/app/application.js'),'utf8');
-    for(const [start,end] of [['function eventBonusText(','function eventsSourceHtml('],['function renderEventsOnly(','function eventsAction(']]){
-      expect(candidateSource.slice(candidateSource.indexOf(start),candidateSource.indexOf(end))).toBe(baselineSource.slice(baselineSource.indexOf(start),baselineSource.indexOf(end)));
-    }
-    const baselineCss=require('node:child_process').execFileSync('git',['show',baselineCommit+':css/app.css'],{encoding:'utf8'});
+    // Lock the observable contract in the built app. A source substring
+    // and a second copy of old CSS could not detect changes to real rows.
     const fixtureNow=new Date('2026-09-21T12:00:00Z');
     await page.clock.setFixedTime(fixtureNow);
     await page.goto(`./?events-timeline=${Date.now()}`,{waitUntil:'domcontentloaded'});
@@ -2763,7 +2780,7 @@ test.describe('visual smoke', () => {
         {eventID:'later',name:'A deliberately long seasonal event title that must wrap without widening the timeline',eventType:'event',start:new Date(now+6*day).toISOString(),end:new Date(now+8*day).toISOString(),link:'https://example.com/later'}
       ];
       const extras=Array.from({length:25},(_,index)=>({eventID:`scale-${index}`,name:`Research Event ${index}`,eventType:'research',start:new Date(now+(index+9)*day).toISOString(),end:new Date(now+(index+9)*day+hour).toISOString()}));
-      window.__eventTimelineFixture={events:[...base,...extras],raids:[],fetchedAt:now};_eventData=window.__eventTimelineFixture;_eventLoadState='ready';eventTypeFilter='all';eventAllSchedule=true;eventCalendarDate='';eventCalendarAnchor=new Date(new Date(now).getFullYear(),new Date(now).getMonth(),1);renderEventsOnly();
+      window.__eventTimelineFixture={events:[...base,...extras],raids:[],fetchedAt:now};_eventData=window.__eventTimelineFixture;_eventLoadState='ready';eventTypeFilter='all';eventAllSchedule=true;eventCalendarDate='';renderEventsOnly();
     });
     await page.setViewportSize({width:1440,height:900});
     await expect(page.locator('.event-group[data-group="now"]')).toBeVisible();await expect(page.locator('.event-group[data-group="soon"]')).toBeVisible();await expect(page.locator('.event-group[data-group="later"]')).toBeVisible();
@@ -2780,6 +2797,12 @@ test.describe('visual smoke', () => {
     const cueRightEdges=await page.locator('article.event-card .event-card-cue').evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().right)));
     expect(Math.max(...cueRightEdges)-Math.min(...cueRightEdges)).toBeLessThanOrEqual(2);
     await expect(page.locator('article.event-card .event-card-cue')).toHaveCount(31);
+    const ids=await page.locator('article.event-card').evaluateAll(cards=>cards.map(card=>card.dataset.eventId));
+    expect(ids).toEqual(['active','spotlight','max','raid-day','soon','later',...Array.from({length:25},(_,i)=>'scale-'+i)]);
+    const counts=await page.locator('.event-group').evaluateAll(groups=>groups.map(g=>[g.dataset.group,g.querySelectorAll('article.event-card').length]));
+    expect(counts).toEqual([['now',1],['soon',4],['later',26]]);
+    await expect(page.locator('article.event-card .event-card-date')).toHaveCount(31);
+    await expect(page.locator('article.event-card .event-card-cue-label')).toHaveText(Array(31).fill('Details'));
     await page.setViewportSize({width:1440,height:900});
     const desktopGeometry=await page.evaluate(()=>{
       const header=document.querySelector('#tab-schedule .sched-hdr').getBoundingClientRect();
@@ -2809,12 +2832,18 @@ test.describe('visual smoke', () => {
     // Native resize dispatch follows viewport/style geometry in WebKit. The
     // owning handler must finish updating its edge cue before measuring it.
     await expect(page.locator('.event-filter-scroll')).not.toHaveClass(/is-at-end/);
+    const more=page.locator('.event-filter-more');
+    await expect(more).toBeVisible();
+    expect((await more.boundingBox()).width).toBeGreaterThanOrEqual(44);
     const filterGeometry=await page.locator('.event-filter-row').evaluate(node=>({clientWidth:node.clientWidth,scrollWidth:node.scrollWidth,tabIndex:node.tabIndex,edge:getComputedStyle(node.parentElement,'::after').display}));
     expect(filterGeometry.scrollWidth).toBeGreaterThan(filterGeometry.clientWidth);
     expect(filterGeometry.tabIndex).toBe(0);
     expect(filterGeometry.edge).not.toBe('none');
+    await more.click();
+    await expect.poll(()=>page.locator('.event-filter-row').evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);
     await page.locator('.event-filter-row').evaluate(node=>{node.scrollLeft=node.scrollWidth;node.dispatchEvent(new Event('scroll'));});
     await expect(page.locator('.event-filter-scroll')).toHaveClass(/is-at-end/);
+    await expect(more).toBeHidden();
     const sourceRow=page.locator('article.event-card').first();await expect(sourceRow.locator('a')).toHaveCount(0);
     const details=sourceRow.locator('.event-card-cue');await expect(details).toHaveAttribute('aria-label',/.+/);await details.focus();await expect(details).toBeFocused();
     // c847782d established the compact Events filter contract: 44px touch targets.
@@ -2827,7 +2856,40 @@ test.describe('visual smoke', () => {
     await page.evaluate(()=>{_eventData={events:[],raids:[],fetchedAt:0};_eventLoadState='error';renderEventsOnly();});await expect(page.locator('.ui-state-unavailable')).toBeVisible();await expect(page.locator('.events-state-action')).toBeVisible();await capturePass3(page,'events-error-mobile');
     const viewports=[['en',320,640],['ja',375,700],['de',390,420],['es',430,760],['ja',390,300],['de',768,800],['es',1024,800],['en',1440,900],['en',1728,1000],['en',430,932],['ja',390,844],['de',375,812],['es',320,568]];
     const localizedChrome={en:['Events','Events'],ja:['イベント','イベント'],de:['Events','Events'],es:['Eventos','Eventos']};
-    for(const [locale,width,height] of viewports){await page.setViewportSize({width,height});await page.evaluate(async locale=>{await changeInterfaceLocale(locale);_eventData=window.__eventTimelineFixture;_eventLoadState='ready';eventTypeFilter='all';eventCalendarDate='';renderEventsOnly();},locale);await expect(page.locator('.event-card').first()).toBeVisible();await expect(page.locator('.events-context-rail')).toBeVisible();await expect(page.locator('#events-title')).toHaveText(localizedChrome[locale][0]);await expect(page.locator('#nav-events .tab-label')).toHaveText(localizedChrome[locale][1]);const rowBox=await page.locator('.event-card').first().boundingBox();const oldStyle=await page.addStyleTag({content:baselineCss});const baselineBox=await page.locator('.event-card').first().boundingBox();await oldStyle.evaluate(node=>node.remove());expect(rowBox?.height).toBeLessThanOrEqual(baselineBox.height+0.1);const summaryClamps=await page.locator('.event-card-summary').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).webkitLineClamp));expect(summaryClamps.every(value=>value==='1')).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);if([[1728,1000],[1440,900],[430,932],[390,844],[375,812],[320,568]].some(([w,h])=>w===width&&h===height))await capturePass3(page,`events-calendar-sparse-${width}x${height}`);}
+    // Ceilings measured on the .194 release with this fixture, in CSS px.
+    // Each pair belongs to one locale and viewport above (Chromium, WebKit).
+    const measured=[[152,151],[152,151],[152,132],[132,132],[152,151],[111,111],[111,111],[111,111],[111,111],[132,132],[152,151],[152,132],[170,170]];
+    expect(measured).toHaveLength(viewports.length);
+    const engine=page.context().browser().browserType().name();
+    for(const [i,[locale,width,height]] of viewports.entries()){
+      await page.setViewportSize({width,height});
+      await page.evaluate(async locale=>{
+        await changeInterfaceLocale(locale);
+        _eventData=window.__eventTimelineFixture;_eventLoadState='ready';eventTypeFilter='all';
+        eventAllSchedule=true;eventCalendarDate='';renderEventsOnly();
+        await document.fonts.ready;
+      },locale);
+      const card=page.locator('.event-card').first();
+      await expect(card).toBeVisible();
+      await expect(card).toHaveAttribute('data-event-id','active');
+      await expect(page.locator('.events-context-rail')).toBeVisible();
+      await expect(page.locator('#events-title')).toHaveText(localizedChrome[locale][0]);
+      await expect(page.locator('#nav-events .tab-label')).toHaveText(localizedChrome[locale][1]);
+      const metrics=await card.evaluate(node=>{
+        const title=node.querySelector('.event-card-title');
+        const time=node.querySelector('.event-card-time');
+        const cue=node.querySelector('.event-card-cue');
+        return {height:node.getBoundingClientRect().height,oneLine:title.clientHeight<=parseFloat(getComputedStyle(title).lineHeight)+1,
+          full:[title,time,cue].every(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),
+          target:Math.min(cue.offsetWidth,cue.offsetHeight)};
+      });
+      expect(metrics.height,locale+' '+width+'px').toBeLessThanOrEqual(measured[i][engine==='webkit'?1:0]);
+      expect(metrics.oneLine).toBe(true);expect(metrics.full).toBe(true);
+      expect(metrics.target).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+      if([[1728,1000],[1440,900],[430,932],[390,844],[375,812],[320,568]].some(([w,h])=>w===width&&h===height))
+        await capturePass3(page,`events-calendar-sparse-${width}x${height}`);
+    }
   });
 
   test('main product tabs keep equivalent page headings on one left edge',async({page})=>{
@@ -2835,20 +2897,31 @@ test.describe('visual smoke', () => {
     await currentList(page);await page.setViewportSize({width:1440,height:900});
     for(const [tab,heading]of [['mylist','#tab-mylist .my-hdr'],['find','#tab-find .have-hdr'],['schedule','#tab-schedule .sched-hdr']]){
       await openMainTab(page,tab);const box=await page.locator(heading).boundingBox();expect(box).not.toBeNull();
-      expect(Math.abs(box.x-(1440-box.width)/2)).toBeLessThanOrEqual(1);await noOverflow(page);
-      if(tab==='mylist'){expect(await page.locator('#tab-mylist').evaluate(el=>el.getBoundingClientRect().width)).toBe(1120);expect(box.width).toBe(1056);}
+      // My List now shares its first grid row with Add and the list tools.
+      // Measure its full heading row and the actual leading edge independently.
+      const row=tab==='mylist'?await page.locator('#tab-mylist .list-controls').boundingBox():box;
+      expect(Math.abs(row.x-(1440-row.width)/2)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.x-row.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.x-192)).toBeLessThanOrEqual(1);
+      expect(row.width).toBe(1056);
+      if(tab==='mylist'){
+        expect(await page.locator('#tab-mylist').evaluate(el=>el.getBoundingClientRect().width)).toBe(1120);
+        const add=await page.locator('#tab-mylist .wants-add-form').boundingBox();
+        expect(box.x+box.width).toBeLessThanOrEqual(add.x);
+      }
+      await noOverflow(page);
     }
 
   });
 
   test('main tab switching keeps the app rendered', async ({ page }) => {
     await signIn(page);
-    for(const id of ['nav-mylist','nav-find','nav-events']){
+    for(const id of ['nav-mylist','nav-find','nav-events','nav-more']){
       await expect(page.locator(`#${id} .tab-icon`)).toHaveCount(1);
       await expect(page.locator(`#${id} .tab-label`)).toHaveCount(1);
       await expect(page.locator(`#${id}`)).not.toContainText(/[📋🔍📅⚙️]/u);
     }
-    for (const tab of ['mylist', 'find', 'have', 'schedule']) {
+    for (const tab of ['mylist', 'find', 'schedule', 'more']) {
       await openMainTab(page, tab);
       await expectAppNotBlank(page);
     }
@@ -2859,12 +2932,14 @@ test.describe('visual smoke', () => {
   });
 
   test('find trainer touch targets remain usable on mobile', async ({ page }) => {
+    await page.setViewportSize({width:320,height:640});
     await signIn(page);
     await openMainTab(page, 'find');
     await page.locator('#find-trainer-input').fill('Tes');
     await expect(page.locator('.trainer-suggestion').first()).toBeVisible();
     const box=await page.locator('.trainer-suggestion').first().boundingBox();
-    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x+box.width).toBeLessThanOrEqual(320);
   });
 
   test('retired top-level surfaces are absent', async ({ page }) => {

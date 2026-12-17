@@ -1,121 +1,122 @@
 const {test,expect}=require('@playwright/test');
-const fs=require('node:fs');
-const path=require('node:path');
 const {installShareApplication}=require('./helpers/share-application.cjs');
-const before=process.env.SHARE_CORRECTIONS_BEFORE==='1';
-function output(testInfo){const dir=path.join(process.env.SHARE_CORRECTIONS_OUTPUT||testInfo.outputDir,testInfo.project.name);fs.mkdirSync(dir,{recursive:true});return dir;}
-async function localApp(page){
-  // Deterministic application behavior only. No proxy experiments, live services
-  // or remote artwork qualification in this correction's tests.
-  await installShareApplication(page,{allowRemoteArtwork:false});
-}
+async function localApp(page){await installShareApplication(page,{allowRemoteArtwork:false});}
+const tab=page=>page.context().browser().browserType().name()==='webkit'?'Alt+Tab':'Tab';
 async function keyboardOpen(page){
-  const trigger=page.locator('.wants-list-toolbar button').first();
-  // Start at the document's normal focus and reach the actual Share trigger.
-  // macOS WebKit's default Tab visits form fields; Option+Tab includes buttons.
-  const next=page.context().browser().browserType().name()==='webkit'?'Alt+Tab':'Tab';
-  for(let i=0;i<80&&!await trigger.evaluate(el=>el===document.activeElement);i++)await page.keyboard.press(next);
+  const trigger=page.locator('.wants-list-toolbar button[onclick="openProductShare()"]');
+  for(let i=0;i<80&&!await trigger.evaluate(el=>el===document.activeElement);i++)await page.keyboard.press(tab(page));
   await expect(trigger).toBeFocused();await page.keyboard.press('Enter');
-  await expect(page.locator('#product-share-tab-link')).toBeFocused();
+  await expect(page.locator('#product-share-format')).toBeFocused();
   return trigger;
 }
-async function geometry(page){return page.locator('#product-share-body').evaluate(el=>{
-  const last=el.querySelector('.share-public-list li:last-child'),rect=el.getBoundingClientRect(),lastRect=last?.getBoundingClientRect();
-  return{focus:document.activeElement.id||document.activeElement.className,scrollTop:el.scrollTop,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight,
-    lastVisible:!!lastRect&&lastRect.top>=rect.top&&lastRect.bottom<=rect.bottom,outline:getComputedStyle(el).outlineStyle,
-    bodyOverflow:getComputedStyle(el).overflowY,pageScroll:document.scrollingElement.scrollTop};
-});}
+async function geometry(page){
+  return page.locator('#product-share-preview').evaluate(el=>{
+    const last=el.querySelector('li:last-child'),rect=el.getBoundingClientRect(),end=last.getBoundingClientRect();
+    return{focus:document.activeElement.id,scrollTop:el.scrollTop,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,
+      outline:getComputedStyle(el).outlineStyle,lastVisible:end.bottom<=rect.bottom+1&&end.top>=rect.top-1,pageScroll:scrollY};
+  });
+}
 
 test('keyboard alone reaches the final Link preview row and returns to its trigger',async({page,browser},testInfo)=>{
   await page.setViewportSize({width:1440,height:760});await localApp(page);
   await page.evaluate(()=>{
-    allData.users[cur].intentDeclarations=Array.from({length:50},(_,i)=>({entityId:'keyboard-'+i,side:'lf',name:'Spinda (Form '+(i%8+1)+')',p:'H',mod:'Keyboard preview row '+(i+1),note:'Public synthetic want '+(i+1)+' — preserve the exact requested form.'}));
+    allData.users[cur].intentDeclarations=Array.from({length:50},(_,i)=>({entityId:'keyboard-'+i,side:'lf',name:'Spinda (Form '+(i%8+1)+')',p:'H',mod:'Keyboard preview '+i}));
     for(const category of ['wishlist','dynamax','gmax','costumes'])allData[category][cur]={};
     renderMyList();
   });
-  const trigger=await keyboardOpen(page),body=page.locator('#product-share-body');
-  await expect(page.locator('.share-public-list li')).toHaveCount(50);
-  const initial=await geometry(page);expect(initial.scrollHeight).toBeGreaterThan(initial.clientHeight);
-  await page.keyboard.press('Tab');const tab=await geometry(page);
+  const trigger=await keyboardOpen(page),body=page.locator('#product-share-preview');
+  const next=()=>page.keyboard.press(tab(page));
+  await next();await expect(page.locator('#product-share-scope')).toBeFocused();
+  await next();await expect(page.locator('#share-preview-name')).toBeFocused();await page.keyboard.press('Enter');
+  await next();await expect(body).toBeFocused();
+  await expect(body.locator('li')).toHaveCount(50);
+  const initial=await geometry(page);
+  expect(initial.outline).toBe('solid');expect(initial.scrollHeight).toBeGreaterThan(initial.clientHeight);
+  expect(initial.lastVisible).toBe(false);
   await page.keyboard.press('PageDown');
-  if(!before)await expect.poll(async()=>(await geometry(page)).scrollTop).toBeGreaterThan(0);
+  await expect.poll(async()=>(await geometry(page)).scrollTop).toBeGreaterThan(0);
   const pageDown=await geometry(page);
+  // A whole page with a little overlap should be readable immediately,
+  // even if the next keystroke arrives before native scrolling settles.
+  expect(pageDown.scrollTop).toBeGreaterThanOrEqual(initial.clientHeight*.7);
+  expect(pageDown.scrollTop).toBeLessThan(initial.clientHeight);
   await page.keyboard.press('End');
-  if(!before)await expect.poll(async()=>(await geometry(page)).lastVisible).toBe(true);
+  await expect.poll(async()=>(await geometry(page)).lastVisible).toBe(true);
   const end=await geometry(page);
-  await page.screenshot({path:path.join(output(testInfo),'keyboard-link-'+(before?'before':'after')+'.png')});
-  fs.writeFileSync(path.join(output(testInfo),'keyboard-link.json'),JSON.stringify({browser:browser.version(),viewport:page.viewportSize(),before,initial,tab,pageDown,end,interaction:'Tab (Option+Tab to reach the Share trigger in macOS WebKit) / Enter / Tab / PageDown / End; no pointer, wheel, focus() or scrollTop assignment'},null,2));
-  if(before){expect(tab.focus).not.toBe('product-share-body');expect(pageDown.scrollTop).toBe(0);expect(end.scrollTop).toBe(0);return;}
-  await expect(body).toBeFocused();expect(tab.outline).toBe('solid');
-  await page.keyboard.press('Tab');await expect(page.locator('.share-footer-actions .bghost')).toBeFocused();
-  await page.keyboard.press('Tab');await expect(page.locator('#product-share-primary')).toBeFocused();
-  await page.keyboard.press('Tab');await expect(page.locator('.share-close')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');await expect(page.locator('#product-share-primary')).toBeFocused();
+  expect(end.pageScroll).toBe(initial.pageScroll);
+  // Immediate jumps stay inside the preview even while the previous page
+  // scroll is still moving. Shift+Home must remain a native selection key.
+  expect(await body.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',shiftKey:true,cancelable:true,bubbles:true})))).toBe(true);
+  for(const extra of [{shiftKey:true},{ctrlKey:true},{altKey:true},{metaKey:true}]){
+    expect(await body.evaluate((el,extra)=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'PageUp',...extra,cancelable:true,bubbles:true})),extra)).toBe(true);
+  }
+  await page.keyboard.press('PageUp');
+  const pageUp=await geometry(page);
+  expect(end.scrollTop-pageUp.scrollTop).toBeGreaterThanOrEqual(initial.clientHeight*.7);
+  expect(end.scrollTop-pageUp.scrollTop).toBeLessThan(initial.clientHeight);
+  await page.keyboard.press('Home');
+  await expect.poll(async()=>(await geometry(page)).scrollTop).toBe(0);
+  await body.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  expect((await geometry(page)).scrollTop).toBe(0);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('End');
+  await expect.poll(async()=>(await geometry(page)).lastVisible).toBe(true);
+  expect((await geometry(page)).pageScroll).toBe(initial.pageScroll);
+  await testInfo.attach('keyboard-sequence',{contentType:'application/json',body:Buffer.from(JSON.stringify({browser:browser.version(),initial,pageDown,end}))});
+  await expect(body).toBeFocused();
+  await next();await expect(page.locator('#share-link-action')).toBeFocused();
+  await next();await expect(page.locator('#product-share-modal .mact button')).toBeFocused();
+  await page.keyboard.press('Shift+'+tab(page));await expect(page.locator('#share-link-action')).toBeFocused();
   await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
   expect(await page.locator('#app').evaluate(el=>el.inert)).toBe(false);
   expect(await page.evaluate(()=>__shareTest.writes.length)).toBe(0);
 });
 
-test('Text and Image retain tab navigation, native radio arrows and preview focus on refresh',async({page},testInfo)=>{
-  test.skip(before,'Only the Link defect is reproduced on the reviewed candidate.');
-  await localApp(page);await keyboardOpen(page);
-  for(const mode of ['image','text']){
-    await page.keyboard.press('ArrowRight');await expect(page.locator('#product-share-tab-'+mode)).toBeFocused();
-    await page.keyboard.press('Tab');await expect(page.locator('#product-share-body')).toBeFocused();
-    await page.keyboard.press('Tab');await expect(page.locator('#share-scope-full')).toBeFocused();
-    await page.keyboard.press('ArrowRight');await expect(page.locator('#share-scope-top')).toBeChecked();await expect(page.locator('#share-scope-top')).toBeFocused();
-    await page.keyboard.press('ArrowLeft');await expect(page.locator('#share-scope-full')).toBeChecked();
-    await page.keyboard.press('Tab');const format=mode==='image'?'image-board':'text-plain';
-    await expect(page.locator('#share-'+format)).toBeFocused();
-    await page.keyboard.press('ArrowRight');const next=mode==='image'?'image-classic':'text-markdown';
-    await expect(page.locator('#share-'+next)).toBeChecked();await expect(page.locator('#share-'+next)).toBeFocused();
-    if(mode==='image')await expect(page.locator('.share-image-preview')).toBeVisible();
-    await expect(page.locator('#share-'+next)).toBeFocused(); // async preview must not steal focus
-    await page.keyboard.press('Shift+Tab');await expect(page.locator('#product-share-body')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');await expect(page.locator('#product-share-tab-'+mode)).toBeFocused();
+test('Text and Image keep the scope and keyboard access to a refreshed preview',async({page})=>{
+  await localApp(page);const trigger=await keyboardOpen(page);
+  const format=page.locator('#product-share-format'),scope=page.locator('#product-share-scope');
+  const preview=page.locator('#product-share-preview');
+  const next=()=>page.keyboard.press(tab(page));
+  for(const mode of ['text','image']){
+    await format.selectOption(mode);
+    await expect(format).toBeFocused();
+    await next();await expect(scope).toBeFocused();
+    await scope.selectOption('top');
+    await next();await expect(page.locator('#share-preview-name')).toBeFocused();
+    await page.keyboard.press('Enter');await next();await expect(preview).toBeFocused();
+    await expect(preview.locator('li')).toHaveCount(2);
+    if(mode==='image')await expect(preview.locator('img')).toBeVisible();
+    else await expect(preview.locator('pre')).toContainText('Relicanth');
+    await page.evaluate(()=>refreshProductShare());
+    await expect(preview).toBeFocused();await expect(scope).toHaveValue('top');
+    await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
+    if(mode==='text'){await page.keyboard.press('Enter');await expect(format).toBeFocused();}
   }
-  await page.keyboard.press('Home');await expect(page.locator('#product-share-tab-link')).toBeFocused();
-  await page.keyboard.press('Tab');await expect(page.locator('#product-share-body')).toBeFocused();
-  await page.evaluate(()=>refreshProductShare());await expect(page.locator('#product-share-body')).toBeFocused();
-  await page.screenshot({path:path.join(output(testInfo),'keyboard-panel-focus.png')});
   expect(await page.evaluate(()=>__shareTest.writes.length)).toBe(0);
 });
 
-for(const locale of ['en','ja','es','de'])test(`actual Share and legacy exports compose complete localized headings (${locale})`,async({page,browser},testInfo)=>{
-  test.skip(before,'The prior actual PNGs retain the original malformed heading.');
+for(const locale of ['en','ja','es','de'])test(`Share and both category export styles keep complete localized headings and captions (${locale})`,async({page},info)=>{
+  test.setTimeout(60000);
   await localApp(page);
   await page.evaluate(async locale=>{
     await changeInterfaceLocale(locale);
     window.__headingSeed=structuredClone(allData);
-    window.__headingRecords=[];
-    const original=renderListImage,caption=drawListImageCaption,fill=CanvasRenderingContext2D.prototype.fillText;
-    renderListImage=async function(entries,type,owner,style,intent){
-      const record={owner,type,style,intent,drawn:[],captions:[],expectedNames:entries.map(e=>e.dn||e.name)};
-      const measure=document.createElement('canvas').getContext('2d');
-      record.header=listImageHeader(measure,owner,type,intent,style);
-      record.expectedTitle=listImageHeading(owner,intent);
-      CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
-        const m=this.measureText(text);
-        record.drawn.push({text:String(text),x,y,font:this.font,left:x-m.actualBoundingBoxLeft,right:x+m.actualBoundingBoxRight,top:y-m.actualBoundingBoxAscent,bottom:y+m.actualBoundingBoxDescent});
-        return fill.call(this,text,x,y,...rest);
-      };
-      drawListImageCaption=function(ctx,item,x,y,options){
-        const width=style==='classic'?(560-12)/3:(560-24-12)/3;
-        record.captions.push({name:item.entry.dn||item.entry.name,
-          expected:[item.entry.dn||item.entry.name,productShareDescription({...item.entry,name:'',dn:'',p:'',note:''}),publicSharePublicationDomain.publicNoteForDisplay(item.entry.note)].filter(Boolean).join(''),
-          drawn:item.lines.map(line=>line.text).join(''),lines:item.lines.map(line=>line.text),blankLines:item.lines.filter(line=>line.text==='').length,
-          overflow:item.lines.filter(line=>{ctx.font=line.bold?'700 12px sans-serif':'12px sans-serif';return ctx.measureText(line.text).width>width-16+.5;})});
-        return caption(ctx,item,x,y,options);
-      };
-      try{
-        const blob=await original(entries,type,owner,style,intent);record.mime=blob.type;
-        record.data=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob);});
-        __headingRecords.push(record);return blob;
-      }finally{drawListImageCaption=caption;CanvasRenderingContext2D.prototype.fillText=fill;}
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,maxWidth){
+      const m=this.measureText(text),scale=this.getTransform().a;
+      const width=m.width,offset=this.textAlign==='center'?width/2:this.textAlign==='right'?width:0;
+      __drawn.push({text:String(text),left:x-offset,right:x-offset+width,baseline:y,
+        top:y-m.actualBoundingBoxAscent,bottom:y+m.actualBoundingBoxDescent,
+        frameWidth:this.canvas.width/scale,frameHeight:this.canvas.height/scale,maxWidth});
+      return fill.apply(this,arguments);
     };
-    // Replace only file/share-sheet delivery. Both entry points and the actual
-    // renderers remain in use; exact Blob bytes and established names are checked.
-    deliverImageBlob=async(blob,filename,title)=>{window.__headingDelivery={filename,title,type:blob.type,data:await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(blob);})};return'downloaded';};
+    // Stop at the OS boundary and observe the real PNG bytes and name.
+    window.__drawn=[];
+    deliverImageBlob=async(blob,filename)=>{
+      const bytes=new Uint8Array(await blob.arrayBuffer());
+      window.__file={name:filename,type:blob.type,size:blob.size,signature:[...bytes.slice(0,8)]};
+      return'downloaded';
+    };
   },locale);
   const results=[];
   for(const owner of ['LocalTrainer','Trainer'+'LongExactIdentity'.repeat(3)+'123456']){
@@ -131,61 +132,51 @@ for(const locale of ['en','ja','es','de'])test(`actual Share and legacy exports 
       activePublicShareHydrationToken=managedPublicSharePublication.activate({uid:auth.currentUser.uid,username:cur}).token;
       for(const surface of ['profile','wishlist','dynamax','gmax','costumes'])managedPublicSharePublication.markLoaded(activePublicShareHydrationToken,surface);
     },owner);
-    for(const flow of ['share','legacy'])for(const style of ['classic','cards']){
-      await page.evaluate(()=>window.__headingDelivery=null);
-      if(flow==='share'){
-        await page.locator('.wants-list-toolbar button').first().click();
-        await page.locator('#product-share-tab-image').click();
-        await expect(page.locator('.share-image-preview')).toBeVisible();
-        await page.locator('#share-image-'+style).check();
-        await expect(page.locator('#product-share-primary')).toBeEnabled();
-        await page.locator('#product-share-primary').click();
+    for(const style of ['share','classic','cards']){
+      await page.evaluate(()=>{__drawn=[];window.__file=null;});
+      if(style==='share'){
+        await page.locator('.wants-list-toolbar button[onclick="openProductShare()"]').click();
+        await page.locator('#product-share-format').selectOption('image');
+        await page.locator('#product-share-image button').click();
       }else await page.evaluate(style=>exportMyListImage(style),style);
-      await expect.poll(()=>page.evaluate(()=>!!window.__headingDelivery)).toBe(true);
-      const record=await page.evaluate(()=>({render:__headingRecords.at(-1),delivery:__headingDelivery,expectedFilename:listImageFilename(cur,myListType,__headingRecords.at(-1).style),writes:__shareTest.writes.length}));
-      const {render,delivery}=record;
-      expect(render.owner).toBe(owner);expect(render.intent).toBe('lf');expect(render.type).toBe('wishlist');
-      expect(render.expectedTitle).toBe(owner+' · '+({en:'Wants',ja:'欲しいポケモン',es:'Busco',de:'Gesucht'})[locale]);
-      expect(render.header.title.join('')).toBe(render.expectedTitle);
-      expect(render.header.context.join('')).toBe(({en:'Category: Trades',ja:'カテゴリ：交換',es:'Categoría: Intercambios',de:'Kategorie: Tausche'})[locale]);
-      expect(render.expectedTitle).not.toContain("'s");
-      const lines=render.drawn.filter(draw=>draw.y<render.header.height);
-      expect(lines.map(line=>line.text).join('')).toContain(render.expectedTitle);
-      expect(lines.every(line=>line.left>=-.5&&line.right<=560.5&&line.top>=0&&line.bottom<render.header.height)).toBe(true);
-      if(owner!=='LocalTrainer')expect(render.header.title.length).toBeGreaterThan(1);
-      expect(render.mime).toBe('image/png');expect(delivery.type).toBe('image/png');expect(delivery.data).toBe(render.data);expect(delivery.filename).toBe(record.expectedFilename);
-      expect(render.captions).toHaveLength(7);
-      expect(render.captions.map(caption=>caption.name).sort()).toEqual([...render.expectedNames].sort());
-      for(const caption of render.captions){expect(caption.drawn.replace(/\s/gu,'')).toBe(caption.expected.replace(/\s/gu,''));expect(caption.overflow).toEqual([]);}
-      const exact=render.captions.find(caption=>caption.name.includes('7'));
-      if(owner!=='LocalTrainer'){expect(exact.blankLines).toBe(1);expect(exact.drawn).toContain('THE END.');}
-      else expect(exact.lines.join(' ')).toContain('Public note with details for our trade.');
-      expect(render.captions.map(caption=>caption.drawn).join('')).toContain('XXL');
-      expect(render.captions.map(caption=>caption.drawn).join('')).toContain('XXS');
-      expect(JSON.stringify(render)).not.toContain('PRIVATE_');expect(record.writes).toBe(0);
-      const name=`${style}-${flow}-${locale}-${owner==='LocalTrainer'?'normal':'long'}`;
-      fs.writeFileSync(path.join(output(testInfo),name+'.png'),Buffer.from(render.data.split(',')[1],'base64'));
-      delete render.data;delete delivery.data;results.push({name,...record});
-      if(flow==='share')await page.keyboard.press('Escape');
+      await page.waitForFunction(()=>window.__file);
+      const record=await page.evaluate(style=>{
+        const declarations=productDeclarations().entries.filter(e=>style==='share'||e.category==='wishlist');
+        return{file:__file,drawn:__drawn,wants:i18nCore.t('wants.title'),category:i18nCore.t('list.wishlist'),
+          names:declarations.map(e=>maxPresentationName(e.dn||e.name)),
+          traits:declarations.flatMap(e=>[e.mod,e.note]).filter(Boolean),writes:__shareTest.writes.length};
+      },style);
+      expect(record.file.type).toBe('image/png');
+      expect(record.file.signature).toEqual([137,80,78,71,13,10,26,10]);
+      expect(record.file.size).toBeGreaterThan(3000);
+      if(style==='share')expect(record.file.name).toMatch(/-full\.png$/);
+      else expect(record.file.name).toMatch(style==='cards'?/-trades-darkcards-\d{4}-\d{2}-\d{2}\.png$/ : /-trades-\d{4}-\d{2}-\d{2}\.png$/);
+      const clean=s=>s.replace(/\s/gu,'');
+      const rendered=record.drawn.map(row=>row.text).join('');
+      expect(clean(rendered)).toContain(clean(owner+' · '+record.wants));
+      if(style!=='share')expect(rendered).toContain(record.category+' · ');
+      for(const text of [...record.names,...record.traits,'XXL','XXS','♀'])expect(clean(rendered)).toContain(clean(text));
+      if(owner!=='LocalTrainer')expect(clean(rendered)).toContain('THEEND.');
+      expect(rendered).not.toContain('PRIVATE_');
+      expect(record.writes).toBe(0);
+      expect(record.drawn.filter(row=>row.left<-.5||row.top<-.5||row.right>row.frameWidth+.5||row.bottom>row.frameHeight+.5)).toEqual([]);
+      results.push({style,owner,file:record.file,textLines:record.drawn.length});
+      if(style==='share')await page.keyboard.press('Escape');
     }
   }
-  // Retain explicit intent/category inputs for fixed-scope legacy contexts.
-  const contexts=await page.evaluate(async()=>{
-    const results=[];
+  const categories=await page.evaluate(async()=>{
+    const result=[];
     for(const type of ['dynamax','gmax','costumes'])for(const style of ['classic','cards']){
-      // An empty renderer probe checks each separate context/intent heading
-      // without pretending an ordinary form belongs to a Max category.
-      await renderListImage([],type,cur,style,'ft');
-      const record=__headingRecords.at(-1);delete record.data;results.push(record);
-    }return results;
+      __drawn=[];
+      const blob=await renderListImage([],type,cur,style);
+      result.push({type,style,label:publicShareListLabel(type),size:blob.size,drawn:__drawn});
+    }
+    return result;
   });
-  const forTrade={en:'For Trade',ja:'交換に出せる',es:'Ofrezco',de:'Zum Tausch'};
-  const categories={en:{dynamax:'Category: Dynamax',gmax:'Category: Gigantamax',costumes:'Category: Others'},ja:{dynamax:'カテゴリ：ダイマックス',gmax:'カテゴリ：キョダイマックス',costumes:'カテゴリ：その他'},es:{dynamax:'Categoría: Dinamax',gmax:'Categoría: Gigamax',costumes:'Categoría: Otros'},de:{dynamax:'Kategorie: Dynamax',gmax:'Kategorie: Gigadynamax',costumes:'Kategorie: Andere'}};
-  for(const record of contexts){
-    expect(record.header.title.join('')).toBe(record.owner+' · '+forTrade[locale]);
-    expect(record.header.context.join('')).toBe(categories[locale][record.type]);
-    expect(record.drawn.filter(draw=>draw.y<record.header.height).every(draw=>draw.left>=-.5&&draw.right<=560.5&&draw.top>=0&&draw.bottom<record.header.height)).toBe(true);
-    expect(record.captions).toHaveLength(0);
+  for(const record of categories){
+    expect(record.size).toBeGreaterThan(1000);
+    expect(record.drawn.some(line=>line.text.startsWith(record.label+' · '))).toBe(true);
+    expect(record.drawn.every(line=>line.right<=line.frameWidth+.5&&line.bottom<=line.frameHeight+.5)).toBe(true);
   }
-  fs.writeFileSync(path.join(output(testInfo),'exports-'+locale+'.json'),JSON.stringify({browser:browser.version(),locale,transport:'All external artwork/services blocked; real local application renderers and local assets.',results,contexts},null,2));
+  await info.attach('rendered-headings',{contentType:'application/json',body:Buffer.from(JSON.stringify({locale,results,categories}))});
 });

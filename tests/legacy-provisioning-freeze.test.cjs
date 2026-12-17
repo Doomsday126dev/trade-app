@@ -39,12 +39,17 @@ test('candidate digest binds the exact generated Rules and guarded provisioning 
   assert.match(contract.provisioningContractDigest,/^[a-f0-9]{64}$/);
 });
 
-test('every supported legacy activation path converges on the guarded creator while production enforcement remains false',()=>{
+test('PIN provisioning is limited to verified repair of an existing identity and the production freeze setting is untouched',()=>{
   const app=fs.readFileSync(path.join(root,'js/app/application.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  const creator=app.slice(app.indexOf('async function createMemberNow'),app.indexOf('function generatedFirstTimePin'));
-  assert.ok((creator.match(/assertLegacyProvisioningCreationAllowed\(\)/g)||[]).length>=2);
-  assert.match(app,/await createMemberNow\(name,pin,isAdmin\)/);
-  assert.match(app,/await createMemberNow\(username,pin,false,reqId\)/);
+  const repair=app.slice(app.indexOf('async function repairMemberAccount'),app.indexOf('function generatedFirstTimePin'));
+  assert.doesNotMatch(app,/createMemberNow|approveRequest\(|addUser\(|bindAuthUserNow|createUserWithEmailAndPassword/);
+  assert.doesNotMatch(html,/id="nu-(?:name|pin|admin)"|onclick="(?:addUser|approveRequest)\(/);
+  assert.match(repair,/repair\/missing-user/);
+  assert.match(repair,/live\.loginMethod==='google'/);
+  assert.ok(repair.indexOf('existingIdentityRepairDecision(')>0);
+  assert.ok(repair.indexOf('if(!repairDecision.ok)throw')>repair.indexOf('existingIdentityRepairDecision('));
+  assert.ok(repair.indexOf('if(!repairPolicy.allowed)throw')>repair.indexOf('if(!repairDecision.ok)throw'));
+  assert.ok(repair.indexOf('await provisionFreshFirebaseAuthForTrainer(')>repair.indexOf('if(!repairPolicy.allowed)throw'));
   assert.match(app,/freeze:await readLegacyProvisioningFreeze\(\),existingHandle:username,targetHandle:username/);
   assert.match(html,/window\.__POGO_LEGACY_PROVISIONING_ENFORCEMENT__=false/);
   assert.doesNotMatch(html,/window\.__POGO_LEGACY_PROVISIONING_ENFORCEMENT__=true/);

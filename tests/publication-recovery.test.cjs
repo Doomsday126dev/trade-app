@@ -18,6 +18,18 @@ test('normal publication confirms promptly and clears durable pending marker',as
  const h=setup(async()=>({ok:true,status:'published'}));await h.start();
  assert.equal((await h.controller.publishAcceptedProjection()).ok,true);assert.equal((await h.controller.snapshot()).lastProjectionError,'');assert.equal(await h.journal.getMeta('public-publication-pending-v1'),null);await h.controller.deactivate();
 });
+test('an intentional hold on a public link clears a retry without claiming publication',async()=>{
+ let attempts=0;
+ const h=setup(async()=>{if(++attempts===1)throw Error('offline');return {ok:true,status:'withheld'};});
+ await h.start();
+ assert.equal((await h.controller.publishAcceptedProjection()).ok,false);
+ assert.ok(await h.journal.getMeta('public-publication-pending-v1'));
+ const result=await h.controller.publishAcceptedProjection({kind:'owned_list_edit'});
+ assert.deepEqual([result.ok,result.status,result.count,attempts],[true,'withheld',0,2]);
+ assert.equal((await h.controller.snapshot()).lastProjectionError,'');
+ assert.equal(await h.journal.getMeta('public-publication-pending-v1'),null);
+ await h.controller.deactivate();
+});
 test('transient failure automatically converges in seconds without another edit',async()=>{
  let calls=0;const h=setup(async()=>{if(++calls===1)throw Error('temporary transport failure');return {ok:true,status:'published'};});await h.start();
  await h.controller.publishAcceptedProjection();assert.ok((await h.controller.snapshot()).lastProjectionError);assert.equal((await h.controller.snapshot()).pendingCount,0);

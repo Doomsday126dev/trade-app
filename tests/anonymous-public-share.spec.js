@@ -3,25 +3,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 
-const publicProjection=Object.freeze({
-  version:1,
-  username:'PublicTrainer',
-  profile:Object.freeze({friendCode:'1234 5678 9012',bio:'Public trade notes only.',discord:'public-trainer',avatarPokemon:'',lastUpdated:1_788_000_000_000}),
-  lists:Object.freeze({
-    wishlist:Object.freeze({
-      Pikachu:Object.freeze({p:'H',mod:'female',shiny:true,backgroundId:'location-gofest2026chicago'}),
-      Eevee:Object.freeze({p:'M'})
-    }),
-    dynamax:Object.freeze({}),
-    gmax:Object.freeze({}),
-    costumes:Object.freeze({})
-  }),
-  publishedListTypes:Object.freeze(['wishlist','dynamax','gmax','costumes']),
-  updatedAt:1_788_000_000_000
-});
-
-const paddedSpritePath=path.join(__dirname,'..','assets','sprites','go','pikachu-world-champs-2025.png');
-const regularSprite='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="12" fill="#8b7cf6"/></svg>';
+const {publicProjection,installPublicFirebase,assertPublicPrivacy}=require('./helpers/anonymous-reader.cjs');
 
 // Literal policy oracles must retain the requirements in each fixture. Deriving
 // an expected query from only {no} incorrectly treats special wants as ordinary.
@@ -44,75 +26,39 @@ function representativePublicProjection(){
   return{...publicProjection,version:2,declarations,declarationCount:declarations.length};
 }
 
-async function installPublicFirebase(page,{exists=true,projection=publicProjection,backgroundSnapshot=null,realSprites=false,live=false,deferredFirst=false}={}){
-  const requests=[];
-  page.on('request',request=>requests.push(request.url()));
-  await page.route('**/sw.js*',route=>route.abort());
-  await page.route('https://static.cloudflareinsights.com/**',route=>route.abort());
-  const spriteResponse=route=>{
-    if(realSprites)return route.continue();
-    const padded=route.request().url().includes('snom.png')||route.request().url().includes('/872.png');
-    if(padded)return route.fulfill({path:paddedSpritePath,contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'}});
-    return route.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:regularSprite});
-  };
-  await page.route('https://img.pokemondb.net/**',spriteResponse);
-  await page.route('https://images.weserv.nl/**',spriteResponse);
-  await page.route('https://raw.githubusercontent.com/PokeAPI/sprites/**',route=>realSprites?route.continue():route.fulfill({
-    contentType:'image/svg+xml',
-    headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},
-    body:regularSprite
-  }));
-  await page.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',route=>route.fulfill({
-    contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
-    body:"export function initializeApp(config,name){globalThis.__publicFirebaseApp={config,name};return globalThis.__publicFirebaseApp}"
-  }));
-  await page.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js',route=>route.fulfill({
-    contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
-    body:`export class ReCaptchaEnterpriseProvider{constructor(siteKey){this.siteKey=siteKey}}
-      export function initializeAppCheck(){globalThis.__publicShareOrder=['app-check-init'];return{kind:'public-app-check'}}
-      export async function getToken(){globalThis.__publicShareOrder.push('app-check-token');globalThis.__publicShareTokenReady=true;return{token:'test-only'}}`
-  }));
-  await page.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js',route=>route.fulfill({
-    contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
-    body:`const projection=${JSON.stringify(projection)},backgroundSnapshot=${JSON.stringify(backgroundSnapshot)};
-      ${live?`export function onValue(target,onData,onError){globalThis.__livePublicPath=target.path;globalThis.__livePublicData=onData;globalThis.__livePublicError=onError;globalThis.__livePublicSubscriptions=(globalThis.__livePublicSubscriptions||0)+1;return()=>{globalThis.__livePublicSubscriptions--;};}`:''}
-      export function getDatabase(){return{kind:'public-database'}}
-      export function ref(_database,path){return{path}}
-      export async function get(target){
-        globalThis.__publicGetCount=(globalThis.__publicGetCount||0)+1;
-        if(target.path.startsWith('backgroundStores/')){globalThis.__publicShareReads=(globalThis.__publicShareReads||[]).concat(target.path);return{exists:()=>backgroundSnapshot!==null,val:()=>backgroundSnapshot};}
-        if(${deferredFirst?'true':'false'}&&globalThis.__publicGetCount===1)return new Promise((_resolve,reject)=>{globalThis.__rejectFirstPublic=reject;});
-        globalThis.__publicShareOrder.push('database-read');
-        globalThis.__publicShareReads=(globalThis.__publicShareReads||[]).concat(target.path);
-        if(!globalThis.__publicShareTokenReady)throw new Error('read-before-app-check');
-        return{exists:()=>${exists?'true':'false'},val:()=>${exists?'projection':'null'}};
-      }`
-  }));
-  return requests;
-}
-
-async function assertPublicPrivacy(page,expectedReads=['publicShares/PublicTrainer']){
-  await expect(page.locator('#share-view')).toBeVisible();
-  await expect(page.locator('#login-pg')).toBeHidden();
-  await expect(page.locator('#app')).toBeHidden();
-  await expect(page.locator('#share-language-trigger')).toBeVisible();
-  await expect(page.locator('#share-list-out')).not.toContainText(/sync|favorite|journal|recovery|admin/i);
-  const evidence=await page.evaluate(()=>({
-    diagnostics:window.__pogoPublicShareDiagnostics,
-    reads:window.__publicShareReads,
-    order:window.__publicShareOrder,
-    authLoaded:performance.getEntriesByType('resource').some(entry=>/firebase-auth\.js/.test(entry.name)),
-    privateModules:performance.getEntriesByType('resource').filter(entry=>/accountSync|trainerTagPanel|application\.js/.test(entry.name)).map(entry=>entry.name)
-  }));
-  expect(evidence.diagnostics.authSdkRequested).toBe(false);
-  expect(evidence.diagnostics.privateReads).toBe(0);
-  expect(evidence.reads).toEqual(expectedReads);
-  expect(evidence.order).toEqual(['app-check-init','app-check-token','database-read']);
-  expect(evidence.authLoaded).toBe(false);
-  expect(evidence.privateModules).toEqual([]);
-}
-
 test.describe('anonymous public share bootstrap',()=>{
+
+test('a shared link opens only a compact language picker, including after translation',async({page})=>{
+  await installPublicFirebase(page,{projection:publicProjection});
+  await page.goto('./?view=PublicTrainer&list=wishlist');
+  const opener=page.locator('#share-language-trigger');
+  await expect(page.locator('#share-view .share-pcard').first()).toBeVisible();
+  await opener.click();
+  const chooser=page.locator('#settings-language'),panel=page.locator('#settings-modal');
+  await expect(chooser).toBeFocused();
+  await expect(panel.locator('.settings-account-only:visible')).toHaveCount(0);
+  await expect(panel.locator('button:visible')).toHaveCount(1);
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  for(const [width,height,locale] of [[1440,900,'de'],[320,640,'ja'],[390,844,'es'],[768,1024,'en']]){
+    await page.setViewportSize({width,height});
+    await chooser.selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('lang',locale);
+    await expect(panel.locator('h2:visible')).toHaveCount(1);
+    await expect(panel.locator('#settings-title')).toHaveText(await panel.locator('#settings-language-heading').textContent());
+    await expect(panel.locator('.settings-account-only:visible')).toHaveCount(0);
+    await expect(chooser).toBeFocused();
+    await expect(chooser).toBeInViewport({ratio:1});
+    const bounds=await panel.locator('.settings-modal').boundingBox();
+    expect(bounds.width).toBeLessThanOrEqual(Math.min(width,580));
+    expect(bounds.height).toBeLessThan(height*.8);
+    await page.keyboard.press('Tab');await expect(panel.locator('.settings-modal-close')).toBeFocused();
+    await page.keyboard.press('Tab');await expect(chooser).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
   test('reviewed Max and Rockruff shared art works without private catalog data and never guesses a Gmax style',async({page})=>{
     const names=['Charmander (Dynamax)','Toxtricity (Amped) (Dynamax)','Toxtricity (Low Key) (Dynamax)','Urshifu (Single Strike) (Dynamax)','Urshifu (Rapid Strike) (Dynamax)','Rockruff (Dusk)','Urshifu (Gigantamax)'];
     const declarations=names.map(name=>({intent:'lf',name,category:name.includes('Gigantamax')?'gmax':name.includes('Dynamax')?'dynamax':'wishlist',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}));
@@ -309,6 +255,8 @@ test.describe('anonymous public share bootstrap',()=>{
     await high.locator('[data-public-share-action="toggle-section"]').click();
     await high.locator('[data-public-share-action="more-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(160);
+    await expect(high.locator('.share-pcard').nth(80)).toBeInViewport({ratio:0.8});
+    await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
     while(await high.locator('[data-public-share-action="more-section"]').count())await high.locator('[data-public-share-action="more-section"]').click();
     await expect(high.locator('.share-pcard')).toHaveCount(1000);
     await expect(high.locator('.share-pgrid')).toContainText('Snorlax');
@@ -603,6 +551,21 @@ test.describe('anonymous public share bootstrap',()=>{
     await installPublicFirebase(page,{exists:false});
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
     await expect(page.locator('#share-list-out')).toContainText('not published');
+    await expect(page.locator('#share-hdr').getByRole('heading',{level:1})).toContainText('PublicTrainer',{timeout:1800});
+    const theme=page.locator('.share-meta-banner .aw-theme');
+    await expect(theme).toBeVisible();
+    const current=await theme.getAttribute('aria-pressed');
+    await theme.press('Enter');await expect(theme).toBeFocused();
+    await expect(theme).toHaveAttribute('aria-pressed',current==='true'?'false':'true');
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.locator('#aw-browse,.aw-dock')).toHaveCount(0);
+    await page.locator('#share-language-trigger').click();
+    await page.locator('#settings-language').selectOption('es');
+    await expect(page.locator('html')).toHaveAttribute('lang','es');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#share-hdr')).toContainText('Lista de intercambios de PublicTrainer');
+    await expect(page.locator('#share-list-out')).toContainText('Este Entrenador aún no ha publicado una lista.');
+    await expect(page.locator('[data-public-share-action="retry"]')).toHaveText('Intentar de nuevo');
     await expect(page.locator('#login-pg')).toBeHidden();
     expect(await page.evaluate(()=>window.__publicShareReads)).toEqual(['publicShares/PublicTrainer']);
   });
@@ -623,7 +586,7 @@ test('public cards show exact saved background art beside plain requests',async(
   await expect(decorated.locator('img.share-pcard-background')).toHaveAttribute('src',record.url);
   expect(await decorated.locator('img.share-pcard-background').evaluate(async image=>{await image.decode();return image.naturalWidth;})).toBeGreaterThan(32);
   await expect(plain.locator('.share-pcard-background-label, img.share-pcard-background')).toHaveCount(0);
-  for(const width of [390,1440]){await page.setViewportSize({width,height:width===390?844:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`/tmp/trade170-public-background-${info.project.name}-${width}.png`,animations:'disabled'});}
+  for(const width of [390,1440]){await page.setViewportSize({width,height:width===390?844:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`${test.info().outputPath()}/trade170-public-background-${info.project.name}-${width}.png`,animations:'disabled'});}
   const evidence=await page.evaluate(()=>({reads:window.__publicShareReads,authLoaded:performance.getEntriesByType('resource').some(entry=>/firebase-auth\.js/.test(entry.name)),privateModules:performance.getEntriesByType('resource').filter(entry=>/accountSync|application\.js/.test(entry.name)).map(entry=>entry.name)}));
   expect(evidence.reads).toEqual(['publicShares/PublicTrainer',`backgroundStores/${token}/snapshots/r1`]);expect(evidence.authLoaded).toBe(false);expect(evidence.privateModules).toEqual([]);
   await page.evaluate(next=>__livePublicData({exists:()=>true,val:()=>next}),{...projection,version:2,declarations:[declaration('Pikachu','M')],declarationCount:1,backgroundRef:undefined,backgroundRevision:undefined});

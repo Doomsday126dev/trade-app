@@ -1,3 +1,5 @@
+const {selectableCount}=require('./helpers/catalogue-snapshot.cjs');
+const {install}=require('./helpers/normal-sync.cjs');
 const{test,expect}=require('@playwright/test'),fs=require('fs'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs');test.use({serviceWorkers:'block'});
 const records=require('../data/catalogue-selectable-repair.json').records;
 for(const shiny of [false,true])test('all61 ordinary identities select, persist and render in editor, list and export '+shiny,async({page},info)=>{
@@ -8,7 +10,7 @@ for(const shiny of [false,true])test('all61 ordinary identities select, persist 
  await normalFixture(page);
  await page.route('**/*',route=>{const file=files.get(route.request().url());return file?route.fulfill({path:file,contentType:'image/png',headers:{'access-control-allow-origin':'*'}}):route.fallback();});
  await page.evaluate(urls=>Promise.all(urls.map(async url=>{const img=new Image;img.src=url;await img.decode();})),[...files.keys()]);
- const expected=require('../scripts/reconcile-catalogue.cjs').loadIdentities().all.map(r=>r.catalogId).sort();expect(await page.evaluate(()=>_specialAllItems().map(r=>r.catalogId).sort())).toEqual(expected);expect(expected.length).toBe(1765);
+ const expected=require('../scripts/reconcile-catalogue.cjs').loadIdentities().all.map(r=>r.catalogId).sort();expect(await page.evaluate(()=>_specialAllItems().map(r=>r.catalogId).sort())).toEqual(expected);expect(expected.length).toBe(selectableCount);
  const names=records.map(r=>r.name);expect(await page.evaluate(names=>names.filter(name=>!_specialAllItems().some(e=>e.name===name)),names)).toEqual([]);
  expect(await page.evaluate(({names,shiny})=>addManagedIntentEntries('lf',names.map(name=>({name,p:'H',shiny}))),{names,shiny})).toBe(true);await page.evaluate(()=>managedAccountSyncRuntime.controller.drain());await settled(page);
  const result=await page.evaluate(async({names,shiny})=>{
@@ -17,5 +19,5 @@ for(const shiny of [false,true])test('all61 ordinary identities select, persist 
   const blob=await renderProductShareImage(entries,'Ordinary catalogue');return{routes,editor,count:entries.length,blobType:blob.type,blobBytes:blob.size};
  },{names,shiny});expect(result.count).toBe(61);expect(result.blobType).toBe('image/png');expect(result.blobBytes).toBeGreaterThan(10000);
  for(const row of records){const expected=row[shiny?'shinyArt':'normalArt'].url,r=result.routes.find(r=>r.name===row.name),editor=result.editor.find(r=>r.name===row.name);expect(r.shiny).toBe(shiny);expect(r.inline).toBe(expected);expect(r.public[0]).toBe(expected);expect(r.list).toBe(expected);expect(r.export[0]).toContain(expected);expect(editor).toMatchObject({name:row.name,label:row.name,shiny,url:expected});expect(editor.width).toBeGreaterThan(0);if(shiny)expect(r.public.some(url=>/\/home\/(?!shiny\/)/.test(url))).toBe(false);}
- fs.mkdirSync('/tmp/trade163-evidence',{recursive:true});fs.writeFileSync('/tmp/trade163-evidence/runtime-'+info.project.name+'-'+shiny+'.json',JSON.stringify(result,null,2));const saved=await page.evaluate(()=>structuredClone(__normal.remote)),source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');await install(page,saved);await settled(page);expect(await page.evaluate(({names,shiny})=>productDeclarations().entries.filter(e=>names.includes(e.name)&&e.shiny===shiny).length,{names,shiny})).toBe(61);await page.evaluate(()=>stopAccountSyncRuntime());
+ fs.writeFileSync(info.outputPath('runtime-'+shiny+'.json'),JSON.stringify(result,null,2));const saved=await page.evaluate(()=>structuredClone(__normal.remote));await install(page,saved);await settled(page);expect(await page.evaluate(({names,shiny})=>productDeclarations().entries.filter(e=>names.includes(e.name)&&e.shiny===shiny).length,{names,shiny})).toBe(61);await page.evaluate(()=>stopAccountSyncRuntime());
 });

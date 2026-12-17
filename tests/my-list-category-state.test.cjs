@@ -26,18 +26,88 @@ test('category compatibility selection remains in memory and cannot create remot
  vm.runInNewContext(source,context);context.setMyList('gmax');assert.equal(context.myListType,'gmax');assert.deepEqual(calls,['gmax']);
  assert.doesNotMatch(source,/localStorage|sessionStorage|queueSync|writeList/);
 });
+function renderFixture(){
+ const model={entries:[{name:'Synthetic'}]},calls=[],input={value:''};
+ const context={
+   backgroundOwnerRuntime:null,BACKGROUND_ROLLOUT:{enabled:false},renderBackgroundRecovery(){},
+   initialListLoad:null,combinedOwner:'Trainer',cur:'Trainer',auth:null,myListFilterTimer:0,myListFilterGeneration:0,
+   clearTimeout:()=>{},productDeclarations:()=>model,renderCombinedList:(value,loading)=>calls.push({value,loading}),
+   renderIntentEntries:(_query,value)=>calls.push({value}),renderTradeComparisonReturn(){},renderOwnerShareRepublishNotice(){},
+   document:{getElementById:id=>id==='combined-filter'?input:id==='tab-mylist'?{classList:{toggle(){}}}:null}
+ };
+ vm.runInNewContext(render,context);
+ return{context,model,input,calls};
+}
 test('one fresh declaration snapshot drives visible wants and review state',()=>{
- const model={entries:[{name:'Synthetic'}]},calls=[],input={value:''},context={backgroundOwnerRuntime:null,BACKGROUND_ROLLOUT:{enabled:false},renderBackgroundRecovery(){},productShareIsOpen:()=>false,managedSessionCache:{snapshot:()=>({activeOwner:null})},cur:'',auth:null,myListFilterTimer:0,myListFilterGeneration:0,clearTimeout:()=>{},productDeclarations:()=>model,renderCombinedList:value=>calls.push(value),renderIntentEntries:(_query,value)=>calls.push(value),renderTradeComparisonReturn:()=>{},renderOwnerShareRepublishNotice:()=>{},document:{getElementById:id=>id==='combined-filter'?input:id==='tab-mylist'?{classList:{toggle:()=>{}}}:null}};
- vm.runInNewContext(render,context);context.renderMyList('synthetic');assert.equal(input.value,'synthetic');assert.deepEqual(calls,[model,model]);
+ const {context,model,input,calls}=renderFixture();
+ context.renderMyList('synthetic');
+ assert.equal(input.value,'synthetic');
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].value,model);
+ assert.equal(calls[1].value,model);
+ assert.equal(calls[0].loading,false);
+});
+test('an interim empty legacy read preserves the visible list only until that owner finishes loading',()=>{
+ const {context,model,calls}=renderFixture();
+ const start=context.initialListLoad={current:()=>true};
+ context.renderMyList();
+ assert.equal(calls[0].value,model);
+ const empty={entries:[]};
+ context.productDeclarations=()=>empty;
+ context.renderMyList();
+ assert.equal(calls.length,2);
+ assert.equal(start.redraw,true);
+ context.initialListLoad=null;
+ context.renderMyList();
+ assert.deepEqual(calls.slice(2),[{value:empty,loading:false},{value:empty}]);
+});
+test('a new owner never sees the previous list and a cold load does not report zero wants',()=>{
+ const {context,calls}=renderFixture();
+ context.initialListLoad={current:()=>true};
+ context.renderMyList();
+ const empty={entries:[]};
+ context.productDeclarations=()=>empty;
+ context.cur='New';
+ context.initialListLoad.current=()=>false;
+ context.renderMyList();
+ assert.deepEqual(calls[2],{value:empty,loading:false});
+ context.initialListLoad={current:()=>true};
+ context.renderMyList();
+ assert.deepEqual(calls[4],{value:empty,loading:true});
+ assert.equal(context.initialListLoad.redraw,true);
+ assert.match(combined,/count=pending\?'…':i18nCore\.formatNumber\(counts\[key\]\)/);
 });
 test('an empty unified list renders an explicit empty state rather than stale category controls',()=>{
- assert.match(combined,/if\(!active\.length\)host\.innerHTML=/);assert.match(combined,/contextSearch\.empty/);
+ const empty=block('if(!active.length){\n    const message=pending?', '// Filtering can move');
+ assert.match(empty,/const message=pending\?i18nCore\.t\('apri\.loadingRevision'\):emptyWantsLabel\(wantsPriorityFilter\)/);
+ assert.match(empty,/host\.innerHTML=.*role="status".*escHtml\(message\)/);
+ const fn=block('const wantScopeLabels=','function addWantsFilters(')+block('function emptyWantsLabel(','function renderCombinedList(');
+ const label=vm.runInNewContext(fn+';emptyWantsLabel',{i18nCore:{t:(key,args)=>args?key+' '+Object.values(args).join(' '):key}});
+ assert.equal(label('ALL'),'apri.firstWant');
+ for(const [scope,key]of Object.entries({H:'high',M:'medium',L:'low'}))assert.equal(label(scope),'workflow.priorityEmpty priority.'+key);
+ assert.equal(label('SHINY'),'apri.emptyScope order.special');
+ assert.equal(label('BACKGROUND'),'apri.emptyScope share.backgrounds');
  assert.doesNotMatch(myList,/mylist-category-heading|mylist-category-name/);
 });
-test('category count compatibility reads declarations instead of raw duplicate aliases',()=>{
- const source=block('function myListCategoryCount(','function updateMyListCategoryChrome(');
- const fn=source.slice(0,source.indexOf('\n'));const context={myListIntent:'lf'};vm.runInNewContext(fn,context);
- assert.equal(context.myListCategoryCount('gmax',{entries:[{intent:'lf',category:'gmax'},{intent:'ft',category:'gmax'},{intent:'lf',category:'wishlist'}]}),1);
+test('the shared declaration adapter counts only wants in the requested category, ignoring raw aliases',()=>{
+ const source=block('function productDeclarations(','function setMyListIntent(');
+ const window={};
+ vm.runInNewContext(require('node:fs').readFileSync(path.join(root,'js/domain/priorityValues.js'),'utf8'),{window});
+ const context={priorityValueDomain:window.PogoDomain.priorityValues,
+   accountSyncCatalogEntryForName:(type,name)=>({name,no:25}),pokemonDisplayName:entry=>entry.name};
+ vm.runInNewContext(source,context);
+ const publicDeclarations=[
+   {intent:'lf',category:'gmax',name:'Pikachu',p:'H'},
+   {intent:'ft',category:'gmax',name:'Pikachu',p:'L'},
+   {intent:'lf',category:'wishlist',name:'Pikachu',p:'M'}
+ ];
+ const data={users:{Blu:{publicDeclarations}},gmax:{Blu:{'GMax Pikachu':'L'}}};
+ const before=JSON.stringify(data),entries=context.productDeclarations('Blu',data).entries;
+ assert.equal(entries.filter(e=>e.category==='gmax').length,1);
+ assert.deepEqual(Array.from(entries,e=>[e.name,e.intent,e.category,e.p]),[
+   ['Pikachu','lf','gmax','H'],['Pikachu','lf','wishlist','M']
+ ]);
+ assert.equal(JSON.stringify(data),before);
 });
 test('CSV exports the unified wants snapshot without changing selection or writing Firebase',()=>{
  const csv=block('function exportMyListCSV(','let publicLinkAttempt=');assert.match(csv,/productTextRows\(\)/);assert.match(csv,/wants\.csv/);
@@ -48,6 +118,7 @@ test('CSV exports the unified wants snapshot without changing selection or writi
   Blob:class{constructor(parts){this.text=parts.join('');}},URL:{createObjectURL(blob){captured.csv=blob.text;return'blob:fixture';},revokeObjectURL(url){captured.revoked=url;}},document:{createElement:()=>anchor,body:{append:()=>{}}}};
  vm.runInNewContext(csv,context);context.exportMyListCSV();
  assert.equal(captured.csv,'"name","note"\n"\'=SUM(A1)","say ""hi"""\n"\'@cmd","safe"');
+ assert.equal(context.productCsvText([{note:'  + one more',name:'Pikachu'}]),'"note","name"\n"\'  + one more","Pikachu"');
  assert.equal(anchor.download,'pogo-AuditOwner-wants.csv');assert.equal(captured.clicked,true);assert.equal(captured.removed,true);assert.equal(captured.revoked,'blob:fixture');assert.equal(JSON.stringify(entries),before);
 
 });

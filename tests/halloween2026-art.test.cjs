@@ -14,5 +14,15 @@ test('release evidence is regional and separately corroborated, never inferred s
  const rows=read('data/costume-release-evidence.json').entries.filter(r=>r.id.startsWith('announcement:2026-halloween:'));assert.equal(rows.length,5);for(const r of rows){assert.equal(r.lifecycleStatus,'released');assert.equal(r.artworkStatus,'exact-reviewed');assert.match(r.dateMeaning,/10 a.m. local/);assert.equal(r.corroboratingEvidence.length,2);assert.match(r.evidenceUrl,/pokemongo.com/);}assert.match(proof.sourceDiscrepancy,/unreleased badge/);
 });
 test('public dex compact encoding preserves every generated name, number and Dynamax index under existing budget',()=>{
- const generator=fs.readFileSync(path.join(root,'scripts/generate-public-sprite-dex.cjs'),'utf8');const funcs=generator.slice(generator.indexOf('function normalize('),generator.indexOf('\nfunction main('));const rows=vm.runInNewContext('(()=>{'+funcs+';return sourceRows()})()',{fs,path,vm,root,require:require('node:module').createRequire(path.join(root,'scripts/generate-public-sprite-dex.cjs'))});for(const row of rows.rows)assert.equal(window.PogoDomain.publicPokemonDex.dex(row.name),row.no,row.name);assert.ok(fs.statSync(path.join(root,'js/domain/publicPokemonDex.js')).size<35000);
+ const {rows,dynamaxIndexes}=require('../scripts/generate-public-sprite-dex.cjs').sourceRows();
+ const runtime=window.PogoDomain.publicPokemonDex;
+ assert.equal(runtime.size,rows.length);
+ assert.equal(runtime.dynamaxSize,dynamaxIndexes.length);
+ const dynamax=new Set(dynamaxIndexes);
+ for(const [index,row] of rows.entries()){
+  assert.equal(runtime.dex(row.name),row.no,row.name);
+  assert.equal(runtime.dynamaxBase(row.name,row.no),dynamax.has(index)?row.name.slice(0,-' (Dynamax)'.length):'',row.name);
+  assert.equal(runtime.dynamaxBase(row.name,row.no+1),'',row.name);
+ }
+ assert.ok(fs.statSync(path.join(root,'js/domain/publicPokemonDex.js')).size<35000);
 });

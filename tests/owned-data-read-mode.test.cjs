@@ -70,3 +70,41 @@ test('retired surfaces are replaced by owned or read-only interim behavior',()=>
   assert.match(source,/if\(TRAINER_FIRST_INTERIM_ENABLED\)\{renderEventsOnly\(\);if\(!_eventInflight/);
   assert.match(source,/typeof TRAINER_FIRST_INTERIM_ENABLED!=='undefined'&&TRAINER_FIRST_INTERIM_ENABLED/);
 });
+
+test('the community picker clears stale membership before legacy options can be read',()=>{
+  const app=readFileSync(path.join(__dirname,'../js/app/application.js'),'utf8');
+  const picker=require('acorn').parse(app,{ecmaVersion:'latest'}).body.find(node=>
+    node.type==='FunctionDeclaration'&&node.id.name==='renderMemberCommunitySwitcher');
+  assert.ok(picker);
+  const {Script}=require('node:vm');
+  const render=new Script(app.slice(picker.start,picker.end)+'\nrenderMemberCommunitySwitcher();');
+  const classes=new Set(['with-community-choice']);
+  const root={classList:{toggle:(key,enabled)=>enabled?classes.add(key):classes.delete(key)}};
+  const el={classList:new Set(),style:{},innerHTML:''};
+  el.classList.remove=key=>el.classList.delete(key);
+  let reads=0;
+  const context={
+    document:{getElementById:id=>({'member-community-switcher':el,app:root})[id]},
+    memberCommunityOptions:()=>{reads++;return [{id:'group',name:'Group'}];},
+    getCurrentCommunityId:()=>'group',escHtml:s=>s
+  };
+  for(const flags of [
+    {MULTI_COMMUNITY_ENABLED:false,cur:'Alice'},
+    {MULTI_COMMUNITY_ENABLED:true,cur:'Alice',TRAINER_FIRST_INTERIM_ENABLED:true},
+    {MULTI_COMMUNITY_ENABLED:true,cur:null,TRAINER_FIRST_INTERIM_ENABLED:false}
+  ]){
+    classes.add('with-community-choice');
+    el.classList.add('show');el.innerHTML='Previous group';el.style.display='';
+    render.runInNewContext({...context,...flags});
+    assert.equal(reads,0);
+    assert.equal(el.innerHTML,'');
+    assert.equal(el.classList.has('show'),false);
+    assert.equal(el.style.display,'none');
+    assert.equal(classes.has('with-community-choice'),false);
+  }
+  render.runInNewContext({...context,MULTI_COMMUNITY_ENABLED:true,cur:'Alice',TRAINER_FIRST_INTERIM_ENABLED:false});
+  assert.equal(reads,1);
+  assert.match(el.innerHTML,/>Group</);
+  assert.equal(el.classList.has('show'),true);
+  assert.equal(classes.has('with-community-choice'),true);
+});

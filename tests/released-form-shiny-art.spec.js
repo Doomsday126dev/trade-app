@@ -1,4 +1,5 @@
-const {test,expect}=require('@playwright/test'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs'),rows=require('../data/reviewed-form-shiny-assets.json').records,fs=require('fs'),source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');
+const {install}=require('./helpers/normal-sync.cjs');
+const {test,expect}=require('@playwright/test'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs'),rows=require('../data/reviewed-form-shiny-assets.json').records;
 for(let offset=0;offset<rows.length;offset+=16){const batch=rows.slice(offset,offset+16);
 test('47 exact forms select, save Shiny, reload and render publicly without form crossover — group '+(offset/16+1),async({page},info)=>{
  await normalFixture(page);const canonical=await page.evaluate(rows=>rows.map(r=>{const item=_specialAllItems().find(e=>costumeSpriteCatalogDomain.resolve({name:e.name})?.names.includes(r.name));if(!item)throw Error('Not selectable '+r.name);return{...r,name:item.name,label:pokemonDisplayName(item),dn:item.dn};}),batch);
@@ -7,7 +8,7 @@ test('47 exact forms select, save Shiny, reload and render publicly without form
  for(const r of canonical){const entry=await page.evaluate(name=>productDeclarations().entries.find(e=>e.name===name),r.name);expect(entry).toMatchObject({shiny:true});if(r.no!==201)expect(entry.gender).toBe('f');await page.evaluate(e=>openCombinedEditor(combinedKey(e)),entry);await expect(page.locator('#combined-shiny')).toBeChecked();await page.keyboard.press('Escape');}
  await page.evaluate(()=>{document.getElementById('app').style.display='none';document.getElementById('share-view').classList.add('active');allData.users[cur].publicDeclarations=__normal.remote.publicShares.NormalProduct.declarations.filter(e=>e.name!=='Pikachu');renderShareView(cur,'wishlist');});
  for(const r of canonical){const img=page.locator('.share-pcard img[title='+JSON.stringify(r.name)+']');await expect(img).toHaveAttribute('src',r.asset);expect(await img.evaluate(async i=>{i.loading='eager';await i.decode();return i.naturalWidth})).toBeGreaterThan(32);}
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('#toast')).toBeHidden({timeout:7000});await page.screenshot({path:'/tmp/released-form-shiny-local/public-'+info.project.name+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('#toast')).toBeHidden({timeout:7000});await page.screenshot({path:test.info().outputPath()+'/public-'+info.project.name+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
 });
 }
 test('all normal/Shiny form models decode with exact form and legitimate gender sharing',async({page})=>{

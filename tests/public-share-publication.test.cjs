@@ -59,6 +59,21 @@ test('RTDB-stripped empty categories remain valid when a recognized list is pres
   assert.deepEqual(JSON.parse(JSON.stringify(result.snapshot.lists)),{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}});
 });
 
+test('legacy readers keep partial list shapes while new publish receipts require all markers',()=>{
+  const check=publication.publicShareProjectionStatus;
+  const username='TrainerA',receipt={username,requirePublishedTypes:true};
+  const older={version:1,username,profile:{},lists:{wishlist:{Pikachu:'H'}}};
+  for(const publishedListTypes of [undefined,[],['wishlist','gmax','dynamax','gmax'],['wishlist','gmax','costumes','unknown']]){
+    const partial={...older,publishedListTypes};
+    assert.equal(check(partial,{username}).status,'published');
+    assert.equal(check(partial,receipt).status,'projection_incomplete');
+  }
+  const complete={...older,publishedListTypes:['costumes','wishlist','gmax','dynamax']};
+  assert.equal(check(complete,receipt).status,'published');
+  assert.equal(check({...complete,lists:{}},receipt).status,'published_empty');
+  assert.equal(check(complete,{...receipt,username:'TrainerB'}).ok,false);
+});
+
 test('completeness marker distinguishes a genuinely empty share from an incomplete projection',()=>{
   const empty={version:1,username:'TrainerA',profile:{},publishedListTypes:['wishlist','dynamax','gmax','costumes']};
   const result=publication.publicShareProjectionStatus(empty,{username:'TrainerA'});
@@ -232,7 +247,7 @@ test('owner republish prompt reads only the owner projection and clears after ve
 
 test('only confirmed list and profile changes request automatic publication',()=>{
   const writeUser=between('async function writeUser(u,data)','function canWriteLoginDirectoryNow');
-  const writeList=between('async function writeList(type,u,list,{previousList,orderModel}={})','function refreshAddPokemonChoices');
+  const writeList=between('async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={})','function refreshAddPokemonChoices');
   const canonicalAck=between('async function publishAccountSyncProjection','function retireMigratedLegacyListQueue');
   const profile=between('async function saveProfile(event){','// ── UI HELPERS');
   assert.doesNotMatch(writeUser,/publicShare|requestPublicSharePublication/);

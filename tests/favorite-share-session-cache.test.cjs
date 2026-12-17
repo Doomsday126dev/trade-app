@@ -385,3 +385,75 @@ test('a handful of hung reads cannot block the other 98 records in a 100-Favorit
   timers.expireAll();await pending;
   assert.ok(maxActive<=4);assert.equal(started,100);assert.equal(cache.summary(list).checked,100);assert.equal(cache.summary(list).failed,2);assert.equal(cache.summary(list).published,98);
 });
+
+test('retrying a scope rereads only its transient errors and keeps other cached candidates',async()=>{
+  const list=favorites(4),calls=[];
+  const cache=loadCache({read:async name=>{
+    calls.push(name);
+    if(name==='Trainer-2')return{ok:false,error:{code:'permission-denied'}};
+    if(calls.length<=4&&name!=='Trainer-0')return{ok:false,error:{code:'offline'}};
+    return{ok:true,value:share(name)};
+  }});
+  cache.activate({uid:'u',username:'Owner'});
+  await cache.hydrate(list);
+  const events=[],first=cache.peek(list[0]),other=cache.peek(list[3]);
+  const {summary}=await cache.retryUnavailable(list,{onlyKeys:new Set(list.slice(0,3).map(item=>item.key)),onProgress:({completed,total})=>events.push([completed,total])});
+  assert.deepEqual(calls.slice(4),['Trainer-1']);
+  assert.deepEqual(events,[[1,1]]);
+  assert.equal(cache.peek(list[0]),first);
+  assert.equal(cache.peek(list[3]),other);
+  assert.equal(summary.failed,1);
+  assert.equal(summary.published,2);
+  assert.equal(summary.invalid,1);
+  assert.equal(summary.checked,4);
+  await cache.retryUnavailable(list,{onlyKeys:new Set()});
+  assert.equal(calls.length,5);
+});
+test('a late retry cannot evict a newly added Favorite or undo a rebind',async()=>{
+  const list=favorites(2),extra=favorites(3)[2],calls=[];
+  const cache=loadCache({read:async name=>{
+    calls.push(name);
+    return calls.length===1?{ok:false,error:{code:'timeout'}}:{ok:true,value:share(name)};
+  }});
+  cache.activate({uid:'u',username:'Owner'});
+  await cache.hydrate(list);
+  const rebound={...list[1],targetUid:'updated-target'};
+  await cache.retryUnavailable(list,{onProgress(){
+    cache.syncFavorites([list[0],extra,rebound]);
+    // A concurrent UI render can already have started a new read.
+    void cache.readFavorite(rebound);
+    void cache.readFavorite(extra);
+  }});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(cache.peek(extra)?.status,'published');
+  assert.equal(cache.peek(rebound)?.targetUid,'updated-target');
+});
+test('batch results cannot outlive the owner that started them, even on the last progress callback',async()=>{
+  for(const operation of ['hydrate','retryUnavailable']){
+    const cache=loadCache({read:async()=>({ok:false,error:{code:'timeout'}})});
+    cache.activate({uid:'a',username:'First'});
+    const list=favorites(1);
+    if(operation==='retryUnavailable')await cache.hydrate(list);
+    await assert.rejects(cache[operation](list,{onProgress:()=>cache.activate({uid:'b',username:'Second'})}),e=>e.code==='favorite-cache/session-changed');
+    assert.equal(cache.snapshot().size,0);
+  }
+});
+test('remove and re-add during a read cannot join a different trainer binding',async()=>{
+  const pending=[],original={...favorites(1)[0],targetUid:'original-target'};
+  const rebound={...original,targetUid:'rebound-target'};
+  const cache=loadCache({read:(name,{targetUid})=>new Promise(resolve=>pending.push({targetUid,resolve}))});
+  cache.activate({uid:'owner',username:'Owner'});
+  const first=cache.readFavorite(original);
+  await new Promise(resolve=>setImmediate(resolve));
+  cache.syncFavorites([]);
+  cache.syncFavorites([rebound]);
+  const second=cache.readFavorite(rebound);
+  await new Promise(resolve=>setImmediate(resolve));
+  pending[0].resolve({ok:true,value:share(original.displayName)});
+  await first;
+  assert.equal(cache.peek(rebound),null);
+  assert.deepEqual(pending.map(item=>item.targetUid),['original-target','rebound-target']);
+  pending[1].resolve({ok:true,value:share(rebound.displayName)});
+  assert.equal((await second).targetUid,'rebound-target');
+  assert.equal(cache.peek(rebound)?.targetUid,'rebound-target');
+});

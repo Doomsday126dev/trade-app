@@ -11,7 +11,7 @@ test('ordinary add reviews High without writing, cancels safely, saves exact siz
  await expect(page.locator('#combined-xxl')).not.toBeChecked();await expect(page.locator('#combined-xxs')).toBeChecked();
  await page.locator('#combined-save').click();await settled(page);await expect(page.locator('#combined-editor-modal')).not.toHaveClass(/open/);
  const saved=await page.evaluate(()=>productDeclarations().entries.find(e=>e.name==='Squirtle'));expect(saved.p).toBe('H');expect(saved.xxs).toBe(true);expect(saved.xxl).toBe(false);
- await page.locator('.myrow[data-name="Squirtle"] .myrow-edit').click();await expect(page.locator('#combined-priority')).toHaveValue('H');await expect(page.locator('[name=combined-size][value=xxs]')).toBeChecked();
+ await page.locator('.myrow[data-name="Squirtle"] .wants-name').click();await expect(page.locator('#combined-priority')).toHaveValue('H');await expect(page.locator('[name=combined-size][value=xxs]')).toBeChecked();
  await page.locator('#combined-preferences>summary').click();await capture(page,'mobile-details');await page.locator('#combined-close').click();
 });
 test('special no-rank default and legacy edit preserve values; desktop and narrow layouts',async({page})=>{
@@ -22,7 +22,7 @@ test('special no-rank default and legacy edit preserve values; desktop and narro
  await page.setViewportSize({width:320,height:568});await capture(page,'small-details');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('#combined-close').click();
  await page.evaluate(async()=>{await addManagedIntentEntries('lf',[{name:'Squirtle',p:'',shiny:true,xxl:true,gender:'f',mod:'F',note:'keep me'}]);});await settled(page);
- await page.locator('.myrow[data-name="Squirtle"] .myrow-edit').click();await expect(page.locator('#combined-priority')).toHaveValue('');await expect(page.locator('#combined-shiny')).toBeChecked();await expect(page.locator('#combined-xxl')).toBeChecked();await expect(page.locator('#combined-gender')).toHaveValue('f');await expect(page.locator('#combined-note')).toHaveValue('keep me');
+ await page.locator('.myrow[data-name="Squirtle"] .wants-name').click();await expect(page.locator('#combined-priority')).toHaveValue('');await expect(page.locator('#combined-shiny')).toBeChecked();await expect(page.locator('#combined-xxl')).toBeChecked();await expect(page.locator('#combined-gender')).toHaveValue('f');await expect(page.locator('#combined-note')).toHaveValue('keep me');
 });
 test('duplicate and keyboard cancellation keep data intact and focus actionable feedback',async({page})=>{
  await normalFixture(page);await page.setViewportSize({width:390,height:844});

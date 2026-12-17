@@ -67,7 +67,7 @@ test('share counts use locale plural rules and locale number formatting',()=>{
 });
 
 test('share renderer routes dynamic chrome through i18n without changing priority identity',()=>{
-  const render=block('function renderShareView(username,type,intent){','// ── SWIPE GESTURES');
+  const render=block('function renderShareView(username,type,intent){','// ── PULL TO REFRESH');
   for(const key of [
     'share.listTitle','share.listTab','share.emptyTitle','share.emptyHelp','share.entryCount',
     'share.flagFemale','share.flagMale','share.flagLucky','share.flagShiny','share.flagXxl','share.flagXxs'
@@ -134,8 +134,13 @@ test('copy success and failure use anonymous-share keys only for share buttons',
 });
 
 test('locale switch rerenders the active share without reads, publication, writes, or URL reset',()=>{
-  const change=block('function changeInterfaceLocale(locale){','let trainerSuggestionTimer');
-  assert.match(change,/renderShareView\(_activeShareView\.username,_activeShareView\.type\)/);
+  const entry=block('function changeInterfaceLocale(locale){','let trainerSuggestionTimer');
+  const share=block('function refreshSharedLanguage(){','function changePokemonGoSearchLocale');
+  const change=entry+share;
+  assert.match(entry,/refreshSharedLanguage\(\);/);
+  assert.match(share,/const view=_activeShareView;if\(!view\?\.username\)return;/);
+  assert.match(share,/if\(!view\.notice\)return renderShareView\(view\.username,view\.type\)/);
+  assert.match(share,/wantsView\.shareNoticeHeader\(view\.username,loading\)/);
   assert.match(change,/const scrollX=window\.scrollX,scrollY=window\.scrollY/);
   assert.match(change,/window\.scrollTo\(scrollX,scrollY\)/);
   assert.doesNotMatch(change,/loadPublicShareData|ensureShareViewSubscriptions|requestPublicSharePublication|publishPublicShareNow|publicShares|queueSync|set\(ref|history\.|location\./);
@@ -146,7 +151,7 @@ test('anonymous share localization has no Firebase or network capability',()=>{
     'js/i18n/core.js','js/i18n/locales/en.js','js/i18n/locales/ja.js','js/i18n/locales/es.js',
     'js/i18n/locales/de.js','js/ui/stringHtml.js','js/ui/stringPanels.js'
   ])assert.doesNotMatch(source(file),/\bfetch\s*\(|new\s+WebSocket|XMLHttpRequest|queueSync\s*\(|set\s*\(\s*ref|update\s*\(\s*ref/i,file);
-  const render=block('const PUBLIC_SHARE_LIST_KEYS','// ── SWIPE GESTURES');
+  const render=block('const PUBLIC_SHARE_LIST_KEYS','// ── PULL TO REFRESH');
   assert.doesNotMatch(render,/requestPublicSharePublication|publishPublicShareNow|queueSync|set\(ref|update\(ref/);
 });
 
@@ -170,4 +175,20 @@ test('current release is coherent and contains no active .66 assets',()=>{
   assert.equal(firstParty.length,90);
   for(const src of firstParty)assert.equal(new URL(src,'https://example.test').searchParams.get('v'),releaseId);
   assert.doesNotMatch(`${html}\n${worker}\n${release}`,/2026-08-26\.66/);
+});
+
+test('startup and full catalogs credit the same visual sources in every language',()=>{
+  const catalogs=load().PogoLocales;
+  const shell=vm.runInNewContext(block('const SHELL_LOCALES=','const GOOGLE_SHELL_LOCALES=')+';SHELL_LOCALES');
+  for(const [locale,book] of Object.entries(catalogs)){
+    for(const key of ['sourceUse','referenceUse','backgroundUse','unofficial','rights']){
+      assert.equal(shell[locale]['legal.'+key],book['legal.'+key],locale+' '+key);
+    }
+    for(const owner of ['PokeMiners','Dittobase','Serebii','Pokemod','Gabrielense/pogorewind','Margxt']){
+      assert.ok(book['legal.referenceUse'].includes(owner),locale+' '+owner);
+    }
+    assert.ok(book['legal.backgroundUse'].includes('Pokémon GO Hub'));
+    assert.match(book['legal.unofficial'],/Apri/);
+    assert.match(book['providerOnboarding.title'],/Apri/);
+  }
 });

@@ -46,7 +46,7 @@ test('per-section Copy Search stays full-section across filtering, collapse and 
     expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan(productDeclarations().entries.filter(entry=>entry.p==='M'&&!entry.shiny),{locale:pokemonGoSearchLocale()}).parts[0]));
     await high.locator('[data-contextual-copy]').click();
     expect(await page.evaluate(()=>__priorityReviewCopied)).toBe(query);
-    if(locale==='en')await page.screenshot({path:`/tmp/trade-apri-qa/priority-filter-copy-${test.info().project.name}.png`,animations:'disabled'});
+    if(locale==='en')await page.screenshot({path:test.info().outputPath(`priority-filter-copy-${test.info().project.name}.png`),animations:'disabled'});
     await high.locator('.mylist-priority-toggle').click();
     await expect(high.locator('.myrow')).toHaveCount(0);
     await high.locator('[data-contextual-copy]').click();
@@ -117,8 +117,10 @@ test('priority edit moves the canonical normal want and its exact alias without 
     window.__aliasId=accountSyncModel.tradeEntryId(aliasIdentity);
     window.__luckyId=accountSyncModel.tradeEntryId(luckyIdentity);
     allData.users[cur].intentDeclarations=[{name:'Pikachu',side:'lf',p:'H',entityId:__aliasId,catalogId:catalog.catalogId}];
-    accountSyncCanonicalEntities=[normalIdentity,aliasIdentity,luckyIdentity].map(identity=>({entityId:accountSyncModel.tradeEntryId(identity),identity,deleted:false}));
-    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{}});accountSyncAuthorityCurrent=()=>true;
+    accountSyncCanonicalEntities=[normalIdentity,aliasIdentity,luckyIdentity].map(identity=>({entityId:accountSyncModel.tradeEntryId(identity),identity,ownerUid:currentAuthUid,generation:1,revision:1,deleted:false}));
+    const entities=new Map(accountSyncCanonicalEntities.map(entry=>[entry.entityId,structuredClone(entry)]));
+    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{getEntity:(type,id)=>type==='tradeEntry'?entities.get(id):null}});
+    accountSyncAuthorityCurrent=()=>true;
     window.__specialBefore=JSON.stringify(allData.users[cur].specialTradeBoard);
     applyAccountSyncTradeMutations=async mutations=>{
       window.__mutations=mutations;
@@ -146,7 +148,9 @@ test('new special wants save without priority; new normal wants require classifi
   await fixture(page);
   await page.evaluate(()=>{
     accountSyncCanonicalEntities=[];
-    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{}});accountSyncAuthorityCurrent=()=>true;
+    const entities=new Map(accountSyncCanonicalEntities.map(entry=>[entry.entityId,structuredClone(entry)]));
+    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{getEntity:(type,id)=>type==='tradeEntry'?entities.get(id):null}});
+    accountSyncAuthorityCurrent=()=>true;
     window.__mutations=[];applyAccountSyncTradeMutations=async mutations=>{window.__mutations=mutations;return{ok:false};};
     openCombinedEditor();
   });
@@ -193,10 +197,15 @@ test('responsive rows, selection and Combine searches tools fit 1440, 390 and 32
   for(const theme of ['dark','light'])for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:900});await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     // Measure resting hit areas after the existing row entrance translation ends.
-    await page.locator('#combined-list .myrow').evaluateAll(rows=>Promise.all(rows.flatMap(row=>row.getAnimations()).map(animation=>animation.finished)));
+    // Resizing may cancel an entrance animation. Wait for resting rows,
+    // including any new rows that replaced them on reflow.
+    await expect.poll(()=>page.locator('#combined-list .myrow').evaluateAll(rows=>
+      rows.length>0&&rows.every(row=>!row.getAnimations().some(a=>a.pending||a.playState==='running')))).toBe(true);
     const geometry=await page.locator('#combined-list .myrow').evaluateAll(rows=>rows.map(row=>({width:row.getBoundingClientRect().width,scroll:row.scrollWidth,height:row.getBoundingClientRect().height,
       hits:[...row.querySelectorAll('.mctrl button')].map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height}))})));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect(geometry.length).toBeGreaterThan(0);
+    expect(geometry.every(row=>row.hits.length>=2)).toBe(true);
     expect(geometry.every(row=>row.scroll<=Math.ceil(row.width))).toBe(true);
     expect(geometry.every(row=>row.hits.every(hit=>hit.height>=44&&hit.width>=(width<601?44:40))),JSON.stringify({theme,width,geometry})).toBe(true);
     await page.evaluate(()=>startWantsSelection());
@@ -214,9 +223,11 @@ test('classified wants cannot become legacy; genuine legacy edits persist and cl
     accountSyncCanonicalEntities=[];window.__writes=[];
     for(const name of ['Pikachu','Bulbasaur','Psyduck']){
       const catalog=accountSyncCatalogIdentity('wishlist',name),identity={surface:'my-list',lane:'wishlist',catalogId:catalog.catalogId};
-      accountSyncCanonicalEntities.push({entityId:accountSyncModel.tradeEntryId(identity),identity,deleted:false});
+      accountSyncCanonicalEntities.push({entityId:accountSyncModel.tradeEntryId(identity),identity,ownerUid:currentAuthUid,generation:1,revision:1,deleted:false});
     }
-    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{}});accountSyncAuthorityCurrent=()=>true;
+    const entities=new Map(accountSyncCanonicalEntities.map(entry=>[entry.entityId,structuredClone(entry)]));
+    accountSyncMutationAuthority=async()=>({mode:'canonical',controller:{getEntity:(type,id)=>type==='tradeEntry'?entities.get(id):null}});
+    accountSyncAuthorityCurrent=()=>true;
     applyAccountSyncTradeMutations=async mutations=>{
       __writes.push(...mutations);
       for(const mutation of mutations)if(mutation.patch?.priority)allData.wishlist[cur].Psyduck=mutation.patch.priority;
@@ -290,3 +301,28 @@ test('type accents and the editor fit compact cards without splitting the remova
   await expect(editor).toBeHidden();
   expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__priorityReviewData));
 });
+
+for(const [layout,width,large] of [['rows',1440,false],['rows',390,true],['cards',390,true],['cards',1440,true]]){
+  test('scrolling a distant '+layout+' target into view keeps its hit area still at '+width,async({page})=>{
+    await page.setViewportSize({width,height:width===390?720:900});
+    await installPriorityReviewFixture(page,{large});
+    if(layout==='rows')await page.locator('#wants-layout').click();
+    const row=large?page.locator('#combined-list .wants-row').nth(115):section(page,'NEEDS_PRIORITY').locator('[data-name="Psyduck"]');
+    const position=await row.evaluate(async el=>{
+      const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const bounds=()=>{const r=el.getBoundingClientRect();return{top:r.y+scrollY,height:r.height};};
+      await document.fonts.ready;await settle();
+      const before=bounds();
+      scrollTo(0,before.top-innerHeight+75);
+      await settle();await settle();
+      return{before,after:bounds(),start:before.top>innerHeight};
+    });
+    expect(position.start).toBe(true);
+    expect(Math.abs(position.after.top-position.before.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(position.after.height-position.before.height)).toBeLessThanOrEqual(1);
+    const name=await row.getAttribute('data-name');
+    await row.locator(layout==='rows'?'.myrow-edit':'.wants-name').click();
+    await expect(page.locator('#combined-editor-modal')).toBeVisible();
+    await expect(page.locator('#combined-name')).toHaveValue(name);
+  });
+}

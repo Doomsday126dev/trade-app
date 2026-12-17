@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {install:installWantEditor,addDialog,entities}=require('./helpers/want-editor-application.cjs');
-async function fixture(page){
+async function fixture(page,{standard=false}={}){
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const runtimeOrigin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174').origin;
   await page.route('**/*',route=>new URL(route.request().url()).origin===runtimeOrigin?route.continue():route.abort());
@@ -45,15 +45,15 @@ async function fixture(page){
   await page.waitForFunction(()=>window.__pogoStartup.firebaseStartupSettledAt!==null);
   expect(await page.evaluate(()=>window.__pogoStartup.protectedReadyAt)).not.toBeNull();
   expect(errors).toEqual([]);
-  await page.evaluate(()=>{
+  await page.evaluate(standard=>{
     window.__phase2SyntheticDb=db;
     db=null;fbOn=false;managedFirebaseClient=null;managedAccountSyncRuntime=null;accountSyncUiState=null;
     cur='Phase2Fixture';auth={currentUser:{uid:'synthetic-phase2'}};
-    allData=normalizeData({users:{Phase2Fixture:{authUid:'synthetic-phase2',specialTradeBoard:{lf:[],ft:[{name:'Eevee',no:133,note:'Public intent note'}]}}},wishlist:{Phase2Fixture:{Pikachu:'H[shiny]',Snom:'M'}},dynamax:{Phase2Fixture:{}},gmax:{Phase2Fixture:{}},costumes:{Phase2Fixture:{}}});
+    allData=normalizeData({users:{Phase2Fixture:{authUid:'synthetic-phase2',specialTradeBoard:{lf:[],ft:[{name:'Eevee',no:133,note:'Public intent note'}]}}},wishlist:{Phase2Fixture:{Pikachu:standard?'H':'H[shiny]',Snom:'M'}},dynamax:{Phase2Fixture:{}},gmax:{Phase2Fixture:{}},costumes:{Phase2Fixture:{}}});
     _pathLoadState={wishlist:'loaded',dynamax:'loaded',gmax:'loaded',costumes:'loaded'};
     document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';switchTab('mylist',{render:false});renderMyList();
     window.__before=JSON.stringify(allData);window.__copied='';copyText=async value=>{window.__copied=value;};
-  });
+  },standard);
   await page.evaluate(()=>waitForMyListRender());
   await expect(page.locator('#app')).toBeVisible();
 }
@@ -85,7 +85,8 @@ async function openPublishedTrainer(page,username,rows,{background=null}={}){
   await expect.poll(()=>page.evaluate(()=>__phase2ProjectionReads)).toEqual(background?[sharePath,backgroundPath]:[sharePath]);
 }
 test('share scope controls output, selection persists across filtering and no data changes',async({page})=>{
-  await fixture(page);
+  // Shiny wants live in Special trades even when their saved priority is High.
+  await fixture(page,{standard:true});
   await expect(page.locator('#combined-list .wants-row')).toHaveCount(2);
   await expect(page.locator('#combined-list')).not.toContainText('Eevee');
   await expect(page.locator('#combined-list > [data-wants-section="H"] [data-wants-copy]')).toBeVisible();
@@ -100,12 +101,12 @@ test('share scope controls output, selection persists across filtering and no da
   await page.locator('#combined-filter').fill('');
   await expect(page.locator('#combined-list .wants-row')).toHaveCount(2);
   await expect(page.locator('#combined-list input').first()).toBeChecked();
-  await page.getByRole('button',{name:'Share',exact:true}).click();
+  await page.locator('.wants-list-toolbar button[onclick="openProductShare()"]').click();
   await expect(page.locator('#product-share-format')).toBeVisible();
   for(const scope of ['top','selected']){
     await page.locator('#product-share-scope').selectOption(scope);
     await expect(page.locator('#share-link-action')).toBeDisabled();
-    await page.evaluate(()=>setProductShareMode('link'));
+    await page.locator('#product-share-format').selectOption('link');
     await expect(page.locator('#share-link-action')).toBeDisabled();
     await page.locator('#product-share-format').selectOption('text');
     await page.locator('#product-share-text button').click();
@@ -132,25 +133,39 @@ test('signed-in recipient sections preserve special wants and copy only that tra
   await expect(page.locator('#share-list-out [data-want-section="NEEDS_PRIORITY"] .share-section-title')).toContainText('Priority not set');
   await expect(page.locator('#share-list-out')).not.toContainText('Needs priority');
   await expect(page.locator('#share-list-out [data-want-section="L"] .contextual-details')).toBeHidden();
-  for(const [key,numbers] of [['H',[25,94]],['M',[133]],['L',[1]],['LUCKY',[25]],['XXL',[143]],['XXS',[595]],['LUCKY+SHINY',[280]],['SHINY',[150]],['NEEDS_PRIORITY',[16]]]){
+  for(const [key,numbers] of [['H',[25]],['M',[133]],['L',[1]],['LUCKY',[25]],['XXL',[143]],['XXS',[595]],['SHINY',[94,280,150]],['NEEDS_PRIORITY',[16]]]){
     const section=page.locator(`#share-list-out [data-want-section="${key}"]`);
     await expect(section.locator('.share-pcard')).toHaveCount(numbers.length);
     await section.locator('[data-contextual-copy]').click();
-    const expected=await page.evaluate(({key,numbers})=>PogoDomain.searchStrings.contextualSearchPlan(numbers.map(no=>({no,shiny:no===94||key==='LUCKY+SHINY',lucky:key.includes('LUCKY'),xxl:key==='XXL',xxs:key==='XXS'})),{locale:'en'}).parts[0],{key,numbers});
+    const expected=await page.evaluate(({key,numbers})=>PogoDomain.searchStrings.contextualSearchPlan(numbers.map(no=>({no,shiny:no===94||no===280,lucky:no===280||key==='LUCKY',xxl:key==='XXL',xxs:key==='XXS'})),{locale:'en'}).parts[0],{key,numbers});
     expect(await page.evaluate(()=>__copied)).toBe(expected);
   }
   const high=page.locator('#share-list-out [data-want-section="H"]');
-  await expect(high.locator('.share-pcard-flag.shiny')).toHaveText('Shiny only');
+  await expect(high.locator('.share-pcard-flag.shiny')).toHaveCount(0);
   const special=page.locator('#share-list-out [data-want-section="SHINY"]');
   await expect(special.locator('.share-section-title')).toContainText('Special trades');
-  await expect(special.locator('.share-pcard-flag.shiny')).toHaveCount(0);
+  for(const name of ['Gengar','Ralts'])await expect(special.locator('.share-pcard').filter({hasText:name}).locator('.share-pcard-flag.shiny')).toHaveText('Shiny only');
+  await expect(special.locator('.share-pcard').filter({hasText:'Ralts'}).locator('.share-pcard-flag.lucky')).toBeVisible();
+  await expect(special.locator('.share-pcard').filter({hasText:'Mewtwo'}).locator('.share-pcard-flag.shiny')).toHaveCount(0);
   await expect(page.locator('#share-list-out [data-want-section="LUCKY"] .share-pcard-flag.lucky')).toHaveCount(0);
   await high.locator('[data-recipient-section-action="toggle"]').click();
   await expect(high.locator('.share-pcard')).toHaveCount(0);
   await high.locator('[data-contextual-copy]').click();
-  expect(await page.evaluate(()=>__copied)).toBe(await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan([{no:25},{no:94,shiny:true}],{locale:'en'}).parts[0]));
+  expect(await page.evaluate(()=>__copied)).toBe(await page.evaluate(()=>PogoDomain.searchStrings.contextualSearchPlan([{no:25}],{locale:'en'}).parts[0]));
   await expect(page.locator('#share-list-out [data-want-section="LUCKY"]')).toContainText('Lucky request');
   expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(before);
+});
+
+test('a legacy Gigantamax name keeps its own sprite and search when opened through Trainers',async({page})=>{
+  await fixture(page);
+  const name='Gigantamax Charizard';
+  await openPublishedTrainer(page,'EarlierTrainer',[{name:'Pikachu',p:'H'},{name,category:'gmax',p:'M'}]);
+  await page.locator('#share-list-tabs [data-list-type="gmax"]').click();
+  const card=page.locator('#share-list-out .share-pcard');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('img.share-pcard-sprite')).toHaveAttribute('src','assets/sprites/go/reviewed-charizard.png',{timeout:2500});
+  await expect(page.locator('#share-list-out [data-contextual-copy]')).toHaveAttribute('data-contextual-copy',/\b6$/);
+  expect(await page.evaluate(()=>productDeclarations('EarlierTrainer').entries.find(e=>e.category==='gmax').name)).toBe(name);
 });
 
 test('signed-in recipient shows exact background art and label only on its saved request',async({page})=>{
@@ -177,7 +192,7 @@ test('large signed-in recipient sections page cards while preserving the full se
   const species=await page.evaluate(()=>{
     const byNumber=new Map();
     for(const {no,name} of listSource('wishlist')){
-      if(no>0&&no<150&&!byNumber.has(no)&&accountSyncCatalogEntryForName('wishlist',name)?.no===no)byNumber.set(no,{no,name});
+      if(no>0&&no<149&&!byNumber.has(no)&&accountSyncCatalogEntryForName('wishlist',name)?.no===no)byNumber.set(no,{no,name});
     }
     return [...byNumber.values()].sort((a,b)=>a.no-b.no).slice(0,120);
   });
@@ -185,18 +200,18 @@ test('large signed-in recipient sections page cards while preserving the full se
   await openPublishedTrainer(page,'LargeRecipient',[
     ...species.map(({name})=>({name,p:'H'})),
     ...Array.from({length:879},(_,index)=>({name:`Synthetic ${index}`,p:'H'})),
-    {name:'Mewtwo',p:'H'}
+    {name:'Dragonite',p:'H'}
   ]);
-  const parts=await page.evaluate(numbers=>PogoDomain.searchStrings.contextualSearchPlan(numbers.map(no=>({no})),{locale:'en'}).parts,[...species.map(item=>item.no),150]);
+  const parts=await page.evaluate(numbers=>PogoDomain.searchStrings.contextualSearchPlan(numbers.map(no=>({no})),{locale:'en'}).parts,[...species.map(item=>item.no),149]);
   const high=page.locator('#share-list-out [data-want-section="H"]');
   const renderedSearch=()=>high.locator('[data-contextual-copy]').evaluateAll(buttons=>buttons.map(button=>button.dataset.contextualCopy));
   await expect(high.locator('.share-pcard')).toHaveCount(80);
-  await expect(high.getByText('Mewtwo',{exact:true})).toHaveCount(0);
+  await expect(high.getByText('Dragonite',{exact:true})).toHaveCount(0);
   expect(await renderedSearch()).toEqual(parts);
   await expect(high.locator('.share-section-toggle')).toContainText('1,000 entries');
   await high.locator('[data-recipient-section-action="more"]').click();
   await expect(high.locator('.share-pcard')).toHaveCount(160);
-  await expect(high.getByText('Mewtwo',{exact:true})).toBeVisible();
+  await expect(high.getByText('Dragonite',{exact:true})).toBeVisible();
   expect(await renderedSearch()).toEqual(parts);
 });
 
@@ -285,9 +300,20 @@ test('image keeps missing art and long exact details without mutating selection'
   const result=await page.evaluate(async()=>{
     loadCanvasImageWithFallback=async()=>null;
     const entries=[{name:'Unmapped costume',dn:'Unmapped costume',intent:'lf',backgroundId:'unknown-exact-background',mod:'Long exact qualifier '.repeat(8),note:'Published note',shiny:true}];
-    const blob=await renderProductShareImage(entries,cur);
-    const bitmap=await createImageBitmap(blob);
-    return{size:blob.size,width:bitmap.width,height:bitmap.height,unchanged:JSON.stringify(allData)===__before};
+    const paint=CanvasRenderingContext2D.prototype.fillText,drawn=[];
+    CanvasRenderingContext2D.prototype.fillText=function(text){drawn.push(text);return paint.apply(this,arguments);};
+    try{
+      const blob=await renderProductShareImage(entries,cur),bitmap=await createImageBitmap(blob);
+      const value={size:blob.size,width:bitmap.width,height:bitmap.height,unchanged:JSON.stringify(allData)===__before,
+        text:drawn.join(' ').replace(/\s+/g,' '),unavailable:i18nCore.t('export.artUnavailable')};
+      bitmap.close();return value;
+    }finally{CanvasRenderingContext2D.prototype.fillText=paint;}
   });
-  expect(result.size).toBeGreaterThan(1000);expect(result.width).toBe(1800);expect(result.height).toBeGreaterThan(600);expect(result.unchanged).toBe(true);
+  expect(result.size).toBeGreaterThan(1000);expect(result.unchanged).toBe(true);
+  expect(result.text).toContain(result.unavailable);
+  expect(result.text).toContain('Unmapped costume');
+  expect(result.text).toContain('Long exact qualifier '.repeat(8).trim());
+  expect(result.text).toContain('Published note');
+  // The compact single-item canvas has a two-times backing store.
+  expect([result.width,result.height]).toEqual([944,502]);
 });

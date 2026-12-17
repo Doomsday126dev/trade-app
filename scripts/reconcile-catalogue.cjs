@@ -24,7 +24,7 @@ function loadSources(now=new Date(),readFile=fs.readFileSync){
  return{manifest,data,issues};
 }
 function loadIdentities({database}={}){
- const window={},ctx=vm.createContext({window,structuredClone});for(const file of ['data.js','js/domain/pokemonKeys.js','js/domain/publicPokemonDex.js','js/domain/pokemonSearchTerms.js','js/domain/pokemonEntryRules.js','js/domain/costumeSpriteCatalog.js','js/domain/spriteSlugs.js','js/domain/backgroundPersistence.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+ const window={},ctx=vm.createContext({window,structuredClone,URL});for(const file of ['data.js','js/domain/pokemonKeys.js','js/domain/publicPokemonDex.js','js/domain/pokemonSearchTerms.js','js/domain/pokemonEntryRules.js','js/domain/costumeSpriteCatalog.js','js/domain/spriteSlugs.js','js/domain/backgroundPersistence.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
  const rows=window.PogoDomain.publicPokemonDex.entries?.();if(!Array.isArray(rows)||!rows.length)throw Error('Public dex inventory unavailable; coverage is unknown');
  const catalog=window.PogoDomain.pokemonCatalog,publicAll=catalog.canonicalizeEntries(rows.map(([name,no])=>({name,no}))),domain=window.PogoDomain;
  // Execute the same pure picker-construction functions as the product. Never
@@ -35,7 +35,42 @@ function loadIdentities({database}={}){
  Object.assign(ctx,{BackgroundEditorAdapter:ctx.BackgroundEditorAdapter,DB:database||window.POGO_TRADE_DB,pokemonCatalogDomain:catalog,costumeSpriteCatalogDomain:domain.costumeSpriteCatalog,spriteSlugsDomain:domain.spriteSlugs,LEGENDARY_AVATAR_ENTRIES:catalog.legendaryEntries,MAX_TYPE_LABELS:{dynamax:'Dynamax',gmax:'Gigantamax'},uniqueEntries:domain.pokemonEntryRules.uniqueEntries,isTradeableForWishlist:domain.pokemonEntryRules.isTradeableForWishlist,isUnresolvedSpriteKey:domain.spriteSlugs.isUnresolvedSpriteKey,canonicalSpriteOverride:domain.spriteSlugs.canonicalSpriteOverride,pokemonNamesI18n:{compareDisplay:(a,b)=>String(a.name).localeCompare(String(b.name))},i18nCore:{getLocale:()=> 'en'},pokemonDisplayName:entry=>entry.displayName||entry.name,entrySpriteUrl:()=>null,normalizeAcText:String,pokemonSearchLabels:entry=>[entry.name]});
  vm.runInContext(declarations.join('\n')+'\nwindow.__selectable=_specialAllItems();',ctx);
  const all=window.__selectable;if(!all.length)throw Error('Selectable catalogue is empty; coverage is unknown');
- return{all,publicAll,catalog,database:database||window.POGO_TRADE_DB,isTradeableForWishlist:domain.pokemonEntryRules.isTradeableForWishlist};
+ return{all,publicAll,catalog,publicSpriteUrls:domain.spriteSlugs.publicSpriteUrls,database:database||window.POGO_TRADE_DB,isTradeableForWishlist:domain.pokemonEntryRules.isTradeableForWishlist};
+}
+
+// The same dex number is shared by several forms. A receipt for another
+// form, color, gender or retired URL is not proof of the current route.
+// Use the first-choice sprite, never an incidental fallback lower in the list.
+function verifiedRouteReceipts(rows,identities){
+ const byUrl=new Map(),normalBytes=new Set(),normalPixels=new Set();
+ const palette=row=>row.no+'|'+row.width+'x'+row.height+'|'+row.pixelHash.padStart(8,'0');
+ for(const row of rows){
+  if(row.status!=='verified-bytes'||row.decoded!==true||!row.url||row.gender||
+     !Number.isInteger(row.no)||typeof row.shiny!=='boolean'||!/^[a-f0-9]{64}$/.test(row.sha256)||
+     typeof row.pixelHash!=='string'||!/^[a-f0-9]{1,8}$/.test(row.pixelHash)||
+     !(row.bytes>0&&row.width>0&&row.height>0&&row.visiblePixels>0&&row.visiblePixels<=row.width*row.height))continue;
+  // Multiple different proofs for a path need a fresh, unambiguous check.
+  const prior=byUrl.get(row.url);
+  const conflict=byUrl.has(row.url)&&(!prior||prior.sha256!==row.sha256||prior.identityName!==row.identityName||
+   prior.no!==row.no||prior.shiny!==row.shiny||palette(prior)!==palette(row));
+  byUrl.set(row.url,conflict?null:row);
+  if(!row.shiny){
+   normalBytes.add(row.sha256);
+   normalPixels.add(palette(row));
+  }
+ }
+ return (item,kind,formIds=[],allowBase=true)=>{
+  if(!item||!byUrl.size||typeof identities.publicSpriteUrls!=='function'||formIds.length>1)return false;
+  const shiny=kind==='shiny',url=identities.publicSpriteUrls(item.name,'',item.no,shiny)[0],row=byUrl.get(url);
+  if(!row||row.shiny!==shiny||(row.no!==item.no&&row.no!==formIds[0]))return false;
+  if(shiny&&(normalBytes.has(row.sha256)||normalPixels.has(palette(row))))return false;
+  if(row.identityName)return row.identityName===item.name?row:false;
+  return allowBase||formIds[0]===row.no?row:false;
+ };
+}
+function verifiedRoutes(rows,identities){
+ const receipt=verifiedRouteReceipts(rows,identities);
+ return (...args)=>Boolean(receipt(...args));
 }
 
 // A file is an identity lead, never proof of an entire normal/Shiny pair.
@@ -58,13 +93,13 @@ function minedPairCoverage(group,{identities,art,verified,baseNames}){
   if(!asset||row.blockedVariants?.[variant])return false;
   const same=row.assets?.default===row.assets?.shiny||row.sha256?.default&&row.sha256.default===row.sha256?.shiny;
   return variant==='normal'||!same||row.no===1024&&JSON.stringify(row.names)==='["Terapagos (Stellar Form)"]'&&row.sameAppearanceEvidence==='stellar-palette-10277-v1';
- })||base&&!linked.length&&verified.has(group.no+'|'+variant+'|'));
+ })||base&&!linked.length&&verified(targets.get(ids[0]),variant));
  const shinyFile=file=>/\.s(?:\.|$)/.test(file.path)||/_shiny\.png$/.test(file.path);
  const variants={normal:{sourceAvailable:group.files.some(file=>!shinyFile(file)),artQualified:qualified('normal')},shiny:{sourceAvailable:group.files.some(shinyFile),artQualified:qualified('shiny')}};
  return{selectableCatalogIds:ids,reviewedNames:[...new Set(linked.flatMap(row=>row.names||[]))],variants,complete:unique&&variants.normal.artQualified&&variants.shiny.artQualified};
 }
 
-function reconcile({sources,identities,art,forms,verifiedArt=[],dispositions=[],pendingArt=[],eligibility=[],variantIssues=[],now=new Date()}){
+function reconcile({sources,identities,art,forms,verifiedArt=[],dispositions=[],pendingArt=[],eligibility=[],variantIssues=[],reviewedDefaults=[],now=new Date()}){
  const queue=[],coverage={'selectable-catalogue':{denominator:identities.all.length,qualification:'Actual runtime picker identities, including supplemental forms and exact-art gates. Public sprite dictionary presence alone does not count as selectable coverage.'}},keys=new Map(),byName=new Map(),knownArt=new Map();
  const add=(key,item)=>{const list=keys.get(key)||new Map();list.set(item.catalogId,item);keys.set(key,list);};
  for(const item of identities.all){byName.set(item.name,item);for(const label of [item.name,...item.legacyAliases||[],...item.searchAliases||[]])add(item.no+'|'+identityKey(label),item);}
@@ -72,7 +107,7 @@ function reconcile({sources,identities,art,forms,verifiedArt=[],dispositions=[],
  // Reviewed art aliases can relate to an existing identity only when all
  // matched names select one canonical ID. Ambiguous legacy records stay open.
  for(const row of art.entries){const targets=identities.all.filter(item=>row.names.includes(item.name));const ids=new Set(targets.map(item=>item.catalogId));if(ids.size===1)for(const name of row.names)add(row.no+'|'+identityKey(name),targets[0]);}
- const verified=new Set(verifiedArt.filter(r=>r.status==='verified-bytes'&&r.decoded).map(r=>r.no+'|'+(r.shiny?'shiny':'normal')+'|'+(r.gender||'')));
+ const verified=verifiedRoutes(verifiedArt,identities);
  const defaults=new Map(forms.records.filter(r=>r.id===r.speciesId).map(r=>[r.speciesId,r.name]));
  const dispositionsById=new Map();for(const d of dispositions){if(!d.id||dispositionsById.has(d.id)||!d.reason||!d.sources?.length)throw Error('Incomplete or duplicate reviewed disposition');dispositionsById.set(d.id,d);}
  const sourceDate=id=>sources.manifest.sources.find(r=>r.id===id)?.firstObservedAt||sources.manifest.sources.find(r=>r.id===id)?.observedAt||null;
@@ -96,7 +131,7 @@ function reconcile({sources,identities,art,forms,verifiedArt=[],dispositions=[],
    const exact=local?.status==='exact'&&local.assets?.[kind==='shiny'?'shiny':'default'];
    const numeric=new RegExp('/0*'+row.no+'\\.png$').test(row.sourceSprite);
    const formIds=[...new Set(forms.records.filter(r=>r.speciesId===row.no&&matches.length===1&&[r.name,...r.aliases||[]].some(name=>identityKey(name)===identityKey(matches[0].name))).map(r=>r.id))];
-   const checked=!sourceAmbiguous&&!artAmbiguous&&matches.length===1&&(numeric&&verified.has(row.no+'|'+kind+'|')||formIds.length===1&&verified.has(formIds[0]+'|'+kind+'|'));
+   const checked=!sourceAmbiguous&&!artAmbiguous&&matches.length===1&&verified(matches[0],kind,formIds,numeric);
    const guarded=eligibility.find(item=>item.no===row.no&&[item.name,...item.aliases||[]].some(name=>identityKey(name)===identityKey(row.name)||matches.length===1&&name===matches[0].name));
    if(kind==='shiny'&&releaseState==='released-source-claim'&&guarded&&guarded.shiny!=='released')push({id:'variant-release:'+sourceId,source,sourceUrl:row.source,sourceSprite:row.sourceSprite,discoveredAt:row.discoveredAt||sourceDate(source),no:row.no,name:row.name,releaseState,artState:exact?'reviewed-local':checked?'verified-remote':'needs-exact-review',priority:'urgent',disposition:'variant-release-evidence-review-required',reason:'Source now lists a Shiny encounter but the reviewed release evidence is still '+guarded.shiny,nextAction:'Verify the exact variant release, update reviewed status, then regenerate runtime. Art success alone cannot confirm release.'});
    if(sourceAmbiguous||artAmbiguous||matches.length>1)ambiguous++;else if(matches.length===1)matched++;
@@ -117,6 +152,19 @@ function reconcile({sources,identities,art,forms,verifiedArt=[],dispositions=[],
  const addBase=(no,name)=>{if(!baseNames.has(no))baseNames.set(no,new Set());baseNames.get(no).add(identityKey(name));};
  for(const row of sources.data['normal-inventory']||[])if(new RegExp('/0*'+row.no+'\\.png$').test(row.sourceSprite||''))addBase(row.no,row.name);
  for(const row of forms.records||[])if(row.id===row.speciesId)addBase(row.speciesId,row.name);
+ // Some species (Meltan and Melmetal in the current indexes) have no
+ // numeric row in the normal inventory. A numeric Shiny row can identify
+ // a default model only with its independently reviewed picker ID. This
+ // does not establish release. Each mined color still needs a valid proof.
+ for(const row of reviewedDefaults){
+  const {no,name,catalogId,modelId}=row;
+  if(baseNames.has(no)||modelId!==no||row.identityClass!=='canonical-default-model'||row.state!=='qualified-exact-source-model')continue;
+  if(!identities.all.some(item=>item.no===no&&item.name===name&&item.catalogId===catalogId))continue;
+  const matches=(sources.data['shiny-inventory']||[]).filter(r=>r.no===no&&new RegExp('/shiny/0*'+no+'\\.png$').test(r.sourceSprite||''));
+  if(matches.length!==1||matches[0].name!==name)continue;
+  if(!row.url||row.url!==identities.publicSpriteUrls?.(name,'',no,true)?.[0])continue;
+  addBase(no,name);
+ }
  const tree=sources.data.pokemod;const groups=new Map();
  for(const file of tree?.tree||[]){const m=file.path.match(/^Addressable Assets\/pm(\d+)(.*?)\.(?:icon|portrait)\.png$/);if(!m)continue;
   const token=m[2].replace(/\.g\d+|\.s(?=\.|$)/g,''),id='mined:'+m[1]+token;
@@ -169,10 +217,10 @@ function summarizeReview(report,reviews){
 function build(now=new Date(),sources=loadSources(now)){
  const read=f=>JSON.parse(fs.readFileSync(path.join(root,f)));
  const variantReviews=require('./sprites/variant-art-review.cjs').proofRegister(root);
- const variantIssues=fs.existsSync(path.join(root,'data/catalogue-variant-route-review.json'))?read('data/catalogue-variant-route-review.json').unresolved:[];
- const result=reconcile({sources,variantIssues,identities:loadIdentities(),art:{entries:[...read('data/costume-sprite-catalog.json').entries.map(entry=>{const proof=variantReviews.find(r=>r.name===entry.names[0]);return proof?{...entry,sourceFiles:{...entry.sourceFiles,...Object.fromEntries([proof.normalComparison,...Object.values(proof.variants)].filter(p=>p.sourcePath).map((p,i)=>['exactVariant'+i,path.basename(p.sourcePath)]))}}:entry;}),...(fs.existsSync(path.join(root,'data/catalogue-reviewed-assets.json'))?require('./sprites/catalogue-review.cjs').validateReviewedAssets(root):[])]},pendingArt:read('data/pending-costume-artwork.json').entries,eligibility:fs.existsSync(path.join(root,'data/reviewed-variant-status.json'))?read('data/reviewed-variant-status.json').records:[],forms:read('data/public-form-sprite-identities.json'),verifiedArt:fs.existsSync(path.join(root,'data/catalogue-art-checks.json'))?read('data/catalogue-art-checks.json').records:[],dispositions:fs.existsSync(path.join(directory,'dispositions.json'))?read('data/catalogue-sources/dispositions.json').records:[],now});
+ const routes=fs.existsSync(path.join(root,'data/catalogue-variant-route-review.json'))?read('data/catalogue-variant-route-review.json'):{};
+ const result=reconcile({sources,variantIssues:routes.unresolved,reviewedDefaults:routes.homeRows,identities:loadIdentities(),art:{entries:[...read('data/costume-sprite-catalog.json').entries.map(entry=>{const proof=variantReviews.find(r=>r.name===entry.names[0]);return proof?{...entry,sourceFiles:{...entry.sourceFiles,...Object.fromEntries([proof.normalComparison,...Object.values(proof.variants)].filter(p=>p.sourcePath).map((p,i)=>['exactVariant'+i,path.basename(p.sourcePath)]))}}:entry;}),...(fs.existsSync(path.join(root,'data/catalogue-reviewed-assets.json'))?require('./sprites/catalogue-review.cjs').validateReviewedAssets(root):[])]},pendingArt:read('data/pending-costume-artwork.json').entries,eligibility:fs.existsSync(path.join(root,'data/reviewed-variant-status.json'))?read('data/reviewed-variant-status.json').records:[],forms:read('data/public-form-sprite-identities.json'),verifiedArt:fs.existsSync(path.join(root,'data/catalogue-art-checks.json'))?read('data/catalogue-art-checks.json').records:[],dispositions:fs.existsSync(path.join(directory,'dispositions.json'))?read('data/catalogue-sources/dispositions.json').records:[],now});
  for(const row of fs.existsSync(path.join(root,'data/catalogue-reviewed-assets.json'))?read('data/catalogue-reviewed-assets.json').records:[])for(const [variant,issue]of Object.entries(row.blockedVariants||{}))result.queue.push({id:'variant-art:'+row.no+':'+row.names[0]+':'+variant,source:'reviewed-art',no:row.no,name:row.names[0],variant,releaseState:row[variant==='shiny'?'shinyRelease':'normalRelease'],artState:'exact-variant-art-unverified',priority:'urgent',disposition:'owner-attention-required',reason:issue.reason,sourceUrls:issue.sources,nextAction:issue.nextAction});
  result.status=result.sourceIssues.length?'source-failure':result.queue.length?'review-required':'reconciled';return result;
 }
 if(require.main===module){const report=build();fs.writeFileSync(path.join(root,'catalogue-reconciliation.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({status:report.status,coverage:report.coverage,open:report.queue.length,sourceIssues:report.sourceIssues},null,2));if(report.status!=='reconciled'&&!process.argv.includes('--report-only'))process.exitCode=1;}
-module.exports={identityKey,loadSources,loadIdentities,reconcile,build,summarizeReview};
+module.exports={identityKey,verifiedRouteReceipts,loadSources,loadIdentities,reconcile,build,summarizeReview};

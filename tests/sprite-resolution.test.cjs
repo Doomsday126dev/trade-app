@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
+const {appFunction}=require('./helpers/application-source.cjs');
 const vm=require('node:vm');
 
 const root=path.join(__dirname,'..');
@@ -112,7 +113,7 @@ test('unresolved costumes stop at the reviewed catalog boundary',()=>{
   const image=html.slice(html.indexOf('function spriteImg'),html.indexOf('function validateSpriteLoad'));
   assert.match(image,/knownUnavailable=context\.reviewed\?\.status==='unavailable'/);
   assert.match(image,/role="img" aria-label=/);
-  const board=html.slice(html.indexOf('function renderSpecialBoard'),html.indexOf('async function addSpecialEntry'));
+  const board=appFunction('renderSpecialBoard');
   assert.match(board,/spriteImg\(e\.no,\d+,'sb-row-sprite',e\.name,e\.gender/);
   assert.doesNotMatch(board,/🎮/);
   const exportFallback=html.slice(html.indexOf('function drawSpriteFallback'),html.indexOf('function maxCrownSvg'));

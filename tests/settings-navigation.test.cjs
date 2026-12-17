@@ -59,8 +59,10 @@ test('mobile and public Settings retain their constrained dialog boundaries',()=
 });
 
 test('logout exits every Settings deep link and provider actions keep their capability gates',()=>{
-  const logout=html.slice(html.indexOf('function logout(){'),html.indexOf('// ── NAV'));
-  assert.match(logout,/if\(parseSettingsRoute\(\)\.matches\)history\.replaceState\(\{\},'',settingsRouteUrl\(false\)\)/);
+  const {appFunction}=require('./helpers/application-source.cjs');
+  assert.match(appFunction('logout'),/clearAccountSettingsRoute\(\)/);
+  assert.match(appFunction('bindAuthObserver'),/if\(!user&&cur&&_settingsContext==='account'\)clearAccountSettingsRoute\(\);\s*syncPendingSettingsRouteAfterAuth\(\)/);
+  assert.match(appFunction('clearAccountSettingsRoute'),/if\(parseSettingsRoute\(\)\.matches\)history\.replaceState\(\{\},'',settingsRouteUrl\(false\)\)/);
   const security=html.slice(html.indexOf('id="settings-account-security"'),html.indexOf('</section>',html.indexOf('id="settings-account-security"')));
   assert.match(security,/data-provider-actions="disabled"/);
   assert.match(security,/data-provider="google" hidden/);

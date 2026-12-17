@@ -1,5 +1,4 @@
-const{test,expect}=require('@playwright/test'),{fixture}=require('./helpers/usability-fixture.cjs'),fs=require('node:fs');
-const out='/tmp/trade151-qa';fs.mkdirSync(out,{recursive:true});
+const{test,expect}=require('@playwright/test'),{fixture}=require('./helpers/usability-fixture.cjs');
 test('Favorites entry renders after delayed owner restoration instead of a blank panel',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});
  await fixture(page);
@@ -15,7 +14,7 @@ test('Favorites entry renders after delayed owner restoration instead of a blank
  expect(await page.evaluate(key=>localStorage.getItem(key),before.key)).toBe(before.raw);
  expect(await page.evaluate(()=>window.__trustedWrites||[])).toEqual(before.writes);
  expect(await page.evaluate(()=>JSON.stringify([allData.wishlist,allData.dynamax,allData.gmax,allData.costumes,allData.users[cur].specialTradeBoard]))).toBe(before.lists);
- await page.screenshot({path:`/tmp/trade164-${info.project.name}-favorites-restored-phone.png`,animations:'disabled'});
+ await page.screenshot({path:info.outputPath('favorites-restored-phone.png'),animations:'disabled'});
 });
 test('Favorites keyboard entry renders after delayed owner restoration and retains tab focus',async({page})=>{
  await fixture(page);
@@ -46,7 +45,7 @@ test('packaged referenced mascot and paper decode in both themes at phone and de
   await page.setViewportSize({width,height:width<700?844:1000});await page.evaluate(theme=>{applyTheme(theme);switchTab('mylist');},theme);
   const brand=page.locator('.topbar .brand-mark');await expect(brand).toBeVisible();expect(await brand.evaluate(async im=>{await im.decode();return[im.naturalWidth,im.naturalHeight]})).toEqual([128,128]);
   expect(await page.evaluate(async()=>{const im=new Image();im.src='assets/brand/ivory-paper.webp';await im.decode();return[im.naturalWidth,im.naturalHeight]})).toEqual([256,256]);
-  await page.screenshot({path:`${out}/${info.project.name}-logo-${width}-${theme}.png`});
+  await page.screenshot({path:info.outputPath(`logo-${width}-${theme}.png`)});
  }
  const wallpapers=await page.evaluate(()=>{applyTheme('dark');return WALLPAPERS.map(w=>{applyWallpaperForTheme(w.key);return{key:w.key,selected:document.body.classList.contains('wp-'+w.key)};});});expect(wallpapers.every(w=>w.selected)).toBe(true);await page.evaluate(()=>{applyWallpaperForTheme('aurora');});expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundImage)).toContain('linear-gradient');await page.evaluate(()=>applyTheme('light'));expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundImage)).toContain('ivory-paper.webp');
 });
@@ -64,7 +63,7 @@ test('visible saved Favorites load real public publication timestamps once, reta
   await expect(a.locator('.favorite-card-open')).toHaveCount(1);if(width>700)await expect(a.locator('.favorite-card-open')).toBeVisible();else await expect(a.locator('.favorite-card-open')).toBeHidden();await expect(a.locator('.favorite-card-primary')).toBeVisible();const box=await a.boundingBox();expect(box.height).toBeLessThan(130);
   for(const btn of await a.locator('.favorite-card-add-tag,.favorite-card-more').all()){const r=await btn.boundingBox();expect(r.width).toBeGreaterThanOrEqual(48);expect(r.height).toBeGreaterThanOrEqual(48);}
   const more=a.locator('.favorite-card-more');await more.click();await expect(a.locator('.favorite-card-menu')).toBeVisible();await page.keyboard.press('Escape');await expect(a.locator('.favorite-card-menu')).toBeHidden();await expect(more).toBeFocused();await (width>700?a.locator('.favorite-card-open'):a.locator('.favorite-card-primary')).click();expect(await page.evaluate(()=>__openedTrainers.at(-1))).toBe('ReviewTrainerWithLongName');if(width<700){const nav=await page.locator('.tabs').boundingBox();expect(nav.y+nav.height).toBeLessThanOrEqual((await page.viewportSize()).height+1);}
-  await page.screenshot({path:`${out}/${info.project.name}-favorites-${width}-${theme}.png`});
+  await page.screenshot({path:info.outputPath(`favorites-${width}-${theme}.png`)});
  }
  await page.evaluate(()=>{setTrainerDiscoveryMode('trainers');setTrainerDiscoveryMode('favorites');renderTrainerQuickLists();});await page.waitForTimeout(100);expect(await page.evaluate(()=>__publicationReads.length)).toBe(2);expect(await page.evaluate(()=>__trustedWrites.length)).toBe(0);
 });

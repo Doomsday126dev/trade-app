@@ -161,3 +161,52 @@ test('sanitized diagnostics bound unknown errors and contain no private values',
   assert.deepEqual(Object.keys(diagnostic),['code','category','pendingCount','blockedCount','recoverableBlockedCount','unsafeBlockedCount','conflictCount','reviewCount','runtime','listener','projection','recoveryOutcome','release']);
   assert.equal(diagnostic.code,'account-sync/unknown');assert.equal(diagnostic.category,'projection');assert.equal(diagnostic.recoveryOutcome,'failed');assert.equal(diagnostic.release,'2026-08-31.86');assert.doesNotMatch(JSON.stringify(diagnostic),/owner@example|Pikachu|op_secret/);
 });
+
+// An editor can only ask for a fresh baseline after its own refused write.
+// Retained operations, other diagnostics and the account-wide retry UI have
+// different semantics. Even a newly discovered blocked intent must stay put.
+const refusedWrite=overrides=>context(state({
+  listenerState:'healthy',listenerHealthy:true,lastErrorCategory:'journal',
+  lastError:'account-sync/journal-write-failed',...overrides
+}),{projectionReady:true});
+
+test('explicit editor retry restarts once only for an isolated failed journal write',async()=>{
+  const api=load(),clean=context(healthy(),{projectionReady:true}),eligible=refusedWrite();
+  for(const initial of [
+    eligible,refusedWrite({pendingCount:1}),refusedWrite({recoveryCandidateCount:1}),
+    refusedWrite({conflictCount:1}),refusedWrite({blockedCount:1}),refusedWrite({active:false}),
+    refusedWrite({lastError:'account-sync/owner-mismatch'}),refusedWrite({state:'offline'}),
+    refusedWrite({listenerHealthy:false}),refusedWrite({lastErrorCategory:'listener'}),
+    {...refusedWrite(),sessionCurrent:false},{...refusedWrite(),projectionReady:false},
+    {...refusedWrite(),runtimePresent:false},context(retained(),{projectionReady:true}),clean
+  ]){
+    let restarts=0,retries=0;
+    const coordinator=api.createRecoveryCoordinator({
+      capture:async()=>initial,isCurrent:()=>true,
+      restart:async()=>{restarts++;return clean;},recapture:async()=>clean,
+      retryBlocked:async()=>{retries++;return{ok:true,retried:1};}
+    });
+    const result=await coordinator.recoverJournalWrite();
+    const allowed=initial===eligible;
+    assert.deepEqual([result.ok,restarts,retries],[allowed,Number(allowed),0],JSON.stringify(initial));
+  }
+});
+
+test('editor recovery does not replay a discovered write, join a broader recovery or accept a replaced session',async()=>{
+  const api=load(),initial=refusedWrite(),held=context(retained(),{projectionReady:true});
+  for(const scenario of ['newly retained','same account replaced','in flight']){
+    let retries=0,restarts=0;
+    const coordinator=api.createRecoveryCoordinator({
+      capture:async()=>initial,isCurrent:()=>scenario!=='same account replaced',
+      restart:async()=>{restarts++;return held;},recapture:async()=>held,
+      retryBlocked:async()=>{retries++;return{ok:false,retried:0};}
+    });
+    const other=scenario==='in flight'?coordinator.recover():null;
+    const result=await coordinator.recoverJournalWrite();
+    if(other){assert.equal(result.status,'unavailable');await other;}
+    assert.equal(result.ok,false);
+    assert.equal(restarts,scenario==='same account replaced'?0:1);
+    assert.equal(retries,other?1:0);
+    assert.equal(held.snapshot.blockedCount,1);
+  }
+});

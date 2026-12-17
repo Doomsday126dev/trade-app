@@ -46,7 +46,7 @@ test('flags and exact variant details live in the shared wants editor and option
   for(const id of ['combined-lucky','combined-shiny','combined-xxl','combined-xxs','combined-mod','combined-gender','combined-note'])assert.match(editor,new RegExp(`id="${id}"`));
   assert.match(editor,/maxlength="160"/);assert.match(editor,/id="combined-background"/);
   const save=html.slice(html.indexOf('async function saveCombinedEditor('),html.indexOf('let boardHiddenKeys='));
-  assert.match(save,/if\(changes\.xxl&&changes\.xxs\)return fail/);
+  assert.match(save,/if\(!remove&&changes\.xxl&&changes\.xxs\)return fail\('addFlow\.sizeConflict'\)/);
   assert.match(save,/workflow\.choosePriority/);assert.match(save,/applyAccountSyncTradeMutations\(mutations,authority\.controller\)/);
   assert.match(save,/draft\.owner!==cur\|\|draft\.uid!==auth\?\.currentUser\?\.uid/);
 });

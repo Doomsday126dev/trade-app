@@ -91,10 +91,16 @@
     for(const key of Object.keys(result))result[key].sort((a,b)=>eventDate(a.start)-eventDate(b.start));
     return result;
   }
-  function calendarMonth(events,{year,month,now=Date.now(),timeZone}={}){
-    const reference=new Date(now),safeYear=Number.isInteger(year)?year:reference.getFullYear(),safeMonth=Number.isInteger(month)&&month>=0&&month<=11?month:reference.getMonth();
-    const first=new Date(safeYear,safeMonth,1),gridStart=new Date(safeYear,safeMonth,1-first.getDay());
-    const today=dateParts(reference,timeZone),cells=[],markersByDate=new Map(),timedByDate=new Map();
+  function calendarMonth(events,{year,month,now=Date.now(),timeZone,weekStartsOn=0}={}){
+    const today=dateParts(new Date(now),timeZone);
+    const safeYear=Number.isInteger(year)?year:Number(today.slice(0,4));
+    const safeMonth=Number.isInteger(month)&&month>=0&&month<=11?month:Number(today.slice(5,7))-1;
+    // Grid cells are civil dates. Convert instants (now and events) to the
+    // viewer's zone once, never the calendar's midnight in the host zone.
+    const first=new Date(Date.UTC(safeYear,safeMonth,1));
+    const startDay=Number.isInteger(weekStartsOn)&&weekStartsOn>=0&&weekStartsOn<=6?weekStartsOn:0;
+    const offset=(first.getUTCDay()+7-startDay)%7;
+    const cells=[],markersByDate=new Map(),timedByDate=new Map();
     for(const event of events||[]){const start=eventDate(event?.start);if(!Number.isFinite(start.getTime()))continue;const key=dateParts(start,timeZone);if(!markersByDate.has(key))markersByDate.set(key,[]);markersByDate.get(key).push(event);}
     for(const event of events||[]){
       if(!shortTimedEvent(event))continue;
@@ -102,9 +108,9 @@
       for(const key of keys)timedByDate.set(key,(timedByDate.get(key)||0)+1);
     }
     for(let index=0;index<42;index+=1){
-      const date=new Date(gridStart);date.setDate(gridStart.getDate()+index);
-      const key=dateParts(date,timeZone),markers=markersByDate.get(key)||[];
-      cells.push(Object.freeze({key,day:date.getDate(),inMonth:date.getMonth()===safeMonth,today:key===today,markerCount:markers.length,timedCount:timedByDate.get(key)||0,markerEventIds:Object.freeze(markers.map(event=>String(event?.eventID||event?.id||event?.slug||'')))}));
+      const date=new Date(Date.UTC(safeYear,safeMonth,1-offset+index));
+      const key=date.toISOString().slice(0,10),markers=markersByDate.get(key)||[];
+      cells.push(Object.freeze({key,day:date.getUTCDate(),inMonth:date.getUTCMonth()===safeMonth,today:key===today,markerCount:markers.length,timedCount:timedByDate.get(key)||0,markerEventIds:Object.freeze(markers.map(event=>String(event?.eventID||event?.id||event?.slug||'')))}));
     }
     return Object.freeze({year:safeYear,month:safeMonth,cells:Object.freeze(cells)});
   }
@@ -132,7 +138,12 @@
   function relativeDuration(milliseconds){
     const remaining=Math.max(0,Number(milliseconds)||0),minute=60000,hour=60*minute,day=24*hour;
     if(remaining<90*minute)return Object.freeze({value:Math.max(1,Math.ceil(remaining/minute)),unit:'minute'});
-    if(remaining<36*hour)return Object.freeze({value:Math.max(1,Math.ceil(remaining/hour)),unit:'hour'});
+    if(remaining<36*hour){
+      // Round once so 2h 15m cannot read as 3h, or 1h 59m 59s as 1h 60m.
+      const totalMinutes=Math.ceil(remaining/minute),minutes=totalMinutes%60;
+      const hours={value:Math.floor(totalMinutes/60),unit:'hour'};
+      return Object.freeze(minutes?{...hours,minutes}:hours);
+    }
     return Object.freeze({value:Math.max(1,Math.ceil(remaining/day)),unit:'day'});
   }
   function eventTiming(event,{now=Date.now(),locale='en',timeZone}={}){

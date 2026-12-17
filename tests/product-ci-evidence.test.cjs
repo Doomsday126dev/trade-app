@@ -72,3 +72,104 @@ test('evidence reporter is opt-in and does not change test retry, trace or viewp
   assert.equal(child.status,0,child.stderr);
   assert.deepEqual(JSON.parse(child.stdout),[['list'],['json',{outputFile:'product-ci-artifacts/browser-results.json'}]]);
 });
+
+test('only selection receives the explicit read token and both test plans share its exact comparison base',t=>{
+  const workflow=YAML.parse(read('.github/workflows/product-review.yml'));
+  const job=workflow.jobs.contracts;
+  assert.equal(job.env?.GH_TOKEN,undefined);
+  assert.deepEqual(job.steps.filter(s=>s.env?.GH_TOKEN).map(s=>s.id),['selection']);
+  const step=job.steps.find(s=>s.id==='selection');
+  assert.equal(step.env.GH_TOKEN,'${{ github.token }}');
+  for(const run of ['node scripts/ci/product-evidence.cjs node','node scripts/ci/product-browser-shards.cjs plan']){
+    assert.deepEqual(job.steps.find(s=>s.run===run).env,{PRODUCT_BASE_SHA:'${{ steps.selection.outputs.qualified_base }}'});
+  }
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'product-base-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const output=path.join(dir,'out');
+  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+  const plan=execFileSync(process.execPath,['scripts/select-product-checks.cjs','--plan'],{
+    cwd:root,env:{...process.env,PRODUCT_BASE_SHA:head,PRODUCT_PREVIOUS_SHA:'',GH_TOKEN:'',GITHUB_OUTPUT:output},encoding:'utf8'
+  });
+  assert.ok(plan.includes('Qualified comparison base: '+head));
+  assert.ok(fs.readFileSync(output,'utf8').split('\n').includes('qualified_base='+head));
+});
+
+test('review workflows pin checkout actions and leave no stored git credential',()=>{
+  const directory=path.join(root,'.github/workflows');
+  let count=0;
+  for(const file of fs.readdirSync(directory).filter(f=>/\.ya?ml$/.test(f))){
+    const workflow=YAML.parse(read('.github/workflows/'+file));
+    for(const job of Object.values(workflow.jobs)){
+      for(const step of job.steps||[]){
+        if(!step.uses?.startsWith('actions/checkout@'))continue;
+        assert.match(step.uses,/^actions\/checkout@[a-f0-9]{40}$/,file);
+        assert.equal(step.with?.['persist-credentials'],false,file);
+        count++;
+      }
+    }
+  }
+  assert.ok(count>0);
+});
+
+test('browser batches are derived only from discovery and have distinct artifacts',()=>{
+ const {jobs}=YAML.parse(read('.github/workflows/product-review.yml'));
+ const {contracts,browser}=jobs;
+ assert.equal(contracts.steps.find(s=>s.id==='inventory').run,'node scripts/ci/product-browser-shards.cjs plan');
+ assert.equal(contracts.outputs.batches,'${{ steps.inventory.outputs.batches }}');
+ assert.equal(browser.strategy.matrix.batch,'${{ fromJSON(needs.contracts.outputs.batches) }}');
+ assert.equal(browser.strategy['max-parallel'],4);
+ assert.equal(browser.steps.find(s=>s.name==='Exact single-worker browser shard').env.PRODUCT_BROWSER_BATCH,'${{ matrix.batch }}');
+ assert.equal(browser.steps.at(-1).with.name,'product-contracts-${{ github.run_id }}-${{ github.run_attempt }}-browser-${{ matrix.shard }}-${{ matrix.batch }}');
+ assert.equal(jobs['public-share'].steps.at(-2).with.pattern,'product-contracts-${{ github.run_id }}-${{ github.run_attempt }}-browser-*');
+ for(const path of ['scripts/ci/product-browser-shards.cjs','scripts/ci/product-browser-timings.json','scripts/ci/product-evidence.cjs','scripts/ci/sanitize-product-evidence.py','.github/workflows/product-review.yml']){
+  const selected=require('../scripts/select-product-checks.cjs').select([path]);
+  assert.deepEqual(selected.errors,[]);
+  assert.ok(selected.node.includes('tests/product-browser-shards.test.cjs'));
+  assert.ok(selected.node.includes('tests/product-ci-evidence.test.cjs'));
+ }
+});
+
+test('unfiltered desktop discovery lists every browser spec without loading Node emulator suites',()=>{
+  const {reportCases}=require('../scripts/ci/product-browser-shards.cjs');
+  const env={...process.env};
+  for(const key of ['FIRESTORE_EMULATOR_HOST','FIREBASE_AUTH_EMULATOR_HOST','PLAYWRIGHT_JSON_OUTPUT_FILE','PLAYWRIGHT_JSON_OUTPUT_NAME']) delete env[key];
+  const listing=execFileSync(process.execPath,[require.resolve('@playwright/test/cli'),'test','--list','--project=desktop','--reporter=json'],{
+    cwd:root,encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024,env
+  });
+  const rows=reportCases(JSON.parse(listing),root);
+  const entries=fs.readdirSync(path.join(root,'tests'),{recursive:true});
+  const files=entries.filter(name=>name.endsWith('.spec.js')).map(name=>'tests/'+name.split(path.sep).join('/'));
+  assert.ok(rows.length>0);
+  assert.deepEqual([...new Set(rows.map(row=>row.file))].sort(),files.sort());
+  for(const name of entries.filter(name=>name.endsWith('.test.cjs'))){
+    assert.doesNotMatch(read(path.join('tests',name)),/\brequire\(\s*['"]@playwright\/test['"]\s*\)/,name+' needs Playwright discovery');
+  }
+});
+
+test('Playwright static previews only bind to loopback, even when loaded by another config',()=>{
+  // Some older configs build an artifact when loaded. Check their literal
+  // server commands without invoking build scripts or starting a listener.
+  const files=fs.readdirSync(root).filter(f=>/^playwright(?:\..+)?\.config\.[cm]?js$/.test(f));
+  assert.ok(files.includes('playwright.config.js'));
+  for(const f of files){
+    for(const [command] of read(f).matchAll(/\bpython3? +\-m +http\.server\b[^'"\x60\n]*/g)){
+      assert.match(command,/ --bind 127\.0\.0\.1(?: |$)/,f);
+    }
+  }
+  const env={...process.env};
+  delete env.PLAYWRIGHT_BASE_URL;
+  for(const file of ['playwright.config.js','playwright.safe-transfer.config.cjs']){
+    const config=JSON.parse(execFileSync(process.execPath,['-e',
+      'console.log(JSON.stringify(require("./"+process.argv[1]).webServer))',file],{cwd:root,env,encoding:'utf8'}));
+    assert.equal(config.cwd,root);
+    assert.match(config.command,/ --bind 127\.0\.0\.1(?: |$)/);
+    assert.equal(new URL(config.url).hostname,'localhost');
+  }
+  delete env.INCIDENT_SOURCE_ROOT;
+  const incident=JSON.parse(execFileSync(process.execPath,['-e',
+    'console.log(JSON.stringify(require("./playwright.incident.config.cjs")))'],{cwd:root,env,encoding:'utf8'}));
+  assert.equal(incident.webServer.url,incident.use.baseURL);
+  assert.equal(new URL(incident.webServer.url).port,'4187');
+  assert.equal(incident.webServer.cwd,root);
+  assert.deepEqual(incident.projects.map(p=>p.name),['desktop','mobile','webkit']);
+});

@@ -96,13 +96,13 @@ test('RTDB handles and listeners fail closed until App Check initialization succ
 });
 
 test('Request Access cannot persist locally or remotely before App Check readiness',()=>{
-  const submit=between('async function submitRequest(){','function renderPendingRequests');
+  const submit=between('async function submitRequest(){','async function decideMemberRequest');
   const guard=submit.indexOf('await ensureFirebaseDataProtection()');
-  const localWrite=submit.indexOf('const local=getLocal()');
-  const remoteWrite=submit.indexOf("set(ref(db,`requests/${submission.id}`)");
-  assert.ok(guard>0&&guard<remoteWrite&&remoteWrite<localWrite);
-  assert.match(submit,/catch\(e\)[\s\S]+request\.sendFailed[\s\S]+return;/);
-  assert.ok(submit.indexOf('if(!result.ok)')<localWrite);
+  const remoteWrite=submit.indexOf("set(ref(db,`googleAdmission/requests/${identity.uid}`)");
+  assert.ok(guard>0&&guard<remoteWrite);
+  assert.doesNotMatch(submit,/getLocal\(|saveLocal\(|localStorage|sessionStorage/);
+  assert.ok(submit.indexOf('if(!built.ok)')>0&&submit.indexOf('if(!built.ok)')<remoteWrite);
+  assert.match(submit,/if\(!current\(\)\)return;[\s\S]*request\.unconfirmed[\s\S]*request\.sendFailed/);
 });
 
 test('signed-in catalog and preference caches initialize only inside showApp',()=>{

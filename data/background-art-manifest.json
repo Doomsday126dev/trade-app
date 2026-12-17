@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "reviewSha256": "80e5fa7d7cd796a46d41e9bccc73aed320cfb11653fe39772dd51b0c4a6c2817",
   "coverageComplete": false,
-  "recordCount": 3749,
-  "assetCount": 274,
+  "recordCount": 4024,
+  "assetCount": 275,
   "assets": [
     {
       "url": "assets/backgrounds/0028a0466719142d46b077c4ef7d00ab1b5986fe48e34a26a4d8dd2dc508d157.png",
@@ -1922,6 +1922,13 @@
       "bytes": 124157,
       "sourceUrl": "https://assets.dittobase.com/go/backgrounds/sb-duolingo-2026.png",
       "sourceBlob": ""
+    },
+    {
+      "url": "assets/backgrounds/48906c26ec4b3f6ac9f50f9c2ce2d6971e83342cc8d6eca7f4615bf71cbccdc1.jpg",
+      "sha256": "48906c26ec4b3f6ac9f50f9c2ce2d6971e83342cc8d6eca7f4615bf71cbccdc1",
+      "bytes": 70408,
+      "sourceUrl": "https://www.serebii.net/pokemongo/locationcard/festivaloflights.jpg",
+      "sourceBlob": "5cc0a20cf9130a1380ec9e2a1425b438f8650d51"
     }
   ],
   "reviewSupplement": {
@@ -1929,5 +1936,12 @@
     "sha256": "f83f053cc471b751fa66f73027f5e25d472d4447c159d6f00629b973a0cec9e0",
     "recordCount": 411,
     "reviewedAsOf": "2026-12-13"
+  },
+  "eventReview": {
+    "path": "data/background-event-qualifications.json",
+    "sha256": "d4dbd6ad69866bc5e7ed0342558743bf2512dc8ceb8888bce5636ae08ddfaf7e",
+    "recordCount": 275,
+    "assetCount": 1,
+    "reviewedAsOf": "2026-12-16"
   }
 }

@@ -1,5 +1,6 @@
+const {install}=require('./helpers/normal-sync.cjs');
 const {test,expect}=require('@playwright/test'),{normalFixture,settled}=require('./helpers/usability-fixture.cjs'),rows=require('../data/starter-costume-shiny-assets.json').records;
-const fs=require('fs'),source=fs.readFileSync(require.resolve('./normal-sync-product.spec.js'),'utf8'),install=eval('('+source.slice(source.indexOf('async function install('),source.indexOf('\nasync function settled'))+')');
+
 for(const shiny of [false,true])test('all ten '+(shiny?'Shiny':'normal')+' costumes search/add/reload/public exact art',async({page},info)=>{
  await normalFixture(page);
  for(const r of rows){
@@ -13,7 +14,7 @@ for(const shiny of [false,true])test('all ten '+(shiny?'Shiny':'normal')+' costu
  }
  await page.evaluate(()=>{document.getElementById('app').style.display='none';document.getElementById('share-view').classList.add('active');allData.users[cur].publicDeclarations=__normal.remote.publicShares.NormalProduct.declarations.filter(e=>e.name!=='Pikachu');renderShareView(cur,'wishlist');});
  for(const r of rows){const imgs=page.locator('.share-pcard img[title='+JSON.stringify(r.name)+']');await expect(imgs).toHaveCount(1);const urls=await imgs.evaluateAll(async is=>Promise.all(is.map(async i=>{i.loading='eager';await i.decode();if(!i.naturalWidth)throw Error('No decoded image');return i.getAttribute('src');})));expect(urls).toEqual([shiny?r.asset:r.retainedNormal.asset]);}
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'/tmp/starter-costume-shiny-local/public-'+(shiny?'shiny-':'normal-')+info.project.name+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath()+'/public-'+(shiny?'shiny-':'normal-')+info.project.name+'.png',fullPage:true});await page.evaluate(()=>stopAccountSyncRuntime());
 });
 test('normal/Shiny renderer uses exact shared models for both genders, with no cross-costume fallback',async({page})=>{
  await normalFixture(page);await page.evaluate(rows=>{const host=document.createElement('section');host.id='starter-art-fixture';host.innerHTML=rows.map(r=>['m','f'].flatMap(g=>[false,true].map(shiny=>'<div data-name="'+r.name+'" data-shiny="'+shiny+'" data-gender="'+g+'">'+spriteImg(r.no,60,'',r.name,g,r.name,{shiny})+'</div>')).join('')).join('');document.body.append(host);},rows);

@@ -54,9 +54,9 @@ test('public link action publishes multiline notes and catches other invalid tex
 test('shared semantic labels distinguish ordinary, Dynamax and Gigantamax without duplicate Max wording',()=>{
   const domain=loadDomains(),source=fs.readFileSync('js/app/application.js','utf8');
   const block=source.slice(source.indexOf('function productShareCategoryLabel('),source.indexOf('function refreshProductShare('));
-  const labels={'list.dynamax':'Dynamax','list.gigantamax':'Gigantamax','share.flagShiny':'Shiny only','myList.lucky':'Lucky'};
-  const context={window:{PogoDomain:{}},i18nCore:{t:key=>labels[key]||key},publicSharePublicationDomain:domain.publicSharePublication,priLabel:value=>({H:'High',M:'Medium',L:'Low'})[value]||value};
-  vm.createContext(context);vm.runInContext(fs.readFileSync('js/domain/publicPokemonDex.js','utf8'),context);vm.runInContext(source.slice(source.indexOf('function catalogueVariantReleaseLabel('),source.indexOf('function refreshCombinedShinyAvailability(')),context);vm.runInContext(block,context);
+  const labels={'priority.high':'High','priority.medium':'Medium','priority.low':'Low','list.dynamax':'Dynamax','list.gigantamax':'Gigantamax','share.flagShiny':'Shiny only','myList.lucky':'Lucky'};
+  const context={window:{PogoDomain:{}},i18nCore:{t:key=>labels[key]||key},publicSharePublicationDomain:domain.publicSharePublication};
+  vm.createContext(context);vm.runInContext(fs.readFileSync('js/domain/publicPokemonDex.js','utf8'),context);vm.runInContext(source.slice(source.indexOf('function catalogueVariantReleaseLabel('),source.indexOf('function refreshCombinedShinyAvailability(')),context);vm.runInContext(source.slice(source.indexOf('const PUBLIC_SHARE_PRIORITY_KEYS='),source.indexOf('function publicationLabel(')),context);vm.runInContext(block,context);
   assert.equal(context.productShareDescription({name:'Bulbasaur',category:'wishlist',p:'H'}),'Bulbasaur · High');
   assert.equal(context.productShareDescription({name:'Bulbasaur',category:'dynamax',p:'H'}),'Bulbasaur · Dynamax · High');
   assert.equal(context.productShareDescription({name:'Dynamax Bulbasaur',category:'dynamax',p:'H'}),'Dynamax Bulbasaur · High');

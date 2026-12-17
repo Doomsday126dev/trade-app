@@ -54,7 +54,7 @@ for(const engine of ['chromium','webkit']){
   test(`${engine}: controls, navigation and disclosures across desktop and narrow mobile`,async()=>{
     test.skip(Boolean(output)||test.info().project.name!=='desktop','Keep evidence capture and engine coverage separate.');
     test.setTimeout(180000);
-    const browser=await require('@playwright/test')[engine].launch();
+    const browser=await require('@playwright/test')[engine].launch({channel:engine==='chromium'?'chromium':undefined});
     try{
       for(const width of [1440,390,320]){
         const context=await browser.newContext({baseURL:process.env.PLAYWRIGHT_BASE_URL||'http://localhost:4174',viewport:{width,height:900},serviceWorkers:'block'});

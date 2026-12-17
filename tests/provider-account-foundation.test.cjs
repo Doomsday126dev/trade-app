@@ -214,7 +214,11 @@ test('uncertified namespace stays deterministic through authority gateway browse
   assert.equal(counts.clientReads,0);assert.equal(h.client.pending(),null);
   assert.deepEqual(h.calls.map(value=>value.name),['createE1ProviderAccountFoundation']);
   assert.match(applicationSource,/'provider-account\/namespace-not-certified':'security\.googleCreationNotReady'/u);
-  assert.match(englishSource,/'security\.googleCreationNotReady':'New provider account creation is not enabled until the legacy handle namespace is certified\.'/u);
+  assert.match(applicationSource,/'provider-account\/creation-disabled':'security\.googleCreationNotReady'/u);
+  const window={};
+  vm.runInNewContext(englishSource,{window});
+  assert.equal(window.PogoLocales.en['security.googleCreationNotReady'],
+    'This Google account isn’t connected to an Apri trainer. Sign in with your PIN first, then choose Connect Google from your account menu.');
 });
 
 test('browser rejects account-only provider inference and malformed explicit identity flags',()=>{

@@ -201,7 +201,7 @@
       },
       "catalogCategory": "wishlist",
       "normalRelease": "released",
-      "shinyRelease": "unverified",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen4pokemon.shtml",
@@ -213,10 +213,18 @@
           "status": 200,
           "sha256": "c41521f80b35802a0b90ddf55e061004f14bb40ec198fec83ffdd9cab77b001a",
           "observedAt": "2026-10-27T10:36:18.641548+00:00"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/423-East_Sea",
+          "role": "The GO Hub entry for Gastrodon (East Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The blue East Sea form has its own availability record and a separate pair of images."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Gastrodon (East Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The blue East Sea form has its own availability record and a separate pair of images."
         }
       ],
-      "qualification": "Normal release corroborated by the cited exact GO announcement/context. Shiny state is independently recorded; art availability never promotes an unknown release.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Gastrodon (East Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The blue East Sea form has its own availability record and a separate pair of images.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:423:east gastrodon sea"
     },
     {
@@ -274,7 +282,7 @@
       },
       "catalogCategory": "wishlist",
       "normalRelease": "released",
-      "shinyRelease": "unverified",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen4pokemon.shtml",
@@ -286,10 +294,18 @@
           "status": 200,
           "sha256": "c41521f80b35802a0b90ddf55e061004f14bb40ec198fec83ffdd9cab77b001a",
           "observedAt": "2026-10-27T10:36:18.641548+00:00"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/423-West_Sea",
+          "role": "The GO Hub entry for Gastrodon (West Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim uses the West Sea identity. The East Sea form has its own record."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Gastrodon (West Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim uses the West Sea identity. The East Sea form has its own record."
         }
       ],
-      "qualification": "Normal release corroborated by the cited exact GO announcement/context. Shiny state is independently recorded; art availability never promotes an unknown release.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Gastrodon (West Sea) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim uses the West Sea identity. The East Sea form has its own record.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:423:gastrodon"
     },
     {
@@ -1581,7 +1597,7 @@
       },
       "catalogCategory": "wishlist",
       "normalRelease": "released",
-      "shinyRelease": "unverified",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen6pokemon.shtml",
@@ -1593,10 +1609,18 @@
           "status": 200,
           "sha256": "57c9fe25908753d3f61b2a6c44a5280d917f1a705af746103d226a8d15180b6c",
           "observedAt": "2026-10-27T10:46:22.795124+00:00"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/681-Shield_Form",
+          "role": "The GO Hub entry for Aegislash (Shield Forme) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to Shield Forme only. Blade Forme needs separate proof."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Aegislash (Shield Forme) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to Shield Forme only. Blade Forme needs separate proof."
         }
       ],
-      "qualification": "Normal release corroborated by the cited exact GO announcement/context. Shiny state is independently recorded; art availability never promotes an unknown release.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Aegislash (Shield Forme) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to Shield Forme only. Blade Forme needs separate proof.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:681:aegislash",
       "independentFormIdentity": {
         "id": 681,
@@ -1877,7 +1901,7 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "announced",
+      "normalRelease": "released",
       "shinyRelease": "unverified",
       "evidence": [
         {
@@ -1890,10 +1914,18 @@
           "status": 200,
           "sha256": "82b36917e2f4ea19933fce63c0b2da139b9f74d41445aa1196c15354fbc6667f",
           "observedAt": "2026-10-27T10:36:18.630380+00:00"
+        },
+        {
+          "url": "https://leekduck.com/events/minior-showers-geminids-2026/",
+          "role": "The December Geminids introduced the Blue Core in the Southern Hemisphere. Shiny release remains unverified."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/minior-showers-geminids-december-2026/",
+          "role": "The December Geminids introduced the Blue Core in the Southern Hemisphere. Shiny release remains unverified."
         }
       ],
-      "qualification": "All colors explicitly announced. Exact currently released color/date and Shiny release remain unverified; artwork and wants are available.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The December Geminids introduced the Blue Core in the Southern Hemisphere. Shiny release remains unverified.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:774:blue core minior"
     },
     {
@@ -2093,7 +2125,7 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "announced",
+      "normalRelease": "released",
       "shinyRelease": "unverified",
       "evidence": [
         {
@@ -2106,10 +2138,18 @@
           "status": 200,
           "sha256": "82b36917e2f4ea19933fce63c0b2da139b9f74d41445aa1196c15354fbc6667f",
           "observedAt": "2026-10-27T10:36:18.630380+00:00"
+        },
+        {
+          "url": "https://leekduck.com/events/minior-showers-geminids-2026/",
+          "role": "The December Geminids introduced the Red Core in the Northern Hemisphere. Shiny release remains unverified."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/minior-showers-geminids-december-2026/",
+          "role": "The December Geminids introduced the Red Core in the Northern Hemisphere. Shiny release remains unverified."
         }
       ],
-      "qualification": "All colors explicitly announced. Exact currently released color/date and Shiny release remain unverified; artwork and wants are available.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The December Geminids introduced the Red Core in the Northern Hemisphere. Shiny release remains unverified.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:774:core minior red"
     },
     {
@@ -2237,7 +2277,7 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "announced",
+      "normalRelease": "released",
       "shinyRelease": "unverified",
       "evidence": [
         {
@@ -2250,10 +2290,14 @@
           "status": 200,
           "sha256": "82b36917e2f4ea19933fce63c0b2da139b9f74d41445aa1196c15354fbc6667f",
           "observedAt": "2026-10-27T10:36:18.630380+00:00"
+        },
+        {
+          "url": "https://leekduck.com/events/minior-showers-leonids-2026/",
+          "role": "The November Leonids introduced the Yellow Core. The event evidence does not establish a Shiny release."
         }
       ],
-      "qualification": "All colors explicitly announced. Exact currently released color/date and Shiny release remain unverified; artwork and wants are available.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The November Leonids introduced the Yellow Core. The event evidence does not establish a Shiny release.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:774:core minior yellow"
     },
     {
@@ -2958,16 +3002,24 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen9pokemon.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/925-Family_Of_Four",
+          "role": "The GO Hub entry for Maushold (Family of Four) confirms normal and Shiny availability alongside the Serebii Shiny index. The four-member family has an explicit release record separate from the three-member family."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Maushold (Family of Four) confirms normal and Shiny availability alongside the Serebii Shiny index. The four-member family has an explicit release record separate from the three-member family."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Maushold (Family of Four) confirms normal and Shiny availability alongside the Serebii Shiny index. The four-member family has an explicit release record separate from the three-member family.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:925:family four maushold of",
       "independentFormIdentity": {
         "id": 925,
@@ -3032,16 +3084,24 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen9pokemon.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/925-Family_Of_Three",
+          "role": "The GO Hub entry for Maushold (Family of Three) confirms normal and Shiny availability alongside the Serebii Shiny index. The inventory lists the three-member family under the base identity. The exact family is independently documented."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Maushold (Family of Three) confirms normal and Shiny availability alongside the Serebii Shiny index. The inventory lists the three-member family under the base identity. The exact family is independently documented."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Maushold (Family of Three) confirms normal and Shiny availability alongside the Serebii Shiny index. The inventory lists the three-member family under the base identity. The exact family is independently documented.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:925:maushold",
       "independentFormIdentity": {
         "id": 10257,
@@ -3741,7 +3801,7 @@
       },
       "catalogCategory": "wishlist",
       "normalRelease": "released",
-      "shinyRelease": "unverified",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/gen9pokemon.shtml",
@@ -3753,10 +3813,18 @@
           "status": 200,
           "sha256": "7dd33d96b77ee4d0d26230c810dac0ad523f4689c2f96b351f0c01495fbd6e76",
           "observedAt": "2026-10-27T10:36:18.389979+00:00"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/982-Two-Segment_Form",
+          "role": "The GO Hub entry for Dudunsparce (Two-Segment Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to two segments. The three-segment evolution has a separate record."
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/shiny.shtml",
+          "role": "The GO Hub entry for Dudunsparce (Two-Segment Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to two segments. The three-segment evolution has a separate record."
         }
       ],
-      "qualification": "Normal release corroborated by the cited exact GO announcement/context. Shiny state is independently recorded; art availability never promotes an unknown release.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Dudunsparce (Two-Segment Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The base inventory claim maps to two segments. The three-segment evolution has a separate record.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:982:dudunsparce",
       "independentFormIdentity": {
         "id": 982,
@@ -3820,8 +3888,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "costumes",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
@@ -3833,10 +3901,22 @@
           "status": 200,
           "sha256": "4c76cb51680e892540e282e58b4d300f5d6ec0520d0c76236d5d5770b29d73fa",
           "observedAt": "2026-10-27T10:36:17.870816+00:00"
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/events/halloween2026part1.shtml",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Crobat (Top hat), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongo-eclj.azurewebsites.net/Pokedex/169",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Crobat (Top hat), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/halloween-2026-part-one/",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Crobat (Top hat), including the Shiny costume. The release is tied to its exact identity."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Crobat (Top hat), including the Shiny costume. The release is tied to its exact identity.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:169:crobat hat top"
     },
     {
@@ -3892,8 +3972,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "costumes",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
@@ -3905,10 +3985,22 @@
           "status": 200,
           "sha256": "4c76cb51680e892540e282e58b4d300f5d6ec0520d0c76236d5d5770b29d73fa",
           "observedAt": "2026-10-27T10:36:17.870816+00:00"
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/events/halloween2026part1.shtml",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Golbat (Top hat), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongo-eclj.azurewebsites.net/Pokedex/42",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Golbat (Top hat), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/halloween-2026-part-one/",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Golbat (Top hat), including the Shiny costume. The release is tied to its exact identity."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Golbat (Top hat), including the Shiny costume. The release is tied to its exact identity.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:42:golbat hat top"
     },
     {
@@ -3964,16 +4056,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/555-Galarian_Standard",
+          "role": "The GO Hub entry for Darmanitan (Galarian Form) confirms normal and Shiny availability alongside the Serebii Shiny index. This is the standard Galarian form. Neither Zen Mode is included."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Darmanitan (Galarian Form) confirms normal and Shiny availability alongside the Serebii Shiny index. This is the standard Galarian form. Neither Zen Mode is included.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:555:darmanitan galarian"
     },
     {
@@ -4029,16 +4125,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/586-Autumn",
+          "role": "The GO Hub entry for Sawsbuck (Autumn Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Autumn record identifies the evolved seasonal form."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Sawsbuck (Autumn Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Autumn record identifies the evolved seasonal form.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:586:autumn sawsbuck"
     },
     {
@@ -4094,16 +4194,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/586-Summer",
+          "role": "The GO Hub entry for Sawsbuck (Summer Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Summer record identifies the evolved seasonal form."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Sawsbuck (Summer Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Summer record identifies the evolved seasonal form.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:586:sawsbuck summer"
     },
     {
@@ -4159,16 +4263,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/586-Winter",
+          "role": "The GO Hub entry for Sawsbuck (Winter Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Winter record identifies the evolved seasonal form."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Sawsbuck (Winter Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Winter record identifies the evolved seasonal form.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:586:sawsbuck winter"
     },
     {
@@ -4224,16 +4332,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/854-Antique",
+          "role": "The GO Hub entry for Sinistea (Antique Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The uncostumed Antique form has its own release entry. The bow costume has separate evidence."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Sinistea (Antique Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The uncostumed Antique form has its own release entry. The bow costume has separate evidence.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:854:antique sinistea",
       "independentFormPage": "https://www.dittobase.com/pokemon-go/pokedex/sinistea-antique"
     },
@@ -4290,8 +4402,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "costumes",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
@@ -4303,10 +4415,22 @@
           "status": 200,
           "sha256": "4c76cb51680e892540e282e58b4d300f5d6ec0520d0c76236d5d5770b29d73fa",
           "observedAt": "2026-10-27T10:36:17.870816+00:00"
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/events/halloween2026part1.shtml",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Antique Form), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongo-eclj.azurewebsites.net/Pokedex/855",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Antique Form), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/halloween-2026-part-one/",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Antique Form), including the Shiny costume. The release is tied to its exact identity."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Antique Form), including the Shiny costume. The release is tied to its exact identity.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:855:antique bow halloween polteageist",
       "independentFormPage": "https://www.dittobase.com/pokemon-go/pokedex/polteageist-antique-halloween-2026-01"
     },
@@ -4363,8 +4487,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "costumes",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
@@ -4376,10 +4500,22 @@
           "status": 200,
           "sha256": "4c76cb51680e892540e282e58b4d300f5d6ec0520d0c76236d5d5770b29d73fa",
           "observedAt": "2026-10-27T10:36:17.870816+00:00"
+        },
+        {
+          "url": "https://www.serebii.net/pokemongo/events/halloween2026part1.shtml",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Phony Form), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongo-eclj.azurewebsites.net/Pokedex/855",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Phony Form), including the Shiny costume. The release is tied to its exact identity."
+        },
+        {
+          "url": "https://pokemongohub.net/post/event/halloween-2026-part-one/",
+          "role": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Phony Form), including the Shiny costume. The release is tied to its exact identity."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO announcement covers the costumed base Pokémon. The Halloween event index and dated GO release log separately list Polteageist (Halloween Bow - Phony Form), including the Shiny costume. The release is tied to its exact identity.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:855:bow halloween phony polteageist",
       "independentFormPage": "https://www.dittobase.com/pokemon-go/pokedex/polteageist-phony-halloween-2026-01"
     },
@@ -4436,16 +4572,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/855-Antique",
+          "role": "The GO Hub entry for Polteageist (Antique Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Antique evolution is documented separately from the Phony form and both bow costumes."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Polteageist (Antique Form) confirms normal and Shiny availability alongside the Serebii Shiny index. The Antique evolution is documented separately from the Phony form and both bow costumes.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:855:antique polteageist",
       "independentFormPage": "https://www.dittobase.com/pokemon-go/pokedex/polteageist-antique"
     },
@@ -4502,16 +4642,20 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "wishlist",
-      "normalRelease": "unverified",
-      "shinyRelease": "unverified",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/shiny.shtml",
           "role": "Independent GO identity inventory; source claim is not automatically confirmed release"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/982-Three-Segment_Form",
+          "role": "The GO Hub entry for Dudunsparce (Three-Segment Form) confirms normal and Shiny availability alongside the Serebii Shiny index. Only the three-segment evolution is covered by this record."
         }
       ],
-      "qualification": "Exact identity and normal/Shiny art qualified. No explicit independent GO release confirmation for this exact variant was established by the bounded official/GO source review; this is not confirmed unreleased and does not restrict wants.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The GO Hub entry for Dudunsparce (Three-Segment Form) confirms normal and Shiny availability alongside the Serebii Shiny index. Only the three-segment evolution is covered by this record.",
+      "reviewedAt": "2026-12-15T13:05:39.460Z",
       "sourceId": "canonical-missing:982:dudunsparce segment three",
       "independentFormIdentity": {
         "id": 10255,
@@ -4575,8 +4719,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "dynamax",
-      "normalRelease": "announced",
-      "shinyRelease": "announced",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/maxbattles.shtml",
@@ -4588,10 +4732,14 @@
           "status": 200,
           "sha256": "de85d270f96d013bd8999ca08bd4baf811fadf95b565ab743fef975490a68980",
           "observedAt": "2026-10-27T10:36:17.797182+00:00"
+        },
+        {
+          "url": "https://www.dittobase.com/pokemon-go/pokedex/meltan-dynamax",
+          "role": "The Into the Wild GO Pass offered Dynamax Meltan with a Shiny chance in November. This says nothing about current encounters."
         }
       ],
-      "qualification": "Announced November Max identity. Existing exact-base-art plus Dynamax-symbol rendering is used; not marked obtainable before the event.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The Into the Wild GO Pass offered Dynamax Meltan with a Shiny chance in November. This says nothing about current encounters.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:dynamax:808"
     },
     {
@@ -4647,8 +4795,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "dynamax",
-      "normalRelease": "announced",
-      "shinyRelease": "announced",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/maxbattles.shtml",
@@ -4660,10 +4808,18 @@
           "status": 200,
           "sha256": "de85d270f96d013bd8999ca08bd4baf811fadf95b565ab743fef975490a68980",
           "observedAt": "2026-10-27T10:36:17.797182+00:00"
+        },
+        {
+          "url": "https://db.pokemongohub.net/pokemon/808-Dynamax",
+          "role": "Evolution of the eligible Dynamax Meltan from the November GO Pass. Melmetal keeps Max capability through evolution. No direct encounter is claimed."
+        },
+        {
+          "url": "https://www.dittobase.com/pokemon-go/pokedex/melmetal-dynamax",
+          "role": "Evolution of the eligible Dynamax Meltan from the November GO Pass. Melmetal keeps Max capability through evolution. No direct encounter is claimed."
         }
       ],
-      "qualification": "Announced November Max identity. Existing exact-base-art plus Dynamax-symbol rendering is used; not marked obtainable before the event.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "Evolution of the eligible Dynamax Meltan from the November GO Pass. Melmetal keeps Max capability through evolution. No direct encounter is claimed.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:dynamax:809"
     },
     {
@@ -4719,8 +4875,8 @@
         "qualification": "Species metadata and explicit form labels establish only allowed art selections; no gender-specific GO release inferred."
       },
       "catalogCategory": "dynamax",
-      "normalRelease": "announced",
-      "shinyRelease": "announced",
+      "normalRelease": "released",
+      "shinyRelease": "released",
       "evidence": [
         {
           "url": "https://www.serebii.net/pokemongo/maxbattles.shtml",
@@ -4732,10 +4888,14 @@
           "status": 200,
           "sha256": "de85d270f96d013bd8999ca08bd4baf811fadf95b565ab743fef975490a68980",
           "observedAt": "2026-10-27T10:36:17.797182+00:00"
+        },
+        {
+          "url": "https://www.pokemon.com/us/news/dynamax-regidrago-and-dynamax-meltan-debut-in-pokemon-go-into-the-wild-event",
+          "role": "The five-star Max Battles during Into the Wild in November included a Shiny chance. This record covers the Dynamax form only."
         }
       ],
-      "qualification": "Announced November Max identity. Existing exact-base-art plus Dynamax-symbol rendering is used; not marked obtainable before the event.",
-      "reviewedAt": "2026-10-27T11:02:24.194810+00:00",
+      "qualification": "The five-star Max Battles during Into the Wild in November included a Shiny chance. This record covers the Dynamax form only.",
+      "reviewedAt": "2026-12-15T12:58:40.614Z",
       "sourceId": "canonical-missing:dynamax:895"
     },
     {

@@ -16,7 +16,12 @@ async function seedWantEditor(saved){
   window.__editorFixture={remote,writes,reads,original,holdReads:false,readWaiters:[],offline:false};
   // A server multi-path PATCH is atomic and null removes a key, just as RTDB
   // does. Never expose an intermediate Favorite/slot state to the controller.
-  __editorFixture.receive=changes=>{for(const [path,value]of Object.entries(changes))put(path,value);for(const item of listeners)item.onData(snapshot(item.path));};
+  // Notify subscribers to the affected paths only. Writing an authIndex
+  // review receipt must not advance an unrelated accountSync listener.
+  __editorFixture.receive=changes=>{
+    for(const [path,value]of Object.entries(changes))put(path,value);
+    for(const item of listeners)if(Object.keys(changes).some(path=>!item.path||item.path===path||item.path.startsWith(path+'/')||path.startsWith(item.path+'/')))item.onData(snapshot(item.path));
+  };
   ref=(_db,path)=>path;serverTimestamp=()=>Date.now();
   get=async path=>{reads.push(path);if(__editorFixture.holdReads)await new Promise(resolve=>__editorFixture.readWaiters.push(resolve));return snapshot(path);};
   onValue=(path,onData,onError)=>{const item={path,onData,onError};listeners.add(item);queueMicrotask(()=>onData(snapshot(path)));return()=>listeners.delete(item);};
@@ -27,7 +32,7 @@ async function seedWantEditor(saved){
     if(options?.applyLocally!==false)throw Error('Unverified local transaction');
     if(__editorFixture.offline)throw Object.assign(Error('Synthetic transport offline'),{code:'NETWORK_ERROR'});
     const next=fn(clone(read(path)));if(next===undefined)return{committed:false,snapshot:snapshot(path)};
-    writes.push(path);put(path,next);for(const item of listeners)item.onData(snapshot(item.path));return{committed:true,snapshot:snapshot(path)};
+    writes.push(path);__editorFixture.receive({[path]:next});return{committed:true,snapshot:snapshot(path)};
   };
   set=async(path,value)=>{if(path!==`publicShares/${username}`)throw Error(`Unexpected write: ${path}`);writes.push(path);put(path,value);};
   update=async()=>{throw Error('Unexpected legacy update');};
@@ -41,13 +46,22 @@ async function seedWantEditor(saved){
   for(const surface of publicSharePublicationDomain.REQUIRED_SOURCE_SURFACES)managedPublicSharePublication.markLoaded(activePublicShareHydrationToken,surface);
   _pathLoadState={wishlist:'loaded',dynamax:'loaded',gmax:'loaded',costumes:'loaded',have:'loaded'};
   document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';
-  document.getElementById('my-un').textContent=username;switchTab('mylist',{render:false});
+  for(const id of ['my-un','top-un','account-menu-name','settings-account-name'])document.getElementById(id).textContent=username;
+  refreshOwnedAvatarChrome();switchTab('mylist',{render:false});
   const started=await ensureAccountSyncRuntime();renderMyList();setSyncStatus('online');return started;
 }
-async function install(page,saved=null,{favoriteTransport=false,backgroundRollout=null}={}){
+async function install(page,saved=null,{favoriteTransport=false,backgroundRollout=null,spriteFixtures=null}={}){
   await require('./usability-fixture.cjs').installLoginTransport(page);
   if(favoriteTransport)await page.addInitScript(require('./favorite-transport.cjs').prepareFavoriteTransport);
   await page.route(/(?:firebaseio\.com|firebasedatabase\.app|identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com)/,r=>r.abort());
+  // Serve only the supplied files, before seeding can trigger artwork requests.
+  if(spriteFixtures){
+    await page.route(url=>url.protocol==='https:'&&spriteFixtures.has(url.href),route=>{
+      const req=route.request();
+      if(req.resourceType()!=='image'||req.method()!=='GET')return route.abort();
+      return route.fulfill({body:spriteFixtures.get(req.url()),contentType:'image/png',headers:{'access-control-allow-origin':'*'}});
+    });
+  }
   await page.goto('./?want-editor-local');
   await page.waitForFunction(()=>typeof window.__pogoEnsureFullApp==='function');
   await page.evaluate(()=>window.__pogoEnsureFullApp('want-editor-local'));
@@ -66,8 +80,13 @@ async function settled(page){
     return runtime===managedAccountSyncRuntime?snapshot.state:'restarting';
   })).toBe('saved');
 }
-async function addDialog(page,name=''){await page.locator('#wants-add-name').fill(name);await page.locator('#wants-add-name').press('Escape');await expect(page.locator('#wants-add-name-suggestions')).toBeHidden();if(name)await page.locator('.wants-add-form [type=submit]').click();else await page.evaluate(()=>openWantsAddEditor());await expect(page.locator('#combined-editor-modal')).toBeVisible();if(await page.locator('#combined-name-field').getAttribute('hidden')!==null)await expect(page.locator('#combined-priorities input:checked')).toBeFocused();else await expect(page.locator('#combined-name')).toBeFocused();if(await page.locator('#combined-name').getAttribute('aria-expanded')==='true')await page.locator('#combined-name').press('Escape');await expect(page.locator('#combined-name-suggestions')).toBeHidden();await expect(page.locator('#combined-editor-modal')).toBeVisible();}
-async function edit(page,name){await page.locator(`#combined-list .wants-row[data-name=${JSON.stringify(name)}]`).first().locator('.myrow-edit').click();await expect(page.locator('#combined-editor-title')).toHaveText(await page.evaluate(()=>i18nCore.t('wantEditor.edit')));}
+async function addDialog(page,name=''){await page.locator('#wants-add-name').fill(name);await page.locator('#wants-add-name').press('Escape');await expect(page.locator('#wants-add-name-suggestions')).toBeHidden();if(name)await page.locator('.wants-add-form [type=submit]').click();else await page.evaluate(()=>openWantsAddEditor());await expect(page.locator('#combined-editor-modal')).toBeVisible();if(await page.locator('#combined-name-field').getAttribute('hidden')!==null){
+  // Special trades use explicit order. Their priority radios are hidden.
+  const special=await page.locator('.combined-priority-field').isHidden();
+  const target=page.locator(special?'#combined-shiny':'#combined-priorities input:checked');
+  await expect(target).toBeVisible();await expect(target).toBeFocused();
+}else await expect(page.locator('#combined-name')).toBeFocused();if(await page.locator('#combined-name').getAttribute('aria-expanded')==='true')await page.locator('#combined-name').press('Escape');await expect(page.locator('#combined-name-suggestions')).toBeHidden();await expect(page.locator('#combined-editor-modal')).toBeVisible();}
+async function edit(page,name){await page.locator(`#combined-list .wants-row[data-name=${JSON.stringify(name)}]`).first().locator('.wants-name').click();await expect(page.locator('#combined-editor-title')).toHaveText(await page.evaluate(()=>i18nCore.t('wantEditor.edit')));}
 async function priority(page,value){await page.locator(`#combined-priorities input[value="${value}"]`).check();}
 async function entities(page){return page.evaluate(()=>structuredClone(accountSyncCanonicalEntities));}
 module.exports={seedWantEditor,install,settled,addDialog,edit,priority,entities};

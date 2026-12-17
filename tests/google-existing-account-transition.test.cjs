@@ -7,7 +7,7 @@ function extract(name){const node=ast.body.find(n=>n.type==='FunctionDeclaration
 function fixture({canonical={status:'missing'},records={},onRead=()=>{}}={}){
   const reads=[],user={uid:'same-uid'},lifecycle={uid:user.uid,lifecycleId:'auth-1'};
   const data={'authIndex/same-uid':{username:'Trainer',accountSyncRecoveryReviews:{reviewed:true}},'users/Trainer':{authUid:user.uid,pin:'stale-verifier',intentDeclarations:[{kind:'want'}]},...records};
-  const context=vm.createContext({auth:{currentUser:user},providerAuthSnapshot:()=>({...lifecycle}),
+  const context=vm.createContext({GOOGLE_REVIEW_ENABLED:false,requestIdentity:null,requestFormOpen:()=>false,auth:{currentUser:user},providerAuthSnapshot:()=>({...lifecycle}),
     accountLinkingModelDomain:{failure:code=>Object.assign(new Error(code),{code})},
     ensureFirebaseDataProtection:async()=>{},ensureProviderAccountFoundationClient:()=>({read:async()=>{if(canonical instanceof Error)throw canonical;return canonical;}}),
     providerOnboardingModelDomain:{HANDLE_PATTERN:/^[^.#$\/[\]\x00-\x1f]{2,64}$/},
@@ -36,8 +36,9 @@ test('genuinely unmapped Google identity remains distinct from existing login',a
 test('reset PIN reconnect validates Firebase instead of rejecting the new PIN against an old verifier',async()=>{
   let calls=0;
   const context=vm.createContext({cur:'Trainer',allData:{users:{Trainer:{authUid:'same-uid',pin:'old-hash'}}},
-    prompt:()=> '654321',isSixDigitPin:()=>true,verifyPin:async()=>false,
-    ensureFirebaseIdentity:async()=>{calls++;return{uid:'same-uid'};},toast:()=>{},i18nCore:{t:k=>k},console});
+    requestPrivatePin:async owner=>{assert.equal(owner,'Trainer');return '654321';},captureSettingsMutationSession:()=>({current:()=>true}),
+    auth:{currentUser:{uid:'same-uid'}},verifyPin:async()=>false,
+    ensureFirebaseIdentity:async(owner,pin)=>{assert.equal(owner,'Trainer');assert.equal(pin,'654321');calls++;return{uid:'same-uid'};},toast:()=>{},i18nCore:{t:k=>k},console});
   vm.runInContext(extract('reconnectAuth'),context);await context.reconnectAuth();assert.equal(calls,1);
 });
 test('stale legacy verifier alone does not advertise a usable PIN after password unlink',()=>{

@@ -18,3 +18,21 @@ test('canonical Gigantamax model IDs and Sunshine alias route both normal and Sh
  for(const [name,no,id]of [['Venusaur (Gigantamax)',3,10195],['Toxtricity (Gigantamax)',849,10219],['Duraludon (Gigantamax)',884,10225]])for(const shiny of [false,true])assert.equal(s.publicSpriteUrls(name,'',no,shiny)[0],`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${shiny?'shiny/':''}${id}.png`);
  for(const shiny of [false,true]){assert.match(s.publicSpriteUrls('Cherrim (Sunny)','',421,shiny)[0],new RegExp('/'+(shiny?'shiny':'normal')+'/cherrim-sunshine.png$'));assert.deepEqual(Array.from(s.publicSpriteUrls('Urshifu (Gigantamax)','',892,shiny)),[]);}
 });
+
+test('reviewed genderless forms keep default art but never silently reinterpret saved genders',()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'js/domain/costumeSpriteCatalog.js'),'utf8'),{window});
+  const {resolution}=window.PogoDomain.costumeSpriteCatalog;
+  const forms=proof.filter(r=>r.artAllowedGenders.length===0).map(r=>r.name);
+  assert.deepEqual(forms,['Mewtwo (Armored)','Minior (Green Core)']);
+  for(const name of forms)for(const shiny of [false,true]){
+    const expected=entry(name).assets[shiny?'shiny':'default'];
+    assert.ok(expected);
+    assert.deepEqual([...resolution({name,shiny}).urls],[expected]);
+    for(const gender of ['m','f']){
+      const saved=Object.freeze({name,gender,shiny});
+      assert.equal(resolution(saved).reason,'invalid-gender',JSON.stringify(saved));
+      assert.deepEqual([...resolution(saved).urls],[]);
+    }
+  }
+});

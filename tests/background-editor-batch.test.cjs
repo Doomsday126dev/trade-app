@@ -126,11 +126,44 @@ test('eligibility validation rejects the whole batch before creating a local int
 });
 
 test('record capacity is checked for the final deduplicated collection before any mutation',async()=>{
-  const entries=Array.from({length:998},(_,i)=>row('bg-'+i));const f=fixture({entries});
+  // Keep this fixture inside the independent entriesJson limit. The previous
+  // notes alone pushed a valid 1,000-row collection above 200,000 characters.
+  const entries=Array.from({length:998},(_,i)=>row('bg-'+i,{note:'Keep note'}));const f=fixture({entries});
   await assert.rejects(f.adapter.addMany('owner',[value('bg-0'),...three()]),/invalid-records/);
   assert.equal(f.store.head,1);assert.equal(f.journalWrites.length,0);assert.equal(f.requests.length,0);
   assert.deepEqual(result(await f.adapter.addMany('owner',[value('bg-0'),value('bg-a'),value('bg-b'),value('bg-a')])),{added:2,skipped:2});
   assert.equal(f.remoteRows().length,1000);assert.equal(f.store.head,2);assert.equal(f.patches().length,1);
+  assert.deepEqual(f.remoteRows().slice(0,998),entries);
+  assert.ok(JSON.stringify(f.remoteRows()).length<=200000);
+});
+
+test('1,000 requests must independently fit the stored snapshot, even after deduplication',async()=>{
+  const original=Array.from({length:998},(_,i)=>row('bg-'+i));
+  assert.ok(JSON.stringify(original).length>200000);
+  const f=fixture({entries:original});
+  await assert.rejects(f.adapter.addMany('owner',[value('bg-0'),value('bg-a'),value('bg-b'),value('bg-a')]),/snapshot-too-large/);
+  assert.equal(f.store.head,1);assert.equal(f.journalWrites.length,0);assert.equal(f.requests.length,0);
+  assert.deepEqual(f.remoteRows(),original);
+  assert.deepEqual(JSON.parse(f.repository.exportData()).backgroundRequests,original);
+});
+
+test('the exact 200,000-character snapshot can be saved and read, one extra character cannot',async()=>{
+  const rows=Array.from({length:1000},(_,i)=>row('bg-'+i,{note:'Keep note'}));
+  let remaining=200000-JSON.stringify(rows).length;
+  for(const r of rows){
+    const n=Math.min(remaining,500-r.note.length);
+    r.note+='日'.repeat(n);remaining-=n;
+    if(!remaining)break;
+  }
+  assert.equal(JSON.stringify(rows).length,200000);
+  const f=fixture();
+  assert.equal((await f.repository.replace(rows)).ok,true);
+  assert.deepEqual(f.remoteRows(),rows);
+  const overflow=clone(rows);overflow.at(-1).note+='!';
+  await assert.rejects(f.repository.replace(overflow),/snapshot-too-large/);
+  assert.deepEqual(f.remoteRows(),rows);
+  assert.equal(f.patches().length,1);
+  assert.equal(f.open().repository.snapshot().pending,null);
 });
 
 for(const [mode,code]of [['offline','transport-unknown'],['denied','conflict-or-denied']])test(`${mode} preserves the entire draft; retry reuses one operation and commits every entry together`,async()=>{
@@ -248,4 +281,72 @@ test('removeMany offline batch stays durable and flushes once without erasing un
  await assert.rejects(f.adapter.removeMany('owner',targets),/pending-intent/);
  f.controls.patch='success';assert.equal((await f.repository.flush()).ok,true);
  assert.deepEqual(f.remoteRows(),[row('keep')]);assert.equal(f.store.head,2);
+});
+
+test('a retry cannot dispatch twice or discard a draft while its first save is unresolved',async()=>{
+  const opened=deferred(),release=deferred(),f=fixture();
+  f.controls.beforePatch=()=>{opened.resolve();return release.promise;};
+  const request=[row('bg-a')],saving=f.repository.replace(request);
+  await opened.promise;
+  const retry=f.repository.flush();
+  const discard=await f.repository.keepRemote();
+  const during=f.open().repository.snapshot();
+  release.resolve();
+  const results=await Promise.all([saving,retry]);
+  assert.equal(discard.ok,false);
+  assert.equal(discard.code,'save-in-flight');
+  assert.deepEqual(clone(during.pending.entries),request);
+  assert.equal(f.patches().length,1);
+  assert.ok(results.every(r=>r.ok));
+  assert.deepEqual(clone(f.open().repository.snapshot()),{head:1,entries:request,pending:null});
+});
+
+test('an interrupted retry leaves an exportable draft until the owner chooses the cloud version',async()=>{
+  const existing=[row('bg-a')],f=fixture({entries:existing});
+  f.controls.patch='offline';
+  const wanted=[...existing,row('bg-b')];
+  assert.equal((await f.repository.replace(wanted)).ok,false);
+  const opened=deferred(),release=deferred();
+  f.controls.beforePatch=()=>{opened.resolve();return release.promise;};
+  const retry=f.repository.flush();
+  await opened.promise;
+  const during=await f.repository.keepRemote();
+  release.resolve();
+  assert.equal((await retry).ok,false);
+  assert.equal(during.ok,false);
+  assert.deepEqual(JSON.parse(f.open().repository.exportData({includePending:true})).backgroundRequests,wanted);
+  assert.equal((await f.repository.keepRemote()).ok,true);
+  assert.deepEqual(clone(f.open().repository.snapshot()),{head:1,entries:existing,pending:null});
+});
+
+test('the snapshot limit applies to the combined list before making a durable import or sending a patch',async()=>{
+  const set=(start,count)=>Array.from({length:count},(_,i)=>row('bg-'+(start+i),{note:'x'.repeat(482)}));
+  const existing=set(0,190),incoming=set(190,135);
+  assert.ok(JSON.stringify(existing).length<200000);
+  const file=JSON.stringify({schemaVersion:1,backgroundRequests:incoming});
+  assert.ok(file.length<200000);
+  assert.ok(JSON.stringify(existing.concat(incoming)).length>200000);
+  const f=fixture({entries:existing});
+  await assert.rejects(f.repository.importData(file),/snapshot-too-large/);
+  await assert.rejects(f.repository.replace(existing.concat(incoming)),/snapshot-too-large/);
+  assert.deepEqual(clone(f.repository.snapshot()),{head:1,entries:existing,pending:null});
+  assert.equal(f.journalWrites.length,0);
+  assert.equal(f.patches().length,0);
+});
+
+test('preview checks the production schema and exact identities without writing or changing older requests',async()=>{
+  const existing=[row('bg-a')],f=fixture({entries:existing});
+  const incoming=[row('bg-b',{shiny:true}),row('bg-c',{gender:'f'})];
+  const file=rows=>JSON.stringify({schemaVersion:1,backgroundRequests:rows});
+  const text=file(incoming);
+  assert.equal(f.repository.previewImport(text),2);
+  assert.throws(()=>f.repository.previewImport(file(existing)),/duplicate/);
+  assert.throws(()=>f.repository.previewImport(file([])),/invalid-import/);
+  assert.throws(()=>f.repository.previewImport(file([{...incoming[0],quantity:0}])),/invalid-record/);
+  assert.throws(()=>f.repository.previewImport(JSON.stringify({schemaVersion:2,backgroundRequests:incoming})),/invalid-import/);
+  assert.equal(f.journalWrites.length+f.patches().length,0);
+  assert.equal((await f.repository.importData(text)).ok,true);
+  assert.deepEqual(clone(f.open().repository.snapshot().entries),[...existing,...incoming]);
+  assert.throws(()=>f.repository.previewImport(text),/duplicate/);
+  assert.equal(f.patches().length,1);
 });

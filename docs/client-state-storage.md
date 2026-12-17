@@ -35,7 +35,8 @@ trainer preferences remain disabled.
 | `pogoTheme` | Device-wide System/Light/Dark choice | Invalid value falls back to System; retained | None |
 | `pogoSelectedCommunityId_v1` | Current device community filter | Normalized to a prepared/default community; retained | Low |
 | `pogoOwnerCommunityPreview_v1`, `pogoOwnerCommunityPreviewCommunity_v1` | Owner-only local preview toggles | Capability checks gate use; normalized default; retained | Low |
-| `pogoAdvancedOpen`, `pogoSpeedAdd`, `pogoExportStyle` | My List tool presentation preferences | JSON fallback defaults; retained | None |
+| `pogoSpeedAdd`, `pogoExportStyle` | My List tool presentation preferences | JSON fallback defaults retained | None |
+| `pogoAdvancedOpen` | Retired Add disclosure | Older clients may have stored this preference. The Options editor leaves it untouched. | None |
 | `pogoSafeTransferDefault:<encoded UID>`, `pogoSafeTransferPrefilter:<encoded UID>` | Safe-transfer trainer selection and prefilter defaults for one authenticated account | No signed-out access and no adoption of the former unowned key; selected trainers are pruned against active data; malformed values fall back | Trainer names are private local preference data |
 | `pogoWhatsNewSeen`, `pogoTourSeen`, `pogoLastBackup`, `pogoBackupDismissed` | Device onboarding/reminder timestamps | Invalid values fall back to unseen/due; retained | None |
 | `fbUrl` | Legacy/local Firebase configuration choice | Cleared by app cache reset; normal production boot rewrites the reviewed URL | Configuration only |

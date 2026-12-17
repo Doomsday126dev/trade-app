@@ -1,4 +1,5 @@
 'use strict';
+const {readSource}=require('./assets/source.cjs');
 const crypto=require('node:crypto');
 const sha256=s=>crypto.createHash('sha256').update(s).digest('hex');
 const text=s=>String(s).replace(/<[^>]*>/g,' ').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&(?:eacute|Eacute);/g,'é').replace(/&amp;/g,'&').replace(/&#0*39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
@@ -30,16 +31,22 @@ function parseNewsFeed(html,url){
  for(const m of html.matchAll(pattern)){const u=new URL(m[1],url);if(u.origin===new URL(url).origin)links.push(u.href);}
  const result=[...new Set(links)].sort();if(result.length<5||result.length>500)throw Error('News/event index empty or schema changed');return result;
 }
-async function observeInventories(sources,{fetchImpl=fetch,now=new Date()}={}){
+async function observeInventories(sources,{fetchImpl=fetch,now=new Date(),wait}={}){
  const observed=structuredClone(sources),observations=[],discoveries=[],removed=[],assetChanges=[],responses=new Map();
+ const deadline=Date.now()+180000;
  async function fetchSource(url){
+  const allowed=/^https:\/\/www\.serebii\.net\/pokemongo\/[a-z0-9-]+\.shtml$/.test(url)
+   ||/^https:\/\/api\.github\.com\/repos\/(?:The-Pokemod-Group|PokeMiners)\/pogo_assets\/(?:commits\/master|git\/trees\/[a-f0-9]{40}(?:\?recursive=1)?)$/.test(url)
+   ||['https://leekduck.com/events/','https://pokemongohub.net/feed/'].includes(url);
+  if(!allowed)throw Error('Unreviewed inventory source');
   try{
-   const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:{'user-agent':'PoGo-Trades public catalogue reconciliation'},redirect:'error'});
-   if(!response.ok)throw Error(`HTTP ${response.status}`);
-   const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>8000000)throw Error('Source response exceeds bound');
-   observations.push({url,status:response.status,sha256:sha256(bytes),bytes:bytes.length,observedAt:now.toISOString()});
-   return bytes.toString(/serebii/.test(url)?'latin1':'utf8');
-  }catch(error){observations.push({url,status:'failed',error:error.message,observedAt:now.toISOString()});throw Error(url+': '+error.message);}
+   const {bytes,status,attempts}=await readSource(url,{fetchImpl,wait,deadline});
+   observations.push({url,status,attempts,sha256:sha256(bytes),bytes:bytes.length,observedAt:now.toISOString()});
+   return bytes.toString(url.includes('serebii')?'latin1':'utf8');
+  }catch(error){
+   observations.push({url,status:'failed',attempts:error.attempts||0,error:error.message,observedAt:now.toISOString()});
+   throw Error(url+': '+error.message);
+  }
  }
  // Share the same Max page observation across its two independent sections.
  const get=url=>{if(!responses.has(url))responses.set(url,fetchSource(url));return responses.get(url);};
@@ -55,11 +62,20 @@ async function observeInventories(sources,{fetchImpl=fetch,now=new Date()}={}){
  }
  try{
   const metadata=JSON.parse(await get('https://api.github.com/repos/The-Pokemod-Group/pogo_assets/commits/master'));
-  let tree=JSON.parse(await get(metadata.commit.tree.url));
-  for(const part of ['Images','Pokemon']){const node=tree.tree?.find(r=>r.path===part&&r.type==='tree');if(!node)throw Error('Mined sprite subtree missing: '+part);tree=JSON.parse(await get(node.url));}
+  if(!/^[a-f0-9]{40}$/.test(metadata.sha)||!Number.isFinite(Date.parse(metadata.commit?.committer?.date)))throw Error('Invalid mined source revision');
+  const readTree=async(sha,recursive=false)=>{
+   if(!/^[a-f0-9]{40}$/.test(sha))throw Error('Invalid mined tree reference');
+   const tree=JSON.parse(await get('https://api.github.com/repos/The-Pokemod-Group/pogo_assets/git/trees/'+sha+(recursive?'?recursive=1':'')));
+   if(tree.sha!==sha||tree.truncated||!Array.isArray(tree.tree))throw Error('Incomplete mined sprite tree');
+   return tree;
+  };
+  let tree=await readTree(metadata.commit.tree.sha);
+  for(const part of ['Images','Pokemon']){const node=tree.tree?.find(r=>r.path===part&&r.type==='tree');if(!node)throw Error('Mined sprite subtree missing: '+part);tree=await readTree(node.sha);}
   const record=observed.manifest.sources.find(r=>r.id==='pokemod');
-  if(tree.sha!==observed.data.pokemod.sha)tree=JSON.parse(await get(tree.url+'?recursive=1'));else tree=observed.data.pokemod;
-  if(tree.truncated||!tree.tree?.length)throw Error('Incomplete mined sprite tree');
+  if(tree.sha!==observed.data.pokemod.sha)tree=await readTree(tree.sha,true);else tree=observed.data.pokemod;
+  if(tree.truncated||!tree.tree?.length||new Set(tree.tree.map(r=>r.path)).size!==tree.tree.length||
+     tree.tree.some(r=>!r.path||!(/^[a-f0-9]{40}$/.test(r.sha)))||tree.tree.length<observed.data.pokemod.tree.length*.95)
+   throw Error('Incomplete, duplicate or contracted mined sprite tree');
   record.firstObservedAt??=record.observedAt;
   const oldFiles=new Map(observed.data.pokemod.tree.map(r=>[r.path,r]));
   tree={...tree,tree:tree.tree.map(file=>({...file,discoveredAt:oldFiles.get(file.path)?.discoveredAt||(oldFiles.has(file.path)?record.firstObservedAt:now.toISOString())}))};

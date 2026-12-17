@@ -202,9 +202,9 @@ npm run check:trusted-functions-contract
 ```
 
 Install the isolated ignored runtime before the emulator gate with
-`npm --prefix functions install --ignore-scripts --no-audit --no-fund --no-package-lock`. This
-creates only `functions/node_modules/` and package-manager metadata for this
-workspace; it does not modify the root application dependencies.
+`npm --prefix functions ci --ignore-scripts --no-audit --no-fund`. This
+rebuilds `functions/node_modules/` from the checked-in lockfile. Each package
+has a pinned registry URL and SHA-512 integrity check. Root dependencies stay unchanged.
 
 The emulator wrapper uses only project `demo-pogo-trusted-functions` and the
 local Auth, RTDB, and Functions emulators. Its root-level config keeps both
@@ -237,7 +237,7 @@ bundled Node 18. With `nvm`, use:
 nvm install 22
 nvm use 22
 node --version
-npm --prefix functions install --ignore-scripts --no-audit --no-fund --no-package-lock
+npm --prefix functions ci --ignore-scripts --no-audit --no-fund
 npm run check:trusted-functions-emulator
 ```
 
@@ -248,7 +248,7 @@ brew install node@22
 export PATH="$(brew --prefix node@22)/bin:$PATH"
 hash -r
 node --version
-npm --prefix functions install --ignore-scripts --no-audit --no-fund --no-package-lock
+npm --prefix functions ci --ignore-scripts --no-audit --no-fund
 npm run check:trusted-functions-emulator
 ```
 
