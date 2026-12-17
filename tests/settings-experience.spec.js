@@ -269,6 +269,24 @@ for(const [section,id] of [['security','np1'],['profile','prof-discord']]){
   });
 }
 
+test('Settings never moves focus back to a heading after the user reaches its fields',async({page})=>{
+  await page.setViewportSize({width:320,height:500});
+  await install(page);await pinAccount(page);await open(page,'language');
+  await page.locator('.settings-mobile-back').click();
+  await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
+  const security=page.locator('[data-settings-target="security"]');
+  // Simulate focus entering the form before the next animation frame.
+  // Navigation still runs the real section handler and its deferred focus.
+  await security.evaluate(button=>button.addEventListener('click',()=>{
+    document.getElementById('np1').focus();
+  },{once:true}));
+  await security.click();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+  await expect(page.locator('#np1')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#np2')).toBeFocused();
+});
+
 test('German enlarged text and short mobile viewport retain PIN actions and one scrolling detail',async({page,browserName})=>{
   await page.setViewportSize({width:320,height:500});await install(page);await pinAccount(page);await open(page,'language');await page.locator('#settings-language').selectOption('de');
   await page.addStyleTag({content:'#settings-modal{font-size:200%}#settings-modal button,#settings-modal input,#settings-modal select,#settings-modal label,#settings-modal p,#settings-modal strong,#settings-modal span{font-size:inherit}'});

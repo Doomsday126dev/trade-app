@@ -13879,7 +13879,12 @@ function selectSettingsSection(section='profile',options={}){
   const layout=document.getElementById('settings-layout');if(!options.keepList)layout?.classList.remove('mobile-list');
   const detail=document.getElementById('settings-detail');if(detail&&previous!==section&&options.resetScroll!==false)detail.scrollTop=0;
   if(_settingsContext==='account'&&options.updateHistory!==false&&document.getElementById('settings-modal')?.classList.contains('open'))writeSettingsRoute(section,{mode:options.historyMode||'push'});
-  if(options.focus!==false)requestAnimationFrame(()=>document.querySelector(`[data-settings-section="${section}"] h2`)?.focus({preventScroll:true}));
+  if(options.focus!==false)requestAnimationFrame(()=>{
+    const panel=document.querySelector(`[data-settings-section="${section}"]`);
+    // Keyboard or assistive focus can reach a field before this frame.
+    if(!panel||panel.hidden||panel.contains(document.activeElement))return;
+    panel.querySelector('h2')?.focus({preventScroll:true});
+  });
 }
 function showSettingsSectionList(options={}){
   document.getElementById('background-transfer')?.remove();
