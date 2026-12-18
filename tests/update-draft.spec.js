@@ -2,19 +2,126 @@ const {test,expect}=require('@playwright/test');
 const {normalFixture,settled}=require('./helpers/usability-fixture.cjs');
 const {priority}=require('./helpers/current-want-controls.cjs');
 
+function marker(id){
+  return {schema_version:2,release_id:id,release_tag:'release-'+id,source_sha:'a'.repeat(40),artifact_digest:'b'.repeat(64)};
+}
+const next='2099-01-02.991';
+const endpoint='**/deployment-manifest.json?_v=*';
 async function versionChange(page,event='focus'){
-  let revision='first';
-  await page.route('**/*_v=*',route=>route.fulfill({status:200,headers:{etag:revision}}));
-  await page.evaluate(()=>{_appVersion=null;return checkForUpdate();});
-  revision='second';
-  const request=page.waitForResponse(r=>r.url().includes('_v='));
+  let revision=await page.evaluate(()=>clientReleaseDomain.RELEASE_ID);
+  await page.route(endpoint,route=>route.fulfill({status:200,headers:{etag:'same'},json:marker(revision)}));
+  await page.evaluate(()=>checkForUpdate());
+  revision=next;
+  const request=page.waitForResponse(r=>r.url().includes('/deployment-manifest.json?_v='));
   await page.evaluate(event=>{
     toast('Another ordinary message',4000);
     (event==='focus'?window:document).dispatchEvent(new Event(event));
   },event);
   await request;
-  await page.waitForFunction(()=>_updateBannerShown);
+  await page.waitForFunction(()=>updatePending);
 }
+async function openUpdateSettings(page){
+  await page.locator('#nav-more').click();
+  await page.locator(`.more-entry[onclick*="section:'data'"]`).click();
+  await expect(page.locator('[data-settings-section="data"] h2')).toBeFocused();
+  const control=page.locator('#settings-check-update');
+  await expect(control).toHaveAccessibleName('Check for updates');
+  return control;
+}
+
+test('a cached shell detects a different release on the first check and refreshes the same route',async({page})=>{
+  const requests=[];
+  await page.route(endpoint,route=>{
+    requests.push(route.request());
+    return route.fulfill({json:marker(next),headers:{etag:'unchanged'}});
+  });
+  await normalFixture(page);
+  await expect(page.locator('#update-banner')).toBeVisible();
+  expect(requests.length).toBeGreaterThan(0);
+  for(const request of requests){
+    expect(request.method()).toBe('GET');
+    expect(request.headers().referer).toBeUndefined();
+    expect([...new URL(request.url()).searchParams.keys()]).toEqual(['_v']);
+  }
+  await page.evaluate(()=>{
+    const url=new URL(location.href);
+    url.searchParams.set('v',clientReleaseDomain.RELEASE_ID);
+    url.searchParams.set('keep','useful value');
+    url.hash='mylist';
+    history.replaceState(history.state,'',url);
+  });
+  await Promise.all([page.waitForEvent('framenavigated'),page.locator('.update-banner-btn').click()]);
+  const url=new URL(page.url());
+  expect(url.searchParams.get('apri_refresh')).toBe(next);
+  expect(url.searchParams.has('v')).toBe(false);
+  expect(url.searchParams.get('keep')).toBe('useful value');
+  expect(url.hash).toBe('#mylist');
+});
+
+test('a dismissed release stays quiet until a manual check or a different deployment',async({page})=>{
+  await normalFixture(page);
+  let revision=next;
+  await page.route(endpoint,route=>route.fulfill({json:marker(revision)}));
+  await page.evaluate(()=>checkForUpdate());
+  await page.locator('.update-banner-dismiss').click();
+  await page.evaluate(()=>checkForUpdate());
+  await expect(page.locator('#update-banner')).toHaveCount(0);
+  const button=await openUpdateSettings(page);
+  await button.click();
+  await expect(page.getByRole('status').filter({hasText:'Update available.'})).toBeVisible();
+  await expect(page.locator('#update-banner')).toHaveCount(0);
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('#update-banner')).toBeVisible();
+  await page.locator('.update-banner-dismiss').click();
+  revision='2000-01-02.1'; // The deployed release can also be a rollback.
+  await page.evaluate(()=>checkForUpdate());
+  await expect(page.locator('#update-banner')).toBeVisible();
+  revision=await page.evaluate(()=>clientReleaseDomain.RELEASE_ID);
+  await page.evaluate(()=>checkForUpdate());
+  await expect(page.locator('#update-banner')).toHaveCount(0);
+});
+
+test('App & Data can retry a failed check, coalesces concurrent checks and preserves focus',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await normalFixture(page);
+  const current=await page.evaluate(()=>clientReleaseDomain.RELEASE_ID);
+  let requests=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route(endpoint,async route=>{
+    requests++;
+    if(requests===1)return route.fulfill({status:503,headers:{etag:'proxy'},json:marker(next)});
+    if(requests===2)return route.fulfill({status:200,body:'<!doctype html>'});
+    if(requests===3)await gate;
+    await route.fulfill({json:marker(current),headers:{etag:'different-'+requests}});
+  });
+  const button=await openUpdateSettings(page),status=page.locator('#settings-update-status');
+  await expect(page.locator('#settings-release-id')).toContainText(current);
+  await button.focus();
+  for(let i=1;i<=2;i++){
+    await button.press('Enter');
+    await expect.poll(()=>requests).toBe(i);
+    await expect(status).toContainText('Couldn’t check');
+    await expect(button).toBeFocused();
+  }
+  try{
+    await button.press('Enter');
+    await expect(status).toContainText('Checking');
+    await expect(button).toHaveAttribute('aria-disabled','true');
+    await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
+    await button.press('Enter');
+    await expect.poll(()=>requests).toBe(3);
+  }finally{release();}
+  await expect(status).toHaveText('Apri is up to date.');
+  await expect(button).toBeFocused();
+  expect(requests).toBe(3);
+  const box=await button.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('#update-banner')).toHaveCount(0);
+});
+
 async function add(page){
   await page.locator('#wants-add-name').fill('Squirtle');
   await page.locator('.wants-add-form [type=submit]').click();

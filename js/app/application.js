@@ -13879,7 +13879,12 @@ function selectSettingsSection(section='profile',options={}){
   const layout=document.getElementById('settings-layout');if(!options.keepList)layout?.classList.remove('mobile-list');
   const detail=document.getElementById('settings-detail');if(detail&&previous!==section&&options.resetScroll!==false)detail.scrollTop=0;
   if(_settingsContext==='account'&&options.updateHistory!==false&&document.getElementById('settings-modal')?.classList.contains('open'))writeSettingsRoute(section,{mode:options.historyMode||'push'});
-  if(options.focus!==false)requestAnimationFrame(()=>document.querySelector(`[data-settings-section="${section}"] h2`)?.focus({preventScroll:true}));
+  if(options.focus!==false)requestAnimationFrame(()=>{
+    const panel=document.querySelector(`[data-settings-section="${section}"]`);
+    // Keyboard or assistive focus can reach a field before this frame.
+    if(!panel||panel.hidden||panel.contains(document.activeElement))return;
+    panel.querySelector('h2')?.focus({preventScroll:true});
+  });
 }
 function showSettingsSectionList(options={}){
   document.getElementById('background-transfer')?.remove();
@@ -15775,37 +15780,64 @@ function reconcileUpdateNotice(){
 document.addEventListener('input',reconcileUpdateNotice);
 document.addEventListener('change',reconcileUpdateNotice);
 document.addEventListener('close',reconcileUpdateNotice,true);
-let _appVersion=null;
-let _updateCheckTimer=null;
-let _updateBannerShown=false;
+let _updateCheckTimer=null,_updateRequest=null,_availableRelease=null,_dismissedRelease=null;
 const UPDATE_CHECK_INTERVAL=5*60*1000;
 
 async function getAppVersion(){
+  const ctrl=new AbortController();
+  const timeout=setTimeout(()=>ctrl.abort(),4000);
   try{
-    const url=`${location.pathname}?_v=${Date.now()}`;
-    const ctrl=new AbortController();
-    const timeout=setTimeout(()=>ctrl.abort(),4000);
-    try{
-      const res=await fetch(url,{method:'HEAD',cache:'no-store',signal:ctrl.signal});
-      if(!res.ok||res.redirected||res.status===204)return null;
-      return res.headers.get('Last-Modified')||res.headers.get('ETag')||null;
-    }finally{clearTimeout(timeout);}
+    // Use a fresh, public release marker even when the shell came from cache.
+    const url=new URL('./deployment-manifest.json',location.href);
+    url.searchParams.set('_v',Date.now());
+    const res=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
+    if(res.status!==200||res.redirected)return null;
+    return clientReleaseDomain.deploymentRelease(await res.json());
   }catch{return null;}
+  finally{clearTimeout(timeout);}
 }
-async function checkForUpdate(){
-  if(_updateBannerShown)return;
-  const v=await getAppVersion();
-  if(!v)return;
-  if(_appVersion===null){_appVersion=v;return;}
-  if(v!==_appVersion){
-    showUpdateBanner();
-    _updateBannerShown=true;
-    if(_updateCheckTimer){clearInterval(_updateCheckTimer);_updateCheckTimer=null;}
+function updateCheckStatus(key){
+  const status=document.getElementById('settings-update-status');
+  if(!status)return;
+  status.dataset.i18n=key;
+  status.textContent=i18nCore.t(key);
+}
+async function checkForUpdate({manual=false}={}){
+  // A focus event, worker activation and the interval can coincide.
+  if(!_updateRequest)_updateRequest=getAppVersion().finally(()=>{_updateRequest=null;});
+  const release=await _updateRequest;
+  if(!release){
+    if(manual)updateCheckStatus('apri.updateUnavailable');
+    return;
+  }
+  // A rollback also needs a refresh. A new timestamp for this build does not.
+  const next=release===clientReleaseDomain.RELEASE_ID?null:release;
+  if(manual||next!==_availableRelease)_dismissedRelease=null;
+  if(!next&&_availableRelease){
+    updatePending=false;
+    document.getElementById('update-banner')?.remove();
+  }
+  _availableRelease=next;
+  if(next&&next!==_dismissedRelease)showUpdateBanner();
+  if(manual||document.getElementById('settings-update-status')?.textContent){
+    updateCheckStatus(next?'apri.updateInSettings':'apri.updateCurrent');
   }
 }
+document.getElementById('settings-check-update')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  if(button.getAttribute('aria-disabled')==='true')return;
+  button.setAttribute('aria-disabled','true');
+  updateCheckStatus('apri.updateChecking');
+  try{await checkForUpdate({manual:true});}
+  finally{button.removeAttribute('aria-disabled');}
+});
 function initUpdateCheck(){
-  // Capture baseline version on startup
-  getAppVersion().then(v=>{if(v)_appVersion=v;});
+  const url=new URL(location.href);
+  if(url.searchParams.get('apri_refresh')===clientReleaseDomain.RELEASE_ID){
+    url.searchParams.delete('apri_refresh');
+    try{history.replaceState(history.state,'',url);}catch{/* Cleanup is optional. */}
+  }
+  checkForUpdate();
   if(_updateCheckTimer)clearInterval(_updateCheckTimer);
   _updateCheckTimer=setInterval(checkForUpdate,UPDATE_CHECK_INTERVAL);
 }
@@ -15821,7 +15853,7 @@ function showUpdateBanner(){
     <button type="button" class="update-banner-btn" data-i18n="apri.updateAction" onclick="reloadForUpdate()">${escHtml(i18nCore.t('apri.updateAction'))}</button>
     <button type="button" class="update-banner-dismiss" data-i18n-aria-label="app.dismiss" aria-label="${escAttr(i18nCore.t('app.dismiss'))}">${uiIconMarkup('close')}</button>
   `;
-  banner.querySelector('.update-banner-dismiss').onclick=()=>{updatePending=false;banner.remove();};
+  banner.querySelector('.update-banner-dismiss').onclick=()=>{_dismissedRelease=_availableRelease;updatePending=false;banner.remove();};
   // Reserve layout space instead of covering controls with an interactive toast.
   const tabs=document.querySelector('#app > .tabs');
   tabs.after(banner);
@@ -15829,7 +15861,13 @@ function showUpdateBanner(){
 }
 function reloadForUpdate(){
   if(!updatePending||updateBlocked()){reconcileUpdateNotice();return;}
-  try{location.reload();}catch{location.href=location.pathname;}
+  if(!_availableRelease){location.reload();return;}
+  // Navigate to the current route with a fresh shell URL. The launcher may
+  // still contain a version which selects the old worker's cached page.
+  const target=new URL(location.href);
+  if(target.searchParams.get('v')===clientReleaseDomain.RELEASE_ID)target.searchParams.delete('v');
+  target.searchParams.set('apri_refresh',_availableRelease);
+  location.replace(target.href);
 }
 
 // ── PWA INSTALL PROMPT (#1) ──────────────────────────────────

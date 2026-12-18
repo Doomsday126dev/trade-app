@@ -28,6 +28,17 @@ function loadDomain(files){
   return window.PogoDomain;
 }
 
+test('update checks only trust a complete release identity in a Pages v2 manifest',()=>{
+  const {deploymentRelease}=loadDomain(['js/domain/clientRelease.js']).clientRelease;
+  const valid={schema_version:2,release_id:release,release_tag:'release-'+release,source_sha:'a'.repeat(40),artifact_digest:'b'.repeat(64)};
+  assert.equal(deploymentRelease(valid),release);
+  for(const value of [null,{},'error',[],{...valid,schema_version:1},{...valid,release_tag:'unrelated'},
+    {...valid,release_id:'latest',release_tag:'release-latest'},{...valid,artifact_digest:['b'.repeat(64)]},
+    {...valid,source_sha:'a'.repeat(39)},{...valid,artifact_digest:'not-a-digest'}]){
+    assert.equal(deploymentRelease(value),null);
+  }
+});
+
 test('every first-party JavaScript URL uses the current release identifier',()=>{
   assert.ok(release);
   assert.ok(firstPartyScripts.length>30);
@@ -59,7 +70,7 @@ test('new HTML never requests an unversioned trainer-discovery module',()=>{
 test('service worker keeps exact release keys and retires old app-shell caches',()=>{
   assert.doesNotMatch(worker,/ignoreSearch\s*:\s*true/);
   assert.match(worker,/url\.searchParams\.get\('v'\)===RELEASE\?releaseAsset\(req,ev\):networkFirst\(req,ev\)/);
-  assert.match(worker,/await cacheRequiredShell\(\);\s*await self\.skipWaiting\(\)/);
+  assert.match(worker,/await cacheRequiredShell\(\);\s*if\(matchesRegistration\)await self\.skipWaiting\(\)/);
   assert.match(worker,/self\.clients\.claim\(\)/);
   assert.match(worker,/names\.filter\(isObsoleteTradeAppCache\)\.map\(n=>caches\.delete\(n\)\)/);
   assert.match(worker,/CURRENT_CACHE_NAMES=new Set\(\[SHELL_CACHE,SPRITE_CACHE\]\)/);

@@ -491,6 +491,187 @@ test('simultaneous identical first-sync tabs converge through deterministic seed
   assert.equal(runtimeA.projectionReady,true);assert.equal(runtimeB.projectionReady,true);
 });
 
+for(const shared of [false,true])test('first sync discards a slow initial account read overtaken by another tab, shared journal='+shared,async t=>{
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const state=runtimeRepository(window,h),a=h.createMemoryJournalState(),b=shared?a:h.createMemoryJournalState();
+  const gate=heldRequest(),read=state.repository.readAccount.bind(state.repository);
+  const input=async()=>source('shared-device-install',{remote:{Pikachu:'H',Rayquaza:'M'}});
+  const first=createRuntime(window,h,state,a,input),second=createRuntime(window,h,state,b,input);
+  t.after(async()=>{gate.release();await second.stop();await first.stop();});
+  state.repository.readAccount=async()=>{
+    const old=await read();
+    state.repository.readAccount=read;
+    gate.entered();await gate.gate;return old;
+  };
+  const starting=second.start();
+  await gate.waiting;
+  assert.equal((await first.start()).ok,true);
+  await second.controller.waitForListenerReady();
+  assert.equal(second.controller.activeEntities().length,2);
+  const before=structuredClone([...h.server.entities]),attempts=h.server.attempts.length;
+  gate.release();
+  assert.equal((await starting).ok,true);
+  assert.equal((await second.snapshot()).state,'saved');
+  assert.equal(second.projectionReady,true);
+  assert.deepEqual(structuredClone([...h.server.entities]),before);
+  assert.equal(h.server.attempts.length,attempts);
+  assert.deepEqual(structuredClone(b.meta.get('migration-complete')),structuredClone(a.meta.get('migration-complete')));
+});
+
+test('a slow provider startup cannot replace a newer profile with its older read',async t=>{
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const state=runtimeRepository(window,h),gate=heldRequest(),profiles=[];
+  const create=onProviderProfile=>createRuntime(window,h,state,h.createMemoryJournalState(),undefined,()=>{},()=>{},async()=>({ok:true}),{initializationKind:'provider-only',onProviderProfile});
+  const first=create(),second=create(profile=>{profiles.push(profile.bio);return true;});
+  t.after(async()=>{gate.release();await second.stop();await first.stop();});
+  await first.start();
+  const read=state.repository.readAccount;
+  let startupReads=0;
+  state.repository.readAccount=async()=>{
+    const snapshot=await read();
+    if(++startupReads===2){
+      state.repository.readAccount=read;
+      gate.entered();await gate.gate;
+    }
+    return snapshot;
+  };
+  const starting=second.start();
+  await gate.waiting;
+  assert.equal((await first.updateProviderProfile({bio:'Changed on the other tab'})).ok,true);
+  await second.controller.waitForListenerReady();
+  assert.equal(profiles.at(-1),'Changed on the other tab');
+  const writes=state.calls.writeProfile;
+  gate.release();
+  assert.equal((await starting).ok,true);
+  assert.equal(profiles.at(-1),'Changed on the other tab');
+  assert.equal(state.calls.writeProfile,writes);
+  assert.equal(state.calls.updateMeta,1);
+  assert.equal((await second.snapshot()).state,'saved');
+});
+
+test('startup does not retry a missing entry without an intervening listener delivery',async t=>{
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const state=runtimeRepository(window,h),a=h.createMemoryJournalState(),input=async()=>source('one-install',{remote:{Pikachu:'H'}});
+  const first=createRuntime(window,h,state,a,input),second=createRuntime(window,h,state,a,input);
+  t.after(async()=>{await second.stop();await first.stop();});
+  await first.start();await first.stop();
+  let reads=0;
+  state.repository.readAccount=async()=>{reads++;return {...state.snapshot(),tradeEntries:{}};};
+  await assert.rejects(second.start(),error=>error.code==='account-sync/remote-entity-missing');
+  assert.equal(reads,1);
+  assert.equal(second.projectionReady,false);
+  assert.equal(h.server.entities.size,1);
+});
+
+test('startup caps retries during uninterrupted listener churn without writing',async t=>{
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const state=runtimeRepository(window,h),read=state.repository.readAccount;
+  const runtime=createRuntime(window,h,state,h.createMemoryJournalState(),async()=>source('one-install',{remote:{Pikachu:'H'}}));
+  t.after(()=>runtime.stop());
+  state.repository.readAccount=async()=>{
+    const value=await read();
+    assert.ok(state.calls.readAccount<=3);
+    state.publish();return value;
+  };
+  await assert.rejects(runtime.start(),error=>error.code==='account-sync/listener-authority-lost');
+  assert.equal(state.calls.readAccount,3);
+  assert.equal(runtime.projectionReady,false);
+  assert.equal(state.calls.createMigration+state.calls.updateMeta+h.server.attempts.length,0);
+});
+
+// Force the listener to deliver another tab's commits *after* this tab reads
+// the empty account, but before it finishes collecting its legacy lists.
+async function delayedFirstSync(t,{shared=false,priority='H'}={}){
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const state=runtimeRepository(window,h),a=h.createMemoryJournalState(),b=shared?a:h.createMemoryJournalState();
+  const gate=heldRequest(),projections=[];
+  const input=p=>source('shared-device-install',{remote:{Pikachu:p,Rayquaza:'M'}});
+  const first=createRuntime(window,h,state,a,async()=>input('H'));
+  const second=createRuntime(window,h,state,b,async()=>{
+    gate.entered();await gate.gate;return input(priority);
+  },entities=>projections.push(entities));
+  t.after(async()=>{gate.release();await second.stop();await first.stop();});
+  const starting=second.start();
+  await gate.waiting;
+  assert.equal((await first.start()).ok,true);
+  await second.controller.waitForListenerReady();
+  assert.equal(second.controller.activeEntities().length,2);
+  assert.equal(second.projectionReady,false);
+  assert.equal(projections.length,0);
+  return{first,second,h,state,a,b,projections,resume:()=>{gate.release();return starting;}};
+}
+
+for(const shared of [false,true])test('late first-sync tab accepts the exact same seeds without another revision, shared journal='+shared,async t=>{
+  const {first,second,h,state,a,b,projections,resume}=await delayedFirstSync(t,{shared});
+  const before=structuredClone([...h.server.entities]),receipt=structuredClone(state.migrations);
+  const attempts=h.server.attempts.length;
+  assert.equal((await resume()).ok,true);
+  assert.deepEqual(structuredClone([...h.server.entities]),before);
+  assert.deepEqual(structuredClone(state.migrations),receipt);
+  assert.equal(Object.keys(state.migrations).length,1);
+  assert.equal(projections.length,1);
+  assert.equal(projections[0].length,2);
+  assert.equal(a.operations.size,2);
+  assert.equal(b.operations.size,2);
+  for(const [id,record] of b.operations){
+    assert.equal(record.operation.inputHash,a.operations.get(id).operation.inputHash);
+    assert.equal(record.operation.baseGeneration,0);
+    assert.equal(record.status,'acknowledged');
+  }
+  if(shared)assert.equal(h.server.attempts.length,attempts);
+  for(const runtime of [first,second]){
+    const snapshot=await runtime.snapshot();
+    assert.equal(runtime.projectionReady,true);
+    assert.equal(snapshot.state,'saved');
+    assert.equal(snapshot.conflictCount+snapshot.blockedCount+snapshot.pendingCount,0);
+  }
+});
+
+for(const shared of [false,true])for(const change of ['different source','deleted','edited','re-added'])test('late first-sync preserves the row after concurrent change, '+change+', shared journal='+shared,async t=>{
+  const {first,second,h,state,b,projections,resume}=await delayedFirstSync(t,{shared,priority:change==='different source'?'L':'H'});
+  const row=first.controller.activeEntities().find(e=>e.identity.catalogId==='pokemon:pikachu');
+  const {entityType,entityId,identity,values}=row;
+  if(change==='deleted'||change==='re-added'){
+    assert.ok((await first.controller.deleteEntity({entityType,entityId})).ok);await first.controller.drain();
+    if(change==='re-added'){
+      assert.ok((await first.controller.addEntity({entityType,entityId,identity,values})).ok);await first.controller.drain();
+    }
+  }else if(change==='edited'){
+    assert.ok((await first.controller.patchEntity({entityType,entityId,patch:{priority:'M'}})).ok);await first.controller.drain();
+  }
+  await second.controller.waitForListenerReady();
+  const before=structuredClone([...h.server.entities]),receipt=structuredClone(state.migrations);
+  const marker=structuredClone(b.meta.get('migration-complete'));
+  if(shared&&change!=='different source'){
+    assert.equal((await resume()).ok,true);
+    assert.equal((await second.snapshot()).state,'saved');
+    assert.equal(second.projectionReady,true);
+    assert.equal(projections.length,1);
+    assert.deepEqual(structuredClone(projections[0]),structuredClone(first.controller.activeEntities()));
+  }else{
+    const code=shared?'account-sync/migration-evidence-conflict':change==='edited'?'account-sync/migration-incomplete':'account-sync/lifecycle-conflict';
+    await assert.rejects(resume(),error=>error.code===code);
+    assert.equal(second.projectionReady,false);
+    assert.equal(projections.length,0);
+  }
+  assert.deepEqual(structuredClone([...h.server.entities]),before);
+  assert.deepEqual(structuredClone(state.migrations),receipt);
+  assert.equal(b.meta.has('migration-complete'),shared);
+  assert.deepEqual(structuredClone(b.meta.get('migration-complete')),marker);
+  assert.ok([...b.meta.keys()].some(key=>key.startsWith('legacy-source:')));
+});
+
+test('late first-sync cannot adopt an invalid completion from the shared journal',async t=>{
+  const {second,h,b,projections,resume}=await delayedFirstSync(t,{shared:true});
+  const marker=b.meta.get('migration-complete');
+  b.meta.set('migration-complete',{...marker,seedCount:marker.seedCount+1});
+  const before=h.server.attempts.length;
+  await assert.rejects(resume(),error=>error.code==='account-sync/migration-evidence-conflict');
+  assert.equal(h.server.attempts.length,before);
+  assert.equal(second.projectionReady,false);
+  assert.equal(projections.length,0);
+});
+
 test('simultaneous divergent first-sync tabs fail closed instead of overwriting either legacy snapshot',async()=>{
   const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto}),repositoryState=runtimeRepository(window,h),originalRead=repositoryState.repository.readAccount.bind(repositoryState.repository);
   let initialReads=0,releaseReads;const bothReading=new Promise(resolve=>{releaseReads=resolve;});

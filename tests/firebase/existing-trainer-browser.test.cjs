@@ -35,6 +35,100 @@ async function settings(page){
   return action;
 }
 for(const engine of ['chromium','webkit']){
+  for(const remove of [false,true])test('a second tab can finish first sync while the signed-in tab is reading its lists · '+engine+(remove?' · with removal':''),async()=>{
+    const trainer=(remove?'Remove':'Parallel')+engine,uid=await seed(trainer);
+    const browser=await launch(engine);
+    try{
+      const user=await site(browser,engine==='webkit'?390:1440,'dark'),slow=user.page;
+      await slow.click('#login-user');
+      await slow.waitForFunction(()=>window.__pogoBootComplete&&managedLoginDirectory.snapshot().status==='loaded');
+      // Pause only after the real SDK has read the original lists. Both tabs
+      // keep the same browser storage, Auth session and live database listener.
+      await slow.evaluate(()=>{
+        const read=accountSyncReadLegacySources;
+        accountSyncReadLegacySources=async input=>{
+          const sources=await read(input);
+          await new Promise(resolve=>{window.resumeFirstSync=resolve;});
+          return sources;
+        };
+      });
+      await slow.fill('#login-user',trainer);
+      await slow.fill('#login-pin','314159');
+      await slow.click('#login-btn');
+      await slow.waitForFunction(()=>!!window.resumeFirstSync);
+      const fast=await user.context.newPage();
+      await fast.goto(slow.url());
+      await identity(fast,trainer,uid);
+      await fast.waitForFunction(()=>accountSyncUiState?.state==='saved'&&managedAccountSyncRuntime?.projectionReady);
+      await slow.waitForFunction(()=>managedAccountSyncRuntime.controller.activeEntities('tradeEntry').length===2);
+      if(remove){
+        const entry=fast.locator('#combined-list .wants-row[data-name="Eevee"] .wants-name');
+        await entry.click();
+        await fast.locator('#wants-remove').click();
+        await fast.locator('#confirm-want-remove').click();
+        await entry.waitFor({state:'hidden'});
+        await fast.waitForFunction(()=>accountSyncUiState?.state==='saved');
+        await slow.waitForFunction(()=>managedAccountSyncRuntime.controller.activeEntities('tradeEntry').length===1);
+      }
+      const before=await ok(db('fixture','accountSync/'+uid));
+      assert.equal(Object.keys(before.tradeEntries).length,2);
+      assert.equal(Object.values(before.tradeEntries).filter(row=>row.deleted).length,remove?1:0);
+      assert.equal(Object.keys(before.migrations).length,1);
+      await slow.evaluate(()=>window.resumeFirstSync());
+      await slow.waitForFunction(()=>managedAccountSyncRuntime.projectionReady||accountSyncUiState?.state==='sync-error');
+      for(const page of [slow,fast]){
+        assert.equal(await page.evaluate(()=>managedAccountSyncRuntime.projectionReady),true);
+        await identity(page,trainer,uid);
+        await page.waitForFunction(()=>accountSyncUiState?.state==='saved');
+        const state=await page.evaluate(()=>managedAccountSyncRuntime.snapshot());
+        assert.equal(state.pendingCount+state.blockedCount+state.conflictCount,0);
+        assert.equal(state.lastError,'');
+        for(const name of ['Bulbasaur','Eevee']){
+          const entry=page.locator('#combined-list').getByText(name,{exact:true});
+          const deleted=remove&&name==='Eevee';
+          await entry.first().waitFor({state:deleted?'hidden':'visible'});
+          assert.equal(await entry.count(),deleted?0:1);
+        }
+      }
+      const after=await ok(db('fixture','accountSync/'+uid));
+      assert.deepEqual(after.tradeEntries,before.tradeEntries);
+      assert.deepEqual(after.migrations,before.migrations);
+      // Private saves can finish before the public list is confirmed. Verify
+      // the user-visible status on both tabs and the actual shared wants.
+      async function checkSharedList(priority){
+        for(const page of [fast,slow]){
+          await page.waitForFunction(()=>accountSyncUiState?.state==='saved'&&!accountSyncUiState.lastProjectionError&&
+            document.getElementById('sync-pill')?.classList.contains('online'));
+        }
+        const share=await ok(db('fixture','publicShares/'+trainer));
+        const expected=[['Bulbasaur',priority]];
+        if(!remove)expected.push(['Eevee','H']);
+        assert.deepEqual(share.declarations.map(row=>[row.name,row.p]).sort(),expected);
+        assert(share.declarations.every(row=>row.intent==='lf'));
+      }
+      await checkSharedList('L');
+      // The formerly stalled tab must also be able to send the next edit.
+      await slow.locator('#combined-list .wants-row[data-name="Bulbasaur"] .wants-name').click();
+      await require('../helpers/current-want-controls.cjs').priority(slow,'M');
+      await slow.locator('#combined-save').click();
+      for(const page of [slow,fast]){
+        await page.locator('#combined-list .wants-row[data-name="Bulbasaur"][data-priority="M"]').waitFor();
+        await page.waitForFunction(()=>accountSyncUiState?.state==='saved');
+      }
+      const edited=await ok(db('fixture','accountSync/'+uid));
+      assert.equal(Object.keys(edited.tradeEntries).length,2);
+      assert.equal(Object.values(edited.tradeEntries).filter(row=>!row.deleted&&row.values.priority==='M').length,1);
+      assert.equal(Object.values(edited.tradeEntries).filter(row=>row.deleted).length,remove?1:0);
+      assert.deepEqual(edited.migrations,before.migrations);
+      await checkSharedList('M');
+      await fast.reload();
+      await identity(fast,trainer,uid);
+      await fast.locator('#combined-list .wants-row[data-name="Bulbasaur"][data-priority="M"]').waitFor();
+      assert.equal(await fast.locator('#combined-list .wants-row[data-name="Eevee"]').count(),remove?0:1);
+      await checkSharedList('M');
+      await close(user);
+    }finally{await browser.close();}
+  });
   test('no sign-up or implicit trainer for an unlinked Google account · '+engine,async()=>{
     const name='Drift'+engine,key='isle'+engine;
     const uid=await seed(name),guest=await oauth(key);
