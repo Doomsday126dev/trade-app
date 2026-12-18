@@ -93,6 +93,20 @@ for(const engine of ['chromium','webkit']){
       const after=await ok(db('fixture','accountSync/'+uid));
       assert.deepEqual(after.tradeEntries,before.tradeEntries);
       assert.deepEqual(after.migrations,before.migrations);
+      // Private saves can finish before the public list is confirmed. Verify
+      // the user-visible status on both tabs and the actual shared wants.
+      async function checkSharedList(priority){
+        for(const page of [fast,slow]){
+          await page.waitForFunction(()=>accountSyncUiState?.state==='saved'&&!accountSyncUiState.lastProjectionError&&
+            document.getElementById('sync-pill')?.classList.contains('online'));
+        }
+        const share=await ok(db('fixture','publicShares/'+trainer));
+        const expected=[['Bulbasaur',priority]];
+        if(!remove)expected.push(['Eevee','H']);
+        assert.deepEqual(share.declarations.map(row=>[row.name,row.p]).sort(),expected);
+        assert(share.declarations.every(row=>row.intent==='lf'));
+      }
+      await checkSharedList('L');
       // The formerly stalled tab must also be able to send the next edit.
       await slow.locator('#combined-list .wants-row[data-name="Bulbasaur"] .wants-name').click();
       await require('../helpers/current-want-controls.cjs').priority(slow,'M');
@@ -106,6 +120,12 @@ for(const engine of ['chromium','webkit']){
       assert.equal(Object.values(edited.tradeEntries).filter(row=>!row.deleted&&row.values.priority==='M').length,1);
       assert.equal(Object.values(edited.tradeEntries).filter(row=>row.deleted).length,remove?1:0);
       assert.deepEqual(edited.migrations,before.migrations);
+      await checkSharedList('M');
+      await fast.reload();
+      await identity(fast,trainer,uid);
+      await fast.locator('#combined-list .wants-row[data-name="Bulbasaur"][data-priority="M"]').waitFor();
+      assert.equal(await fast.locator('#combined-list .wants-row[data-name="Eevee"]').count(),remove?0:1);
+      await checkSharedList('M');
       await close(user);
     }finally{await browser.close();}
   });
