@@ -3,6 +3,13 @@ test.use({serviceWorkers:'block'});
 
 const {install,settled,mountDemoDatabase}=require('./helpers/normal-sync.cjs');
 
+// A background lookup can still be in route.fetch when WebKit closes the
+// page. Let the emulator reply before disposing its request context.
+async function finishEmulatedSession(page){
+  await page.evaluate(()=>stopAccountSyncRuntime());
+  await page.unrouteAll({behavior:'wait'});
+}
+
 test('legacy account preserves inert FT while wants edits and publication survive IndexedDB reopen',async({page,context})=>{
   const result=await install(page);expect(result.canary).toBe(false);expect(result.started.ok).toBe(true);expect(result.authority).toBe('canonical');await settled(page);
   expect(await page.evaluate(()=>accountSyncCanonicalEntities.filter(e=>!e.deleted).length)).toBe(2);
@@ -122,10 +129,10 @@ test('emulator canonical save publishes under the captured rules and survives in
   expect(stored.users.NormalProduct.canonicalListActivity.listed).toBe(2);
   expect(Object.values(stored.accountSync['normal-product-uid'].tradeEntries).filter(e=>!e.deleted).length).toBe(3);
   const denied=await request.get(emulator+'/accountSync/normal-product-uid.json?ns=demo-trade-investigation-default-rtdb');expect(denied.status()).toBe(401);
-  await page.evaluate(()=>stopAccountSyncRuntime());await page.close();
+  await finishEmulatedSession(page);await page.close();
   const reopened=await context.newPage();await install(reopened,stored,{profileOnly:true,emulator});await settled(reopened);
   expect(await reopened.evaluate(()=>productDeclarations().entries.some(e=>e.name==='Squirtle'))).toBe(true);
-  await reopened.evaluate(()=>stopAccountSyncRuntime());
+  await finishEmulatedSession(reopened);
   // A truly anonymous viewer must not inherit the owner's controlling SW, which
   // can bypass the SDK transport routes below (notably in WebKit).
   const {viewport,userAgent,deviceScaleFactor,isMobile,hasTouch,baseURL}=test.info().project.use;
@@ -139,7 +146,10 @@ test('emulator canonical save publishes under the captured rules and survives in
   await viewer.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:`export function getDatabase(){return{}};export function ref(db,path){return path};export async function get(path){const response=await fetch('/__normal_database/'+path+'.json?ns=demo-trade-investigation-default-rtdb');if(!response.ok)throw new Error('emulator read failed');const value=await response.json();return{exists:()=>value!=null,val:()=>value}}`}));
   await viewer.goto('./?view=NormalProduct');await expect(viewer.locator('#share-list-out')).toContainText('Squirtle');
   await viewer.reload();await expect(viewer.locator('#share-list-out')).toContainText('Squirtle');
-  }finally{await viewerContext.close();}
+  }finally{
+    try{await viewer.unrouteAll({behavior:'wait'});}
+    finally{await viewerContext.close();}
+  }
 });
 
 
@@ -169,7 +179,7 @@ test('emulator account fence cannot make activity analytics block an allowed pub
   expect(await page.evaluate(async()=>(await managedAccountSyncRuntime.snapshot()).lastProjectionError)).toBe('');
   const published=await request.get(emulator+'/publicShares/NormalProduct.json?ns=demo-trade-investigation-default-rtdb');expect(published.status()).toBe(200);
   expect((await published.json()).declarations.some(e=>e.name==='Pikachu'&&e.p==='L')).toBe(true);
-  await page.evaluate(()=>stopAccountSyncRuntime());
+  await finishEmulatedSession(page);
 });
 
 test('stale offline profile edit and old queued replay cannot overwrite canonical activity',async({page})=>{
@@ -203,7 +213,7 @@ test('stale offline profile edit and old queued replay cannot overwrite canonica
   expect(result.remote.bio).toBe('offline biography');
   expect(result.attempts.some(path=>path.includes('/canonicalListActivity'))).toBe(false);
   expect(result.remaining).toEqual([]);
-  await page.evaluate(()=>stopAccountSyncRuntime());
+  await finishEmulatedSession(page);
 });
 
 
@@ -248,7 +258,7 @@ test('auth binding preserves the newer server activity summary',async({page})=>{
   expect(result.remote.lastSeen).toBe(result.lastSeen);
   expect(result.before.specialTradeBoard.ft[0].name).toBe('Eevee');
   expect(result.remote.specialTradeBoard).toEqual(result.before.specialTradeBoard);
-  await page.evaluate(()=>stopAccountSyncRuntime());
+  await finishEmulatedSession(page);
 });
 
 
