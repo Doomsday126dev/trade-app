@@ -509,17 +509,32 @@
       if(!active||!eligible||!online()||listenerState!=='healthy')return Promise.resolve();
       const epoch=lifecycleEpoch;
       const current=drainQueue.then(async()=>{
-        if(!active||!eligible||!online()||epoch!==lifecycleEpoch||listenerState!=='healthy')return;
-        do{
-          drainRequested=false;
-          for(;;){const record=await journal.nextOperation();if(!record||!online()||!active||epoch!==lifecycleEpoch||listenerState!=='healthy')break;const result=await dispatch(record,epoch);if(!result.progressed)break;}
-        }while(drainRequested&&active&&eligible&&online()&&epoch===lifecycleEpoch&&listenerState==='healthy');
-        const pending=await journal.listOperations({statuses:['pending','sending']});
-        if(pending.length&&listenerState==='healthy')scheduleDrain(Math.min(...pending.map(record=>record.nextAttemptAt)));
-        else{clearTimeout(retryTimer);retryTimer=null;}
+        try{
+          while(listenerAuthority(epoch)){
+            drainRequested=false;
+            for(;;){
+              const record=await journal.nextOperation();
+              if(!record||!listenerAuthority(epoch))break;
+              const result=await dispatch(record,epoch);
+              if(!result.progressed)break;
+            }
+            if(drainRequested)continue;
+            // An edit can join while IndexedDB is returning the retry list.
+            // Recheck after the last await, before resolving any joined caller.
+            const pending=await journal.listOperations({statuses:['pending','sending']});
+            if(!listenerAuthority(epoch))return;
+            if(drainRequested)continue;
+            if(pending.length)scheduleDrain(Math.min(...pending.map(record=>record.nextAttemptAt)));
+            else{clearTimeout(retryTimer);retryTimer=null;}
+            break;
+          }
+        }finally{
+          if(drainPromise===current)drainPromise=null;
+          emit();
+        }
       });
       drainQueue=current.catch(()=>{});drainPromise=current;
-      return current.finally(()=>{if(drainPromise===current)drainPromise=null;emit();});
+      return current;
     }
     function retryFailure(code,message,retried=0){return Object.freeze({...model.failure(code,message),retried});}
     function serializeManualRetry(task){
