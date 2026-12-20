@@ -7,9 +7,11 @@ function marker(id){
 }
 const next='2099-01-02.991';
 const endpoint='**/deployment-manifest.json?_v=*';
+// After startup the active service worker can own the network request.
+// Route at the context boundary so the worker also gets the test manifest.
 async function versionChange(page,event='focus'){
   let revision=await page.evaluate(()=>clientReleaseDomain.RELEASE_ID);
-  await page.route(endpoint,route=>route.fulfill({status:200,headers:{etag:'same'},json:marker(revision)}));
+  await page.context().route(endpoint,route=>route.fulfill({status:200,headers:{etag:'same'},json:marker(revision)}));
   await page.evaluate(()=>checkForUpdate());
   revision=next;
   const request=page.waitForResponse(r=>r.url().includes('/deployment-manifest.json?_v='));
@@ -61,7 +63,7 @@ test('a cached shell detects a different release on the first check and refreshe
 test('a dismissed release stays quiet until a manual check or a different deployment',async({page})=>{
   await normalFixture(page);
   let revision=next;
-  await page.route(endpoint,route=>route.fulfill({json:marker(revision)}));
+  await page.context().route(endpoint,route=>route.fulfill({json:marker(revision)}));
   await page.evaluate(()=>checkForUpdate());
   await page.locator('.update-banner-dismiss').click();
   await page.evaluate(()=>checkForUpdate());
@@ -87,7 +89,7 @@ test('App & Data can retry a failed check, coalesces concurrent checks and prese
   const current=await page.evaluate(()=>clientReleaseDomain.RELEASE_ID);
   let requests=0,release;
   const gate=new Promise(resolve=>{release=resolve;});
-  await page.route(endpoint,async route=>{
+  await page.context().route(endpoint,async route=>{
     requests++;
     if(requests===1)return route.fulfill({status:503,headers:{etag:'proxy'},json:marker(next)});
     if(requests===2)return route.fulfill({status:200,body:'<!doctype html>'});
