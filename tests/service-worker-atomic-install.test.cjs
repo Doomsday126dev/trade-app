@@ -18,7 +18,7 @@ function response(status=200,body='ok'){
   return{ok:status>=200&&status<300,status,body,clone(){return response(status,body);}};
 }
 
-function harness({failUrl='',timeoutUrl='',pendingUrl='',seedOld=true,seedCurrent=false}={}){
+function harness({failUrl='',timeoutUrl='',pendingUrl='',seedOld=true,seedCurrent=false,query=''}={}){
   const stores=new Map(),listeners=new Map(),events=[];
   const oldName='shell-pogo-trades-2026-08-05.40';
   if(seedOld){const old=new MemoryCache();old.values.set('./index.html?v=2026-08-05.40',response());stores.set(oldName,old);}
@@ -27,7 +27,7 @@ function harness({failUrl='',timeoutUrl='',pendingUrl='',seedOld=true,seedCurren
     async delete(name){return stores.delete(name);},async keys(){return[...stores.keys()];}
   };
   let skipWaiting=0,claims=0;
-  const self={location:{origin:'https://example.test',href:'https://example.test/trade-app/sw.js'},clients:{async claim(){claims++;}},
+  const self={location:{origin:'https://example.test',href:'https://example.test/trade-app/sw.js'+query},clients:{async claim(){claims++;}},
     async skipWaiting(){skipWaiting++;},addEventListener(type,listener){listeners.set(type,listener);}};
   let rejectPending;
   const context=vm.createContext({self,caches,URL,Promise,Map,Set,Error,Response:class{},Blob:class{},Uint8Array,atob:()=>'',
@@ -79,6 +79,30 @@ test('reloads during a pending update keep the old release authoritative',async(
   await assert.rejects(installing,/network dropped/);
   assert.equal(run.stores.has(run.oldName),true);
   assert.equal(run.stores.has(run.shellName),false);
+});
+
+test('automatic revalidation under the previous release URL stages a full shell without taking over a loading tab',async()=>{
+  const run=harness({query:'?v=2026-08-05.40'});
+  await run.dispatch('install');
+  assert.equal(run.counts().skipWaiting,0);
+  assert.equal(run.counts().claims,0);
+  assert.equal(run.stores.has(run.oldName),true);
+  const staged=run.stores.get(run.shellName);
+  for(const url of run.required)assert.ok(await staged.match(url),url);
+  await run.dispatch('message','SKIP_WAITING');
+  assert.equal(run.counts().skipWaiting,0);
+  assert.equal(run.stores.has(run.oldName),true);
+});
+
+test('a matching release registration can activate the staged shell without refetching it',async()=>{
+  const release=vm.runInContext('RELEASE',harness().context);
+  const run=harness({query:'?v='+release,seedCurrent:true,failUrl:harness().required[0]});
+  await run.dispatch('install');
+  assert.equal(run.counts().skipWaiting,1);
+  assert.equal(run.stores.has(run.oldName),true);
+  await run.dispatch('activate');
+  assert.equal(run.counts().claims,1);
+  assert.equal(run.stores.has(run.oldName),false);
 });
 
 test('successful install creates a complete required shell before skipWaiting',async()=>{

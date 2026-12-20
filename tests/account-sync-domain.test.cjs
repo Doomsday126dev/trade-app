@@ -572,6 +572,33 @@ test('work queued after a drain observes an empty journal requests one final aut
   assert.equal(first.ok,true);assert.equal(second.ok,true);assert.equal(h.server.entities.size,2);assert.equal((await journal.snapshot()).pendingCount,0);assert.equal(h.server.attempts.length,2);
 });
 
+for(const signOut of [false,true])test('an edit arriving during the last retry scan '+(signOut?'stays queued after sign-out':'finishes before a joined drain returns'),async()=>{
+  const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto});
+  const base=window.PogoTesting.accountSyncHarness.createMemoryJournal('uid-owner',h.createMemoryJournalState(),h.clock);
+  let online=false,held=false,signal,release;
+  const scanned=new Promise(resolve=>{signal=resolve;}),resume=new Promise(resolve=>{release=resolve;});
+  const journal=Object.freeze({...base,async listOperations(options){
+    const rows=await base.listOperations(options);
+    if(!held&&online&&options?.statuses?.join(',')==='pending,sending'){
+      held=true;signal();await resume;
+    }
+    return rows;
+  }});
+  const controller=window.PogoData.accountSyncController.createAccountSyncController({journal,repository:h.server,ownerUid:'uid-owner',enabled:true,writesEnabled:true,admitted:true,online:()=>online,crypto:webcrypto,clock:h.clock});
+  await controller.activate();assert.equal((await controller.waitForListenerReady({timeoutMs:1000})).ok,true);
+  online=true;const running=controller.drain();await scanned;
+  const edit=await controller.addEntity({...identity(window,'pokemon:retry-scan'),values:{priority:'L'}});
+  assert.equal(edit.ok,true);
+  const joined=controller.drain(),stopping=signOut?controller.deactivate():null;
+  release();await Promise.all([running,joined,stopping]);
+  assert.equal(h.server.attempts.length,signOut?0:1);
+  assert.equal((await base.snapshot()).pendingCount,signOut?1:0);
+  if(!signOut){
+    assert.equal(h.server.entities.get(`tradeEntry|${edit.value.entityId}`).values.priority,'L');
+    await controller.deactivate();
+  }
+});
+
 test('auth deactivation joins an in-flight dispatch and suppresses old-session publication',async()=>{
   const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto}),state=h.createMemoryJournalState(),journal=window.PogoTesting.accountSyncHarness.createMemoryJournal('uid-owner',state,h.clock);
   let online=false,releaseDispatch,dispatchStarted;const started=new Promise(resolve=>{dispatchStarted=resolve;}),gate=new Promise(resolve=>{releaseDispatch=resolve;}),original=h.server.applyOperation.bind(h.server),projections=[];

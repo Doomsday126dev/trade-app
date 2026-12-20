@@ -214,6 +214,18 @@
     function acceptRemote(value,epoch=lifecycleEpoch){
       return serializeCanonical(()=>applyRemote(value,epoch));
     }
+    // Capture the listener generation before an independent startup read. Check
+    // again inside the same queue that accepts listener snapshots, so a slow
+    // response can never overwrite newer evidence or look like a missing row.
+    function beginStartupRead(){
+      const epoch=lifecycleEpoch,version=listenerAuthorityVersion;
+      const current=()=>active&&sessionCurrent()&&epoch===lifecycleEpoch&&version===listenerAuthorityVersion&&listenerState==='healthy';
+      return value=>serializeCanonical(async()=>{
+        if(!current())return false;
+        await applyRemote(value,epoch);
+        return current();
+      });
+    }
     async function acceptCanonicalResult(entity,operation,authority){
       return serializeCanonical(async()=>{
         if(listenerAuthorityCurrent(authority)){
@@ -278,7 +290,14 @@
         listenerState='healthy';clearError('listener','canonical');return true;
       }).then(accepted=>{
         if(!accepted||!active||epoch!==lifecycleEpoch||version!==listenerAuthorityVersion||listenerState!=='healthy')return;
-        settleListenerWaiters(Object.freeze({ok:true,status:'healthy'}));emit();if(online()){drain();schedulePublicPublication();}
+        settleListenerWaiters(Object.freeze({ok:true,status:'healthy'}));emit();
+        if(online()){
+          // A peer may still be acknowledging this delivery in our shared
+          // journal. Coalesce passive wakeups, but let an active drain finish
+          // its loop immediately. Explicit startup and edit drains stay eager.
+          if(drainPromise)drain();else scheduleDrain(Number(clock()));
+          schedulePublicPublication();
+        }
       }).catch(error=>{
         if(!active||epoch!==lifecycleEpoch||version!==listenerAuthorityVersion)return;
         closeListenerAuthority('failed');setError(error,'canonical','account-sync/canonical-validation-failed');settleListenerWaiters(listenerFailure(lastError));emit();
@@ -346,7 +365,12 @@
       return Object.freeze({ok:true,status:'independent'});
     }
     async function prepareMutation({entityType,entityId,identity,kind,patch={},migration=false,intentOperationId,intentClientAt,intentExpectedGeneration,intentExpectedRevision},{working}){
-      const entityKey=key(entityType,entityId),current=working.get(entityKey)||null,paths=Object.keys(patch),base=merge.operationBase(current,paths);
+      const entityKey=key(entityType,entityId),current=working.get(entityKey)||null,paths=Object.keys(patch);
+      // A migration seed was planned against an absent row. Keep that base even
+      // if the listener delivered a peer's commit while we read legacy data.
+      // Merge still checks the live row: only the identical operation can replay,
+      // and a concurrent deletion must never turn a seed into a re-add.
+      const base=merge.operationBase(migration===true&&kind==='add'?null:current,paths);
       if(intentExpectedGeneration!==undefined&&(current?.generation||0)!==intentExpectedGeneration)return model.failure('account-sync/lifecycle-conflict','This Favorite changed after the addition was requested');
       let baseGeneration=base.baseGeneration,generation=base.generation;
       if(kind==='add'||kind==='delete')generation=baseGeneration+1;
@@ -485,17 +509,32 @@
       if(!active||!eligible||!online()||listenerState!=='healthy')return Promise.resolve();
       const epoch=lifecycleEpoch;
       const current=drainQueue.then(async()=>{
-        if(!active||!eligible||!online()||epoch!==lifecycleEpoch||listenerState!=='healthy')return;
-        do{
-          drainRequested=false;
-          for(;;){const record=await journal.nextOperation();if(!record||!online()||!active||epoch!==lifecycleEpoch||listenerState!=='healthy')break;const result=await dispatch(record,epoch);if(!result.progressed)break;}
-        }while(drainRequested&&active&&eligible&&online()&&epoch===lifecycleEpoch&&listenerState==='healthy');
-        const pending=await journal.listOperations({statuses:['pending','sending']});
-        if(pending.length&&listenerState==='healthy')scheduleDrain(Math.min(...pending.map(record=>record.nextAttemptAt)));
-        else{clearTimeout(retryTimer);retryTimer=null;}
+        try{
+          while(listenerAuthority(epoch)){
+            drainRequested=false;
+            for(;;){
+              const record=await journal.nextOperation();
+              if(!record||!listenerAuthority(epoch))break;
+              const result=await dispatch(record,epoch);
+              if(!result.progressed)break;
+            }
+            if(drainRequested)continue;
+            // An edit can join while IndexedDB is returning the retry list.
+            // Recheck after the last await, before resolving any joined caller.
+            const pending=await journal.listOperations({statuses:['pending','sending']});
+            if(!listenerAuthority(epoch))return;
+            if(drainRequested)continue;
+            if(pending.length)scheduleDrain(Math.min(...pending.map(record=>record.nextAttemptAt)));
+            else{clearTimeout(retryTimer);retryTimer=null;}
+            break;
+          }
+        }finally{
+          if(drainPromise===current)drainPromise=null;
+          emit();
+        }
       });
       drainQueue=current.catch(()=>{});drainPromise=current;
-      return current.finally(()=>{if(drainPromise===current)drainPromise=null;emit();});
+      return current;
     }
     function retryFailure(code,message,retried=0){return Object.freeze({...model.failure(code,message),retried});}
     function serializeManualRetry(task){
@@ -553,7 +592,7 @@
     }
     function activeEntities(type){return[...entities.values()].filter(entity=>(!type||entity.entityType===type)&&entity.deleted!==true);}
     function publicProjection(){return model.publicTradeProjection([...acceptedEntities.values()]);}
-    return Object.freeze({ownerUid:owner,eligible,activate,deactivate,waitForListenerReady,snapshot,getEntity,activeEntities,publicProjection,publishAcceptedProjection,runAuthorizedMutation,runAuthorizedWatchedMutation,mutationReviewDecision,mutateBatch,ensureFavorite,addEntity,patchEntity,addMigrationEntity,patchMigrationEntity,deleteMigrationEntity,deleteEntity,drain,retry,retryBlocked,conflictDetails,acceptConflict,reapplyConflict,acceptRemote});
+    return Object.freeze({ownerUid:owner,eligible,activate,deactivate,waitForListenerReady,snapshot,getEntity,activeEntities,publicProjection,publishAcceptedProjection,runAuthorizedMutation,runAuthorizedWatchedMutation,mutationReviewDecision,mutateBatch,ensureFavorite,addEntity,patchEntity,addMigrationEntity,patchMigrationEntity,deleteMigrationEntity,deleteEntity,drain,retry,retryBlocked,conflictDetails,acceptConflict,reapplyConflict,acceptRemote,beginStartupRead});
   }
 
   root.accountSyncController=Object.freeze({createAccountSyncController});
