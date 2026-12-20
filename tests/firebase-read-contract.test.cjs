@@ -64,7 +64,7 @@ const current=review?requestedRuntimeSha:selectedRelease;
 const contract=review||historical||newContract;
 const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
-if(syncRuntime)assert.equal(requestedRuntimeSha,'');
+if(syncRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ba788bad7055521a87d64972df20edf6e1dc4886');
 if(polishRuntime||syncRuntime){
   if(polishRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'accc9028f211357c998fec9d83f6d232ee970132');
   assert.ok(review);
@@ -955,4 +955,30 @@ test('Apri .196 validates the exact .195 read inventory and rejects swapped rele
     return sites.map(({line,...site})=>site);
   };
   assert.deepEqual(inventory(polishSource,linkingSource),inventory(linkingSource,polishSource));
+});
+
+test('Apri .197 keeps the exact .196 read inventory and binds both sources to their own release IDs',t=>{
+  const {syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(syncSource,'ba788bad7055521a87d64972df20edf6e1dc4886');
+  function inventory(sha,other){
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri-sync-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive=execFileSync('git',['archive',sha,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+    execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+    const exact=check(dir,sha),local=checkWithoutRuntimeSha(dir);
+    assert.equal(exact.status,0,exact.stderr);
+    assert.equal(local.status,0,local.stderr);
+    const sites=JSON.parse(exact.stdout).directReads;
+    assert.equal(sites.length,35);
+    assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
+    for(const wrong of [other,linkingSource]){
+      const result=check(dir,wrong);
+      assert.notEqual(result.status,0);
+      assert.match(result.stderr,/requires its exact release marker/);
+    }
+    assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+    // Preserve every path, hash, handler and audience even when the line shifts.
+    return sites.map(({line,...site})=>site);
+  }
+  assert.deepEqual(inventory(syncSource,polishSource),inventory(polishSource,syncSource));
 });
