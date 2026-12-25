@@ -1040,13 +1040,6 @@ body .ui-state :is(.ui-state-title,.ui-state-detail){overflow-wrap:anywhere}
 #events-out .event-card .event-card-date{font-weight:600;color:var(--text);font-size:13px}
 #events-out .event-card .event-agenda-hours{color:var(--ac2);font-weight:700}
 #events-out .event-card-kicker{flex-wrap:wrap}
-#tab-more .more-group h3{font:700 var(--type-card);padding-bottom:14px;border-bottom:1px solid var(--border)}
-#tab-more .more-entry:last-child{border-bottom:0}
-#tab-more .more-entry-icon,.settings-overlay .settings-nav-icon{color:var(--ac2)}
-.settings-overlay .settings-nav-button[aria-current=page]{background:var(--selected);color:var(--ac2);border-color:transparent}
-.settings-overlay .settings-nav-button[data-settings-target=security]{margin-block-start:12px}
-.settings-overlay .settings-section-heading h2{font:720 var(--type-section)}
-.settings-overlay .settings-profile-group+.settings-profile-group{border-top:1px solid var(--border)}
 /* Selected fills need their own foreground in both color schemes. */
 body .filter-bar .fbtn.on:is(.fH,.fM,.fL),body .fbtn.on:is(.fH,.fM,.fL),body .notif-badge,body .offer-row .offer-from .fcfs-tag{color:var(--card)}
 body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-current-badge{background:var(--mint);color:var(--ok);border-color:transparent}
@@ -2191,7 +2184,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #settings-modal .settings-form label{line-height:1.4}
 #settings-modal .settings-form-actions{gap:8px}
 #settings-modal .settings-profile-group{margin:0}
-#settings-modal .settings-section-heading p{font-size:13px;line-height:1.45}
 #settings-modal .settings-modal-header p{max-width:52ch}
 #settings-modal .profile-avatar-control{gap:5px;flex-wrap:wrap}
 #settings-modal .settings-profile-actions{padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -2209,7 +2201,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #safe-transfer-modal .stb-section:last-child{margin-bottom:0}
 #safe-transfer-modal .stb-actions .stb-action-btn{min-height:44px;flex:1 1 180px}
 @media(max-width:600px){
- #settings-modal .settings-modal-header{padding:10px 14px;align-items:center}
  #settings-modal .settings-modal-header p{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  #safe-transfer-modal .modal{padding:12px}
  #safe-transfer-modal #stb-title{font-size:19px}

@@ -421,6 +421,7 @@ function installAppIcons(){
     <symbol id="ui-icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
     <symbol id="ui-icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
     <symbol id="ui-icon-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="ui-icon-signout" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
     <symbol id="ui-icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="ui-icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
     <symbol id="ui-icon-user-plus" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></symbol>
@@ -4146,6 +4147,7 @@ function dismissFeedbackToast(){
 }
 function resetSessionTransientUi(reason='session_boundary'){
   dismissedGoogleInviteKey='';
+  document.querySelectorAll('[data-preference-value="profile"],#more-profile-avatar').forEach(node=>node.replaceChildren());
   const invite=document.getElementById('google-invite');
   if(invite)invite.hidden=true;
   draftRecovery.reset(reason);
@@ -9384,7 +9386,7 @@ function refreshOwnedAvatarChrome(){
   // Set avatars with optional custom Pokemon
   const ud=allData.users?.[cur]||{};
   const ini=cur.slice(0,2).toUpperCase();
-  ['top-av','my-av','account-menu-av','settings-account-av'].forEach(id=>{
+  ['top-av','my-av','account-menu-av','settings-account-av','more-profile-avatar'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     if(ud.avatarPokemon){
       const found=avatarEntryForName(ud.avatarPokemon);
@@ -9577,7 +9579,10 @@ function switchTab(t,opts={}){
   if(!page)return;
   if(tabBtn){tabBtn.classList.add('active');tabBtn.setAttribute('aria-selected','true');}
   page.classList.add('active');
-  if(t==='more')document.getElementById('more-admin-link')?.toggleAttribute('hidden',!protectedOwnerSession());
+  if(t==='more'){
+    document.getElementById('more-admin-link')?.toggleAttribute('hidden',!protectedOwnerSession());
+    syncPreferenceLabels();
+  }
   window.scrollTo(0,0);
   if(opts.render!==false)queueRenderActiveTab(t);
 }
@@ -9814,7 +9819,7 @@ function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!run
 // Only an active owner can choose, inspect or apply a backup. Dismissing the
 // settings panel detaches the file input and its review callbacks.
 function renderBackgroundTransfer(){
- const anchor=document.getElementById('settings-install'),runtime=backgroundOwnerRuntime;
+ const anchor=document.getElementById('settings-device'),runtime=backgroundOwnerRuntime;
  document.getElementById('background-transfer')?.remove();
  if(!anchor||_settingsContext!=='account'||_settingsSection!=='data'||!ownsBackgroundTools(runtime))return;
  const panel=document.createElement('details'),help=document.createElement('p');
@@ -16660,7 +16665,21 @@ function applyTheme(theme){
   syncAppearanceControls();
 }
 function setSettingsTheme(theme){applyTheme(theme);}
+// Read the same device preferences the controls use. Never use a pending
+// profile edit, provider credential or email as an account label.
+function syncPreferenceLabels(){
+  const theme=lsGet('pogoTheme','auto');
+  const values={
+    profile:cur||'',
+    appearance:i18nCore.t(theme==='dark'?'settings.themeDark':theme==='light'?'settings.themeLight':'settings.themeSystem'),
+    language:document.getElementById('settings-language')?.selectedOptions[0]?.textContent||''
+  };
+  document.querySelectorAll('[data-preference-value]').forEach(node=>{
+    node.textContent=values[node.dataset.preferenceValue]||'';
+  });
+}
 function syncAppearanceControls(){
+  syncPreferenceLabels();
   const theme=lsGet('pogoTheme','auto'),dark=effectiveTheme(theme)==='dark',wallpaper=activeWallpaper();
   document.querySelectorAll('[data-settings-theme]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.settingsTheme===theme)));
   const hidden=document.getElementById('prof-wallpaper');if(hidden)hidden.value=wallpaper;
