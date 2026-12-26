@@ -8489,10 +8489,14 @@ function trainerSuggestionOptions(state=ensureTrainerHistoryStore()?.read?.()??n
     recentNames:(state?.recent||[]).map(item=>item.displayName)
   };
 }
+function trainerRankingOptions(state){
+  // A failed history read also returns an empty state. Keep the second chance to load preferences.
+  return state?.favorites?.length||state?.recent?.length?trainerSuggestionOptions(state):trainerSuggestionOptions();
+}
 function rankedTrainerSuggestions(value){
   if(!requireCompatibleTrainerSearch())return[];
   const state=ensureTrainerHistoryStore()?.read?.()??null;
-  return trainerDiscoveryDomain.trainerSuggestions(combinedTrainerDirectoryNames(state),value,trainerSuggestionOptions(state));
+  return trainerDiscoveryDomain.trainerSuggestions(combinedTrainerDirectoryNames(state),value,trainerRankingOptions(state));
 }
 function trainerSuggestionHtml(item,index){
   const highlighted=item.matchStart>=0?`${escHtml(item.name.slice(0,item.matchStart))}<mark>${escHtml(item.name.slice(item.matchStart,item.matchStart+item.matchLength))}</mark>${escHtml(item.name.slice(item.matchStart+item.matchLength))}`:escHtml(item.name);
@@ -9411,7 +9415,7 @@ function resolvedTrainerSearchValue(value){
   const raw=String(value||'').trim();if(!raw)return raw;
   try{const url=new URL(raw,location.href);if(url.searchParams.get('view'))return raw;}catch{}
   const state=ensureTrainerHistoryStore()?.read?.()??null;
-  return trainerDiscoveryDomain.bestTrainerSuggestion(combinedTrainerDirectoryNames(state),raw,trainerSuggestionOptions(state))?.name||raw;
+  return trainerDiscoveryDomain.bestTrainerSuggestion(combinedTrainerDirectoryNames(state),raw,trainerRankingOptions(state))?.name||raw;
 }
 // History contains only an opaque session-local key and a surface name.
 // Never store another trainer's publication, search text or account data there.

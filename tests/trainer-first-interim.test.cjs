@@ -98,7 +98,7 @@ test('Find Trainer autocomplete uses the public directory while selected and Fav
   const history=[{recent:[{displayName:'AceRecent'}]},{favorites:[{displayName:'AceProvider'}]}];
   let reads=0;
   context.ensureTrainerHistoryStore=()=>({read:()=>history[reads++]});
-  vm.runInContext(['combinedTrainerDirectoryNames','trainerSuggestionOptions','resolvedTrainerSearchValue'].map(appFunction).join('\n'),context);
+  vm.runInContext(['combinedTrainerDirectoryNames','trainerSuggestionOptions','trainerRankingOptions','resolvedTrainerSearchValue'].map(appFunction).join('\n'),context);
   assert.equal(context.resolvedTrainerSearchValue('ace'),'AceRecent');
   assert.equal(reads,1);
   assert.equal(context.resolvedTrainerSearchValue('ace'),'AceProvider');
@@ -106,6 +106,9 @@ test('Find Trainer autocomplete uses the public directory while selected and Fav
   const link='https://example.invalid/?view=AceLegacy&list=gmax';
   assert.equal(context.resolvedTrainerSearchValue(link),link);
   assert.equal(reads,2);
+  history.push({favorites:[],recent:[]},{recent:[{displayName:'AceProvider'}]});
+  assert.equal(context.resolvedTrainerSearchValue('ace'),'AceProvider');
+  assert.equal(reads,4);
   assert.match(source,/resolved=resolvedTrainerSearchValue\(requested\)/);
   const request=between('async function openTrainerPublicShare','async function readShare(requestId)');
   assert.match(request,/await ensureProviderTrainerDirectory\(lookup\);\s*if\(!stillRequested\(\)\)return;\s*resolved=resolvedTrainerSearchValue\(requested\)/);

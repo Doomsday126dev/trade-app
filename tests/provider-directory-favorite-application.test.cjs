@@ -37,12 +37,16 @@ test('normal trainer suggestions combine deduplicated legacy and canonical provi
   ];
   let reads=0;
   context.ensureTrainerHistoryStore=()=>({read:()=>history[reads++]});
-  vm.runInContext(['combinedTrainerDirectoryNames','trainerSuggestionOptions','rankedTrainerSuggestions'].map(appFunction).join('\n'),context);
+  vm.runInContext(['combinedTrainerDirectoryNames','trainerSuggestionOptions','trainerRankingOptions','rankedTrainerSuggestions'].map(appFunction).join('\n'),context);
   const names=()=>Array.from(context.rankedTrainerSuggestions('ace'),item=>item.name);
   assert.deepEqual(names(),['AceSaved','AceRecent','AceLegacy','AceProvider']);
   assert.equal(reads,1);
   assert.deepEqual(names(),['AceProvider','AceLegacy']);
   assert.equal(reads,2);
+  // The history store returns empty lists on a denied read.
+  history.push({favorites:[],recent:[]},{favorites:[{displayName:'AceProvider'}]});
+  assert.deepEqual(names(),['AceProvider','AceLegacy']);
+  assert.equal(reads,4);
   assert.doesNotMatch(ranking,/Object\.keys\(allData\.loginDirectory/);
   // An Enter key and a click must use the same guarded lookup, even for a URL.
   assert.match(keyboard,/return openTrainerPublicShare\(selected\?selected\.name:query\)/);
