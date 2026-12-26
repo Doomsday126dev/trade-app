@@ -128,11 +128,24 @@ for(const engine of ['chromium','webkit']){
       assert.equal(Object.values(edited.tradeEntries).filter(row=>row.deleted).length,remove?1:0);
       assert.deepEqual(edited.migrations,before.migrations);
       await checkSharedList('M');
+      // Capture every painted list, including the brief interval between
+      // the old per-list reads and the account listener becoming ready.
+      await fast.addInitScript(()=>{
+        window.reloadLists=[];
+        new MutationObserver(()=>{
+          const rows=document.querySelectorAll('#combined-list .wants-row');
+          if(!rows.length)return;
+          const names=Array.from(rows,row=>row.dataset.name+':'+row.dataset.priority).sort().join(',');
+          if(names!==reloadLists.at(-1))reloadLists.push(names);
+        }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-name','data-priority']});
+      });
       await fast.reload();
       await identity(fast,trainer,uid);
       await fast.locator('#combined-list .wants-row[data-name="Bulbasaur"][data-priority="M"]').waitFor();
       assert.equal(await fast.locator('#combined-list .wants-row[data-name="Eevee"]').count(),remove?0:1);
       await checkSharedList('M');
+      await fast.waitForFunction(()=>!initialListLoad&&accountSyncProjectionReady());
+      assert.deepEqual(await fast.evaluate(()=>window.reloadLists),[remove?'Bulbasaur:M':'Bulbasaur:M,Eevee:H']);
       await close(user);
     }finally{await browser.close();}
   });

@@ -6804,16 +6804,27 @@ function ownedExactReadsEnabled(){
   return NARROW_READ_CLIENT_ENABLED&&!LEGACY_BROAD_READS_ENABLED;
 }
 let _ownedReadErrorShown=false;
+// A returning trainer may already have a complete account-sync projection,
+// including an intentionally empty list. Earlier per-list reads can still
+// contain deleted entries. Keep this display cache until sync replaces it.
+// This never makes the account ready for a write or a public share.
+function hasCachedListProjection(profile){
+  if(!ACCOUNT_SYNC_ROLLOUT.enabled||!ACCOUNT_SYNC_ROLLOUT.writesEnabled||
+      !Array.isArray(profile?.intentDeclarations)||!profile.specialOrders)return false;
+  const {activeOwner,protectedAccessible}=managedSessionCache.snapshot();
+  return !!auth?.currentUser?.uid&&protectedAccessible&&activeOwner?.uid===auth.currentUser.uid&&activeOwner.username===cur;
+}
 function _onOwnedDataSnapshot({surface,path,value}){
   const started=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
   const canonicalActive=accountSyncProjectionReady();
   let s=getLocal();
-  const canonicalBoard=canonicalActive?accountSyncClone(s.users?.[cur]?.specialTradeBoard||{lf:[],ft:[]}):null;
-  const specialOrders=canonicalActive&&surface==='profile'?s.users?.[cur]?.specialOrders||{}:null;
-  if(!(canonicalActive&&OWNED_MY_LIST_TYPES.includes(surface)))s=cacheAdapterDomain.applyExactRecord(s,path,value);
+  const profile=s.users?.[cur];
+  const keepLists=canonicalActive||hasCachedListProjection(profile);
+  if(!(keepLists&&OWNED_MY_LIST_TYPES.includes(surface)))s=cacheAdapterDomain.applyExactRecord(s,path,value);
   s=normalizeData(s);
-  if(canonicalActive&&surface==='profile'){
-    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:canonicalBoard,specialOrders};
+  if(keepLists&&surface==='profile'){
+    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:profile?.specialTradeBoard||{lf:[],ft:[]},
+      specialOrders:profile?.specialOrders||{},intentDeclarations:profile?.intentDeclarations||[]};
   }
   saveLocal(s);
   allData=runtimeDataWithSelectedTrainer(s);

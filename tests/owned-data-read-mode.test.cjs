@@ -22,9 +22,11 @@ test('exact mode and legacy owned listeners cannot run together',()=>{
 test('exact snapshots preserve global cache shape and overlay pending local writes',()=>{
   const callback=source.slice(source.indexOf('function _onOwnedDataSnapshot'),source.indexOf('function _onOwnedDataError'));
   assert.match(callback,/const canonicalActive=accountSyncProjectionReady\(\)/);
-  assert.match(callback,/if\(!\(canonicalActive&&OWNED_MY_LIST_TYPES\.includes\(surface\)\)\)s=cacheAdapterDomain\.applyExactRecord\(s,path,value\)/);
-  assert.match(callback,/if\(canonicalActive&&surface==='profile'\)/);
-  assert.match(callback,/specialTradeBoard:canonicalBoard/);
+  assert.match(callback,/const keepLists=canonicalActive\|\|hasCachedListProjection\(profile\)/);
+  assert.match(callback,/if\(!\(keepLists&&OWNED_MY_LIST_TYPES\.includes\(surface\)\)\)s=cacheAdapterDomain\.applyExactRecord\(s,path,value\)/);
+  assert.match(callback,/if\(keepLists&&surface==='profile'\)/);
+  assert.match(callback,/specialTradeBoard:profile\?\.specialTradeBoard/);
+  assert.match(callback,/if\(canonicalActive\)applyAccountSyncCanonicalEntities/);
   assert.match(callback,/runtimeDataWithSelectedTrainer\(s\)/);
   assert.match(callback,/Object\.values\(syncQueue\|\|\{\}\)/);
   assert.match(callback,/if\(canonicalActive&&\(/);
@@ -107,4 +109,21 @@ test('the community picker clears stale membership before legacy options can be 
   assert.match(el.innerHTML,/>Group</);
   assert.equal(el.classList.has('show'),true);
   assert.equal(classes.has('with-community-choice'),true);
+});
+
+test('a cached projection applies only to the current accessible sync owner, even for an empty list',()=>{
+  const env={ACCOUNT_SYNC_ROLLOUT:{enabled:true,writesEnabled:true},auth:{currentUser:{uid:'one'}},cur:'Trainer',
+    managedSessionCache:{snapshot:()=>({activeOwner:owner,protectedAccessible:accessible})}};
+  const owner={uid:'one',username:'Trainer'};
+  let accessible=true;
+  const cached={intentDeclarations:[],specialOrders:{}};
+  const hold=require('node:vm').runInNewContext(source.slice(source.indexOf('function hasCachedListProjection('),source.indexOf('function _onOwnedDataSnapshot('))+';hasCachedListProjection',env);
+  assert.equal(hold(cached),true);
+  for(const profile of [undefined,{}, {specialOrders:{}}, {intentDeclarations:[]}])assert.equal(hold(profile),false);
+  owner.username='Other';assert.equal(hold(cached),false);owner.username='Trainer';
+  owner.uid='two';assert.equal(hold(cached),false);owner.uid='one';
+  accessible=false;assert.equal(hold(cached),false);accessible=true;
+  env.ACCOUNT_SYNC_ROLLOUT.enabled=false;assert.equal(hold(cached),false);env.ACCOUNT_SYNC_ROLLOUT.enabled=true;
+  env.ACCOUNT_SYNC_ROLLOUT.writesEnabled=false;assert.equal(hold(cached),false);env.ACCOUNT_SYNC_ROLLOUT.writesEnabled=true;
+  env.auth.currentUser=null;assert.equal(hold(cached),false);
 });
