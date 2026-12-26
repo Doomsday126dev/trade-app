@@ -12954,7 +12954,7 @@ function restoreAdminRowFocus(previous,section){
 }
 function adminRosterNotice(){
   if(!adminSources.size)return '';
-  const states=[...adminSources.values(),managedLoginDirectory.snapshot().status];
+  const states=[...adminSources.values(),managedLoginDirectory.status()];
   if(states.includes('error'))return 'admin.partialRecords';
   return states.every(state=>state==='loaded')?'':'admin.loadingRecords';
 }
