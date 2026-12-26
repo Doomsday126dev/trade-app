@@ -7,6 +7,48 @@ const {chromium,webkit}=require('playwright');
 const root=path.join(__dirname,'..');
 const browserType=process.env.POGO_ACCOUNT_SYNC_BROWSER==='webkit'?webkit:chromium;
 
+test('favorite intents read ordered owner tombstones again after another writer deletes a favorite',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/data/accountSyncJournal.js','js/data/favoriteAdditions.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const {accountSyncJournal,favoriteAdditions}=window.PogoData;
+    const ownerUid='owner',databaseName=crypto.randomUUID();
+    const open=ownerUid=>accountSyncJournal.createAccountSyncJournal({ownerUid,databaseName});
+    const journal=open(ownerUid),writer=open(ownerUid),other=open('owner|favorite');
+    const favorite=(entityId,displayName,generation,deleted=true)=>({ownerUid,entityType:'favorite',entityId,values:{displayName},generation,deleted});
+    await journal.putEntity({ownerUid,entityType:'tradeEntry',entityId:'entry'});
+    await journal.putEntity(favorite('z','First',5));
+    await journal.putEntity(favorite('a','First',2));
+    await journal.putEntity(favorite('\uffffend','Second',1,false));
+    await other.putEntity({...favorite('foreign','Third',9),ownerUid:other.ownerUid});
+    const ordered=(await journal.listEntities({entityType:'favorite'})).map(entity=>entity.entityId);
+    const calls=[];
+    const additions=favoriteAdditions.createFavoriteAdditions({
+      ownerUid,sessionCurrent:()=>true,
+      journal:{...journal,async setMeta(name,row){
+        await journal.setMeta(name,row);
+        if(row.handle==='First'&&row.state==='selected')await writer.putEntity(favorite('\uffffend','Second',3));
+      }},
+      controller:{activeEntities:()=>[],getEntity:()=>null,async ensureFavorite({targetUid,expectedGeneration}){
+        calls.push([targetUid,expectedGeneration]);return{ok:true,status:'queued'};
+      }},
+      resolver:{async resolve(handles){
+        return handles.map((handle,index)=>({handle,canonicalHandle:handle,status:'resolved',targetUid:['a','\uffffend','new'][index]}));
+      }}
+    });
+    await additions.ensure(['First','Second','Third']);
+    additions.close();
+    await Promise.all([journal.close(),writer.close(),other.close()]);
+    return{ordered,calls};
+  });
+  assert.deepEqual(result.ordered,['a','z','\uffffend']);
+  assert.deepEqual(result.calls,[['a',2],['\uffffend',3],['new',0]]);
+});
+
 test('retired IndexedDB writers cannot overwrite replacement acknowledgements or commit pending transactions',async t=>{
   const server=http.createServer((_request,response)=>{response.writeHead(200,{'content-type':'text/html'});response.end('<!doctype html><title>Retired journal fixture</title>');});
   let browser;

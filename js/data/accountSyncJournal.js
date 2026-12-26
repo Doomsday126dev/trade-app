@@ -150,7 +150,19 @@
     }
     async function deleteEntity(entityType,entityId){return remove('entities',recordKey(owner,entityType,entityId));}
     async function getEntity(entityType,entityId){return(await read('entities',recordKey(owner,entityType,entityId)))?.entity||null;}
-    async function listEntities(){return(await ownerRecords('entities')).map(record=>record.entity);}
+    async function listEntities({entityType}={}){
+      if(!entityType||!global.IDBKeyRange?.bound){
+        return(await ownerRecords('entities')).map(record=>record.entity).filter(entity=>!entityType||entity.entityType===entityType);
+      }
+      // The primary key ends in |type|id. The next character after | is },
+      // so this half-open interval includes every ID in primary key order.
+      const prefix=recordKey(owner,entityType);
+      const range=global.IDBKeyRange.bound(recordKey(owner,entityType,''),prefix+'}',false,true);
+      const db=await database(),store=db.transaction('entities','readonly').objectStore('entities');
+      const records=await requestResult(store.getAll(range));
+      // Owner UIDs can themselves contain the separator.
+      return records.filter(record=>record.ownerUid===owner&&record.entity.entityType===entityType).map(record=>record.entity);
+    }
     async function listConflicts({unresolvedOnly=true}={}){return(await ownerRecords('conflicts')).filter(item=>!unresolvedOnly||item.resolved!==true).sort((a,b)=>a.createdAt-b.createdAt);}
     async function resolveConflict(conflictId){
       const key=recordKey(owner,conflictId),db=await database(),transaction=writeTransaction(db,['conflicts','operations']),done=transactionDone(transaction);
