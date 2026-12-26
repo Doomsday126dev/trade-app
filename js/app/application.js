@@ -1234,8 +1234,14 @@ function refreshCombinedSearch(model=productDeclarations()){
   if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'));else selectedHost.replaceChildren();
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
-  const allSections=window.PogoDomain.priorityValues.tradeSections(model.entries);
-  const scopes=['H','M','L','LUCKY','SHINY','XXL','XXS'].filter(key=>allSections.some(section=>section.key===key||(!section.priority&&section.flags.includes(key.toLowerCase()))));
+  // Only scope membership matters here. A compound section can enable multiple controls.
+  const sectionKeys=new Set();
+  for(const entry of model.entries)sectionKeys.add(priorityValueDomain.tradeSectionKey(entry));
+  const available=new Set();
+  for(const key of sectionKeys){
+    for(const scope of key.split('+'))available.add(scope);
+  }
+  const scopes=['H','M','L','LUCKY','SHINY','XXL','XXS'].filter(key=>available.has(key));
   for(const key of wantsCustomScopes)if(!scopes.includes(key))wantsCustomScopes.delete(key);
   const signature=JSON.stringify([i18nCore.getLocale(),scopes]);
   if(advanced._scopeSignature!==signature||!advanced.childElementCount){
