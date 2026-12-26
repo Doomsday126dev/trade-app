@@ -29,6 +29,7 @@ test('category compatibility selection remains in memory and cannot create remot
 function renderFixture(){
  const model={entries:[{name:'Synthetic'}]},calls=[],input={value:''};
  const context={
+   reminders:0,renderGoogleInvite(){context.reminders++;},
    backgroundOwnerRuntime:null,BACKGROUND_ROLLOUT:{enabled:false},renderBackgroundRecovery(){},
    initialListLoad:null,combinedOwner:'Trainer',cur:'Trainer',auth:null,myListFilterTimer:0,myListFilterGeneration:0,
    clearTimeout:()=>{},productDeclarations:()=>model,renderCombinedList:(value,loading)=>calls.push({value,loading}),
@@ -46,6 +47,17 @@ test('one fresh declaration snapshot drives visible wants and review state',()=>
  assert.equal(calls[0].value,model);
  assert.equal(calls[1].value,model);
  assert.equal(calls[0].loading,false);
+});
+test('filtering wants updates the list without replacing the Google reminder',()=>{
+ const {context,calls,input}=renderFixture();
+ context.renderMyList();
+ assert.equal(context.reminders,1);
+ context.renderMyList('syn',{reason:'filter'});
+ assert.equal(input.value,'syn');
+ assert.equal(calls.length,4);
+ assert.equal(context.reminders,1);
+ context.renderMyList();
+ assert.equal(context.reminders,2);
 });
 test('an interim empty legacy read preserves the visible list only until that owner finishes loading',()=>{
  const {context,model,calls}=renderFixture();
