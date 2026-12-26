@@ -282,7 +282,7 @@ test('locale switching rerenders active shares and never publishes or mutates st
   const share=html.slice(html.indexOf('function refreshSharedLanguage()'),html.indexOf('function changePokemonGoSearchLocale('));
   assert.match(change,/refreshSharedLanguage\(\);/);
   assert.match(share,/if\(!view\.notice\)return renderShareView\(view\.username,view\.type\)/);
-  assert.match(change,/active==='mylist'.*buildAcItems\(\);renderMyList\(\)/s);
+  assert.match(change,/active==='mylist'.*renderMyList\(\)/s);
   assert.match(change,/active==='schedule'.*renderEventsOnly\(\)/s);
   assert.doesNotMatch(change,/renderBrowse\(\)/);
   assert.doesNotMatch(change,/eventTypeFilter\s*=/);
@@ -291,6 +291,36 @@ test('locale switching rerenders active shares and never publishes or mutates st
   assert.doesNotMatch(change+share,/loadPublicShareData|ensureShareViewSubscriptions|requestPublicSharePublication|publishPublicShareNow|writeList|queueSync|set\(ref/);
   assert.match(html,/function addPokemonEntryAliases[\s\S]*entry\.legacyAliases/);
   assert.match(html,/srcArr\.forEach\(e=>addPokemonEntryAliases\(e,dispMap,noMap\)\)/);
+});
+
+test('My List refreshes after locale loading and rebuilds only a mounted legacy picker',async()=>{
+  const calls=[];
+  let input=null,active='mylist';
+  const context={
+    window:{__pogoEnsureLocale:async()=>{await Promise.resolve();input={};}},
+    document:{getElementById:id=>id==='ac-input'?input:null},
+    i18nCore:{setLocale:locale=>calls.push(locale)},
+    draftRecovery:{render(){}},cur:'Trainer',activeTabName:()=>active,
+    _activeDiff:null,_activeTradeMatch:null,
+    buildAcItems:()=>calls.push('picker'),renderMyList:()=>calls.push('list'),
+    renderEventsOnly:()=>calls.push('schedule'),
+    requestFormOpen:()=>false,loginUserSuggestionsShouldOpen:()=>false,
+    populateLoginUsers:()=>calls.push('login'),
+    renderInterimProductLabels(){},updateAvatarPreview(){},renderSafeTransferOutput(){},
+    refreshSyncUi(){},refreshSharedLanguage(){},requestAnimationFrame(){},reportLanguageChoice(){}
+  };
+  const change=html.slice(html.indexOf('async function changeInterfaceLocale'),html.indexOf('let trainerSuggestionTimer'));
+  vm.runInNewContext(change,context);
+  await context.changeInterfaceLocale('ja');
+  assert.deepEqual(calls,['ja','picker','list']);
+  context.window.__pogoEnsureLocale=async()=>{input=null;};
+  await context.changeInterfaceLocale('de');
+  assert.deepEqual(calls,['ja','picker','list','de','list']);
+  context.window.__pogoEnsureLocale=async()=>{input={};active='schedule';};
+  await context.changeInterfaceLocale('es');
+  context.cur=null;
+  await context.changeInterfaceLocale('en');
+  assert.deepEqual(calls,['ja','picker','list','de','list','es','schedule','en','login']);
 });
 
 test('event cache stays source-faithful and locale changes neither refetch nor rewrite it',()=>{

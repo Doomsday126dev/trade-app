@@ -7960,7 +7960,10 @@ async function changeInterfaceLocale(locale){
   if(cur){
     const active=activeTabName();
     updateAvatarPreview(document.getElementById('prof-av-input')?.value||'');
-    if(active==='mylist'){buildAcItems();renderMyList();}
+    if(active==='mylist'){
+      if(document.getElementById('ac-input'))buildAcItems();
+      renderMyList();
+    }
     else if(active==='find')renderFindTrainer();
     else if(active==='updates')renderUpdates();
     else if(active==='schedule')renderEventsOnly();
