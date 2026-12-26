@@ -198,12 +198,13 @@ function createEditorAdapter({repository,uid,catalogForId,currentUid}){
    check(owner);const s=repository.snapshot();
    if(s.pending)throw Error('pending-intent');
    if(!Array.isArray(targets)||!targets.length)throw Error('invalid-records');
+   const keys=s.entries.map(key),available=new Set(keys);
    const ids=new Set();
    for(const target of targets){
-    if(!target||target.revision!==s.head||!s.entries.some(r=>key(r)===target.key))throw Error('stale-entry');
+    if(!target||target.revision!==s.head||!available.has(target.key))throw Error('stale-entry');
     ids.add(target.key);
    }
-   accept(await repository.replace(s.entries.filter(r=>!ids.has(key(r)))));
+   accept(await repository.replace(s.entries.filter((_,index)=>!ids.has(keys[index]))));
    check(owner);return{removed:ids.size};
   },
   async remove(owner,id,revision){check(owner);const s=repository.snapshot();if(s.head!==revision||!s.entries.some(r=>key(r)===id))throw Error('stale-entry');accept(await repository.replace(s.entries.filter(r=>key(r)!==id)));check(owner);},
