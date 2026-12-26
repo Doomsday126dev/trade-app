@@ -313,7 +313,13 @@ for(const locale of ['en','de','es','ja'])test('short phone at double text size 
   });
   expect(lines).toBeGreaterThan(0);
   expect(lines).toBeLessThanOrEqual(2);
-  await openPreferences(page);
+  // Reach the disclosure by keyboard. A click would first scroll it into view.
+  for(const selector of ['input[name="combined-size"]:checked','#combined-shiny','#combined-preferences summary']){
+    await page.keyboard.press('Tab');
+    await expectReachable(page.locator(selector));
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#combined-preferences')).toHaveAttribute('open','');
   const gender=page.locator('#combined-gender');
   await gender.focus();
   await expectReachable(gender);

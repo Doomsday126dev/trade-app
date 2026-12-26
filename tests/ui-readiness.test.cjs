@@ -109,7 +109,18 @@ test('Settings routing owns one transient route-scoped scroll snapshot',()=>{
   assert.match(lifecycle,/if\(_settingsScrollSnapshot\.routeKey!==settingsRouteKey\(\)\)/);
   assert.match(lifecycle,/options\.captureScroll!==false\)captureSettingsScrollSnapshot\(\)/);
   assert.match(lifecycle,/openSettingsPanel\(publicContext\?'public':'account',\{updateHistory:false,captureScroll:options\.captureScroll!==false\}\)/);
-  assert.match(modalLifecycle,/focus\(id==='settings-modal'\?\{preventScroll:true\}:undefined\)/);
+  // Settings always owns its scroll position. The editor also reveals its
+  // own fields, except when the browser is managing a zoomed viewport.
+  const reveal=modalLifecycle.match(/const revealInPane=([^;]+);/);
+  assert.ok(reveal);
+  assert.match(modalLifecycle,/target\.focus\(revealInPane\?\{preventScroll:true\}:undefined\)/);
+  for(const scale of [undefined,1,2]){
+    const window={visualViewport:scale?{scale}:undefined};
+    const ownsScroll=id=>vm.runInNewContext(reveal[1],{id,window});
+    assert.equal(ownsScroll('settings-modal'),true);
+    assert.equal(ownsScroll('combined-editor-modal'),scale!==2);
+    assert.equal(ownsScroll('product-share-modal'),false);
+  }
   assert.match(modalLifecycle,/if\(id==='settings-modal'\)restoreAndClearSettingsScrollSnapshot\(\)/);
   assert.match(html,/setTimeout\(\(\)=>syncSettingsRoute\(\{captureScroll:false\}\),0\)/);
   assert.match(sessionReset,/_settingsScrollSnapshot=null;/);

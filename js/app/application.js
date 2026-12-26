@@ -1907,10 +1907,11 @@ function ensureAddFlowStyles(){
   });
   pane.addEventListener('pointerdown',()=>pane.classList.remove('radio-keys'));
   const header=document.getElementById('combined-identity');
-  // A long localized name or a short keyboard viewport can leave too
-  // little room to edit. Let the heading scroll away in that case.
+  // Keep at least half the pane for the fields. A multi-line heading
+  // can otherwise hide the focused disclosure at enlarged text sizes.
   const fitHeader=new ResizeObserver(()=>{
-    const height=header.offsetHeight,pin=height>0&&pane.clientHeight-height>=120;
+    const height=header.offsetHeight;
+    const pin=height>0&&pane.clientHeight-height>=Math.max(120,height);
     header.classList.toggle('pinned',pin);
     pane.style.setProperty('--pinned-height',(pin?height:0)+'px');
   });
@@ -15151,7 +15152,10 @@ function openModal(id,options={}){
     if(m.contains(document.activeElement))return;
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
     const target=visible(preferred)?preferred:controls()[0];
-    if(target)target.focus(id==='settings-modal'?{preventScroll:true}:undefined);
+    // These dialogs reveal focus within their own pane. Browser centering
+    // can scroll the title out of view even when the first control fits.
+    const revealInPane=id==='settings-modal'||(id==='combined-editor-modal'&&(!window.visualViewport||window.visualViewport.scale===1));
+    if(target)target.focus(revealInPane?{preventScroll:true}:undefined);
     if(id==='settings-modal')scrollSettingsRowIntoView(target);
   },50);
   _modalKeyHandler=ev=>{
