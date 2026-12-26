@@ -88,3 +88,38 @@ test('active published backgrounds remain separate in groups and exact lookup',(
   assert.equal(exact.entries[0].members[0].key,'A');
   assert.equal(wantsChanges([a],[b]).added.length,1);
 });
+
+test('completed group review reuses one date formatter per locale and skips invalid dates',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  let count=0;
+  const host={innerHTML:'',querySelector:()=>null};
+  const model={members:[
+    member('A',{status:'available',aged:true}),
+    member('B',{status:'stale',updatedAt:now-86400000}),
+    member('C',{status:'unavailable',updatedAt:'invalid'}),
+    member('D',{status:'unavailable',updatedAt:null})
+  ]};
+  const context=vm.createContext({
+    window:{},Intl:{DateTimeFormat:function(...args){count++;return new Intl.DateTimeFormat(...args);}},
+    document:{getElementById:()=>host},trainerDiscoveryMode:'compare',trainerGroupState:{busy:false},
+    trainerGroupViews:new Map(),trainerGroupModel:()=>model,trainerGroupReviewSignature:()=>'',escHtml:String,escAttr:String
+  });
+  for(const file of ['js/i18n/locales/en.js','js/i18n/locales/ja.js','js/i18n/core.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
+  const core=context.i18nCore=context.window.PogoI18n.core;
+  const functions=['groupText','groupChangeLabel','groupAgeLabel','groupMemberStatus','groupUpdateCount','renderTrainerGroupResults'];
+  vm.runInContext(functions.map(appFunction).join('\n'),context);
+  for(const locale of ['en','ja']){
+    core.setLocale(locale,{persist:false});
+    count=0;
+    context.renderTrainerGroupResults();
+    assert.equal(count,1);
+    for(const row of model.members){
+      const expected=context.groupMemberStatus(row);
+      assert.ok(host.innerHTML.includes('<span>'+expected+'</span>'));
+    }
+  }
+  for(const row of model.members)row.updatedAt='invalid';
+  count=0;
+  context.renderTrainerGroupResults();
+  assert.equal(count,0);
+});

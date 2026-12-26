@@ -7973,10 +7973,22 @@ function groupChangeLabel(member){
   return changes.updated?groupText('updated',{count:changes.added.length,top:changes.newTop.length}):groupText('unchanged');
 }
 function groupAgeLabel(member){return groupText(Number(member.updatedAt)>0&&member.updatedAt<=Date.now()?'aged':'dateUnknown');}
-function groupMemberStatus(member){
+function groupMemberStatus(member,dates){
   const parts=[groupChangeLabel(member)];
   if(member.status==='available'&&member.aged)parts.push(groupAgeLabel(member));
-  if(member.updatedAt)parts.push(i18nCore.formatDate(new Date(member.updatedAt),{dateStyle:'medium'}));
+  if(member.updatedAt){
+    const date=new Date(member.updatedAt);
+    if(!dates)parts.push(i18nCore.formatDate(date,{dateStyle:'medium'}));
+    else if(Number.isNaN(date.getTime()))parts.push('');
+    else{
+      const locale=i18nCore.getLocale();
+      if(!dates.formatter||dates.locale!==locale){
+        dates.formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
+        dates.locale=locale;
+      }
+      parts.push(dates.formatter.format(date));
+    }
+  }
   return parts.join(' · ');
 }
 function groupUpdateCount(model){
@@ -8050,10 +8062,11 @@ function renderTrainerGroupResults({expired=false}={}){
   const view={review:trainerGroupReviewSignature(model),expired,prior};
   trainerGroupViews.set(host,view);
   const reviewOpen=host.querySelector('.group-review')?.open,searchOpen=host.querySelector('.contextual-details')?.open;
+  const reviewDates={};
   const review=model.members.length?`<details class="group-review"${reviewOpen?' open':''}><summary>${escHtml(groupText('review'))}<span class="type-meta">${escHtml(groupUpdateCount(model))}</span></summary>
     <p class="type-meta">${escHtml(groupText('historyLocal'))}</p>
     ${model.members.some(member=>member.status==='available')?`<div class="group-review-tools"><button type="button" class="btn btn-secondary" data-group-action="checked">${escHtml(groupText('checkedAll'))}</button></div>`:''}
-    <ul class="group-availability">${model.members.map(member=>`<li><button type="button" class="btn btn-ghost" data-group-open-trainer="${escAttr(member.displayName)}">${escHtml(member.displayName)}</button><span>${escHtml(groupMemberStatus(member))}</span>${member.status==='available'?`<button type="button" class="btn btn-secondary" data-group-checked-trainer="${escAttr(member.displayName)}" aria-label="${escAttr(groupText('checked')+' · '+member.displayName)}">${escHtml(groupText('checked'))}</button>`:''}</li>`).join('')}</ul>
+    <ul class="group-availability">${model.members.map(member=>`<li><button type="button" class="btn btn-ghost" data-group-open-trainer="${escAttr(member.displayName)}">${escHtml(member.displayName)}</button><span>${escHtml(groupMemberStatus(member,reviewDates))}</span>${member.status==='available'?`<button type="button" class="btn btn-secondary" data-group-checked-trainer="${escAttr(member.displayName)}" aria-label="${escAttr(groupText('checked')+' · '+member.displayName)}">${escHtml(groupText('checked'))}</button>`:''}</li>`).join('')}</ul>
     <p class="type-meta">${escHtml(groupText('freshness'))}</p></details>`:'';
   // Compare has its own summary and Quick Copy. Avoid building a second,
   // hidden list and an unused search string for the same trainer records.
