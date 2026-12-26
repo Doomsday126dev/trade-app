@@ -51,6 +51,45 @@ test('flags and exact variant details live in the shared wants editor and option
   assert.match(save,/draft\.owner!==cur\|\|draft\.uid!==auth\?\.currentUser\?\.uid/);
 });
 
+test('gender refresh updates background choices once unless the selected gender changes',()=>{
+  const details={open:false},refreshes=[];
+  let genders=['f','m'];
+  const select={
+    value:'f',
+    replaceChildren(...options){this.options=options;this.value='';},
+    append(option){this.options.push(option);},
+    closest(){return details;}
+  };
+  const fields={'combined-name':{value:'Pikachu'},'combined-gender':select,'combined-shiny':{},
+    'combined-shiny-hint':{},'combined-gender-hint':{}};
+  const context={
+    document:{getElementById:id=>fields[id],activeElement:select},
+    Option:class {constructor(text,value){this.text=text;this.value=value;this.dataset={};}},
+    i18nCore:{t:key=>key},combinedEditor:{entries:[]},
+    costumeSpriteCatalogDomain:{resolve:()=>null},
+    window:{PogoDomain:{publicPokemonDex:{variantStatus:()=>({genders})}}},
+    renderCombinedPokemonSummary(){},
+    refreshCombinedBackgroundChoices(){refreshes.push(select.value);}
+  };
+  vm.runInNewContext(html.slice(html.indexOf('function refreshCombinedShinyAvailability('),html.indexOf('function setCombinedPriority(')),context);
+  context.refreshCombinedGenderOptions();
+  assert.deepEqual(refreshes,['f']);
+  context.refreshCombinedGenderOptions('m');
+  assert.deepEqual(refreshes,['f','f','m']);
+  genders=[];
+  context.combinedEditor.entries=[{}];
+  context.refreshCombinedGenderOptions();
+  assert.equal(select.value,'m');
+  assert.equal(select.options.at(-1).dataset.conflict,'true');
+  assert.equal(details.open,true);
+  assert.equal(fields['combined-gender-hint'].textContent,'costume.genderConflict');
+  context.combinedEditor.entries=[];
+  context.refreshCombinedGenderOptions();
+  assert.equal(select.value,'');
+  assert.deepEqual(refreshes,['f','f','m','m','m','']);
+  assert.equal(context.document.activeElement,select);
+});
+
 test('trade qualifiers normalize gender aliases and reject impossible Shadow requirements',()=>{
   const domain=loadPriorityValues();
   for(const [value,expected] of [['male','M'],['MALE','M'],['m','M'],['M','M'],['♂','M'],['female','F'],['FEMALE','F'],['f','F'],['F','F'],['♀','F']]){
