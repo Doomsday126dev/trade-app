@@ -193,7 +193,20 @@
       const tagIds=Object.entries(plain(entity.values.tagIds)).filter(([,selected])=>selected===true).map(([id])=>id).filter(id=>tags[id]).sort();
       favorites.push({targetUid:entity.entityId,displayName:entity.values.displayName,tagIds,createdAt:entity.createdAt,updatedAt:entity.updatedAt});
     }
-    favorites.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.targetUid.localeCompare(b.targetUid));
+    // Reuse the name comparator for this sort, keeping UID ties in the default locale.
+    const canCollate=typeof Intl!=='undefined'&&typeof Intl?.Collator==='function';
+    let collator;
+    favorites.sort((a,b)=>{
+      const stringPair=typeof a.displayName==='string'&&typeof b.displayName==='string';
+      if(stringPair&&canCollate&&collator===undefined){
+        try{collator=new Intl.Collator('en',{sensitivity:'base'});}
+        catch{collator=null;} // Use localeCompare for the rest of this sort.
+      }
+      const byName=stringPair&&collator
+        ?collator.compare(a.displayName,b.displayName)
+        :a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'});
+      return byName||a.targetUid.localeCompare(b.targetUid);
+    });
     return Object.freeze({tags:Object.freeze(tags),favorites:Object.freeze(favorites)});
   }
   function favoritePatch({displayName,tagIds=[]}={}){
