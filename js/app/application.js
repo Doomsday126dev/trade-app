@@ -9978,7 +9978,7 @@ async function loadReviewedBackgroundCatalogue(){
 }
 let backgroundOwnerRuntime=null,backgroundRuntimeLoading=null;
 function backgroundSession(){return{uid:auth?.currentUser?.uid||'',generation:_sessionTransientGeneration};}
-function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
+function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
 async function ensureBackgroundOwnerRuntime(){
   if(BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();
   if(!BACKGROUND_ROLLOUT.enabled||!backgroundCatalogueReady()||!auth?.currentUser?.uid||!db)return null;
@@ -10307,6 +10307,24 @@ function shareBackgroundNames(lane){
   }
   return names;
 }
+const shareArtLookups=new WeakMap();
+function shareArtRecords(catalogId){
+  const records=backgroundExportCatalog.records;
+  if(!Array.isArray(records)||!Object.isFrozen(records))return records;
+  let lookup=shareArtLookups.get(records);
+  if(!lookup){
+    lookup={count:0,recordsById:null};
+    shareArtLookups.set(records,lookup);
+  }
+  if(!lookup.recordsById){
+    // Short-lived selections are cheaper to scan than to index.
+    if(++lookup.count!==4)return records;
+    if(!records.every(record=>record&&Object.isFrozen(record)&&
+      typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string'))return records;
+    lookup.recordsById=createShareBackgroundIndex().recordsById;
+  }
+  return lookup.recordsById.get(catalogId)||[];
+}
 function productShareBackgroundChoices(entry,index){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
@@ -10321,7 +10339,8 @@ function productShareBackgroundChoices(entry,index){
   }
   if(!catalogId)return[];
   const gender=entry.gender||'';
-  const records=index?index.recordsById.get(catalogId)||[]:backgroundExportCatalog.records;
+  const records=index?index.recordsById.get(catalogId)||[]:
+    entry.isBackgroundV2===true?shareArtRecords(catalogId):backgroundExportCatalog.records;
   return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
     (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
 }

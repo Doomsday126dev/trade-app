@@ -23,6 +23,34 @@ function compatible(wantName,want,haveName,have){
   return wantName===haveName&&domain.priorityValues.matchesTradeIntent(want,have);
 }
 
+test('art choices follow catalog replacements and mutable record IDs',()=>{
+  const source=readFileSync(path.join(root,'js/app/application.js'),'utf8');
+  const context=vm.createContext({
+    BackgroundEditorAdapter:require('../js/domain/backgroundPersistence.js'),
+    backgroundCatalogueReady:()=>true
+  });
+  vm.runInContext(source.slice(source.indexOf('function createShareBackgroundIndex('),
+    source.indexOf('function selectProductShareBackground(')),context);
+  const base='pokemon:916:standard:legacy:Oinkologne';
+  const intrinsic='pokemon:916:standard:background:female';
+  const record={catalogId:intrinsic,category:'wishlist',shiny:false,url:'assets/backgrounds/a.png'};
+  const entry={catalogId:base,category:'wishlist',isBackgroundV2:true,gender:'f'};
+  const choices=()=>context.productShareBackgroundChoices(entry);
+  const first=Object.freeze({...record,id:'first'});
+  const second=Object.freeze({...record,catalogId:base,id:'second'});
+  context.backgroundExportCatalog={records:Object.freeze([first,second])};
+  for(let i=0;i<5;i++)assert.deepEqual(Array.from(choices()),[first,second]);
+  entry.gender='m';
+  assert.deepEqual(Array.from(choices()),[second]);
+  context.backgroundExportCatalog.records=Object.freeze([first]);
+  assert.equal(choices().length,0);
+  const mutable={...second};
+  context.backgroundExportCatalog.records=Object.freeze([mutable]);
+  for(let i=0;i<5;i++)assert.equal(choices()[0],mutable);
+  mutable.catalogId=intrinsic;
+  assert.equal(choices().length,0);
+});
+
 test('legacy priority values remain byte-compatible and background values round-trip',()=>{
   const values=['H','M(F)','L[lucky][shiny][xxl][xxs](winter costume)','[shiny]'];
   for(const value of values){
