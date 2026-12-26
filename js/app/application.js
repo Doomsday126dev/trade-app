@@ -15828,10 +15828,35 @@ function _safeTransferPrefilterEnabled(){return true;}
 function _safeTransferCatalogEntries(){
   return pokemonCatalogDomain.canonicalizeEntries(uniqueEntries(DB.wishlist,DB.dynamax,DB.gmax,allCostumeEntries(),LEGENDARY_AVATAR_ENTRIES));
 }
+// Every freshness check needs the current universe. Reuse only the derived
+// catalog, never the selection, identity, public reads or qualified plan.
+let safeTransferUniverseCache=null;
+function safeTransferCatalogUnchanged(rows,previous){
+  if(rows.length!==previous.length)return false;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],saved=previous[i];
+    if(!row||!saved||row.name!==saved.name||row.no!==saved.no||row.speciesId!==saved.speciesId||
+      row.displayName!==saved.displayName||row.dn!==saved.dn||row.maxType!==saved.maxType)return false;
+  }
+  return true;
+}
 function _safeTransferUniverse(){
+  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
+    pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
+  const locale=i18nCore.getLocale(),cache=safeTransferUniverseCache;
+  if(cache?.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
+    cache.mythical.length===UNTRADEABLE_MYTHICAL_NAMES.size&&cache.mythical.every(name=>UNTRADEABLE_MYTHICAL_NAMES.has(name))&&
+    sources.every((rows,i)=>safeTransferCatalogUnchanged(rows,cache.sources[i])))return cache.universe;
   const reviewed=_safeTransferCatalogEntries(),candidates=listSource('wishlist');
   const version=`catalog:${safeTransferRestorationDomain.fingerprint(reviewed.map(item=>[item.catalogId,item.speciesId||item.no]))}`;
-  return safeTransferRestorationDomain.createReviewedUniverse({version,reviewedEntries:reviewed,candidateEntries:candidates});
+  const universe=safeTransferRestorationDomain.createReviewedUniverse({version,reviewedEntries:reviewed,candidateEntries:candidates});
+  // Copy the inputs that affect identity, trade eligibility and ordering.
+  // Reference equality alone would miss edits to an existing catalog row.
+  const snapshot=sources.map(rows=>rows.map(row=>row&&({
+    name:row.name,no:row.no,speciesId:row.speciesId,displayName:row.displayName,dn:row.dn,maxType:row.maxType
+  })));
+  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe};
+  return universe;
 }
 function _safeTransferScope(model=_safeTransferScopeModel(),selected=_safeTransferSelectedMembers(model)){
   const selection=selected.map(item=>({id:item.id,label:item.displayName}));

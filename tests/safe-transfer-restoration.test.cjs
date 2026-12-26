@@ -322,6 +322,39 @@ test('deferred copy completion cannot restore an obsolete plan or manual command
   }
 });
 
+test('copy checks reuse only an unchanged catalog and re-read in-place identity and eligibility edits',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const DB={wishlist:[{name:'Pikachu',no:25}],dynamax:[],gmax:[],costumes:[]};
+  const mythical=new Set(),extra=[],forms=[],missing=[],legendary=[];
+  const all=()=>[...DB.wishlist,...DB.dynamax,...DB.gmax,...DB.costumes,...extra,...forms,...missing,...legendary];
+  let builds=0;
+  const read=vm.runInNewContext([
+    'let safeTransferUniverseCache=null;',
+    appFunction('safeTransferCatalogUnchanged'),appFunction('_safeTransferUniverse'),'_safeTransferUniverse'
+  ].join('\n'),{
+    DB,EXTRA_COSTUME_ENTRIES:extra,EXTRA_FORM_ENTRIES:forms,LEGENDARY_AVATAR_ENTRIES:legendary,
+    pokemonCatalogDomain:{verifiedMissingEntries:missing},MAX_TYPE_LABELS:{dynamax:'Dynamax'},
+    i18nCore:{getLocale:()=>'en'},UNTRADEABLE_MYTHICAL_NAMES:mythical,safeTransferRestorationDomain:safe,
+    _safeTransferCatalogEntries:()=>{builds++;return all().map(row=>({...row,catalogId:row.name}));},
+    listSource:()=>all().filter(row=>!mythical.has(row.name))
+  });
+  const first=read();
+  assert.equal(read(),first);
+  assert.equal(builds,1);
+  DB.wishlist[0].no=26;
+  const changed=read();
+  assert.notEqual(changed.version,first.version);
+  assert.deepEqual(plain(changed.species),[26]);
+  mythical.add('Pikachu');
+  assert.deepEqual(plain(read().excludedSpecies),[26]);
+  for(const rows of [DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,extra,forms,missing,legendary]){
+    rows.push({name:'Squirtle',no:7});
+    assert.deepEqual(plain(read().species),[7,26]);
+    rows.pop();
+    assert.deepEqual(plain(read().species),[26]);
+  }
+});
+
 test('production integration uses literal reviewed enablement and shared cancellable copyText',()=>{
   const application=readFileSync(path.join(root,'js/app/application.js'),'utf8');
   assert.match(application,/const SAFE_TRANSFER_GENERATION_ENABLED=true/);
