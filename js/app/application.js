@@ -15588,14 +15588,25 @@ function trainerTradeListsAvailable(them){
 function computeTradeMatchSummary(them){
   const availability={wants:!!cur&&cur!==them&&ownTradeListsAvailable()&&trainerTradeListsAvailable(them)};
   if(!availability.wants)return{both:[],onlyMine:[],onlyTheirs:[],availability};
+  // Comparison and annotation revisit the same names and qualifiers. Reuse
+  // primitive lookups only for this summary, preserving object coercion.
+  const memoize=transform=>{
+    const results=new Map();
+    return value=>{
+      if(typeof value!=='string'&&value!=null)return transform(value);
+      if(!results.has(value))results.set(value,transform(value));
+      return results.get(value);
+    };
+  };
+  const genderFor=memoize(entryGender),modifierFor=memoize(tradeIntentFreeform);
   // The other side must be the actual published projection, never a local
   // profile, a stale cache of another session, or even an admin's wider view.
   const read=rows=>rows.filter(entry=>entry.intent==='lf').map(entry=>({
-    ...entry,gender:entry.gender||entryGender(entry.mod),mod:tradeIntentFreeform(entry.mod)
+    ...entry,gender:entry.gender||genderFor(entry.mod),mod:modifierFor(entry.mod)
   }));
   const mine=read(productDeclarations(cur).entries);
   const theirs=read(productDeclarations(them,selectedTrainerRuntime.publicData).entries);
-  const options={nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier};
+  const options={nameKey:memoize(pokemonCatalogDomain.catalogKey),normalizeQualifier:memoize(normalizeTradeQualifier)};
   const {both,onlyMine,onlyTheirs}=tradeListComparisonDomain.compareDeclarations({mine,theirs},options);
   // Metadata is deliberately outside identity. Two distinct notes on an
   // identical request must not create two wants or silently overwrite either.
