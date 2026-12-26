@@ -9384,7 +9384,7 @@ async function deleteLocalTrainerTag(id){
 function rememberTrainerOpened(username){
   const store=ensureTrainerHistoryStore();
   const snapshot=selectedTrainerRuntime.username===username?selectedTrainerRuntime.publicData?publicShareSnapshotFromRuntime(username):null:null;
-  if(store&&snapshot)store.rememberOpened(username,snapshot);
+  if(store&&snapshot)store.rememberOpened(username,snapshot,undefined,{readBack:false});
 }
 function publicShareSnapshotFromRuntime(username){
   const data=selectedTrainerRuntime.publicData;if(!data?.users?.[username])return null;
