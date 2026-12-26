@@ -65,12 +65,23 @@
     return dateKey>=startKey&&dateKey<=endKey;
   }
   function eventsOnDate(events,dateKey,options={}){return(events||[]).filter(event=>eventIntersectsDate(event,dateKey,options));}
+  function markerDateKey(event,timeZone){
+    const start=eventDate(event?.start);
+    return Number.isFinite(start.getTime())?dateParts(start,timeZone):'';
+  }
   function eventMarksDate(event,dateKey,{timeZone}={}){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey||'')))return false;
-    const start=eventDate(event?.start);
-    return Number.isFinite(start.getTime())&&dateParts(start,timeZone)===dateKey;
+    return markerDateKey(event,timeZone)===dateKey;
   }
   function markerEventsOnDate(events,dateKey,options={}){return(events||[]).filter(event=>eventMarksDate(event,dateKey,options));}
+  function markerDates(events,{timeZone}={}){
+    const keys=new Set();
+    for(const event of events||[]){
+      const key=markerDateKey(event,timeZone);
+      if(key)keys.add(key);
+    }
+    return keys;
+  }
   function shortTimedEvent(event){
     if(dateOnly(event?.start)||dateOnly(event?.end)||timingBasis(event)==='venue-unknown')return false;
     const start=eventDate(event?.start).getTime(),end=eventDate(event?.end).getTime();
@@ -214,5 +225,5 @@
       return url.href;
     }catch{return'';}
   }
-  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,reconcileVerifiedEventCoverage,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
+  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,markerDates,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,reconcileVerifiedEventCoverage,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
 })(window);
