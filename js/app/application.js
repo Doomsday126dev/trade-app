@@ -17661,10 +17661,11 @@ function renderEventWeek(events){
     month.formatRange?.(monday,sunday)||[month.format(monday),month.format(sunday)].join(' – ');
   const today=isoDate(new Date()),label=escAttr(i18nCore.t('events.dayPlanner'));
   const weekday=new Intl.DateTimeFormat(locale,{weekday:'short'}),full=new Intl.DateTimeFormat(locale,{dateStyle:'full'});
+  const markerDates=eventPresentationDomain.markerDates(events);
   const days=Array.from({length:7},(_,i)=>{
     const d=new Date(monday);d.setDate(monday.getDate()+i);
-    const key=isoDate(d),count=eventPresentationDomain.markerEventsOnDate(events,key).length;
-    return `<button type="button" class="event-week-day${count?' has-start':''}" data-event-action="date" data-date="${key}"
+    const key=isoDate(d);
+    return `<button type="button" class="event-week-day${markerDates.has(key)?' has-start':''}" data-event-action="date" data-date="${key}"
       aria-pressed="${!eventAllSchedule&&key===selected}"${key===today?' aria-current="date"':''} aria-label="${escAttr(full.format(d))}">
       <span>${escHtml(weekday.format(d))}</span><strong>${escHtml(i18nCore.formatNumber(d.getDate()))}</strong>
     </button>`;
