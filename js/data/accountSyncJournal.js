@@ -101,7 +101,7 @@
         }
         if(optimisticEntities.length){
           const entityStore=transaction.objectStore('entities');
-          for(const entity of optimisticEntities)entityStore.put({key:recordKey(owner,entity.entityType,entity.entityId),ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity});
+          for(const entity of optimisticEntities)entityStore.put(entityRecord(entity));
         }
         await done;return Object.freeze(results);
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
@@ -145,8 +145,34 @@
       if(!model.blockedRetryEligible(record))return false;
       await write('operations',{...record,status:'pending',attempts:0,nextAttemptAt:Number(now()),lastErrorCode:'',updatedAt:Number(now())});return true;
     }
+    function entityRecord(entity){
+      requireOwner(entity);
+      return{key:recordKey(owner,entity.entityType,entity.entityId),ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity};
+    }
     async function putEntity(entity){
-      requireOwner(entity);const key=recordKey(owner,entity.entityType,entity.entityId);return write('entities',{key,ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity});
+      return write('entities',entityRecord(entity));
+    }
+    async function putEntities(entities){
+      if(!entities.length)return;
+      const db=await database(),transaction=writeTransaction(db,'entities'),done=transactionDone(transaction);
+      try{
+        const store=transaction.objectStore('entities');
+        // Another tab may have saved optimistic data since the last listener
+        // delivery. Compare against the journal under the same write lock.
+        const stored=await requestResult(store.index('ownerUid').getAll(owner));
+        requireWritable();
+        const byKey=new Map(stored.map(record=>[record.key,record]));
+        for(const entity of entities){
+          const record=entityRecord(entity),prior=byKey.get(record.key);
+          if(!prior||JSON.stringify(prior)!==JSON.stringify(record))store.put(record);
+        }
+        await done;
+      }catch(error){
+        // A synchronous clone or owner error can follow already queued puts.
+        try{transaction.abort();}catch{}
+        await done.catch(()=>{});
+        throw error;
+      }
     }
     async function deleteEntity(entityType,entityId){return remove('entities',recordKey(owner,entityType,entityId));}
     async function getEntity(entityType,entityId){return(await read('entities',recordKey(owner,entityType,entityId)))?.entity||null;}
@@ -213,7 +239,7 @@
       const pending=databasePromise;databasePromise=null;
       if(pending)(await pending).close();
     }
-    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
+    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,putEntities,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
   }
 
   root.accountSyncJournal=Object.freeze({STORE_NAMES,openDatabase,createAccountSyncJournal});
