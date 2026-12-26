@@ -9470,8 +9470,13 @@ async function trainerOrganizerChanged(){
   if(result?.ok){renderFavoriteBrowseResults();renderTrainerQuickLists();}
 }
 function renderTrainerOrganizer(){
-  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(trainerOrganizerState.username);if(!store||!favorite)return closeTrainerOrganizer(true);
-  const state=store.read(),tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
+  const store=ensureTrainerHistoryStore();
+  if(!store)return closeTrainerOrganizer(true);
+  const key=favoritePokemonBrowseDomain.trainerKey(trainerOrganizerState.username);
+  const state=store.read();
+  const favorite=state.favorites.find(item=>item.key===key);
+  if(!favorite)return closeTrainerOrganizer(true);
+  const tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
   document.getElementById('organizer-trainer-name').textContent=favorite.displayName;
   document.getElementById('organizer-trainer-av').textContent=favorite.displayName.slice(0,2).toUpperCase();
   const assignment=document.getElementById('organizer-tag-assignment');
