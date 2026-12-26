@@ -514,6 +514,37 @@ test('preserved recovery candidates require review and cannot present as saved',
   await controller.activate();await controller.waitForListenerReady();assert.equal((await controller.snapshot()).state,'review-required');await controller.deactivate();
 });
 
+test('bulk trade review checks every preserved identity and only ordinary trade edits',async()=>{
+  const window=load(),ownerUid='uid-owner';
+  const trade=name=>identity(window,'pokemon:'+name);
+  const preserved={...trade('eevee'),ownerUid,schemaVersion:1};
+  const edits=[trade('gible'),trade('snom'),trade('gible')];
+  const migration={...trade('eevee'),migration:true};
+  const favorite={entityType:'favorite',entityId:'friend',kind:'add'};
+  const tag={entityType:'tag',entityId:'raid'};
+  let candidates=[preserved];
+  const journal={ownerUid,listRecoveryCandidates:async()=>candidates};
+  const controller=window.PogoData.accountSyncController.createAccountSyncController({ownerUid,journal,repository:{ownerUid}});
+  const review=controller.mutationReviewDecision;
+  const blocked='account-sync/entity-review-required';
+  assert.equal((await review([...edits,migration,favorite])).ok,true);
+  assert.equal((await review([...edits,trade('eevee')])).error.code,blocked);
+  for(const invalid of [{identity:null},{entityId:'unmapped'},{identity:trade('another').identity}]){
+    candidates=[preserved,{...preserved,...invalid}];
+    assert.equal((await review(edits)).error.code,blocked);
+    assert.equal((await review([migration,favorite,tag])).ok,true);
+  }
+  const wrongOwner={...preserved,ownerUid:'other'};
+  candidates=[preserved,wrongOwner];
+  assert.equal((await review([trade('eevee')])).error.code,blocked);
+  assert.equal((await review(edits)).error.code,'account-sync/recovery-evidence-invalid');
+  candidates=[preserved,{...favorite,ownerUid,schemaVersion:1}];
+  assert.equal((await review([...edits,favorite])).error.code,blocked);
+  assert.equal((await review([...edits,favorite],{freshFavoriteAddition:true})).ok,true);
+  candidates=[preserved,{...tag,ownerUid,schemaVersion:1}];
+  assert.equal((await review([...edits,{...tag,entityId:'other'}])).error.code,blocked);
+});
+
 test('auth detach preserves the owner journal and reattach resumes only that account',async()=>{
   const window=load(),h=window.PogoTesting.accountSyncHarness.createMultiDeviceHarness({crypto:webcrypto}),a=h.createDevice('A',{online:false});await a.start();
   const queued=await add(a,window,'pokemon:reshiram');await a.detachAuth();
