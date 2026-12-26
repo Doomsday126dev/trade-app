@@ -17,6 +17,37 @@ async function pinAccount(page){await page.evaluate(()=>{auth.currentUser.provid
 const prefs=page=>page.evaluate(()=>({preference:pokemonGoSearchLanguagePreference(),resolved:pokemonGoSearchLocale(),override:lsGet(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY,false),locale:lsGet(POGO_SEARCH_LANGUAGE_KEY,null)}));
 async function capture(page,name){if(!process.env.SETTINGS_REVIEW_DIR)return;mkdirSync(process.env.SETTINGS_REVIEW_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SETTINGS_REVIEW_DIR,name+'.png'),animations:'disabled'});}
 
+test('language confirmations stay by their controls and leave the next screen clear',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await install(page);await open(page,'language');
+  const status=page.locator('#settings-language-status');
+  const message=key=>page.evaluate(key=>i18nCore.t(key),key);
+  const expectSaved=async key=>{
+    const text=await message(key);
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText(text);
+    expect(await page.locator('#toast').isVisible()).toBe(false);
+    await expect(page.locator('#feedback-status')).toHaveText(text);
+  };
+  await page.locator('#settings-language').selectOption('de');
+  await expect(page.locator('html')).toHaveAttribute('lang','de');
+  await expectSaved('settings.languageSaved');
+  await page.locator('#settings-search-language-override').check();
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('#settings-search-language').selectOption('ja');
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('#settings-search-language-override').uncheck();
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('.settings-mobile-back').click();
+  await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
+  expect(await page.locator('#toast').isVisible()).toBe(false);
+  await page.locator('[data-settings-target="language"]').click();
+  await expect(status).toHaveText(await message('settings.languageDescription'));
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('.more-entry[onclick*=language]')).toBeFocused();
+  expect(await page.locator('#toast').isVisible()).toBe(false);
+});
+
 test('language controls retain automatic and explicit equal choices across app changes and reload',async({page})=>{
   await install(page);await open(page,'language');
   await expect(page.locator('#settings-search-language-override')).not.toBeChecked();await expect(page.locator('#settings-search-language')).toBeDisabled();

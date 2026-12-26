@@ -911,7 +911,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
             </form>
           </section>
           <section class="settings-section language-settings-panel" data-settings-section="language" aria-labelledby="settings-language-heading">
-            <div class="settings-section-heading"><h2 id="settings-language-heading" data-i18n="settings.languageTitle">Language</h2><p data-i18n="settings.languageDescription">Interface language is saved privately on this device.</p></div>
+            <div class="settings-section-heading"><h2 id="settings-language-heading" data-i18n="settings.languageTitle">Language</h2><p id="settings-language-status" data-i18n="settings.languageDescription">Interface language is saved privately on this device.</p></div>
             <div class="language-settings-controls">
               <label class="language-primary-row" for="settings-language"><span data-i18n="settings.languageLabel">Interface language</span><select class="field-control" id="settings-language" onchange="changeInterfaceLocale(this.value)"><option value="en" data-i18n="locale.en">English</option><option value="ja" data-i18n="locale.ja">日本語</option><option value="es" data-i18n="locale.es">Español</option><option value="de" data-i18n="locale.de">Deutsch</option></select></label>
               <p class="language-follow-copy" id="settings-search-language-automatic" data-i18n="settings.searchLanguageAutomatic">Pokémon GO search commands automatically use this language.</p>

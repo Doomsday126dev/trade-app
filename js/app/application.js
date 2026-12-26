@@ -4014,13 +4014,23 @@ function refreshSharedLanguage(){
   const out=document.getElementById('share-list-out');
   if(loading&&out)out.innerHTML=stateHtml(stateModel('loading',{title:i18nCore.t('trainer.profileLoading'),detail:i18nCore.t('trainer.profileLoadingHelp')}));
 }
+// Keep the confirmation in Language so it cannot obscure controls on the next screen.
+function reportLanguageChoice(key){
+  const message=i18nCore.t(key);
+  const status=document.getElementById('settings-language-status');
+  if(status?.getClientRects().length){
+    status.textContent=message;
+    status.classList.add('is-saved');
+  }
+  announceFeedback(message);
+}
 function changePokemonGoSearchLocale(value){
   const next=pokemonGoSearchSyntaxDomain.SUPPORTED_LOCALES.includes(value)?value:'follow-app';
   if(next==='follow-app'){lsRemove(POGO_SEARCH_LANGUAGE_KEY);lsRemove(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY);}
   else{_pokemonGoSearchOverrideDraft=next;lsSet(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY,true);lsSet(POGO_SEARCH_LANGUAGE_KEY,next);}
   syncPokemonGoSearchLanguageControl();
   rerenderPokemonGoSearchLanguageSurfaces();
-  toast(i18nCore.t('settings.searchLanguageSaved'));
+  reportLanguageChoice('settings.searchLanguageSaved');
 }
 function togglePokemonGoSearchLocaleOverride(enabled){
   if(enabled){
@@ -4035,7 +4045,7 @@ function togglePokemonGoSearchLocaleOverride(enabled){
   lsRemove(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY);
   syncPokemonGoSearchLanguageControl();
   rerenderPokemonGoSearchLanguageSurfaces();
-  toast(i18nCore.t('settings.searchLanguageSaved'));
+  reportLanguageChoice('settings.searchLanguageSaved');
 }
 function saveSyncQueue(){
   const result=managedSessionCache.writeQueue(syncQueue||{});
@@ -7686,7 +7696,7 @@ async function changeInterfaceLocale(locale){
   else populateLoginUsers(loginUserSuggestionsShouldOpen());
   refreshSharedLanguage();
   requestAnimationFrame(()=>window.scrollTo(scrollX,scrollY));
-  toast(i18nCore.t('settings.languageSaved'));
+  reportLanguageChoice('settings.languageSaved');
 }
 let trainerSuggestionTimer=0;
 let trainerSuggestionItems=[];
@@ -14067,6 +14077,13 @@ function selectSettingsSection(section='profile',options={}){
   if(!SETTINGS_SECTIONS.includes(section))section='profile';
   if(_settingsContext!=='account')section='language';
   const previous=_settingsSection;
+  if(section==='language'){
+    const status=document.getElementById('settings-language-status');
+    if(status?.classList.contains('is-saved')){
+      status.classList.remove('is-saved');
+      status.textContent=i18nCore.t('settings.languageDescription');
+    }
+  }
   if(section!=='profile'||options.keepList)closeAvatarPicker(false);
   if(previous==='security'&&(section!==previous||options.keepList))clearSettingsPinDraft();
   _settingsSection=section;
