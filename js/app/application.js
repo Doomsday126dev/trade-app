@@ -1215,6 +1215,7 @@ function refreshCombinedSearch(model=productDeclarations()){
   const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
+  if(!toolbar.hidden)watchSelectionTools(toolbar);
   toolbar.classList.toggle('has-selection',selected.length>0);
   document.getElementById('wants-select-toggle').hidden=wantsSelectionMode||selected.length>0;
   document.getElementById('combined-selected-count').textContent=selected.length?i18nCore.t('workflow.selected',{count:selected.length}):i18nCore.t('workflow.select');
@@ -1276,6 +1277,31 @@ document.addEventListener('click',event=>{
   if(tools?.open&&!tools.contains(event.target))closeWantsListTools();
 });
 function toggleWantsCustomScope(key){if(wantsCustomScopes.has(key))wantsCustomScopes.delete(key);else wantsCustomScopes.add(key);refreshCombinedSearch();}
+// Keep actions in reach on long lists. At large text sizes, split copy strings
+// or a short visual viewport can make the toolbar too tall to pin safely.
+function watchSelectionTools(toolbar){
+  if(toolbar.dataset.watching||typeof ResizeObserver!=='function')return;
+  const page=document.getElementById('tab-mylist'),tabs=document.querySelector('#app > .tabs');
+  const viewport=window.visualViewport;
+  function fit(){
+    const height=toolbar.offsetHeight;
+    if(!height){document.body.classList.remove('selection-pinned');return;}
+    const nav=getComputedStyle(tabs);
+    const top=nav.position==='sticky'?parseFloat(nav.top)+tabs.offsetHeight:0;
+    const available=(viewport?.height||innerHeight)-top-(nav.position==='fixed'?tabs.offsetHeight:0);
+    const pin=height<=available/3&&available-height>=240&&(!viewport||viewport.scale===1);
+    document.body.classList.toggle('selection-pinned',pin);
+    if(!pin)return;
+    const padded=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+    page.style.setProperty('--selection-top',top+'px');
+    page.style.setProperty('--selection-clearance',Math.max(12,top+height-padded+12)+'px');
+  }
+  toolbar.dataset.watching='true';
+  const observer=new ResizeObserver(fit);
+  observer.observe(toolbar);
+  observer.observe(tabs);
+  (viewport||window).addEventListener('resize',fit);
+}
 function startWantsSelection(){
   wantsSelectionMode=true;renderMyList();
   const first=document.querySelector('#combined-list .wants-row');
@@ -15336,7 +15362,10 @@ function closeModal(id){
   }
   if(id==='settings-modal'&&returnFocus?.id==='google-invite-action'&&!returnFocus.getClientRects().length)
     returnFocus=document.getElementById('account-trigger');
-  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'?{preventScroll:true}:undefined);
+  // Releasing the dialog scroll lock briefly unpins the selection tools.
+  // Focusing their original position would scroll back to the first row.
+  const pinnedShare=returnFocus?.id==='wants-selection-share'&&document.body.classList.contains('selection-pinned');
+  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'||pinnedShare?{preventScroll:true}:undefined);
   if(id==='settings-modal')restoreAndClearSettingsScrollSnapshot();
 }
 function announceFeedback(message){

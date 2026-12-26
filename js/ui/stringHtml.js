@@ -2270,6 +2270,17 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
   border:0;padding:5px 0;text-align:start;color:var(--ac2);font-family:inherit;font-weight:650;cursor:pointer;
 }
 #tab-mylist #wants-selection-tools:not([hidden]){gap:6px;padding:10px 0;margin:0 0 8px;border-block:1px solid var(--border)}
+body.selection-pinned #tab-mylist.wants-selecting #wants-selection-tools{
+  position:sticky;top:var(--selection-top);z-index:20;background:var(--bg)
+}
+body.selection-pinned #tab-mylist.wants-selecting #wants-selection-tools ~ * :is(.wants-row,input,button,summary){
+  scroll-margin-block-start:var(--selection-clearance)
+}
+@media(max-width:700px){
+  /* Horizontal clipping must not make a second vertical scroll container. */
+  body.selection-pinned,body.selection-pinned #tab-mylist.wants-selecting{overflow-x:clip}
+  body.selection-pinned #app > .topbar{position:relative}
+}
 #tab-mylist #wants-selection-tools .btn{font-size:13px;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 #tab-mylist #combined-selected-count{font-weight:650;line-height:1.3;color:var(--ac2)}
 #tab-mylist #wants-selection-tools #wants-remove-selected{color:var(--H)}

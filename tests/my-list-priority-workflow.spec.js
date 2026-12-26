@@ -177,6 +177,50 @@ test('keyboard selection of one want is separate from selecting all matches acro
   expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
 });
 
+test('long-list selection actions stay reachable and Share returns to the same position',async({page})=>{
+  const width=page.viewportSize().width<=600?320:1440;
+  const height=width===320?568:900;
+  await page.setViewportSize({width,height});
+  await installPriorityReviewFixture(page,{large:true});
+  const original=await page.evaluate(()=>JSON.stringify(allData));
+  await page.locator('#wants-select-toggle').click();
+  const checks=page.locator('#combined-list .wants-row .wants-select');
+  await checks.first().check();
+  const deep=checks.nth(90);
+  await deep.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await deep.check();
+  await expect(page.locator('#combined-selected-count')).toHaveText('2 selected');
+  const tools=page.locator('#wants-selection-tools');
+  const reachable=()=>tools.locator('button:visible').evaluateAll(buttons=>buttons.filter(el=>{
+    const b=el.getBoundingClientRect();
+    return b.y>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&
+      el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+  }).length);
+  await expect.poll(reachable).toBe(5);
+  const scrolled=await page.evaluate(()=>scrollY);
+  expect(scrolled).toBeGreaterThan(height);
+  const share=page.locator('#wants-selection-share');
+  // Use the on-screen target without Playwright scrolling it into view.
+  const box=await share.boundingBox();
+  await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  await expect(page.locator('#product-share-format')).toBeFocused();
+  await expect(page.locator('#product-share-scope')).toHaveValue('selected');
+  await expect(page.locator('#product-share-preview li')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await expect.poll(reachable).toBe(5);
+  await expect(deep).toBeInViewport({ratio:1});
+  expect(await page.evaluate(()=>scrollY)).toBe(scrolled);
+  await page.setViewportSize({width,height:272});
+  await expect(tools).not.toBeInViewport();
+  await page.setViewportSize({width,height});
+  await expect.poll(reachable).toBe(5);
+  await tools.locator('[data-i18n="workflow.clear"]').click();
+  await expect(tools).toBeHidden();
+  await expect(page.locator('#wants-select-toggle')).toBeFocused();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
+});
+
 test('Select starts at one match and keeps it above navigation as the selection tools grow',async({page})=>{
   await page.setViewportSize({width:320,height:568});
   await installPriorityReviewFixture(page,{large:true});
