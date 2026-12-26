@@ -66,7 +66,7 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
-if(editorRuntime)assert.equal(requestedRuntimeSha,'');
+if(editorRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
 if(settingsRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'c941af0928a269d7ad3c71e210557eab51ddd9a1');
 if(syncRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ba788bad7055521a87d64972df20edf6e1dc4886');
 if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime){
@@ -1011,4 +1011,30 @@ test('Apri .199 keeps the exact .197 read inventory and binds both sources to th
     return sites.map(({line,...site})=>site);
   }
   assert.deepEqual(inventory(settingsSource,syncSource),inventory(syncSource,settingsSource));
+});
+
+test('Apri .200 preserves every .199 read site and refuses older or mismatched release IDs',t=>{
+  const {editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(editorSource,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
+  function inventory(sha,other){
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'apri-editor-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const archive=execFileSync('git',['archive',sha,'index.html','css','js'],{cwd:root,maxBuffer:32*1024*1024});
+    execFileSync('tar',['-xf','-','-C',dir],{input:archive});
+    const exact=check(dir,sha),local=checkWithoutRuntimeSha(dir);
+    assert.equal(exact.status,0,exact.stderr);
+    assert.equal(local.status,0,local.stderr);
+    const sites=JSON.parse(exact.stdout).directReads;
+    assert.equal(sites.length,35);
+    assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
+    for(const wrong of [other,syncSource,polishSource,linkingSource]){
+      const result=check(dir,wrong);
+      assert.notEqual(result.status,0);
+      assert.match(result.stderr,/requires its exact release marker/);
+    }
+    assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+    // Editor layout can shift lines. Every read, gate, path and handler must still agree.
+    return sites.map(({line,...site})=>site);
+  }
+  assert.deepEqual(inventory(editorSource,settingsSource),inventory(settingsSource,editorSource));
 });
