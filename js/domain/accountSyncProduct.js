@@ -108,7 +108,19 @@
   }
   function changedFields(before={},after={}){
     const patch={};
-    for(const field of model.TRADE_FIELDS)if(model.canonicalJson(before[field])!==model.canonicalJson(after[field]))patch[field]=after[field];
+    for(const field of model.TRADE_FIELDS){
+      const previous=before[field];
+      const primitive=previous===null||previous===undefined||typeof previous==='string'||typeof previous==='number'||typeof previous==='boolean';
+      // Objects can run getters or serializers before the next value is read.
+      let encoded;
+      if(!primitive)encoded=model.canonicalJson(previous);
+      const next=after[field];
+      if(primitive){
+        if(previous===next)continue;
+        encoded=model.canonicalJson(previous);
+      }
+      if(encoded!==model.canonicalJson(next))patch[field]=after[field];
+    }
     return patch;
   }
   function planTradeMutations({currentEntities=[],desiredRows=[],scope}={}){
