@@ -60,7 +60,7 @@
       try{if(utf8ByteLength(JSON.stringify(snapshot))>MAX_SNAPSHOT_BYTES)return null;}catch{return null;}
       return{seenAt,snapshot,targetUid:String(value?.targetUid||'')};
     }
-    function normalize(value){
+    function normalize(value,organizationOnly=false){
       const state=empty(identity),source=value&&typeof value==='object'?value:{};
       const sameOwner=source.owner?.uid===identity.uid&&source.owner?.username===identity.username;
       if(!sameOwner)return state;
@@ -82,6 +82,11 @@
       }
       const activeIds=new Set(Object.keys(state.tags));
       state.favorites=state.favorites.map(item=>({...item,tagIds:item.tagIds.filter(id=>activeIds.has(id))}));
+      // Full normalization handles legacy writes and malformed snapshot metadata.
+      // Current organization reads only need favorites and tags.
+      if(organizationOnly&&Object.values(plainObject(source.snapshots)).every(item=>
+        item&&typeof item==='object'&&typeof item.seenAt==='number'&&typeof item.targetUid==='string'&&!Object.prototype.hasOwnProperty.call(item,'key')
+      ))return state;
       let historyBytes=0;
       const retained=new Set([...state.favorites,...state.recent].map(item=>item.key));
       for(const item of Object.entries(plainObject(source.snapshots)).filter(([key])=>retained.has(key)).map(([key,value])=>({key,...value})).sort((a,b)=>b.seenAt-a.seenAt)){
@@ -91,21 +96,26 @@
       return state;
     }
     function write(value){const clean=normalize({...value,version:VERSION,owner:{uid:identity.uid,username:identity.username}});storage.setItem(key,JSON.stringify(clean));return clean;}
-    function read(){
+    function readState(organizationOnly){
       try{
         const raw=JSON.parse(storage.getItem(key)||'null');
         const versions=[raw?.version,raw?.schemaVersion,raw?.migrationVersion].filter(value=>Number.isFinite(Number(value))).map(Number);
         if(versions.some(version=>version>VERSION))return empty(identity);
-        const state=normalize(raw);
         const migrationNeeded=raw&&raw.owner?.uid===identity.uid&&raw.owner?.username===identity.username&&(raw.version!==VERSION||raw.schemaVersion!==VERSION||raw.migrationVersion!==VERSION);
+        const state=normalize(raw,organizationOnly&&!migrationNeeded);
         if(migrationNeeded){try{storage.setItem(key,JSON.stringify(state));}catch{} }
         return state;
       }catch{return empty(identity);}
     }
+    function read(){return readState(false);}
+    function readOrganization(){
+      const {favorites,tags}=readState(true);
+      return{favorites,tags};
+    }
     function favoriteFor(username){const item=trainerRef(username);return read().favorites.find(value=>value.key===item.key)||null;}
     function uniqueTagId(state){let suffix=Number(now()).toString(36),id=`tag_${suffix}`,index=1;while(state.tags[id])id=`tag_${suffix}_${index++}`;return id;}
     return Object.freeze({
-      key,retainedKey,read,favoriteFor,
+      key,retainedKey,read,readOrganization,favoriteFor,
       isFavorite:username=>!!favoriteFor(username),
       toggleFavorite(username,{targetUid=''}={}){
         const state=read(),item=trainerRef(username),index=state.favorites.findIndex(value=>value.key===item.key),timestamp=Number(now());

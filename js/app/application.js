@@ -8330,7 +8330,9 @@ function renderTrainerDiscoveryHeading(){
   setText('find-trainer-title',copy[0]);
   setText('find-trainer-description',copy[1]);
   const copyButton=document.getElementById('quick-launch');
-  copyButton.hidden=!ensureTrainerHistoryStore()?.read()?.favorites?.length;
+  const store=ensureTrainerHistoryStore();
+  const history=store?.readOrganization?.()??store?.read();
+  copyButton.hidden=!history?.favorites?.length;
   copyButton.setAttribute('aria-expanded',String(trainerDiscoveryMode==='compare'&&!!document.querySelector('#trainer-group-results .prep-panel[open]')));
 }
 const trainerModes=[...document.querySelectorAll('.trainer-discovery-modes [data-discovery-mode]')];
@@ -8662,7 +8664,7 @@ function favoriteLookupName(entry){
   return entry.name;
 }
 function favoriteLookupModel(){
-  const store=ensureTrainerHistoryStore(),state=store?.read(),cache=ensureFavoriteShareSessionCache();
+  const store=ensureTrainerHistoryStore(),state=store?.readOrganization(),cache=ensureFavoriteShareSessionCache();
   if(!state||!cache)return{members:[],entries:[],variants:[]};
   cache.syncFavorites(state.favorites);
   const favorites=state.favorites.filter(item=>!favoriteLookupScope||item.tagIds.includes(favoriteLookupScope));
@@ -8687,7 +8689,7 @@ function favoriteVariantDetail(entry,title){
   return [form===title?'':form,...traits].filter(Boolean).join(' · ');
 }
 function favoriteLookupControls(){
-  const scope=document.getElementById('favorite-lookup-scope'),state=ensureTrainerHistoryStore()?.read();if(!scope||!state)return;
+  const scope=document.getElementById('favorite-lookup-scope'),state=ensureTrainerHistoryStore()?.readOrganization();if(!scope||!state)return;
   const hasGroups=Object.keys(state.tags).length>0||!!favoriteLookupScope;
   scope.closest('label').hidden=!hasGroups;
   const defaultScope=document.getElementById('favorite-lookup-default');if(defaultScope)defaultScope.hidden=hasGroups;
