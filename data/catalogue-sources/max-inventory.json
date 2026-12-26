@@ -143,5 +143,7 @@
   {"no":892,"name":"Urshifu","source":"https://www.serebii.net/pokemongo/maxbattles.shtml"},
   {"no":895,"name":"Regidrago","source":"https://www.serebii.net/pokemongo/maxbattles.shtml"},
   {"no":677,"name":"Espurr","source":"https://www.serebii.net/pokemongo/maxbattles.shtml","discoveredAt":"2026-12-13T01:35:56.315Z"},
-  {"no":678,"name":"Meowstic","source":"https://www.serebii.net/pokemongo/maxbattles.shtml","discoveredAt":"2026-12-13T01:35:56.315Z"}
+  {"no":678,"name":"Meowstic","source":"https://www.serebii.net/pokemongo/maxbattles.shtml","discoveredAt":"2026-12-13T01:35:56.315Z"},
+  {"no":27,"name":"Sandshrew","source":"https://www.serebii.net/pokemongo/maxbattles.shtml","discoveredAt":"2026-12-26T01:09:05.870Z"},
+  {"no":28,"name":"Sandslash","source":"https://www.serebii.net/pokemongo/maxbattles.shtml","discoveredAt":"2026-12-26T01:09:05.870Z"}
 ]

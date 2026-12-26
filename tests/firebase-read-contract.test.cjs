@@ -64,8 +64,10 @@ const current=review?requestedRuntimeSha:selectedRelease;
 const contract=review||historical||newContract;
 const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
+const settingsRuntime=marker==='2026-12-26.199';
+if(settingsRuntime)assert.equal(requestedRuntimeSha,'');
 if(syncRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ba788bad7055521a87d64972df20edf6e1dc4886');
-if(polishRuntime||syncRuntime){
+if(polishRuntime||syncRuntime||settingsRuntime){
   if(polishRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'accc9028f211357c998fec9d83f6d232ee970132');
   assert.ok(review);
   assert.equal(checkedSites.length,35);
@@ -415,7 +417,7 @@ test('conditional publication listener cannot become broad or outlive the write'
   if(!hasConditionalObservation){
     assert.equal(newContract.directOnValueCount,1);
     assert.equal(newContract.directReadSites.filter(site=>site.operation==='onValue').length,1);
-    if(polishRuntime||syncRuntime){
+    if(polishRuntime||syncRuntime||settingsRuntime){
       // Pin the single managed listener in the shipped application as well as its contract.
       const listeners=checkedSites.filter(site=>site.operation==='onValue');
       assert.equal(listeners.length,1);
@@ -476,7 +478,7 @@ test('a repository call in an unregistered file fails',t=>{
 });
 test('snapshot handler tampering still fails the preserved handler hash',t=>{
   const dir=fixture(t);
-  if(polishRuntime||syncRuntime){
+  if(polishRuntime||syncRuntime||settingsRuntime){
     const file='js/app/application.js';
     const source=fs.readFileSync(path.join(dir,file),'utf8');
     const start=source.indexOf('function onPublicShareSnapshot');

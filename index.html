@@ -6,7 +6,7 @@
 <!-- Firebase uses assigned RTDB shard hosts; analytics is restricted to its exact collector. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://recaptchaenterprise.googleapis.com https://apis.google.com https://accounts.google.com https://trade-list-a4297.firebaseapp.com https://*.firebaseio.com wss://*.firebaseio.com https://us-central1-trade-list-a4297.cloudfunctions.net https://www.google.com https://www.recaptcha.net https://recaptcha.google.com https://raw.githubusercontent.com https://doomsday126dev-trade.goatcounter.com">
 <meta name="pogo-traffic-endpoint" content="https://doomsday126dev-trade.goatcounter.com/count">
-<script src="js/services/traffic.js?v=2026-12-17.197" defer></script>
+<script src="js/services/traffic.js?v=2026-12-26.199" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111316">
@@ -20,7 +20,7 @@ try{
   const theme=JSON.parse(localStorage.getItem('pogoTheme'));
   if(theme==='dark'||theme==='light')document.documentElement.dataset.theme=theme;
 }catch{}
-window.__POGO_RELEASE_ID='2026-12-17.197';
+window.__POGO_RELEASE_ID='2026-12-26.199';
 window.__POGO_PROVIDER_ACCOUNT_COMPATIBILITY_FLOOR__=Object.freeze({schemaVersion:1,providerAccountsExist:false});
 window.__POGO_PROVIDER_CAPABILITIES__=Object.freeze({
   providerAccountCompatibility:true,
@@ -120,7 +120,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   });
 }
 </script>
-<link rel="stylesheet" href="css/app.css?v=2026-12-17.197">
+<link rel="stylesheet" href="css/app.css?v=2026-12-26.199">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -137,13 +137,13 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
 <article id="privacy-pg" class="privacy-page ui-container ui-container-standard" lang="en" aria-labelledby="privacy-title" hidden>
   <header class="privacy-page-header">
-    <a class="privacy-brand" href="./" aria-label="Return to Apri"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.197" alt="" aria-hidden="true"><span>Apri</span></a>
+    <a class="privacy-brand" href="./" aria-label="Return to Apri"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-26.199" alt="" aria-hidden="true"><span>Apri</span></a>
     <a class="btn btn-secondary" href="./">Back to app</a>
   </header>
   <div class="privacy-page-intro">
     <p class="privacy-eyebrow">Privacy</p>
     <h1 id="privacy-title">Privacy notice</h1>
-    <p class="privacy-updated">Last updated October 22, 2026</p>
+    <p class="privacy-updated">Last updated December 26, 2026</p>
     <p>Apri (PoGo Trades) is an unofficial community tool for managing and sharing Pokémon GO trade lists. This notice explains the information the app uses and the choices available to you.</p>
   </div>
   <section aria-labelledby="privacy-information">
@@ -154,6 +154,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <h2 id="privacy-google">Google sign-in and account linking</h2>
     <p>When you choose Google, Firebase Authentication receives the Google identity needed to authenticate you and may make basic Google profile fields available to the authentication session. PoGo Trades links Google only to the exact Firebase account you are already using. It does not use an email address, display name, photo, or name similarity to select or merge trainer accounts, and those Google profile fields do not overwrite your trainer identity.</p>
     <p>PoGo Trades requests no additional Google API scopes. Firebase Authentication manages its own signed-in session data; PoGo Trades does not separately copy, log, or store Google OAuth access or refresh tokens in trade-list data, localStorage, or the app's IndexedDB records.</p>
+    <p>As Apri moves away from PIN sign-in, it records whether Google is connected and when Apri last checked. This private report is available to you and authorized administrators. It contains no Google email address or profile details and never appears on a shared list. If you choose “Remind in a week,” this browser saves a reminder time for your trainer.</p>
     <p>New membership requests are paused. Signing in with Google alone does not grant membership. If you already use a PIN, sign in to your trainer account before connecting Google.</p>
   </section>
   <section aria-labelledby="privacy-storage">
@@ -166,7 +167,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   </section>
   <section aria-labelledby="privacy-choices">
     <h2 id="privacy-choices">Your choices</h2>
-    <p>You can keep using Username and PIN, disconnect Google when another usable sign-in method remains, control what you publish, clear local site data through your browser, or request correction or deletion of account data. Supported Do Not Track and Global Privacy Control preferences disable traffic counting. Recovery evidence may be retained long enough to protect against data loss and resolve synchronization failures.</p>
+    <p>You can still use your existing username and PIN while Apri transitions to Google sign-in. You can disconnect Google when another usable sign-in method remains, control what you publish, clear local site data through your browser, or request correction or deletion of account data. Supported Do Not Track and Global Privacy Control preferences disable traffic counting. Recovery evidence may be retained long enough to protect against data loss and resolve synchronization failures.</p>
   </section>
   <section aria-labelledby="privacy-contact">
     <h2 id="privacy-contact">Contact</h2>
@@ -177,7 +178,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- CONFIG -->
 <div id="config-pg" style="display:none">
   <div class="lcard ui-container ui-container-narrow card-content">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.197" alt="" aria-hidden="true"> <span>Apri</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-26.199" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div style="margin-top:4px"></div>
     <h2 style="font-size:20px;font-weight:700;margin-bottom:5px" data-i18n="setup.title">Connect Firebase</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6" data-i18n="setup.subtitle">One-time setup. Takes about five minutes.</p>
@@ -199,7 +200,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <div class="lcard ui-container ui-container-narrow card-content login-card">
    <div class="login-layout">
     <header class="login-welcome">
-    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-17.197" alt="" aria-hidden="true"> <span>Apri</span></h1>
+    <h1 class="llogo"><img class="brand-mark lg" src="assets/brand/apri.webp?v=2026-12-26.199" alt="" aria-hidden="true"> <span>Apri</span></h1>
     <div class="login-intro">
       <section id="preauth-pg" class="login-bootstrap-status" aria-labelledby="preauth-title" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
         <h2 class="preauth-title" id="preauth-title" data-i18n="app.preparing">Preparing your trade list</h2>
@@ -297,7 +298,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">↓</div>
 <div id="app" style="display:none">
   <div class="topbar">
-    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-17.197" alt="" aria-hidden="true"> <span>Apri</span></div>
+    <div class="logo"><img class="brand-mark" src="assets/brand/apri.webp?v=2026-12-26.199" alt="" aria-hidden="true"> <span>Apri</span></div>
     <div class="topbar-r">
       <div class="topbar-sync-wrap">
         <div class="sync-row" id="sync-pill" data-i18n-title="status.details" title="Open save status details" onclick="openSyncDetail()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSyncDetail()}" role="button" tabindex="0"><div class="sync-dot" id="sdot" aria-hidden="true"></div><span class="sync-lbl" id="slbl">—</span></div>
@@ -310,7 +311,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
         <button type="button" class="user-chip account-trigger" id="account-trigger" onclick="toggleAccountMenu(event)" aria-expanded="false" aria-controls="account-popover" data-i18n-aria-label="account.openMenu" aria-label="Open account menu">
           <div class="av" id="top-av">?</div>
           <span id="top-un">—</span>
-          <span class="account-chevron" aria-hidden="true">⌄</span>
+          <svg class="ui-icon account-chevron" aria-hidden="true"><use href="#ui-icon-chevron-down"></use></svg>
         </button>
         <div class="account-popover" id="account-popover" aria-labelledby="account-trigger" hidden>
           <div class="account-summary">
@@ -321,7 +322,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
           <button type="button" class="account-action" id="account-settings-action" onclick="openSettingsPanel('account')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-settings"></use></svg><span data-i18n="account.settings">Settings</span></button>
           <button type="button" class="account-action" id="account-google-action" onclick="openAccountSettingsSection('security')" hidden><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="account.connectGoogle">Connect Google</span></button>
           <div class="account-divider"></div>
-          <button type="button" class="account-action signout" id="account-signout-action" onclick="requestSignOut()">↪ <span data-i18n="account.signOut">Sign out</span></button>
+          <button type="button" class="account-action signout" id="account-signout-action" onclick="requestSignOut()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-signout"></use></svg><span data-i18n="account.signOut">Sign out</span></button>
         </div>
       </div>
     </div>
@@ -348,16 +349,29 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 
   <div id="resume-drafts" hidden></div>
   <div class="page" id="tab-more">
-    <h2 data-i18n="product.more">More</h2>
-    <p class="more-intro" data-i18n="apri.moreIntro">Your account, preferences, and a little help.</p>
-    <button type="button" class="more-profile" onclick="openSettingsPanel('account',{section:'profile',returnFocus:this})"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionProfile">Profile</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+    <header class="more-header"><h2 data-i18n="product.more">More</h2><button type="button" class="btn btn-secondary" id="more-admin-link" hidden onclick="switchTab('admin')"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="nav.admin">Admin</span></button></header>
+    <p class="more-intro" data-i18n="apri.moreIntro">Your account, app settings and help.</p>
+    <button type="button" class="more-profile" onclick="openSettingsPanel('account',{section:'profile',returnFocus:this})">
+      <span class="av" id="more-profile-avatar" aria-hidden="true"></span>
+      <span class="more-entry-copy"><strong data-i18n="settings.sectionProfile">Profile</strong><small data-preference-value="profile"></small></span>
+      <svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg>
+    </button>
     <div class="more-grid">
       <section class="more-group" aria-labelledby="more-preferences"><h3 id="more-preferences" data-i18n="apri.preferences">Account &amp; preferences</h3>
-<button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'security',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-key"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionSecurity">Account & Security</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'appearance',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sun"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionAppearance">Appearance</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'language',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionLanguage">Language</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'tools',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionTools">Tools</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'data',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-archive"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionData">App & Data</strong><small data-i18n="apri.dataHelp">Sync status, storage, and app information.</small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button></section>
+        <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'security',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionSecurity">Account & Security</strong><small data-i18n="security.methodsLabel"></small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'appearance',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sun"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionAppearance">Appearance</strong><small data-preference-value="appearance"></small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'language',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionLanguage">Language</strong><small data-preference-value="language"></small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'tools',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionTools">Tools</strong><small data-i18n="settings.listTools"></small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openSettingsPanel('account',{section:'data',returnFocus:this})"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-archive"></use></svg><span class="more-entry-copy"><strong data-i18n="settings.sectionData">App & Data</strong><small data-i18n="apri.dataHelp">Sync, installation and updates</small></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+      </section>
       <section class="more-group" aria-labelledby="more-help"><h3 id="more-help" data-i18n="apri.help">Help &amp; information</h3>
-<button type="button" class="more-entry" id="more-updates" onclick="openUpdates()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sparkles"></use></svg><span class="more-entry-copy"><strong data-i18n="updates.title">Updates</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openSyncDetail()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.syncTitle">Sync status</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><button type="button" class="more-entry" onclick="openLegalAcknowledgements(this)"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="legal.title">Legal & acknowledgements</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button><a class="more-entry" hreflang="en" href="?legal=privacy"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.privacy">Privacy</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></a></section>
+        <button type="button" class="more-entry" id="more-updates" onclick="openUpdates()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-sparkles"></use></svg><span class="more-entry-copy"><strong data-i18n="updates.title">Updates</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openSyncDetail()"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.syncTitle">Sync status</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <button type="button" class="more-entry" onclick="openLegalAcknowledgements(this)"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-info"></use></svg><span class="more-entry-copy"><strong data-i18n="legal.title">Legal & acknowledgements</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+        <a class="more-entry" hreflang="en" href="?legal=privacy"><svg class="ui-icon more-entry-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="more-entry-copy"><strong data-i18n="apri.privacy">Privacy</strong></span><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></a>
+      </section>
     </div>
-    <div class="more-footer"><button type="button" class="btn btn-secondary signout" onclick="requestSignOut()" data-i18n="account.signOut">Sign out</button><button type="button" class="btn btn-secondary" id="more-admin-link" hidden onclick="switchTab('admin')"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="nav.admin">Admin</span></button></div>
+    <div class="more-footer"><button type="button" class="btn btn-secondary signout" onclick="requestSignOut()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-signout"></use></svg><span data-i18n="account.signOut">Sign out</span></button></div>
   </div>
   <div class="page" id="tab-updates">
     <div class="updates-page">
@@ -492,11 +506,11 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <div class="page active ui-container ui-container-wide" id="tab-mylist">
     <aside class="google-invite" id="google-invite" aria-labelledby="google-invite-title" hidden>
       <div class="google-invite-copy">
-        <strong id="google-invite-title" data-i18n="account.googleInvite">Use Google next time</strong>
-        <p id="google-invite-detail" data-i18n="account.googleInviteDetail">Keep your trainer and lists. Your PIN still works.</p>
+        <strong id="google-invite-title" data-i18n="account.googleInvite">PIN sign-in will be retired</strong>
+        <p id="google-invite-detail" data-i18n="account.googleInviteDetail">Connect Google to keep this trainer and your lists. Your PIN still works for now.</p>
       </div>
-      <button type="button" id="google-invite-action" class="btn btn-secondary" aria-describedby="google-invite-detail" onclick="reviewGoogleConnection(this)" data-i18n="account.connectGoogle">Connect Google</button>
-      <button type="button" class="btn btn-icon" id="google-invite-dismiss" data-i18n-aria-label="account.dismissGoogleInvite" aria-label="Dismiss Google reminder" onclick="dismissGoogleInvite()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg></button>
+      <button type="button" id="google-invite-action" class="btn btn-primary" aria-describedby="google-invite-detail" onclick="reviewGoogleConnection(this)" data-i18n="account.connectGoogle">Connect Google</button>
+      <button type="button" class="btn btn-ghost" id="google-invite-dismiss" data-i18n="account.dismissGoogleInvite" onclick="dismissGoogleInvite()">Remind in a week</button>
     </aside>
     <div class="list-controls">
     <div class="my-hdr">
@@ -577,28 +591,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   </div>
 
   <!-- ADMIN -->
-  <div class="page ui-container ui-container-wide" id="tab-admin">
-    <div class="admin-shell">
-      <header class="admin-header"><div><h1 class="admin-title" data-i18n="admin.title">Admin</h1><p class="admin-subtitle" data-i18n="admin.subtitle">Manage trainers and their access to Apri.</p></div></header>
-      <nav class="admin-nav" aria-label="Admin sections" data-i18n-aria-label="admin.sectionsLabel">
-        <button class="admin-nav-button" type="button" data-admin-target="overview" aria-current="page" onclick="setAdminSection('overview')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span data-i18n="admin.overview">Overview</span></button>
-        <button class="admin-nav-button" type="button" data-admin-target="members" onclick="setAdminSection('members')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span data-i18n="admin.members">Members</span></button>
-        <button class="admin-nav-button" type="button" data-admin-target="access" onclick="setAdminSection('access')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-key"></use></svg><span data-i18n="admin.accessRoles">Access &amp; Roles</span></button>
-        <button class="admin-nav-button" type="button" data-admin-target="maintenance" onclick="setAdminSection('maintenance')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span data-i18n="admin.maintenance">Maintenance</span></button>
-        <button class="admin-nav-button" type="button" data-admin-target="diagnostics" onclick="setAdminSection('diagnostics')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="admin.diagnostics">Diagnostics</span></button>
-      </nav>
-      <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">A compact view of the member data already loaded for this session.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div></section>
-      <section class="admin-section" data-admin-section="members" aria-labelledby="admin-members-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-members-heading" data-i18n="admin.members">Members</h2><p data-i18n="admin.membersHelp">Scan account readiness, list activity, and current roles. Sensitive actions live in their own sections.</p></div></div><div class="admin-member-list" id="admin-member-list"></div></section>
-      <section class="admin-section" data-admin-section="access" aria-labelledby="admin-access-heading" hidden>
-        <div class="admin-section-heading"><div><h2 id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Manage access for existing trainers. New requests are paused.</p></div></div>
-        <div class="join-review" hidden><header><h3 data-i18n="join.reviewTitle">Google requests</h3><button class="btn btn-secondary" type="button" id="join-review-refresh" data-i18n="join.refresh" onclick="loadAdmissionReview()">Refresh</button></header><p id="join-review-status" role="status"></p><div id="join-review-list"></div></div>
-        <div id="pending-requests-section" style="display:none;margin-bottom:16px"><div class="sec" style="margin-top:0;display:flex;align-items:center;gap:6px"><span data-i18n="admin.pendingRequests">Pending requests</span> <span class="notif-badge" id="req-count-badge">0</span></div><div id="pending-requests-list"></div></div>
-        <div class="admin-role-list" id="admin-role-list"></div>
-      </section>
-      <section class="admin-section" data-admin-section="maintenance" aria-labelledby="admin-maintenance-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-maintenance-heading" data-i18n="admin.maintenance">Maintenance</h2><p data-i18n="admin.maintenanceHelp">Fix sign-in problems or export a backup.</p></div></div><div id="backup-reminder-slot"></div><div class="admin-actions"><button class="btn-export btn btn-secondary" onclick="exportData()" data-i18n-aria-label="admin.exportBackup" aria-label="Export backup"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-download"></use></svg><span data-i18n="admin.exportBackup">Export backup</span></button></div><div class="login-audit admin-maintenance-note" id="admin-reset-safety-note"></div><div class="admin-maintenance-list" id="admin-maintenance-list"></div></section>
-      <section class="admin-section" data-admin-section="diagnostics" aria-labelledby="admin-diagnostics-heading" hidden><div class="admin-section-heading"><div><h2 id="admin-diagnostics-heading" data-i18n="admin.diagnostics">Diagnostics</h2><p data-i18n="admin.diagnosticsHelp">Reviewed security metadata and owner maintenance diagnostics.</p></div></div><div class="security-box" id="security-panel"></div><div class="login-audit" id="login-audit-panel" style="display:none"></div></section>
-    </div>
-  </div>
+  <div class="page ui-container ui-container-wide" id="tab-admin"></div>
 </div>
 
 <!-- SAFE-TO-TRANSFER MODAL (v4.6.14) -->
@@ -646,7 +639,6 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- TOASTS -->
 <div class="sr-only" id="feedback-status" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="feedback-stack" id="feedback-stack">
-    <div id="prep-pending" role="status" hidden></div>
   <div class="toast" id="toast" aria-hidden="true" hidden></div>
   <div class="undo-toast" id="undo-toast" aria-hidden="true" hidden><span id="undo-msg"></span><button type="button" class="undo-btn" onclick="doUndo()" data-i18n="common.undo">Undo</button></div>
 </div>
@@ -853,17 +845,17 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <div class="settings-modal-body">
       <div class="settings-layout" id="settings-layout">
         <nav class="settings-nav settings-account-only" aria-label="Settings sections" data-i18n-aria-label="settings.sectionsLabel"><div class="settings-nav-list">
-          <button type="button" class="settings-nav-button" data-settings-target="profile" onclick="selectSettingsSection('profile')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span data-i18n="settings.sectionProfile">Profile</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
-          <button type="button" class="settings-nav-button" data-settings-target="language" onclick="selectSettingsSection('language')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span data-i18n="settings.sectionLanguage">Language</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
-          <button type="button" class="settings-nav-button" data-settings-target="appearance" onclick="selectSettingsSection('appearance')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-sun"></use></svg><span data-i18n="settings.sectionAppearance">Appearance</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
-          <button type="button" class="settings-nav-button" data-settings-target="security" onclick="selectSettingsSection('security')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span data-i18n="settings.sectionSecurity">Account &amp; Security</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
-          <button type="button" class="settings-nav-button" data-settings-target="tools" onclick="selectSettingsSection('tools')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span data-i18n="settings.sectionTools">Tools</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
-          <button type="button" class="settings-nav-button" data-settings-target="data" onclick="selectSettingsSection('data')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-archive"></use></svg><span data-i18n="settings.sectionData">App &amp; Data</span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="profile" onclick="selectSettingsSection('profile')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionProfile">Profile</span><small data-preference-value="profile"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="security" onclick="selectSettingsSection('security')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionSecurity">Account &amp; Security</span><small data-i18n="security.methodsLabel"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="appearance" onclick="selectSettingsSection('appearance')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-sun"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionAppearance">Appearance</span><small data-preference-value="appearance"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="language" onclick="selectSettingsSection('language')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-globe"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionLanguage">Language</span><small data-preference-value="language"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="tools" onclick="selectSettingsSection('tools')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionTools">Tools</span><small data-i18n="settings.listTools"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+          <button type="button" class="settings-nav-button" data-settings-target="data" onclick="selectSettingsSection('data')"><svg class="settings-nav-icon ui-icon" aria-hidden="true"><use href="#ui-icon-archive"></use></svg><span class="settings-nav-copy"><span data-i18n="settings.sectionData">App &amp; Data</span><small data-i18n="apri.dataHelp"></small></span><svg class="settings-nav-chevron ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
         </div></nav>
         <div class="settings-detail" id="settings-detail">
-          <button type="button" class="bghost btn btn-secondary settings-mobile-back" onclick="showSettingsSectionList()" data-i18n="settings.backToSections">Back to Settings</button>
+          <div class="settings-return"><button type="button" class="settings-mobile-back" onclick="showSettingsSectionList()" data-i18n-aria-label="settings.backToSections" aria-label="Back to Settings"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-left"></use></svg><span data-i18n="settings.title">Settings</span></button></div>
           <section class="settings-section settings-account-only" data-settings-section="profile" aria-labelledby="settings-profile-heading">
-            <div class="settings-section-heading"><h2 id="settings-profile-heading" data-i18n="settings.sectionProfile">Profile</h2><p data-i18n="settings.profileSharingSummary">Your trainer identity and details you can share.</p></div>
+            <div class="settings-section-heading"><h2 id="settings-profile-heading" data-i18n="settings.sectionProfile">Profile</h2><p data-i18n="settings.profileSharingSummary">Choose what other trainers see when you share your profile.</p></div>
             <form class="settings-form settings-profile-form" id="settings-profile-form" onsubmit="saveProfile(event)">
               <section class="settings-profile-group settings-profile-identity" aria-labelledby="settings-profile-trainer-heading">
                 <h3 class="sr-only" id="settings-profile-trainer-heading" data-i18n="settings.profileGroupTrainer">Trainer</h3>
@@ -880,7 +872,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
             </form>
           </section>
           <section class="settings-section language-settings-panel" data-settings-section="language" aria-labelledby="settings-language-heading">
-            <div class="settings-section-heading"><h2 id="settings-language-heading" data-i18n="settings.languageTitle">Language</h2><p data-i18n="settings.languageDescription">Interface language is saved privately on this device.</p></div>
+            <div class="settings-section-heading"><h2 id="settings-language-heading" data-i18n="settings.languageTitle">Language</h2><p id="settings-language-status" data-i18n="settings.languageDescription">Interface language is saved privately on this device.</p></div>
             <div class="language-settings-controls">
               <label class="language-primary-row" for="settings-language"><span data-i18n="settings.languageLabel">Interface language</span><select class="field-control" id="settings-language" onchange="changeInterfaceLocale(this.value)"><option value="en" data-i18n="locale.en">English</option><option value="ja" data-i18n="locale.ja">日本語</option><option value="es" data-i18n="locale.es">Español</option><option value="de" data-i18n="locale.de">Deutsch</option></select></label>
               <p class="language-follow-copy" id="settings-search-language-automatic" data-i18n="settings.searchLanguageAutomatic">Pokémon GO search commands automatically use this language.</p>
@@ -905,17 +897,19 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
         </div>
         <p class="account-security-notice" hidden role="status" aria-live="polite" data-i18n="security.foundationNotice">Additional sign-in providers are not enabled in this release.</p>
         <div class="settings-security-pin" id="settings-security-pin-panel"><div class="settings-section-heading"><h3 data-i18n="settings.pinTitle">Update PIN</h3><p data-i18n="settings.pinSummary">Your PIN still works after you connect Google.</p></div><div class="settings-form"><div class="field"><label for="np1" data-i18n="profile.newPin">New PIN</label><input class="field-control" type="password" id="np1" autocomplete="new-password" data-i18n-placeholder="profile.newPinPlaceholder" placeholder="New 6-digit PIN" maxlength="6" inputmode="numeric"></div><div class="field"><label for="np2" data-i18n="profile.confirmPin">Confirm PIN</label><input class="field-control" type="password" id="np2" autocomplete="new-password" data-i18n-placeholder="profile.confirmPinPlaceholder" placeholder="Confirm" maxlength="6" inputmode="numeric"></div><div class="settings-form-status" id="pin-err" role="status" aria-live="polite"></div><div class="settings-form-actions"><button id="settings-pin-save" class="bpri btn btn-primary" onclick="savePinSettings()" data-i18n="settings.pinSave">Update PIN</button></div></div></div>
-        <button class="settings-tool" id="settings-logout" onclick="requestSignOut()"><span aria-hidden="true">↪</span><span data-i18n="settings.logoutAction">Sign out</span></button>
+        <button class="settings-tool" id="settings-logout" onclick="requestSignOut()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-signout"></use></svg><span data-i18n="settings.logoutAction">Sign out</span></button>
           </section>
-          <section class="settings-section settings-account-only" data-settings-section="tools" aria-labelledby="settings-tools-heading"><div class="settings-section-heading"><h2 id="settings-tools-heading" data-i18n="settings.sectionTools">Tools</h2><p data-i18n="settings.toolsSummary">Open occasional list and app utilities.</p></div><div class="settings-tool-list">
-            <button class="settings-tool" onclick="openSettingsTool('import')" data-glyph="download"><span data-i18n="import.title">Import from search string</span></button>
-            <button class="settings-tool" onclick="openSettingsTool('export')" data-glyph="upload"><span data-i18n="settings.exportList">Export My List</span></button>
-            <button class="settings-tool" onclick="openSettingsTool('safe-transfer')" data-glyph="shield"><span data-i18n="safeTransfer.title">Scoped transfer-review search</span></button>
-            <button class="settings-tool" id="settings-shortcuts" onclick="openSettingsTool('shortcuts')" data-glyph="keys"><span data-i18n="settings.shortcutsAction">Keyboard shortcuts</span></button>
-            <button class="settings-tool" id="settings-health" onclick="openSettingsTool('health')" data-glyph="activity"><span data-i18n="settings.healthAction">App status</span></button>
+          <section class="settings-section settings-account-only" data-settings-section="tools" aria-labelledby="settings-tools-heading"><div class="settings-section-heading"><h2 id="settings-tools-heading" data-i18n="settings.sectionTools">Tools</h2><p data-i18n="settings.toolsSummary">Manage your list or check how Apri is running.</p></div><div class="settings-tool-list">
+            <button class="settings-tool" onclick="openSettingsTool('import')" data-glyph="download"><span data-i18n="import.title">Import from search string</span><svg class="ui-icon settings-tool-chevron" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+            <button class="settings-tool" onclick="openSettingsTool('export')" data-glyph="upload"><span data-i18n="settings.exportList">Export My List</span><svg class="ui-icon settings-tool-chevron" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+            <button class="settings-tool" onclick="openSettingsTool('safe-transfer')" data-glyph="shield"><span data-i18n="safeTransfer.title">Scoped transfer-review search</span><svg class="ui-icon settings-tool-chevron" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+            </div><h3 class="settings-utility-heading" data-i18n="settings.appTools">App tools</h3>
+          <div class="settings-tool-list">
+            <button class="settings-tool" id="settings-shortcuts" onclick="openSettingsTool('shortcuts')" data-glyph="keys"><span data-i18n="settings.shortcutsAction">Keyboard shortcuts</span><svg class="ui-icon settings-tool-chevron" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
+            <button class="settings-tool" id="settings-health" onclick="openSettingsTool('health')" data-glyph="activity"><span data-i18n="settings.healthAction">App status</span><svg class="ui-icon settings-tool-chevron" aria-hidden="true"><use href="#ui-icon-chevron-right"></use></svg></button>
             <button class="settings-tool settings-admin-only" onclick="openSettingsTool('backup')" hidden data-glyph="download"><span data-i18n="admin.exportBackup">Export backup</span></button>
           </div></section>
-          <section class="settings-section local-preferences-panel settings-account-only" data-settings-section="data" aria-labelledby="settings-local-tools-heading"><div class="settings-section-heading"><h2 id="settings-local-tools-heading" data-i18n="settings.sectionData">App &amp; Data</h2></div><div class="trainer-sync-status" id="trainer-sync-local-status" role="status" aria-live="polite" aria-atomic="true"><span class="trainer-sync-status-icon" data-glyph="archive"></span><div class="trainer-sync-status-copy"><strong data-i18n="trainer.syncState.local-only">Saved on this device</strong><span class="trainer-sync-status-detail" data-i18n="trainer.syncStatus.localOnlyDetail">Cross-device sync is not active. Your saved trainers remain on this device.</span></div></div><p class="trainer-sync-diagnostic" id="trainer-sync-diagnostic" hidden></p><div class="trainer-sync-preserved-review" id="trainer-sync-preserved-review" hidden><strong data-i18n="accountSync.preservedReviewTitle">Review older copies</strong><p id="trainer-sync-preserved-review-count"></p><details id="trainer-sync-preserved-review-details" ontoggle="renderAccountSyncPreservedDetails()"><summary data-i18n="accountSync.preservedDetailsAction">See which Pokémon differ</summary><div id="trainer-sync-preserved-review-items" class="trainer-sync-preserved-items"></div></details><button class="settings-tool trainer-sync-review-action" id="trainer-sync-preserved-review-action" type="button" onclick="useSavedAccountCopyForPreservedReview()" aria-describedby="trainer-sync-preserved-review-count" data-glyph="check"><span data-i18n="accountSync.useSavedAccountCopy">Keep current saved list</span></button></div><button class="settings-tool trainer-sync-recovery" id="trainer-sync-recovery" type="button" onclick="requestAccountSyncRecovery()" hidden data-glyph="refresh"><span id="trainer-sync-recovery-label"></span></button><button class="settings-tool" id="settings-install" onclick="triggerInstall()" data-glyph="download"><span data-i18n="app.install">Install</span></button><div class="settings-release"><p id="settings-release-id"></p><button type="button" class="settings-tool" id="settings-check-update" data-glyph="refresh"><span data-i18n="apri.updateCheck">Check for updates</span></button><p id="settings-update-status" role="status"></p></div></section>
+          <section class="settings-section local-preferences-panel settings-account-only" data-settings-section="data" aria-labelledby="settings-local-tools-heading"><div class="settings-section-heading"><h2 id="settings-local-tools-heading" data-i18n="settings.sectionData">App &amp; Data</h2></div><div class="trainer-sync-status" id="trainer-sync-local-status" role="status" aria-live="polite" aria-atomic="true"><span class="trainer-sync-status-icon" data-glyph="archive"></span><div class="trainer-sync-status-copy"><strong data-i18n="trainer.syncState.local-only">Saved on this device</strong><span class="trainer-sync-status-detail" data-i18n="trainer.syncStatus.localOnlyDetail">Cross-device sync is not active. Your saved trainers remain on this device.</span></div></div><p class="trainer-sync-diagnostic" id="trainer-sync-diagnostic" hidden></p><div class="trainer-sync-preserved-review" id="trainer-sync-preserved-review" hidden><strong data-i18n="accountSync.preservedReviewTitle">Review older copies</strong><p id="trainer-sync-preserved-review-count"></p><details id="trainer-sync-preserved-review-details" ontoggle="renderAccountSyncPreservedDetails()"><summary data-i18n="accountSync.preservedDetailsAction">See which Pokémon differ</summary><div id="trainer-sync-preserved-review-items" class="trainer-sync-preserved-items"></div></details><button class="settings-tool trainer-sync-review-action" id="trainer-sync-preserved-review-action" type="button" onclick="useSavedAccountCopyForPreservedReview()" aria-describedby="trainer-sync-preserved-review-count" data-glyph="check"><span data-i18n="accountSync.useSavedAccountCopy">Keep current saved list</span></button></div><button class="settings-tool trainer-sync-recovery" id="trainer-sync-recovery" type="button" onclick="requestAccountSyncRecovery()" hidden data-glyph="refresh"><span id="trainer-sync-recovery-label"></span></button><div class="settings-device" id="settings-device"><strong data-i18n="settings.installHelp">Add Apri to this device</strong><button class="settings-tool" id="settings-install" onclick="triggerInstall()" data-glyph="download"><span data-i18n="app.install">Install</span></button></div><div class="settings-release"><div><strong data-i18n="settings.aboutApri">About Apri</strong><p id="settings-release-id"></p></div><button type="button" class="settings-tool" id="settings-check-update" data-glyph="refresh"><span data-i18n="apri.updateCheck">Check for updates</span></button><p id="settings-update-status" role="status"></p></div></section>
         </div>
       </div>
     </div>
@@ -965,95 +959,95 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
 <!-- PTR Indicator -->
 
 <template id="pogo-feature-assets">
-<script src="data.js?v=2026-12-17.197"></script>
-<script src="js/domain/productLimits.js?v=2026-12-17.197"></script>
-<script src="js/domain/favoriteCapabilities.js?v=2026-12-17.197"></script>
-<script src="js/domain/favoritePickerModel.js?v=2026-12-17.197"></script>
-<script src="js/domain/priorities.js?v=2026-12-17.197"></script>
-<script src="js/ui/badges.js?v=2026-12-17.197"></script>
-<script src="js/domain/username.js?v=2026-12-17.197"></script>
-<script src="js/domain/requestAccess.js?v=2026-12-17.197"></script>
-<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-17.197"></script>
-<script src="js/domain/priorityValues.js?v=2026-12-17.197"></script>
-<script src="js/domain/scheduleDates.js?v=2026-12-17.197"></script>
-<script src="js/domain/pokemonSearchTerms.js?v=2026-12-17.197"></script>
-<script src="js/domain/pokemonEntryRules.js?v=2026-12-17.197"></script>
-<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-17.197"></script>
-<script src="js/domain/safeTransferRestoration.js?v=2026-12-17.197"></script>
-<script src="js/domain/searchStrings.js?v=2026-12-17.197"></script>
-<script src="js/ui/stringHtml.js?v=2026-12-17.197"></script>
-<script src="js/ui/safeTransferCandidate.js?v=2026-12-17.197"></script>
-<script src="js/domain/scheduleEventRules.js?v=2026-12-17.197"></script>
-<script src="js/domain/scheduleTradeRules.js?v=2026-12-17.197"></script>
-<script src="js/domain/pokemonKeys.js?v=2026-12-17.197"></script>
-<script src="js/domain/publicPokemonDex.js?v=2026-12-17.197"></script>
-<script src="js/domain/spriteSlugs.js?v=2026-12-17.197"></script>
-<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-17.197"></script>
-<script src="js/domain/fuzzyText.js?v=2026-12-17.197"></script>
-<script src="js/domain/autocompleteText.js?v=2026-12-17.197"></script>
-<script src="js/domain/autocompleteMatching.js?v=2026-12-17.197"></script>
-<script src="js/domain/autocompleteRanking.js?v=2026-12-17.197"></script>
-<script src="js/domain/relativeTime.js?v=2026-12-17.197"></script>
-<script src="js/domain/clientRelease.js?v=2026-12-17.197"></script>
-<script src="js/domain/favoriteCardInteractions.js?v=2026-12-17.197"></script>
-<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-17.197"></script>
-<script src="js/domain/trainerDiscovery.js?v=2026-12-17.197"></script>
-<script src="js/domain/tradeListComparison.js?v=2026-12-17.197"></script>
-<script src="js/domain/eventPresentation.js?v=2026-12-17.197"></script>
-<script src="js/domain/publicSharePublication.js?v=2026-12-17.197"></script>
-<script src="js/domain/providerPublicProjection.js?v=2026-12-17.197" data-pogo-provider-public-capability></script>
-<script src="js/domain/accountSyncModel.js?v=2026-12-17.197"></script>
-<script src="js/domain/accountSyncMerge.js?v=2026-12-17.197"></script>
-<script src="js/domain/accountSyncMigration.js?v=2026-12-17.197"></script>
-<script src="js/domain/accountSyncProduct.js?v=2026-12-17.197"></script>
-<script src="js/domain/trainerPreferences.js?v=2026-12-17.197"></script>
-<script src="js/domain/authenticationReadiness.js?v=2026-12-17.197"></script>
-<script src="js/domain/authProviderRegistry.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/domain/providerContinuationState.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingModel.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/domain/accountLinkingController.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/domain/providerOnboardingModel.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/services/googleAuthAdapter.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/services/providerAccountFoundation.js?v=2026-12-17.197" data-pogo-provider-capability></script>
-<script src="js/domain/loginDirectory.js?v=2026-12-17.197"></script>
-<script src="js/utils/textSafety.js?v=2026-12-17.197"></script>
-<script src="js/ui/stringPanels.js?v=2026-12-17.197"></script>
-<script src="js/ui/emptyState.js?v=2026-12-17.197"></script>
-<script src="js/i18n/locales/en.js?v=2026-12-17.197"></script>
-<script src="js/i18n/locales/ja.js?v=2026-12-17.197"></script>
-<script src="js/i18n/locales/es.js?v=2026-12-17.197"></script>
-<script src="js/i18n/locales/de.js?v=2026-12-17.197"></script>
-<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-17.197"></script>
-<script src="js/i18n/pokemonNames/variants.js?v=2026-12-17.197"></script>
-<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-17.197"></script>
-<script src="js/i18n/pokemonNames/core.js?v=2026-12-17.197"></script>
-<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-17.197"></script>
-<script src="js/i18n/eventLabels/core.js?v=2026-12-17.197"></script>
-<script src="js/i18n/core.js?v=2026-12-17.197"></script>
-<script src="js/services/firebaseClient.js?v=2026-12-17.197"></script>
-<script src="js/services/firebaseAppCheck.js?v=2026-12-17.197"></script>
-<script src="js/services/providerPublicShareGateway.js?v=2026-12-17.197" data-pogo-provider-public-capability></script>
-<script src="js/services/favoriteResolverClient.js?v=2026-12-17.197"></script>
-<script src="js/services/favoriteWriteTransport.js?v=2026-12-17.197"></script>
-<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-17.197"></script>
-<script src="js/data/subscriptionManager.js?v=2026-12-17.197"></script>
-<script src="js/data/listenerLifecycle.js?v=2026-12-17.197"></script>
-<script src="js/data/sessionCacheBoundary.js?v=2026-12-17.197"></script>
-<script src="js/data/currentUserRepository.js?v=2026-12-17.197"></script>
-<script src="js/data/ownedDataCoordinator.js?v=2026-12-17.197"></script>
-<script src="js/data/publicShareRepository.js?v=2026-12-17.197"></script>
-<script src="js/data/trainerHistoryStore.js?v=2026-12-17.197"></script>
-<script src="js/data/favoriteShareSessionCache.js?v=2026-12-17.197"></script>
-<script src="js/data/accountSyncJournal.js?v=2026-12-17.197"></script>
-<script src="js/data/accountSyncRepository.js?v=2026-12-17.197"></script>
-<script src="js/data/favoriteAdditionRepository.js?v=2026-12-17.197"></script>
-<script src="js/data/accountSyncController.js?v=2026-12-17.197"></script>
-<script src="js/data/favoriteAdditions.js?v=2026-12-17.197"></script>
-<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-17.197"></script>
-<script src="js/data/accountSyncRuntime.js?v=2026-12-17.197"></script>
-<script src="js/app/favoritePicker.js?v=2026-12-17.197"></script>
-<script src="js/domain/backgroundPersistence.js?v=2026-12-17.197"></script>
-<script src="js/app/application.js?v=2026-12-17.197"></script>
+<script src="data.js?v=2026-12-26.199"></script>
+<script src="js/domain/productLimits.js?v=2026-12-26.199"></script>
+<script src="js/domain/favoriteCapabilities.js?v=2026-12-26.199"></script>
+<script src="js/domain/favoritePickerModel.js?v=2026-12-26.199"></script>
+<script src="js/domain/priorities.js?v=2026-12-26.199"></script>
+<script src="js/ui/badges.js?v=2026-12-26.199"></script>
+<script src="js/domain/username.js?v=2026-12-26.199"></script>
+<script src="js/domain/requestAccess.js?v=2026-12-26.199"></script>
+<script src="js/domain/pokemonPrimaryTypes.js?v=2026-12-26.199"></script>
+<script src="js/domain/priorityValues.js?v=2026-12-26.199"></script>
+<script src="js/domain/scheduleDates.js?v=2026-12-26.199"></script>
+<script src="js/domain/pokemonSearchTerms.js?v=2026-12-26.199"></script>
+<script src="js/domain/pokemonEntryRules.js?v=2026-12-26.199"></script>
+<script src="js/domain/pokemonGoSearchSyntax.js?v=2026-12-26.199"></script>
+<script src="js/domain/safeTransferRestoration.js?v=2026-12-26.199"></script>
+<script src="js/domain/searchStrings.js?v=2026-12-26.199"></script>
+<script src="js/ui/stringHtml.js?v=2026-12-26.199"></script>
+<script src="js/ui/safeTransferCandidate.js?v=2026-12-26.199"></script>
+<script src="js/domain/scheduleEventRules.js?v=2026-12-26.199"></script>
+<script src="js/domain/scheduleTradeRules.js?v=2026-12-26.199"></script>
+<script src="js/domain/pokemonKeys.js?v=2026-12-26.199"></script>
+<script src="js/domain/publicPokemonDex.js?v=2026-12-26.199"></script>
+<script src="js/domain/spriteSlugs.js?v=2026-12-26.199"></script>
+<script src="js/domain/costumeSpriteCatalog.js?v=2026-12-26.199"></script>
+<script src="js/domain/fuzzyText.js?v=2026-12-26.199"></script>
+<script src="js/domain/autocompleteText.js?v=2026-12-26.199"></script>
+<script src="js/domain/autocompleteMatching.js?v=2026-12-26.199"></script>
+<script src="js/domain/autocompleteRanking.js?v=2026-12-26.199"></script>
+<script src="js/domain/relativeTime.js?v=2026-12-26.199"></script>
+<script src="js/domain/clientRelease.js?v=2026-12-26.199"></script>
+<script src="js/domain/favoriteCardInteractions.js?v=2026-12-26.199"></script>
+<script src="js/domain/favoritePokemonBrowse.js?v=2026-12-26.199"></script>
+<script src="js/domain/trainerDiscovery.js?v=2026-12-26.199"></script>
+<script src="js/domain/tradeListComparison.js?v=2026-12-26.199"></script>
+<script src="js/domain/eventPresentation.js?v=2026-12-26.199"></script>
+<script src="js/domain/publicSharePublication.js?v=2026-12-26.199"></script>
+<script src="js/domain/providerPublicProjection.js?v=2026-12-26.199" data-pogo-provider-public-capability></script>
+<script src="js/domain/accountSyncModel.js?v=2026-12-26.199"></script>
+<script src="js/domain/accountSyncMerge.js?v=2026-12-26.199"></script>
+<script src="js/domain/accountSyncMigration.js?v=2026-12-26.199"></script>
+<script src="js/domain/accountSyncProduct.js?v=2026-12-26.199"></script>
+<script src="js/domain/trainerPreferences.js?v=2026-12-26.199"></script>
+<script src="js/domain/authenticationReadiness.js?v=2026-12-26.199"></script>
+<script src="js/domain/authProviderRegistry.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/domain/providerContinuationState.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingModel.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/domain/accountLinkingController.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/domain/providerOnboardingModel.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/services/googleAuthAdapter.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/services/providerAccountFoundation.js?v=2026-12-26.199" data-pogo-provider-capability></script>
+<script src="js/domain/loginDirectory.js?v=2026-12-26.199"></script>
+<script src="js/utils/textSafety.js?v=2026-12-26.199"></script>
+<script src="js/ui/stringPanels.js?v=2026-12-26.199"></script>
+<script src="js/ui/emptyState.js?v=2026-12-26.199"></script>
+<script src="js/i18n/locales/en.js?v=2026-12-26.199"></script>
+<script src="js/i18n/locales/ja.js?v=2026-12-26.199"></script>
+<script src="js/i18n/locales/es.js?v=2026-12-26.199"></script>
+<script src="js/i18n/locales/de.js?v=2026-12-26.199"></script>
+<script src="js/i18n/pokemonNames/catalog.js?v=2026-12-26.199"></script>
+<script src="js/i18n/pokemonNames/variants.js?v=2026-12-26.199"></script>
+<script src="js/i18n/pokemonNames/structuredForms.js?v=2026-12-26.199"></script>
+<script src="js/i18n/pokemonNames/core.js?v=2026-12-26.199"></script>
+<script src="js/i18n/eventLabels/currentTitles.js?v=2026-12-26.199"></script>
+<script src="js/i18n/eventLabels/core.js?v=2026-12-26.199"></script>
+<script src="js/i18n/core.js?v=2026-12-26.199"></script>
+<script src="js/services/firebaseClient.js?v=2026-12-26.199"></script>
+<script src="js/services/firebaseAppCheck.js?v=2026-12-26.199"></script>
+<script src="js/services/providerPublicShareGateway.js?v=2026-12-26.199" data-pogo-provider-public-capability></script>
+<script src="js/services/favoriteResolverClient.js?v=2026-12-26.199"></script>
+<script src="js/services/favoriteWriteTransport.js?v=2026-12-26.199"></script>
+<script src="js/services/e1ClientFoundationCanary.js?v=2026-12-26.199"></script>
+<script src="js/data/subscriptionManager.js?v=2026-12-26.199"></script>
+<script src="js/data/listenerLifecycle.js?v=2026-12-26.199"></script>
+<script src="js/data/sessionCacheBoundary.js?v=2026-12-26.199"></script>
+<script src="js/data/currentUserRepository.js?v=2026-12-26.199"></script>
+<script src="js/data/ownedDataCoordinator.js?v=2026-12-26.199"></script>
+<script src="js/data/publicShareRepository.js?v=2026-12-26.199"></script>
+<script src="js/data/trainerHistoryStore.js?v=2026-12-26.199"></script>
+<script src="js/data/favoriteShareSessionCache.js?v=2026-12-26.199"></script>
+<script src="js/data/accountSyncJournal.js?v=2026-12-26.199"></script>
+<script src="js/data/accountSyncRepository.js?v=2026-12-26.199"></script>
+<script src="js/data/favoriteAdditionRepository.js?v=2026-12-26.199"></script>
+<script src="js/data/accountSyncController.js?v=2026-12-26.199"></script>
+<script src="js/data/favoriteAdditions.js?v=2026-12-26.199"></script>
+<script src="js/data/favoriteRecoveryPreview.js?v=2026-12-26.199"></script>
+<script src="js/data/accountSyncRuntime.js?v=2026-12-26.199"></script>
+<script src="js/app/favoritePicker.js?v=2026-12-26.199"></script>
+<script src="js/domain/backgroundPersistence.js?v=2026-12-26.199"></script>
+<script src="js/app/application.js?v=2026-12-26.199"></script>
 
 </template>
 <script>
@@ -1312,11 +1306,15 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       dialog.showModal();
       document.getElementById('legal-dialog-title').focus({preventScroll:true});
       const containFocus=event=>{
-        if(event.key!=='Tab')return;
-        const controls=[...dialog.querySelectorAll('button,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
-        const first=controls[0],last=controls[controls.length-1];
-        if(event.shiftKey&&(document.activeElement===first||document.activeElement===document.getElementById('legal-dialog-title'))){event.preventDefault();last?.focus();}
-        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+        if(event.key!=='Tab'||event.altKey||event.metaKey||event.ctrlKey||event.defaultPrevented)return;
+        // Some WebKit configurations skip buttons when tabbing from the title.
+        // Step through the actual controls, including that first Tab.
+        const controls=[...dialog.querySelectorAll('button:enabled,a[href]')].filter(el=>el.tabIndex>=0&&el.getClientRects().length);
+        if(!controls.length)return;
+        const at=controls.indexOf(document.activeElement);
+        const next=event.shiftKey?(at<=0?controls.length-1:at-1):(at+1)%controls.length;
+        event.preventDefault();
+        controls[next].focus();
       };
       dialog.addEventListener('keydown',containFocus);
       dialog.addEventListener('close',()=>{

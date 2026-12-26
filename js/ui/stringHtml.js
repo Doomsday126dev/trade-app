@@ -981,14 +981,10 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 .prep-row>div{flex:1;min-width:95px;overflow-wrap:anywhere}
 .prep-row .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .prep-filters{gap:6px;margin-block:8px 14px}
-.prep-chip,.prep-done{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
+.prep-chip{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
 .prep-chip{flex:1;min-width:44px;padding:6px 3px;overflow-wrap:anywhere;background:var(--card)}
 .prep-chip[aria-pressed=true]{background:var(--action-bg);color:var(--action-text);border-color:transparent}
 .prep-copy{min-width:min(100%,98px);min-height:44px}
-#combined-list .prep-wait{opacity:.6}
-#prep-pending:not([hidden]){pointer-events:auto;flex:none;width:min(440px,100%);display:flex;align-items:center;gap:10px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border2);box-shadow:0 8px 26px #0003;padding:12px}
-#prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
-#prep-pending .btn{background:var(--action-bg);color:var(--action-text)}
 .prep-panel>.type-meta{margin:10px 0;line-height:1.5}
 .prep-panel .prep-filters+p{color:var(--danger)}
 .prep-summary>summary{cursor:pointer;padding:12px 0;font-weight:700}
@@ -1021,9 +1017,6 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 #combined-list .wants-row .myrow-name{font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere;text-align:start}
 #combined-list .wants-row .mctrl{gap:0}
 #combined-list .wants-row .mctrl button{width:44px;min-width:44px;min-height:44px;border-radius:var(--radius-md)}
-#combined-list .wants-row .mctrl .prep-done{width:auto;border:0;padding:0 2px;color:var(--ac2);font-size:13px}
-#combined-list .prep-done span{display:inline-block;padding:5px 7px;border-radius:8px;background:var(--accent-soft)}
-#combined-list .prep-done:hover span{background:var(--action-bg);color:var(--action-text)}
 #combined-list .wants-row .myrow-remove:is(:hover,:focus-visible){color:var(--danger)}
 :is(.ui-state-empty,.ui-state-offline,.ui-state-unavailable) .ui-state-icon .state-svg{visibility:hidden}
 .ui-state .ui-state-skeleton span{background:var(--selected)}
@@ -1040,13 +1033,6 @@ body .ui-state :is(.ui-state-title,.ui-state-detail){overflow-wrap:anywhere}
 #events-out .event-card .event-card-date{font-weight:600;color:var(--text);font-size:13px}
 #events-out .event-card .event-agenda-hours{color:var(--ac2);font-weight:700}
 #events-out .event-card-kicker{flex-wrap:wrap}
-#tab-more .more-group h3{font:700 var(--type-card);padding-bottom:14px;border-bottom:1px solid var(--border)}
-#tab-more .more-entry:last-child{border-bottom:0}
-#tab-more .more-entry-icon,.settings-overlay .settings-nav-icon{color:var(--ac2)}
-.settings-overlay .settings-nav-button[aria-current=page]{background:var(--selected);color:var(--ac2);border-color:transparent}
-.settings-overlay .settings-nav-button[data-settings-target=security]{margin-block-start:12px}
-.settings-overlay .settings-section-heading h2{font:720 var(--type-section)}
-.settings-overlay .settings-profile-group+.settings-profile-group{border-top:1px solid var(--border)}
 /* Selected fills need their own foreground in both color schemes. */
 body .filter-bar .fbtn.on:is(.fH,.fM,.fL),body .fbtn.on:is(.fH,.fM,.fL),body .notif-badge,body .offer-row .offer-from .fcfs-tag{color:var(--card)}
 body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-current-badge{background:var(--mint);color:var(--ok);border-color:transparent}
@@ -1064,7 +1050,6 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 @media(max-width:800px){.group-management-panel{grid-template-columns:minmax(0,1fr)}.group-delete-action{justify-self:start;white-space:normal}}
 
 #combined-list .wants-row .myrow-name{min-height:44px}
-body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--selected);border-radius:var(--radius-md);box-shadow:none}
 :is(.admin-nav,.event-filter-row){scroll-padding-inline:12px}
 :is(.share-hdr,.public-share-cta,.share-body) .btn{min-height:44px}
 :is(.share-hdr,.share-body) .btn-secondary{background:var(--card)}
@@ -2191,7 +2176,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #settings-modal .settings-form label{line-height:1.4}
 #settings-modal .settings-form-actions{gap:8px}
 #settings-modal .settings-profile-group{margin:0}
-#settings-modal .settings-section-heading p{font-size:13px;line-height:1.45}
 #settings-modal .settings-modal-header p{max-width:52ch}
 #settings-modal .profile-avatar-control{gap:5px;flex-wrap:wrap}
 #settings-modal .settings-profile-actions{padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -2209,7 +2193,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #safe-transfer-modal .stb-section:last-child{margin-bottom:0}
 #safe-transfer-modal .stb-actions .stb-action-btn{min-height:44px;flex:1 1 180px}
 @media(max-width:600px){
- #settings-modal .settings-modal-header{padding:10px 14px;align-items:center}
  #settings-modal .settings-modal-header p{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  #safe-transfer-modal .modal{padding:12px}
  #safe-transfer-modal #stb-title{font-size:19px}
@@ -2292,7 +2275,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #tab-mylist.wants-selecting #combined-list .myrow.wants-selected{background:var(--selected)}
 @media(max-width:700px){
   #tab-mylist.wants-selecting .list-controls .order-tools{grid-template-columns:minmax(0,1fr) auto}
-  #tab-mylist.wants-selecting #combined-list .mctrl :is(.myrow-remove,.prep-done){display:none}
+  #tab-mylist.wants-selecting #combined-list .mctrl .myrow-remove{display:none}
   #tab-mylist.wants-selecting .list-controls .wants-add-form:invalid:not(:focus-within){display:none}
 }
 @media(forced-colors:active){

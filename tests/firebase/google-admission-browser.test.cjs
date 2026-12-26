@@ -697,9 +697,14 @@ for(const name of ['chromium','webkit'])test('disconnect needs confirmation, pre
     assert.ok(await page.evaluate(()=>auth.currentUser.providerData.some(d=>d.providerId==='google.com')));
     await button.click();await keep.click();
     await preserved(trainer,uid);
+    await page.waitForFunction(()=>googleLinkReport?.linked===true&&!googleLinkReport.pending);
+    assert.equal((await ok(db('fixture','authIndex/'+uid+'/googleLink')))?.linked,true);
     await button.click();await dialog.locator('.btn-destructive').click();
     await page.locator('[data-provider-action="connect"]').waitFor();
     assert.deepEqual(await page.evaluate(()=>auth.currentUser.providerData.map(d=>d.providerId)),['password']);
+    await page.waitForFunction(()=>googleLinkReport?.linked===false&&!googleLinkReport.pending);
+    assert.equal((await ok(db('fixture','authIndex/'+uid+'/googleLink')))?.linked,false);
+    assert.equal(await page.locator('#google-invite').getAttribute('hidden'),null);
     await identity(page,trainer,uid);
     await page.click('#settings-logout');
     await page.locator('#login-user').waitFor();

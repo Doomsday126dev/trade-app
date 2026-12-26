@@ -1,0 +1,1502 @@
+{
+  "gallery": {
+    "started": "2026-12-26T01:16:05.109Z",
+    "responses": [
+      {
+        "url": "https://pokemondb.net/sprites/bulbasaur",
+        "dex": 1,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:05.257Z",
+        "bytes": 56399,
+        "sha256": "c8366946f6bc7153489736f6b3a6ec35185be5d66c9050cf625b1eb25a21bc8f"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ivysaur",
+        "dex": 2,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:05.540Z",
+        "bytes": 54177,
+        "sha256": "4329d4a698630866f82fed8b2c06bb4c94b66f238c4f295792401653444ab5ea"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/venusaur",
+        "dex": 3,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:05.817Z",
+        "bytes": 77554,
+        "sha256": "33d6b681357aff4fe1ef2888fb83f9d53a70dfbd125fed519c3f4ad97214e691"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/charmander",
+        "dex": 4,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:06.185Z",
+        "bytes": 56675,
+        "sha256": "6493b5415a0c615313edbac8cf7311b7e2ce408cd5c4f8e14e5d9fdc227ccbfa"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/charmeleon",
+        "dex": 5,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:06.461Z",
+        "bytes": 55005,
+        "sha256": "da4fcc69dfd6d29565f3a362140d89273691e3636af4db5e9c6bac0b5b77e509"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/charizard",
+        "dex": 6,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:06.742Z",
+        "bytes": 66245,
+        "sha256": "a15a40d553edfaf65a0d905ecc88e1ed52a2685c1bd29ec6b2cf81e5d9deabe0"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/squirtle",
+        "dex": 7,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:07.021Z",
+        "bytes": 56923,
+        "sha256": "0a185c41748e078cca7b1f7c2704b4f3e2e49cac03be99f3246c46abc8208047"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wartortle",
+        "dex": 8,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:07.299Z",
+        "bytes": 55559,
+        "sha256": "2a845cee7592832075747238dcb5436194299852f5b9499e2102b42cd34c3834"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/blastoise",
+        "dex": 9,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:07.585Z",
+        "bytes": 62599,
+        "sha256": "ac0a888d7a5251a5c38bd52cb04b67440e2977d003a6377b75f274aeb71605cb"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/butterfree",
+        "dex": 12,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:07.865Z",
+        "bytes": 74229,
+        "sha256": "28133da5dd1a55e7b14a5206b3f85fd0fb168efc77cd22cfa48b0553308967f2"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/raticate",
+        "dex": 20,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:08.143Z",
+        "bytes": 74757,
+        "sha256": "81fa33db0e162ed07626499ef4503c8caedb573a2b9df6ab68b1f22849d1f4fb"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/pikachu",
+        "dex": 25,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:08.425Z",
+        "bytes": 259186,
+        "sha256": "724a101aaea2ac3513447c89d89106e8fe73af314e2258cf20c713665a908046"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/raichu",
+        "dex": 26,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:08.792Z",
+        "bytes": 97137,
+        "sha256": "03c06286ae578216862c1c421dba4adc8f93f4bc604138be88d98858ef6167c5"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/nidoqueen",
+        "dex": 31,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:09.076Z",
+        "bytes": 53500,
+        "sha256": "6bc08e7f18be0652a98eadb00c6f5eb36a6511039e93d09a9863156ed1f4e13f"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/nidorino",
+        "dex": 33,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:09.356Z",
+        "bytes": 53280,
+        "sha256": "c8aad62e695a58613ba3bfe6a0cfbf91009a0f75c9b3d3c1336e8638ee7059e6"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/nidoking",
+        "dex": 34,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:09.636Z",
+        "bytes": 53232,
+        "sha256": "39de189f5163943068fa6e0f78ea9ddd2746355958a4812372bddf7f3acee298"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/vulpix",
+        "dex": 37,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:09.913Z",
+        "bytes": 61993,
+        "sha256": "b1f865d6974c5f8e382fe3a34f644195c54bca143986b140f643a487e795578d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ninetales",
+        "dex": 38,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:10.190Z",
+        "bytes": 63022,
+        "sha256": "93b15ffe8005aeefdddc0c4edf4b4d542cb6b2ab2e26bd6cd89c58d15e2bfe86"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/jigglypuff",
+        "dex": 39,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:10.464Z",
+        "bytes": 56273,
+        "sha256": "80e23dd4525e84a20d5310dd31ab870bc252b31f19ef4da9d1b0b92373202690"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wigglytuff",
+        "dex": 40,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:10.742Z",
+        "bytes": 56273,
+        "sha256": "c0767b48110c98bc97bf7d618ea12fad008b85aa3e37401f307b0b07d1bb9da1"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/diglett",
+        "dex": 50,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:11.019Z",
+        "bytes": 60417,
+        "sha256": "37ab9ec217080e7753f58c98da77e0fbeaec2121addc40ef1d61a6d0828dc455"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dugtrio",
+        "dex": 51,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:11.298Z",
+        "bytes": 60445,
+        "sha256": "a6f3ff5fc12e4ebe493da2733e3db66dcb73e988482584e20762b81b5e10c94b"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/psyduck",
+        "dex": 54,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:11.573Z",
+        "bytes": 57217,
+        "sha256": "b524b43b7280a97fefe51bf56afb6364bb6b73230813df147721a9715c4bf969"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/golduck",
+        "dex": 55,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:11.935Z",
+        "bytes": 56405,
+        "sha256": "043c4283f6f15cace92ac1ede3da5a10a5e9ed7b45e9092892494d929ce6c6fa"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ponyta",
+        "dex": 77,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:12.212Z",
+        "bytes": 56745,
+        "sha256": "3d7391847b3644057dc846e0f184fcf8930ddc75a8a06d5d2ee4557522183974"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/rapidash",
+        "dex": 78,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:12.492Z",
+        "bytes": 56455,
+        "sha256": "09a9127e77d93e4ae7f9a8ceba71bf76f2a12f08d9ae1439e14d9f0371a9c586"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/slowpoke",
+        "dex": 79,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:12.768Z",
+        "bytes": 59193,
+        "sha256": "d6e109fe154d7c1b54d1adb9e978729d510693ad2e7511b072ef949826a8f690"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/slowbro",
+        "dex": 80,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:13.044Z",
+        "bytes": 62482,
+        "sha256": "816f0c5bb89a9c8088f844c8e7e8cff1097b6061bce497e7da60a8bd79cdef62"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/grimer",
+        "dex": 88,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:13.326Z",
+        "bytes": 59100,
+        "sha256": "8404f748f4d780506ddb85cd160854c2931393b7ca1b87fb6bf3e525c5510e4c"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/muk",
+        "dex": 89,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:13.604Z",
+        "bytes": 58136,
+        "sha256": "60c172ddd4afb15c65dcf3ab6dec35ef9d823e1db3f767dd65e2955316de0ce4"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/gengar",
+        "dex": 94,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:13.881Z",
+        "bytes": 66023,
+        "sha256": "3c5d64e3eec5caca3f666b8ff83c209381e4bbee1b63f51ad4cb18f470f6a4b9"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/cubone",
+        "dex": 104,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:14.163Z",
+        "bytes": 54044,
+        "sha256": "50e667d395b35655af312c0da85139b9ee5dd385ff6555c26e2a63f4f290238d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/marowak",
+        "dex": 105,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:14.440Z",
+        "bytes": 58864,
+        "sha256": "f1ee4c6320f2628c16f848fead17c6e49ef05faef68f717fbffbefada55794af"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/chansey",
+        "dex": 113,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:14.724Z",
+        "bytes": 56377,
+        "sha256": "6ac26a42c45d6be78bae68bc7b16fd65ad2e59f4f85ee34326918322169cc75d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/electabuzz",
+        "dex": 125,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:15.083Z",
+        "bytes": 57300,
+        "sha256": "2dd6939ed20dea144e04ebe4755d9ae18da604345d7ee890e967a33beb3dd5b3"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/lapras",
+        "dex": 131,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:15.364Z",
+        "bytes": 58104,
+        "sha256": "edc53dca898875be9814b39d066203c547ae84444fbc6877bc49a2456be54520"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ditto",
+        "dex": 132,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:15.641Z",
+        "bytes": 55594,
+        "sha256": "83540f4864fb62dfcec99dcac41f074afcab8bcf439880d136ce9abdfae76aec"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/eevee",
+        "dex": 133,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:15.918Z",
+        "bytes": 73007,
+        "sha256": "4994f037ae83d55cc56866a9a968f4061c5ad7943473253e2bf8f468ae13f3fd"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/vaporeon",
+        "dex": 134,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:16.194Z",
+        "bytes": 60056,
+        "sha256": "4ae9111ffcc79280d3773ad9663b37a9d837d914e0be20e001ba30388c34061f"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/jolteon",
+        "dex": 135,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:16.474Z",
+        "bytes": 59741,
+        "sha256": "6f10e3a02003b7474b34a9d5e588c526278317ff4a3b25ed0869c3436ba6dd96"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/flareon",
+        "dex": 136,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:16.748Z",
+        "bytes": 59741,
+        "sha256": "9f49a2f1572f300041fce772f3df7f4c669dd337258604f84a881a71d659e786"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/aerodactyl",
+        "dex": 142,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:17.028Z",
+        "bytes": 60580,
+        "sha256": "1d64671b82686ca909f79faf74995169eebaf327bf67dedf88846858b79d1ee8"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/snorlax",
+        "dex": 143,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:17.307Z",
+        "bytes": 60197,
+        "sha256": "16d453f3cc7c50b2a610d966e3c4c45d5e1cc1eba34f02bb49640d1014520063"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dragonite",
+        "dex": 149,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:17.587Z",
+        "bytes": 56818,
+        "sha256": "7b6f851fb21a960ecda6ff5138816c9c2cd0ab8d89a13ace9126e5b9d41e17e4"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/mewtwo",
+        "dex": 150,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:17.867Z",
+        "bytes": 62599,
+        "sha256": "afad7d446a9fff335a5a5a234672501a41f0375be0a3b26543d61080b91ed328"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/hoothoot",
+        "dex": 163,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:18.228Z",
+        "bytes": 48912,
+        "sha256": "58e5223e1e72d4d9856b249ac9593725eb225d4bb85afe37df201008a3a167cd"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/noctowl",
+        "dex": 164,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:18.506Z",
+        "bytes": 48671,
+        "sha256": "f6fd39e9f36873348d4f7b658eee04e3d3d1c93c7f209d3537cb64b35c788dee"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/pichu",
+        "dex": 172,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:18.783Z",
+        "bytes": 58267,
+        "sha256": "4c3879475d65135a39d4a2f22096b5d7a4f41c3731ff78d97b68047af95560cb"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/togepi",
+        "dex": 175,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:19.063Z",
+        "bytes": 46258,
+        "sha256": "9fee92531c77f1c063df237793aafa2dbab2f5a21aa6c8e7b728d4f3f598e893"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/togetic",
+        "dex": 176,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:19.340Z",
+        "bytes": 46483,
+        "sha256": "078fcb13e887a042e8d6dcc2358a0ab7d4242833ecfeab8ac34c5f0aa161a040"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/sudowoodo",
+        "dex": 185,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:19.613Z",
+        "bytes": 67963,
+        "sha256": "6114ff0731b690c2cd47c63140310a1437070d27c917a21292479659fc6e57ae"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wooper",
+        "dex": 194,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:19.889Z",
+        "bytes": 64093,
+        "sha256": "5654ddd3534261f7cfa39f66988b25db5988e3f01be0f26fb62f33871c6a286b"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/quagsire",
+        "dex": 195,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:20.162Z",
+        "bytes": 64621,
+        "sha256": "0cf18d11292b6a0cadf5325a5d0521311acd35d8c0363c7703ee17d289afec2c"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/espeon",
+        "dex": 196,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:20.434Z",
+        "bytes": 53496,
+        "sha256": "06454f1797fcf914faa577620819c188f4b5be5a8f69c691c5e9c3504b374755"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/umbreon",
+        "dex": 197,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:20.706Z",
+        "bytes": 53785,
+        "sha256": "901ed2c2093477f9889f45f846802e6c9050da7ab67a6aaa9a57a74836677b3c"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/slowking",
+        "dex": 199,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:20.980Z",
+        "bytes": 51543,
+        "sha256": "f32779fe5676fafc3b5eda35b147f7c6b9e91b19548c2571574554b04b2d0a27"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/unown",
+        "dex": 201,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:21.264Z",
+        "bytes": 616115,
+        "sha256": "9890b480259dc9ffca3910211ad1376a97058b505d9a53d49f61950ab15f8d4b"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wobbuffet",
+        "dex": 202,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:21.553Z",
+        "bytes": 60824,
+        "sha256": "076517480c299fe50d6a3ad8abc1d985e5ef2b75d5169c7f437c660ea53ea4a2"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/sneasel",
+        "dex": 215,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:21.919Z",
+        "bytes": 73280,
+        "sha256": "cc0bd0c26e0c1a88942ec2efc51c39e168a3c2d80e4f755efe69d3d6465a8de7"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/teddiursa",
+        "dex": 216,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:22.197Z",
+        "bytes": 47775,
+        "sha256": "d826561be78c8c067ed13fc7cfc18217005ce7e4dd7dba0dce32bbf972fb8371"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ursaring",
+        "dex": 217,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:22.473Z",
+        "bytes": 62233,
+        "sha256": "dba4f7feea44736dbe8ba38aedc167889d21026cb577fab21e5eea85421eb531"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/corsola",
+        "dex": 222,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:22.750Z",
+        "bytes": 48849,
+        "sha256": "88bf5db026d0ca15127015788abe37ade30e2fdce94808608f4cb3c73be3f9ef"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/delibird",
+        "dex": 225,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:23.026Z",
+        "bytes": 48885,
+        "sha256": "c5d4446cbd44b70c1ac8e569983ad4f058ab9a00947cab8db734d685f09a702d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/stantler",
+        "dex": 234,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:23.305Z",
+        "bytes": 47323,
+        "sha256": "f466ebf79c0e05aab607885ebf7a159ad8edcd83f79fc9438e54898a5bc7a6bc"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/smoochum",
+        "dex": 238,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:23.583Z",
+        "bytes": 47685,
+        "sha256": "dfc48882e63f10a20ee163d01d0187521621f1da5a3c90ac4bd4492103ca1a0d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/elekid",
+        "dex": 239,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:23.862Z",
+        "bytes": 49400,
+        "sha256": "82740aab819a41b53b80f9d2c94dca6d071506ca62b364427bbce4d1ce0c2647"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/blissey",
+        "dex": 242,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:24.137Z",
+        "bytes": 49597,
+        "sha256": "35ee995db15108e16c10cced669cd25829cb4d248b7fbc57db005661d383be58"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/zigzagoon",
+        "dex": 263,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:24.418Z",
+        "bytes": 42034,
+        "sha256": "7c7712999323f4c92558657e5c439ea7f4f9bed9602c977c8c40bee56f86ed37"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wurmple",
+        "dex": 265,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:24.692Z",
+        "bytes": 39808,
+        "sha256": "05b78da1da8764ede6d5f21f1bcb2af6f580fdc9645ac73352af5865727a1aac"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/kirlia",
+        "dex": 281,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:25.057Z",
+        "bytes": 41331,
+        "sha256": "8f70ab783d7807c4cba55a883f2cf630bcf2e4fd36a8ce0d4969cef00d0c39b0"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/gardevoir",
+        "dex": 282,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:25.336Z",
+        "bytes": 46394,
+        "sha256": "a97616ca3661811880ab17bd82847b3a1791e479bcf3ac1f7b9915b6c24651fd"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/slakoth",
+        "dex": 287,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:25.611Z",
+        "bytes": 40002,
+        "sha256": "8fbd490b1b12fc6cff39a4a6b83ce2dcf22a57e4177341e1ec44a2eac4203db8"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/vigoroth",
+        "dex": 288,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:25.884Z",
+        "bytes": 40182,
+        "sha256": "c9c1c5ccf7dd82e15f6fe05af763c9e3a1474537dbef26d272b2c1a515e9c44e"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/slaking",
+        "dex": 289,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:26.157Z",
+        "bytes": 40002,
+        "sha256": "a9b9e33af1abac6b84d103301c9a51b1856991c04cae684768c1c241dc82d6d3"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/sableye",
+        "dex": 302,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:26.433Z",
+        "bytes": 46968,
+        "sha256": "231228413173f95ce3f87858f7d1709680356d95d0b36eac847f16f65519f086"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/flygon",
+        "dex": 330,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:26.707Z",
+        "bytes": 42337,
+        "sha256": "192c7d815a0a4d89a692b367aa0de89b84a754e631114e7d8c37783ab254c886"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/duskull",
+        "dex": 355,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:26.988Z",
+        "bytes": 41564,
+        "sha256": "0679d2607eb1a2fb3da8de19653bec61b2b7f7d2b70ffd861a7b47f1eb1c8a6b"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dusclops",
+        "dex": 356,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:27.263Z",
+        "bytes": 41753,
+        "sha256": "9830ee9dd2385bda290262e5ee46d7bc05beaadd5a19a94016599c8e7d689879"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/absol",
+        "dex": 359,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:27.536Z",
+        "bytes": 46221,
+        "sha256": "8aa33a2e1a8cd010e5316587222324d56a768f765cd220b142ad42ef503aee48"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/spheal",
+        "dex": 363,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:27.816Z",
+        "bytes": 40156,
+        "sha256": "1af1fe49a918cfc7221524d77369d017160955612273a51161fde9f4dd7d0af2"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/turtwig",
+        "dex": 387,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:28.188Z",
+        "bytes": 37155,
+        "sha256": "6db70ceee894d90b60b512b3ff168ae6195fd7e67fd1eb8d0d35373e9ac7d655"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/chimchar",
+        "dex": 390,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:28.470Z",
+        "bytes": 37315,
+        "sha256": "44d2168ec3349f70b5945d7ebba87765721e0a116c9be1c15ee639accb5d61dd"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/piplup",
+        "dex": 393,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:28.745Z",
+        "bytes": 37855,
+        "sha256": "f86c77e6eac5990e9487be344e37011ef1adfd7ff850e5d85d378ffe1ae01417"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/shinx",
+        "dex": 403,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:29.024Z",
+        "bytes": 52980,
+        "sha256": "a843a24ebdbb4daf16831cdd28e6cf331b09df8953f1478e29284bb25370aae6"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wormadam",
+        "dex": 413,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:29.308Z",
+        "bytes": 66635,
+        "sha256": "2ea034eaae7fa867b7a020dcd5b2de900ec2a5dbe2f58b99d0ac7183d775784d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/drifblim",
+        "dex": 426,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:29.588Z",
+        "bytes": 39056,
+        "sha256": "a2889bc4a3aa32b8f3228a18681fa81dd1ce5cae99a5c6748f1b014a839a9830"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/buneary",
+        "dex": 427,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:29.862Z",
+        "bytes": 37657,
+        "sha256": "25b3218d653ea356230fc6e8498c1b3fe8b9b9690e4bddef1b445aaf778e486c"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/lopunny",
+        "dex": 428,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:30.146Z",
+        "bytes": 42119,
+        "sha256": "72540e709e53abb7d31bd84f8fdf926e52b13a8095f24ae6b34fde7ab5427301"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/happiny",
+        "dex": 440,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:30.427Z",
+        "bytes": 38825,
+        "sha256": "7c7b50183b9aeac3a7a39d68c91d92cd8239922b3b148f3cda9069bd6a13ff79"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/croagunk",
+        "dex": 453,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:30.709Z",
+        "bytes": 53713,
+        "sha256": "f2653188e31f6ee48513a05cc076a1fa9aec7a73b8009b9671bd539267a5770a"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/toxicroak",
+        "dex": 454,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:30.983Z",
+        "bytes": 53932,
+        "sha256": "3283f53fd123043689a1a6f4c3cc396860dd530ba0184b69673a909203cb10c4"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/electivire",
+        "dex": 466,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:31.342Z",
+        "bytes": 39390,
+        "sha256": "57f934f23bee3f292371a6c3eca2b972e750fe88550ca57892ac8b04ba928273"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/togekiss",
+        "dex": 468,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:31.618Z",
+        "bytes": 35860,
+        "sha256": "e03160061164479fd0b22948aec335e1c354aba15e9079682899648f71384b00"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/leafeon",
+        "dex": 470,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:31.894Z",
+        "bytes": 42189,
+        "sha256": "e8274b95662cfa02a2743cf70282d22bd43cee3e8e60b6b291a3258b435d376b"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/glaceon",
+        "dex": 471,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:32.172Z",
+        "bytes": 43007,
+        "sha256": "e0cc28d0a2d39701fc2f0bee9b26dc71720bdcd6935338b7d4cf4ddfa83d318e"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dusknoir",
+        "dex": 477,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:32.449Z",
+        "bytes": 37089,
+        "sha256": "0cca07bfd755cd08b9208ff3feb90ab796bfed29400a0c4b0dc19e1596a28ab5"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/blitzle",
+        "dex": 522,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:32.720Z",
+        "bytes": 27845,
+        "sha256": "6ab6c1fb2b1e1569376c69c19bed05c7e434df13d5d308320d5b97b699f3a6c6"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/cottonee",
+        "dex": 546,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:32.997Z",
+        "bytes": 30802,
+        "sha256": "44ca63d47b43aaebb7d63d4d4593f556ec95784376f4858fe13e94fa0ad0a6d7"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/whimsicott",
+        "dex": 547,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:33.276Z",
+        "bytes": 31038,
+        "sha256": "8328e8f2871b62a88470f4faf9ebad7c654574367bf254ccbf0e10dab1f30936"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/minccino",
+        "dex": 572,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:33.553Z",
+        "bytes": 30803,
+        "sha256": "9cdc17094334be0c167b45008d3593036098a456c5c5c1c75eb4ce48be078305"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/cinccino",
+        "dex": 573,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:33.832Z",
+        "bytes": 30803,
+        "sha256": "fdcec33a82a2c13eb98d5c32a25a827c7398f443c96ab18e9156b3e31a1077b4"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/cubchoo",
+        "dex": 613,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:34.107Z",
+        "bytes": 28729,
+        "sha256": "2abb5a05b0468282914f9bc7ac89d395d509136122fce509cae6c1d2b06a4aeb"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/beartic",
+        "dex": 614,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:34.380Z",
+        "bytes": 28729,
+        "sha256": "831b30bc54091e897166c782f6f12ffe67dc730ed4bf4e27477264350168cae9"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/froakie",
+        "dex": 656,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:34.658Z",
+        "bytes": 22865,
+        "sha256": "22ccfe85a0867d5524dcabd77802f7e5c1a3f4ec8c4e1cadfda155cd7c42fe67"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/frogadier",
+        "dex": 657,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:35.015Z",
+        "bytes": 22997,
+        "sha256": "2e0d51d845b6e65cf888ea8cb0034715025bb94260363b0e363702a4137647f0"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/greninja",
+        "dex": 658,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:35.294Z",
+        "bytes": 24663,
+        "sha256": "eab84ba2cd5dc138cc4c5ced6540987b369ce719c882887f62c49f281846c603"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/vivillon",
+        "dex": 666,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:35.568Z",
+        "bytes": 115097,
+        "sha256": "433995e0df1c931e10f6c89e42358df0d291eb6d329e4f407a7af89b186e3788"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/furfrou",
+        "dex": 676,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:35.845Z",
+        "bytes": 69978,
+        "sha256": "8a323f160aee0ec26747b8a15581c3177f792533ab56a1d68a84640e899a18a4"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/sylveon",
+        "dex": 700,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:36.120Z",
+        "bytes": 30013,
+        "sha256": "e618f13cf09b66b483b96df4e7416229928d19f70877289d91ee3fd057339416"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dedenne",
+        "dex": 702,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:36.390Z",
+        "bytes": 25693,
+        "sha256": "a99b0938da86fc4e4fcbe9a2fbcf164548208a1d14f1166de045aadcaa1a2957"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/pumpkaboo",
+        "dex": 710,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:36.665Z",
+        "bytes": 39378,
+        "sha256": "2654be3ec063e27effcbd1770902eb0e5b3d85ec47c6ecca4d539dd0f362b138"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/gourgeist",
+        "dex": 711,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:36.939Z",
+        "bytes": 39378,
+        "sha256": "5e1bfa945724dfa71c234321e86cab774515bf822b37bc3a86ec78eec63d5589"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/noibat",
+        "dex": 714,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:37.218Z",
+        "bytes": 24781,
+        "sha256": "0d4c9e49963035d6ccefca61793694abca27c7ef92c50f9839d4af1e05dd19e6"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/noivern",
+        "dex": 715,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:37.494Z",
+        "bytes": 24861,
+        "sha256": "22ddd8015b46a7edf2171b4107491791d6cba0e57a28fe262f1561f818483f98"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/rowlet",
+        "dex": 722,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:37.772Z",
+        "bytes": 23882,
+        "sha256": "181b4cf5f4bc0e8f9716842965d0c28cb5d06187fd15171c7c3035fe90bb23da"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dartrix",
+        "dex": 723,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:38.048Z",
+        "bytes": 23956,
+        "sha256": "092a1be8b4f2e2991b7b9ab3e5133696086ac075175ba1d05b7caedc4c14b5f9"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/decidueye",
+        "dex": 724,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:38.322Z",
+        "bytes": 26425,
+        "sha256": "9905d3f78eda2355364605f6a58ab5e5cad0771601f86366cc14a4306333016f"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/charjabug",
+        "dex": 737,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:38.688Z",
+        "bytes": 24017,
+        "sha256": "342484adc6c2fbcd114ae1417b5d7c526a0c98723d144569aeaa54fe66c76c18"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/vikavolt",
+        "dex": 738,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:38.965Z",
+        "bytes": 23943,
+        "sha256": "1d83a6ccf597ae39fc8dc6933c694c2ecb81bc249ff2b1bbaaa7eaca6e1a6ba0"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/oricorio",
+        "dex": 741,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:39.241Z",
+        "bytes": 33603,
+        "sha256": "e4cd0288e796d70de49ec85b461d45bc9ab8b6ea5c3d2f4934b4be1f0c4e7e8d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/bewear",
+        "dex": 760,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:39.518Z",
+        "bytes": 21776,
+        "sha256": "37d1586f0fd66790024dfa3c2f9ed0233936fa35e6a18e630d164a900f97bc90"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/wooloo",
+        "dex": 831,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:39.790Z",
+        "bytes": 17737,
+        "sha256": "c9fb430e5978e85844262d578484acadbee18beef7b72bb8044b97da301c9b60"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/dubwool",
+        "dex": 832,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:40.072Z",
+        "bytes": 17771,
+        "sha256": "8fb85975d756c52d429e7e4ec585f14d9b6cc22403a4b5468a7ebd51f6978e1d"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/falinks",
+        "dex": 870,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:40.349Z",
+        "bytes": 19975,
+        "sha256": "73509f21eaf3bf2001191ade70bea02640fa8b0dd38eaa6cad37b2cdeb2575bb"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/ursaluna",
+        "dex": 901,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:40.629Z",
+        "bytes": 21180,
+        "sha256": "6f5ec14549cd9d86e18b01eb75497b1517c5d58f33e48a153a9d4e62c7567e5f"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/floragato",
+        "dex": 907,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:40.901Z",
+        "bytes": 18146,
+        "sha256": "9bf909c68b90092359d8c37df2e7d27dba25c3ccbd382567784ac7263b330fb6"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/gimmighoul",
+        "dex": 999,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:41.180Z",
+        "bytes": 19801,
+        "sha256": "0d7d22bca717fcfc36e52636248407236fa9eff796567e05c73582e5c77503bf"
+      },
+      {
+        "url": "https://pokemondb.net/sprites/spinda",
+        "dex": 327,
+        "status": 200,
+        "observedAt": "2026-12-26T01:16:41.456Z",
+        "bytes": 47170,
+        "sha256": "42ed7d1560344e8393cc7f6272340357ed12ad1c1dfc662df5c917366532177b"
+      }
+    ],
+    "completedAt": "2026-12-26T01:16:41.709Z",
+    "issues": [],
+    "exactPages": 128
+  },
+  "official": [
+    {
+      "url": "https://pokemongo.com/news",
+      "effectiveUrl": "https://pokemongo.com/news",
+      "status": 200,
+      "attempts": 1,
+      "observedAt": "2026-12-26T01:16:55.668Z",
+      "sha256": "23981881cab4e3ffc6c11bbed70c0416f64d9ea2ee07df7ff77e47b8fefd961d"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news",
+      "effectiveUrl": "https://pokemongo.com/ko/news",
+      "status": 200,
+      "attempts": 1,
+      "observedAt": "2026-12-26T01:16:56.126Z",
+      "sha256": "017cdcc71acf70987a5731a5a49c7a11c3e598453c7b0701a6d43527d50c8946"
+    },
+    {
+      "url": "https://pokemongo.com/seasons",
+      "effectiveUrl": "https://pokemongo.com/seasons/daydream-destinations",
+      "status": 200,
+      "attempts": 1,
+      "observedAt": "2026-12-26T01:16:56.336Z",
+      "sha256": "f9d909934c52aa6d4ccef404247480847bd0ca480312547c8919dd8646127c26"
+    }
+  ],
+  "events": {
+    "url": "https://pokemongo.com/events",
+    "effectiveUrl": "https://pokemongo.com/en/events/december-2026",
+    "status": 200,
+    "observedAt": "2026-12-26T01:17:23.000Z",
+    "bytes": 92997,
+    "sha256": "98f4461b5b9740a55112012a54fa36b8d7d54cfabffe765f29270896cde9b64c"
+  },
+  "articles": [
+    {
+      "url": "https://pokemongo.com/news/winter-holiday-2026",
+      "status": 200,
+      "bytes": 53976,
+      "sha256": "a3a1c697edd3a07e1658c929683e617cd1c393e050bd0dc747568bd87560452e",
+      "retrievedAt": "2026-12-26T01:16:57.105Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/chingling-hatch-day-2026",
+      "status": 200,
+      "bytes": 39196,
+      "sha256": "1c90583c77f03e8db157b57f579988f31a9b68c988d1947b1e8ea64f7dc2f34d",
+      "retrievedAt": "2026-12-26T01:16:57.389Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/choose-your-path-daydream-destinations-2026",
+      "status": 200,
+      "bytes": 43066,
+      "sha256": "c4eba268f401141b9999e8bfbd568430da00d888055d9d26aa36e61d891e8f35",
+      "retrievedAt": "2026-12-26T01:16:57.683Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/clone-special-raid-day-2026",
+      "status": 200,
+      "bytes": 45783,
+      "sha256": "bc3a04d65150b238a72917b18afbc84f6ea8ed6450f74942444459219d68c38e",
+      "retrievedAt": "2026-12-26T01:16:58.072Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/community-day-december-2026",
+      "status": 200,
+      "bytes": 57640,
+      "sha256": "bcc6673a64302cd5a80f67d8617e77cf519e5a61bcb8be9e193974c8bb8e0cbf",
+      "retrievedAt": "2026-12-26T01:16:58.359Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/communityday-january-2027-charcadet",
+      "status": 200,
+      "bytes": 56074,
+      "sha256": "cc7721bc32ed8da3d82c22cd413a002f73ab47b77246653badfd7868cc8bd29c",
+      "retrievedAt": "2026-12-26T01:16:58.660Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/communitydayclassic-treecko-jan-2027",
+      "status": 200,
+      "bytes": 48620,
+      "sha256": "f1624317aa2783d1b0c82f11d91860e4ff8f4e8c152cc5671fc3ccd46fb39baf",
+      "retrievedAt": "2026-12-26T01:16:58.944Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/duolingo-2026",
+      "status": 200,
+      "bytes": 46189,
+      "sha256": "9990f5ac74b09f4f1df47f0de63f1daca9cb205b4b18b1713374868308251c6c",
+      "retrievedAt": "2026-12-26T01:16:59.234Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/event-manila-30th-anniversary-2027",
+      "status": 200,
+      "bytes": 41639,
+      "sha256": "0f90e353dcaccb5f539856089c4958adeb9909a47268411f74a732337c7f65e2",
+      "retrievedAt": "2026-12-26T01:16:59.519Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/froslass-super-mega-raid-day-2027",
+      "status": 200,
+      "bytes": 49745,
+      "sha256": "2a2c9a97cb77a8257299d52454aa409d41c50f233ea0394d362cc68d2c881841",
+      "retrievedAt": "2026-12-26T01:16:59.905Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/gigantamax-inteleon-max-battle-day-2026",
+      "status": 200,
+      "bytes": 47528,
+      "sha256": "3009904ba1f3d585a714477d834b92113d577c03010a5114b6446baf55d880a8",
+      "retrievedAt": "2026-12-26T01:17:00.295Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/gmax-inteleon-returns",
+      "status": 200,
+      "bytes": 41293,
+      "sha256": "88ad6d8658c5db84fc0d8ea1f463e7d2ae7125e3211ec6af68c5069d97820932",
+      "retrievedAt": "2026-12-26T01:17:00.573Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/go-battle-league-daydream-destinations",
+      "status": 200,
+      "bytes": 193952,
+      "sha256": "e6c1369e477ff405159d720502aaeac45271d31dcfcfde17d82d534bf72d9e36",
+      "retrievedAt": "2026-12-26T01:17:00.900Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/go-pass-december-2026",
+      "status": 200,
+      "bytes": 48344,
+      "sha256": "c56cdb9d28f18e5ba0a1656d6ccf4785844062a1f85673da8ec82547b4d96e78",
+      "retrievedAt": "2026-12-26T01:17:01.841Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/go-pass-january-2027",
+      "status": 200,
+      "bytes": 44328,
+      "sha256": "5616c882a464ceab1242fbb8b01712fd844a4f39c3f62e353da8e7d52197a2d7",
+      "retrievedAt": "2026-12-26T01:17:02.144Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/gone-fishing-2027",
+      "status": 200,
+      "bytes": 52318,
+      "sha256": "3ba13033625af7337dd96b195b194e3d91c54302980fac75878138e31dec3445",
+      "retrievedAt": "2026-12-26T01:17:02.585Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/latin-america-international-championships-2026",
+      "status": 200,
+      "bytes": 41488,
+      "sha256": "7217de68fe0bcb66594d1cd4d65489c254fa750765377f075ba19ff330bdb5d6",
+      "retrievedAt": "2026-12-26T01:17:02.870Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/live-events-ticketing-improvements-2026",
+      "status": 200,
+      "bytes": 53817,
+      "sha256": "6d200bbc29a658dcc806e04c95659f418d5c96974018c4edbbe53ed920143e5e",
+      "retrievedAt": "2026-12-26T01:17:03.217Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/monthly-content-update-dec2026",
+      "status": 200,
+      "bytes": 46070,
+      "sha256": "bc27a65b3e5e38da2b6f359ebb8c9057aa71e142acdf2fd30ba28a7549bd11c0",
+      "retrievedAt": "2026-12-26T01:17:03.506Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/monthly-content-update-jan2027",
+      "status": 200,
+      "bytes": 46989,
+      "sha256": "6f64d4c8bd819705dfa382adbab8afdcf4385d8e0fe840f156548a415cbabf28",
+      "retrievedAt": "2026-12-26T01:17:03.877Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/new-years-2027",
+      "status": 200,
+      "bytes": 45904,
+      "sha256": "b2aa70b335623d1382f4b383a56c8077ca3c6fe2bfe1d5fca772a0d1aaba81ea",
+      "retrievedAt": "2026-12-26T01:17:04.225Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/paid-gifts-2026",
+      "status": 200,
+      "bytes": 48826,
+      "sha256": "b56d2067d4c7d57bda7dfac88b8587aaf91a395596317fb306b00a2cfe75d11e",
+      "retrievedAt": "2026-12-26T01:17:04.771Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/pikachus-indonesia-journey-2026",
+      "status": 200,
+      "bytes": 44530,
+      "sha256": "ae1e97296acd1e2b5aa834707b4b6134dfafdddb495781733ff004d26f81aa25",
+      "retrievedAt": "2026-12-26T01:17:05.127Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/pokemon-champions-celebration-event-2026",
+      "status": 200,
+      "bytes": 52323,
+      "sha256": "54f5ff136954017a833417aa2bc19c830b1b02879f109e63898d4f2ce65c35a5",
+      "retrievedAt": "2026-12-26T01:17:05.498Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/pokemon-crocs-2026",
+      "status": 200,
+      "bytes": 41344,
+      "sha256": "bf4e3e4127ee18f2a32711426662e9df479aa9c93e8964f0c124b40cdedda85a",
+      "retrievedAt": "2026-12-26T01:17:05.941Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/pokemon-go-summer-splash-2026",
+      "status": 200,
+      "bytes": 40834,
+      "sha256": "f9298898e26df6429e2f0c6f8a189de1cd413151fc3d9d31cbf338ce68bee92a",
+      "retrievedAt": "2026-12-26T01:17:06.369Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/tropical-paradise-2026",
+      "status": 200,
+      "bytes": 52903,
+      "sha256": "ee91d2f40fdc941e23ef2cb12694a32a78dc56538a37ae85e3b4051541cd9796",
+      "retrievedAt": "2026-12-26T01:17:06.829Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/type-null-and-silvally",
+      "status": 200,
+      "bytes": 48997,
+      "sha256": "056ed3c9852a7049a5284c41e63c5765969d2cb744e052ba231599827591ac83",
+      "retrievedAt": "2026-12-26T01:17:07.115Z"
+    },
+    {
+      "url": "https://pokemongo.com/news/winter-marathon-warming-up-2027",
+      "status": 200,
+      "bytes": 52647,
+      "sha256": "02370edddc55edea241e43ee1afa4e91c97c240b08544c0275636c3c5fa80248",
+      "retrievedAt": "2026-12-26T01:17:07.513Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/black-friday-2026",
+      "status": 200,
+      "bytes": 42966,
+      "sha256": "6337e85a12075a4a28ac482e18e76de88c97b62b8c7f8c33536c3ea113de8040",
+      "retrievedAt": "2026-12-26T01:17:07.834Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/choose-your-path-daydream-destinations-2026",
+      "status": 200,
+      "bytes": 43461,
+      "sha256": "a27fcb3e23d667ce72dd6e89fa860b1048af7c3fb5e33a8193d501574124d859",
+      "retrievedAt": "2026-12-26T01:17:08.107Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/clefable-super-mega-raid-day-2026",
+      "status": 200,
+      "bytes": 50527,
+      "sha256": "0144ede220f66fbd27fda2f5e3696f7ab28e205040e6495601c83b8c94ec0785",
+      "retrievedAt": "2026-12-26T01:17:08.381Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/clone-special-raid-day-2026",
+      "status": 200,
+      "bytes": 46618,
+      "sha256": "9aa19387d31f8e909636e39655585bb78fbb0a9e561853ebe762485e3dc01eeb",
+      "retrievedAt": "2026-12-26T01:17:08.693Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/community-day-december-2026",
+      "status": 200,
+      "bytes": 59614,
+      "sha256": "0052cb941bfbf81d2ba40a16a1130f81db4ef9b9aae6743b8da205686a0af30c",
+      "retrievedAt": "2026-12-26T01:17:08.983Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/community-meetups-go-wild-area-2026-details-asia-pacific",
+      "status": 200,
+      "bytes": 44742,
+      "sha256": "56e79920c8bf03940597bc4db4d416534fcbe11dce88d13d4c4b7ca6b7dfc35e",
+      "retrievedAt": "2026-12-26T01:17:09.273Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/communityday-january-2027-charcadet",
+      "status": 200,
+      "bytes": 57481,
+      "sha256": "1ce6d6e35204931eb76ff962c32d0ac916c72e070bd46a921c0bab11bcedd6eb",
+      "retrievedAt": "2026-12-26T01:17:09.611Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/communitydayclassic-treecko-jan-2027",
+      "status": 200,
+      "bytes": 49903,
+      "sha256": "eb57199de35eb5ce19509d9b547a9a14e0cb509d13e56c577e4dff6630c1f665",
+      "retrievedAt": "2026-12-26T01:17:09.891Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/duolingo-2026",
+      "status": 200,
+      "bytes": 47153,
+      "sha256": "6678bdde10a0e82b4cc9c4a8f05beeb79a9030824152562622719a299826e490",
+      "retrievedAt": "2026-12-26T01:17:10.196Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/forever-stamp-rally-go-wild-area-2026",
+      "status": 200,
+      "bytes": 57637,
+      "sha256": "64ef78412fde2e164fd98865d7ef96c3fc4e2fcf013cf13062041f8f2061a9a3",
+      "retrievedAt": "2026-12-26T01:17:10.531Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/froslass-super-mega-raid-day-2027",
+      "status": 200,
+      "bytes": 51052,
+      "sha256": "db4e2dffc423d589ff9eea94167ae57c8791eea047a51ac02893a8592787e730",
+      "retrievedAt": "2026-12-26T01:17:10.860Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/gigantamax-inteleon-max-battle-day-2026",
+      "status": 200,
+      "bytes": 48634,
+      "sha256": "eb2bff31726bdddd2c2f6e55d7201a6d738d75c9d8fc00d3d44669c80c0b61e6",
+      "retrievedAt": "2026-12-26T01:17:12.579Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/gmax-inteleon-returns",
+      "status": 200,
+      "bytes": 42196,
+      "sha256": "224b61de5049c78cb6aef387dd40dc987313337ef3e04c4abfa0c6a5ceedb25d",
+      "retrievedAt": "2026-12-26T01:17:12.856Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/go-battle-league-daydream-destinations",
+      "status": 200,
+      "bytes": 197497,
+      "sha256": "aab35e2f0a8f3c483ae5dd68b603c297e8c06083167476576e1b38738d0c4661",
+      "retrievedAt": "2026-12-26T01:17:13.280Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/go-pass-december-2026",
+      "status": 200,
+      "bytes": 49691,
+      "sha256": "f776f9e5fb958955868c4b3dd7b898e0831f7a156928d3cb5c61daedbd310275",
+      "retrievedAt": "2026-12-26T01:17:13.570Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/gone-fishing-2027",
+      "status": 200,
+      "bytes": 54276,
+      "sha256": "22613f040cde4203cbc88021357847baa9aeb098dcf212d5f4f632d9621aefb6",
+      "retrievedAt": "2026-12-26T01:17:13.870Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/gowildarea-2026-timed-research",
+      "status": 200,
+      "bytes": 43238,
+      "sha256": "6a351ed5ba02910ad6da37bac256ea848a1582d6e4d2ca7f67781eb5b7e2bf80",
+      "retrievedAt": "2026-12-26T01:17:14.205Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/ko-fossil-museum",
+      "status": 200,
+      "bytes": 44008,
+      "sha256": "6c0ef66d0565511bd1e09c7dabf3890ab0ced1084d5191dadfe221adf16cbbfb",
+      "retrievedAt": "2026-12-26T01:17:14.487Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/live-events-ticketing-improvements-2026",
+      "status": 200,
+      "bytes": 57047,
+      "sha256": "98c8b88115026523f48e3a4dc7be2ee38592be9409c07076e3ceb108648fc8fd",
+      "retrievedAt": "2026-12-26T01:17:14.857Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/monthly-content-update-dec2026",
+      "status": 200,
+      "bytes": 46395,
+      "sha256": "c3e8784884edbdb5bf885a484a1fd24c379afe6c850a8dd613cb50d586cbd630",
+      "retrievedAt": "2026-12-26T01:17:15.147Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/monthly-content-update-jan2027",
+      "status": 200,
+      "bytes": 47403,
+      "sha256": "0b72b34c94b028111300fea519cd056143c5d3b0ff40b1834e3b667a271aeaf8",
+      "retrievedAt": "2026-12-26T01:17:15.479Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/new-years-2027",
+      "status": 200,
+      "bytes": 46715,
+      "sha256": "7c7645455189b40016b05af5bfef6737529d02b8d9b5f15e6c58267816c56037",
+      "retrievedAt": "2026-12-26T01:17:15.771Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/paid-gifts-2026",
+      "status": 200,
+      "bytes": 49761,
+      "sha256": "10cdcc811abe2f220f942827b637a314f8eec9066bbf4961ded3ccbd3c107cb1",
+      "retrievedAt": "2026-12-26T01:17:16.162Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/pokemon-champions-celebration-event-2026",
+      "status": 200,
+      "bytes": 54037,
+      "sha256": "d2170f05dc8b4282983ccb7caae9c19f5a08822118d5a46c59efe043397751fc",
+      "retrievedAt": "2026-12-26T01:17:16.486Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/pokemon-crocs-2026",
+      "status": 200,
+      "bytes": 41800,
+      "sha256": "27e5f5c0164d57c0b9d9bba476e491ee507b6997a8e426337458b9caa28b89d3",
+      "retrievedAt": "2026-12-26T01:17:16.771Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/save-the-date-s25",
+      "status": 200,
+      "bytes": 41475,
+      "sha256": "6a0f68a9630fccbfd4b5289f754fbda7b0ebc203b592f239c38ab1c57cd4f6cf",
+      "retrievedAt": "2026-12-26T01:17:17.083Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/tropical-paradise-2026",
+      "status": 200,
+      "bytes": 54698,
+      "sha256": "ebfafa7b2ff75d9ae59bd989017dc6b18c8739b220161f489d4b2c196eb0cf37",
+      "retrievedAt": "2026-12-26T01:17:17.370Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/type-null-and-silvally",
+      "status": 200,
+      "bytes": 51129,
+      "sha256": "765dfeb223d4c7d9a3d330fb26f7e144480aab9b278112f77b6b59527a938b93",
+      "retrievedAt": "2026-12-26T01:17:17.652Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/winter-holiday-2026",
+      "status": 200,
+      "bytes": 55795,
+      "sha256": "eb6863f76b1f281d39f8e18f1cf94d47080fd4230e70f4b03fa1e91d9d1c6b62",
+      "retrievedAt": "2026-12-26T01:17:18.010Z"
+    },
+    {
+      "url": "https://pokemongo.com/ko/news/winter-marathon-warming-up-2027",
+      "status": 200,
+      "bytes": 54199,
+      "sha256": "7c83bfa896445df261ff0e7ae3b2d649b598fed57c686c1cd889b478843e43a0",
+      "retrievedAt": "2026-12-26T01:17:18.300Z"
+    }
+  ],
+  "review": {
+    "reviewedAt": "2026-12-26T01:22:03.166Z",
+    "priorFingerprints": 387,
+    "unresolved": [
+      "Pikachu (Gloria)",
+      "Pikachu (GO Fest 2023)",
+      "Pikachu (GO Fest 2024)",
+      "Pikachu (Jeju)",
+      "Pikachu (Victor)",
+      "Slakoth (Night Cap)",
+      "Pumpkaboo (Spooky)"
+    ],
+    "otherExact": 17,
+    "findings": [
+      "The December 22 holiday costumes for Tangela, Tangrowth, Paldean Wooper and Clodsire remain in the separate winter-holiday-2026 review. The event announcement alone cannot supply missing artwork.",
+      "The New Year raid outfits and Marathon visor are separate from the seven legacy labels. No new mappings were approved.",
+      "The Manila announcement does not resolve the legacy Pikachu labels. The English and Korean news indexes, current season, December events and linked items were checked for relevant release evidence."
+    ]
+  }
+}

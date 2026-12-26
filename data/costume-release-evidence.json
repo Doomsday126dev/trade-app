@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewedDate": "2026-12-13",
+  "lastReviewedDate": "2026-12-26",
   "coverage": "Bounded review of the official English and Korean news indexes, current season and 56 articles newly discovered by the monitor. Unverified, future, trade, gender and artwork claims stay separate. Supplemental source leads are not approved by this review.",
   "reviewSources": [
     "https://pokemongo.com/news",
@@ -989,6 +989,44 @@
           "status": 200,
           "retrievedAt": "2026-12-15T04:49:39.661Z",
           "sha256": "a53c90ff7c4b6cfe8303df749c2eb94df86bb879f534f589b6e23ab42815e8ac"
+        }
+      ]
+    },
+    {
+      "reviewedAt": "2026-12-26T01:22:03.166Z",
+      "scope": "Weekly costume discovery using the official English and Korean news indexes, December events page and current season. The scope excludes supplemental leads and new artwork or trading approval.",
+      "evidenceDocument": "docs/verification/costume-source-receipts-2026-12-26.json",
+      "articlesReviewed": 59,
+      "findings": [
+        "The December 22 holiday costumes for Tangela, Tangrowth, Paldean Wooper and Clodsire remain in the separate winter-holiday-2026 review. The event announcement alone cannot supply missing artwork.",
+        "The New Year raid outfits and Marathon visor are separate from the seven legacy labels. No new mappings were approved.",
+        "The Manila announcement does not resolve the legacy Pikachu labels. The English and Korean news indexes, current season, December events and linked items were checked for relevant release evidence."
+      ],
+      "ids": [],
+      "sources": [
+        {
+          "url": "https://pokemongo.com/news",
+          "status": 200,
+          "retrievedAt": "2026-12-26T01:16:55.668Z",
+          "sha256": "23981881cab4e3ffc6c11bbed70c0416f64d9ea2ee07df7ff77e47b8fefd961d"
+        },
+        {
+          "url": "https://pokemongo.com/ko/news",
+          "status": 200,
+          "retrievedAt": "2026-12-26T01:16:56.126Z",
+          "sha256": "017cdcc71acf70987a5731a5a49c7a11c3e598453c7b0701a6d43527d50c8946"
+        },
+        {
+          "url": "https://pokemongo.com/seasons",
+          "status": 200,
+          "retrievedAt": "2026-12-26T01:16:56.336Z",
+          "sha256": "f9d909934c52aa6d4ccef404247480847bd0ca480312547c8919dd8646127c26"
+        },
+        {
+          "url": "https://pokemongo.com/events",
+          "status": 200,
+          "retrievedAt": "2026-12-26T01:17:23.000Z",
+          "sha256": "98f4461b5b9740a55112012a54fa36b8d7d54cfabffe765f29270896cde9b64c"
         }
       ]
     }

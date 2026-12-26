@@ -13,6 +13,11 @@ test('privacy notice is standalone, responsive, and skips Firebase startup',asyn
   await expect(page.locator('#privacy-title')).toHaveText('Privacy notice');
   await expect(page.locator('.privacy-brand')).toHaveAccessibleName('Return to Apri');
   await expect(page.locator('.privacy-page-intro')).toContainText('Apri (PoGo Trades)');
+  const google=page.locator('section[aria-labelledby="privacy-google"]');
+  await expect(google).toContainText('records whether Google is connected and when Apri last checked');
+  await expect(google).toContainText('available to you and authorized administrators');
+  await expect(google).toContainText('never appears on a shared list');
+  await expect(google).toContainText('this browser saves a reminder time for your trainer');
   await expect(page.locator('#login-pg')).toBeHidden();
   await expect(page.locator('#config-pg')).toBeHidden();
   await expect(page.locator('#app')).toBeHidden();

@@ -17,6 +17,37 @@ async function pinAccount(page){await page.evaluate(()=>{auth.currentUser.provid
 const prefs=page=>page.evaluate(()=>({preference:pokemonGoSearchLanguagePreference(),resolved:pokemonGoSearchLocale(),override:lsGet(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY,false),locale:lsGet(POGO_SEARCH_LANGUAGE_KEY,null)}));
 async function capture(page,name){if(!process.env.SETTINGS_REVIEW_DIR)return;mkdirSync(process.env.SETTINGS_REVIEW_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SETTINGS_REVIEW_DIR,name+'.png'),animations:'disabled'});}
 
+test('language confirmations stay by their controls and leave the next screen clear',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await install(page);await open(page,'language');
+  const status=page.locator('#settings-language-status');
+  const message=key=>page.evaluate(key=>i18nCore.t(key),key);
+  const expectSaved=async key=>{
+    const text=await message(key);
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText(text);
+    expect(await page.locator('#toast').isVisible()).toBe(false);
+    await expect(page.locator('#feedback-status')).toHaveText(text);
+  };
+  await page.locator('#settings-language').selectOption('de');
+  await expect(page.locator('html')).toHaveAttribute('lang','de');
+  await expectSaved('settings.languageSaved');
+  await page.locator('#settings-search-language-override').check();
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('#settings-search-language').selectOption('ja');
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('#settings-search-language-override').uncheck();
+  await expectSaved('settings.searchLanguageSaved');
+  await page.locator('.settings-mobile-back').click();
+  await expect(page.locator('[data-settings-target="language"]')).toBeFocused();
+  expect(await page.locator('#toast').isVisible()).toBe(false);
+  await page.locator('[data-settings-target="language"]').click();
+  await expect(status).toHaveText(await message('settings.languageDescription'));
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('.more-entry[onclick*=language]')).toBeFocused();
+  expect(await page.locator('#toast').isVisible()).toBe(false);
+});
+
 test('language controls retain automatic and explicit equal choices across app changes and reload',async({page})=>{
   await install(page);await open(page,'language');
   await expect(page.locator('#settings-search-language-override')).not.toBeChecked();await expect(page.locator('#settings-search-language')).toBeDisabled();
@@ -358,4 +389,48 @@ test('connection recovery belongs to the current trainer session',async({page})=
     return {crossed,recovered:read()===recovery};
   });
   expect(actual).toEqual({crossed:false,recovered:true});
+});
+
+test('More and Settings preference labels agree after a theme or language change',async({page})=>{
+  await page.setViewportSize({width:1024,height:768});await install(page);
+  const values=key=>page.locator('[data-preference-value="'+key+'"]');
+  const initial=await page.evaluate(()=>({trainer:cur,writes:[...__editorFixture.writes]}));
+  await expect(values('profile')).toHaveText([initial.trainer,initial.trainer]);
+  await open(page,'appearance');
+  await page.locator('[data-settings-theme="dark"]').click();
+  await expect(values('appearance')).toHaveText(['Dark','Dark']);
+  await page.locator('[data-settings-target="language"]').click();
+  await page.locator('#settings-language').selectOption('de');
+  await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe('de');
+  const dark=await page.evaluate(()=>i18nCore.t('settings.themeDark'));
+  await expect(values('language')).toHaveText(['Deutsch','Deutsch']);
+  await expect(values('appearance')).toHaveText([dark,dark]);
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('#tab-more [data-preference-value="language"]')).toBeVisible();
+  await expect(page.locator('#tab-more [data-preference-value="appearance"]')).toBeVisible();
+  expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(initial.writes);
+});
+
+test('mobile detail keeps both exits in one row and returns focus to a visible last section',async({page})=>{
+  await page.setViewportSize({width:320,height:440});await install(page);await open(page,'data');
+  const back=page.locator('.settings-mobile-back'),close=page.locator('.settings-modal-close');
+  const detail=page.locator('#settings-detail');
+  const assertExits=async()=>{
+    const a=await back.boundingBox(),b=await close.boundingBox();
+    expect(a.height).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+    expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThanOrEqual(2);
+    await expect(back).toBeInViewport({ratio:1});await expect(close).toBeInViewport({ratio:1});
+  };
+  await assertExits();
+  await detail.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  expect(await detail.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await assertExits();
+  await page.keyboard.press('Escape');
+  const last=page.locator('[data-settings-target="data"]');
+  await expect(last).toBeFocused();await expect(last).toBeInViewport({ratio:1});
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-settings-section="data"] h2')).toBeFocused();
+  await expect(page.locator('[data-settings-section="data"] h2')).toBeInViewport({ratio:1});
+  await close.click();await expect(page.locator('.more-entry[onclick*=data]')).toBeFocused();
 });

@@ -194,7 +194,7 @@ test('long real catalog labels, selection, order, focus and zoom retain usable r
   const row=page.locator('#combined-list .wants-row').first();
   const tab=browserName==='webkit'?'Alt+Tab':'Tab';
   await row.locator('.wants-name').focus();
-  await page.keyboard.press(tab);await expect(row.locator('.prep-done')).toBeFocused();
+  await expect(row.locator('.prep-done')).toHaveCount(0);
   await page.keyboard.press(tab);await expect(row.locator('.myrow-edit')).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('#wants-remove')).toBeVisible();await page.keyboard.press('Escape');await expect(row.locator('.myrow-edit')).toBeFocused();
   expect(await page.evaluate(()=>{
@@ -283,7 +283,13 @@ test('Legal and actual Privacy retain readable themes, focus and public-only loa
     const dialog=page.locator('#legal-dialog');await expect(dialog).toBeVisible();
     await expect(page.locator('#legal-dialog-title')).toBeFocused();
     const box=await dialog.boundingBox();expect(Math.abs(box.x+(box.width/2)-width/2)).toBeLessThan(1);
-    for(let i=0;i<4;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);}
+    const close=dialog.getByRole('button',{name:'Close',exact:true});
+    const done=dialog.getByRole('button',{name:'Done',exact:true});
+    for(const [key,target] of [['Shift+Tab',done],['Tab',close],['Tab',done],['Tab',close],['Tab',done],['Shift+Tab',close],['Shift+Tab',done]]){
+      await page.keyboard.press(key);
+      expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+      await expect(target).toBeFocused();
+    }
     await expect(dialog.getByRole('button',{name:'Done',exact:true})).toBeInViewport();
     await capture(page,`legal-${theme}-${width}`);
     await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(page.locator('#account-trigger')).toBeFocused();
@@ -292,7 +298,7 @@ test('Legal and actual Privacy retain readable themes, focus and public-only loa
   await page.goto('./?legal=privacy');
   expect(requests.some(url=>/firebase|application\.js|accountSync/.test(url))).toBe(false);
   await expect(page.locator('#privacy-pg')).toBeVisible();
-  await expect(page.locator('#privacy-pg')).toContainText('Last updated October 22, 2026');
+  await expect(page.locator('#privacy-pg')).toContainText('Last updated December 26, 2026');
   for(const theme of ['dark','light'])for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:900});await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     expect((await metrics(page)).pageOverflow).toBe(false);await capture(page,`privacy-${theme}-${width}`);

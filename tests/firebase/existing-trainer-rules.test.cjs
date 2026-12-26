@@ -77,3 +77,24 @@ test('public projection stays available by exact link, private paths stay owner-
     for(const path of ['users/Current','authIndex/'+current.uid,'wishlist/Current','publicShares'])await denied(db(who,path));
   }
 });
+
+test('each trainer can refresh only their own private Google report and the owner can read it',async()=>{
+  const path='authIndex/'+current.uid;
+  for(const linked of [false,true]){
+    await ok(db(current,path,'PATCH',{googleLink:{linked,checkedAt:{'.sv':'timestamp'}}}));
+    const row=await ok(db(owner,path));
+    assert.equal(row.username,'Current');
+    assert.deepEqual(Object.keys(row.googleLink).sort(),['checkedAt','linked']);
+    assert.equal(row.googleLink.linked,linked);
+    assert.ok(Number.isSafeInteger(row.googleLink.checkedAt));
+    assert.deepEqual(await ok(db(current,path)),row);
+    await denied(db(prior,path+'/googleLink'));
+    await denied(db(guest,path+'/googleLink'));
+    await denied(db(prior,path,'PATCH',{googleLink:{linked:!linked,checkedAt:{'.sv':'timestamp'}}}));
+    assert.deepEqual(await ok(db(owner,path)),row);
+  }
+  assert.deepEqual(await ok(db('fixture','loginDirectory/Current')),{authReady:true,authVersion:1});
+  assert.deepEqual(await ok(db('fixture','users/Current')),roster(current));
+  assert.deepEqual(await ok(db('fixture','publicShares/Current')),{username:'Current',version:2});
+  assert.deepEqual(await ok(db('fixture','wishlist/Current')),{Eevee:'M'});
+});

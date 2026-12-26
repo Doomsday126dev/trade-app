@@ -18,10 +18,13 @@ for(const width of [1920,1440,768,390,320])test(`actual More rows fit and remain
       return{width:innerWidth,height:innerHeight,shell:box(shell),columns:getComputedStyle(shell.querySelector('.more-grid')).gridTemplateColumns,
         overflow:document.documentElement.scrollWidth>innerWidth,
         rows:[...shell.querySelectorAll('.more-profile,.more-entry')].filter(el=>el.getClientRects().length).map(el=>{
-          const content=el.querySelector('span'),range=document.createRange();range.selectNodeContents(content);
-          return{id:content.querySelector('strong').dataset.i18n,box:box(el),content:box(content),text:[...range.getClientRects()].map(r=>({left:r.left,right:r.right})),icons:[...el.querySelectorAll('svg')].map(box)};
+          const content=el.querySelector('.more-entry-copy'),range=document.createRange();range.selectNodeContents(content);
+          return{id:content.querySelector('strong').dataset.i18n,box:box(el),content:box(content),text:[...range.getClientRects()].map(r=>({left:r.left,right:r.right})),icons:[...el.querySelectorAll(':scope > svg,:scope > #more-profile-avatar')].map(box)};
         })};
     });
+    await expect(page.locator('.more-profile [data-preference-value="profile"]')).toHaveText('LocalTrainer');
+    await expect(page.locator('.more-profile #more-profile-avatar')).toBeVisible();
+    await expect(page.locator('.more-profile svg use')).toHaveAttribute('href','#ui-icon-chevron-right');
     measurements.push({locale,...measured});expect(measured.overflow).toBe(false);expect(measured.rows.map(row=>row.id)).toEqual([
       'settings.sectionProfile','settings.sectionSecurity','settings.sectionAppearance','settings.sectionLanguage','settings.sectionTools','settings.sectionData',
       'updates.title','apri.syncTitle','legal.title','apri.privacy'

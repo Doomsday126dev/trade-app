@@ -421,6 +421,7 @@ function installAppIcons(){
     <symbol id="ui-icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
     <symbol id="ui-icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
     <symbol id="ui-icon-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="ui-icon-signout" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
     <symbol id="ui-icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="ui-icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
     <symbol id="ui-icon-user-plus" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></symbol>
@@ -461,7 +462,9 @@ const FIREBASE_RULES_STATUS=Object.freeze({
 
 let db=null,fbOn=false,cur=null,fbApp=null,auth=null,currentAuthUid=null;
 let providerLinkingController=null;
-let dismissedGoogleInviteKey='';
+const GOOGLE_REMINDER_WEEK=7*24*60*60*1000;
+let googleReminderSnooze=null,googleReminderTimer=null;
+let googleLinkReport=null;
 let providerOnboardingController=null;
 let providerLinkingUnsubscribe=null;
 let providerAuthLifecycleGeneration=0;
@@ -1025,7 +1028,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"><span>${escHtml(i18nCore.t('prep.doneShort'))}</span></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
+      ${compact?'':`<div class="mctrl"><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,compact,signature,searchText:combinedSearchText(e,description)});return row;
 
     });
@@ -1090,7 +1093,8 @@ function renderCombinedList(model=productDeclarations(),pending=false){
   if(focusedRowControl&&document.activeElement===document.body){
     if(host.contains(focusedRowControl))focusedRowControl.focus({preventScroll:true});
     else{
-      const refreshed=focusedRowControl.matches('.prep-done')&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector('.prep-done');
+      const selector=['.myrow-edit','.wants-name','.wants-select','.wants-remove-direct'].find(s=>focusedRowControl.matches(s));
+      const refreshed=selector&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector(selector);
       const next=neighbours.find(row=>row&&host.contains(row)&&row.getClientRects().length);
       if(refreshed&&host.contains(refreshed)&&refreshed.getClientRects().length)refreshed.focus({preventScroll:true});
       else if(next)focusWantRow(next);
@@ -1154,15 +1158,13 @@ function selectAllMatchingWants(){
   }
   wantsSelectionMode=true;renderMyList();
 }
-async function removeWantsGroups(keys,opener,completion=null){
+async function removeWantsGroups(keys,opener){
   if(wantsRemovalBusy||!keys.length)return;
   const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
-  if(completion){
-    if(groups.length!==1||!completion.matches(groups[0]))return;
-  }else if(!confirm(message))return;
+  if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
   const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
@@ -3261,11 +3263,17 @@ async function flushSyncQueue(){
 }
 function showSyncDot(show){document.getElementById('sqd')?.classList.toggle('show',show);refreshSyncUi();}
 window.addEventListener('online',()=>{
+  reportGoogleLink({refresh:true});
   if(fbOn)flushSyncQueue();managedAccountSyncRuntime?.controller?.drain?.();
   recoverAccountSyncAfterReconnect().catch(()=>{});
   managedAccountSyncRuntime?.retryPublicProjection?.().catch(error=>console.warn('Provider public-share retry remains pending'));
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)recoverAccountSyncAfterReconnect().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible'||navigator.onLine===false)return;
+  reportGoogleLink({refresh:true});
+  renderGoogleInvite();
+  recoverAccountSyncAfterReconnect().catch(()=>{});
+});
 function noteProviderAuthState(user){
   const uid=String(user?.uid||'');
   if(uid!==providerAuthLifecycleUid){
@@ -3534,28 +3542,90 @@ function canOfferGoogleConnection(){
   const providers=user?.providerData||[];
   return !!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&user?.uid&&
     profile?.authUid===user.uid&&profile.loginMethod!=='google'&&
+    profile.identityKind!=='provider_only'&&profile.legacyAccessConfigured!==false&&
     providers.some(item=>item?.providerId==='password')&&!providers.some(item=>item?.providerId==='google.com')&&
     providerLinkingRegistry?.availability('google').available);
 }
 function googleInviteKey(){return 'apri:google-invite:'+auth.currentUser.uid;}
+function googleReminderRemaining(key){
+  if(!googleReminderSnooze||googleReminderSnooze.key!==key){
+    // Only the reminder time lives on this device. Do not store provider details.
+    let until=0;
+    try{until=Number(localStorage.getItem(key));}catch{}
+    googleReminderSnooze={key,until};
+  }
+  const remaining=googleReminderSnooze.until-Date.now();
+  return Number.isSafeInteger(remaining)&&remaining>0&&remaining<=GOOGLE_REMINDER_WEEK?remaining:0;
+}
 function renderGoogleInvite(){
   const invite=document.getElementById('google-invite');
   if(!invite)return;
   const eligible=canOfferGoogleConnection();
   const action=document.getElementById('account-google-action');
   if(action)action.hidden=!eligible;
-  const key=eligible?googleInviteKey():'';
-  if(key&&dismissedGoogleInviteKey!==key){
-    try{if(sessionStorage.getItem(key)==='later')dismissedGoogleInviteKey=key;}catch{}
-  }
-  invite.hidden=!eligible||dismissedGoogleInviteKey===key;
+  const remaining=eligible?googleReminderRemaining(googleInviteKey()):0;
+  clearTimeout(googleReminderTimer);
+  if(remaining)googleReminderTimer=setTimeout(renderGoogleInvite,remaining);
+  invite.hidden=!eligible||remaining>0;
 }
 function dismissGoogleInvite(){
   if(!canOfferGoogleConnection())return;
-  dismissedGoogleInviteKey=googleInviteKey();
-  try{sessionStorage.setItem(dismissedGoogleInviteKey,'later');}catch{}
+  const key=googleInviteKey(),until=Date.now()+GOOGLE_REMINDER_WEEK;
+  googleReminderSnooze={key,until};
+  try{localStorage.setItem(key,String(until));}catch{}
   renderGoogleInvite();
   document.getElementById('account-trigger')?.focus({preventScroll:true});
+}
+window.addEventListener('storage',event=>{
+  if(!auth?.currentUser?.uid||event.key!==null&&event.key!==googleInviteKey())return;
+  googleReminderSnooze=null;
+  renderGoogleInvite();
+});
+// Progress is advisory. A trainer can write their own private index row.
+// Never use this report for login, access, account recovery or reminder eligibility.
+function reportedGoogleLink(user){
+  if(!Array.isArray(user?.providerData))return null;
+  if(user.providerData.some(item=>item?.providerId==='google.com'))return true;
+  return user.providerData.some(item=>item?.providerId==='password')?false:null;
+}
+function reportGoogleLink({refresh=false}={}){
+  const user=auth?.currentUser,uid=user?.uid,username=cur,session=_sessionTransientGeneration;
+  const current=()=>!!(uid&&username&&auth?.currentUser===user&&user.uid===uid&&cur===username&&
+    session===_sessionTransientGeneration&&ownedSessionAlreadyActive(uid,username)&&
+    allData.users?.[username]?.authUid===uid&&!providerOnlyIdentityActive()&&
+    (!allData.authIndex?.[uid]||allData.authIndex[uid].username===username));
+  if(!firebaseDataProtectionReady||!db||!fbOn||!current()||navigator.onLine===false)return;
+  const now=Date.now(),linked=reportedGoogleLink(user);
+  const prior=googleLinkReport;
+  if(prior?.user===user&&prior.session===session&&prior.linked===linked&&
+    (prior.pending||now>=prior.at&&now-prior.at<(prior.failed?60000:12*60*60*1000)))return;
+  const report={user,session,linked,at:now,pending:true};
+  googleLinkReport=report;
+  // Use fresh Firebase provider metadata on return from a long background
+  // session. A delayed response must never follow an account switch.
+  void (async()=>{
+    try{
+      if(refresh&&typeof user.reload==='function')await user.reload();
+      if(googleLinkReport!==report||!current())return;
+      report.linked=reportedGoogleLink(user);
+      if(report.linked===null||!report.linked&&allData.users[username].loginMethod==='google')return;
+      if(report.linked){
+        const key=googleInviteKey();
+        googleReminderSnooze=null;
+        try{localStorage.removeItem(key);}catch{}
+      }
+      if(refresh){
+        renderGoogleInvite();
+        if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
+      }
+      // Replace this child only. No profile writes, provider IDs, addresses,
+      // new roster reads or persistent retries on another trainer's session.
+      await update(ref(db,`authIndex/${uid}`),{googleLink:{linked:report.linked,checkedAt:serverTimestamp()}});
+    }catch{
+      // A report failure must not block login or undo a successful link.
+      report.failed=true;
+    }finally{report.pending=false;}
+  })();
 }
 function reviewGoogleConnection(opener){
   if(!canOfferGoogleConnection())return renderGoogleInvite();
@@ -3594,7 +3664,9 @@ function ensureProviderLinkingController(){
     reconcileAccount:()=>ensureProviderAccountFoundationClient().reconcilePending(),
     storage:localStorage
   });
-  providerLinkingUnsubscribe=providerLinkingController.subscribe(()=>{
+  providerLinkingUnsubscribe=providerLinkingController.subscribe(state=>{
+    if(state?.providerKey==='google'&&
+      (state.operation==='link'&&state.status==='connected'||state.operation==='unlink'&&state.status==='disconnected'))reportGoogleLink();
     renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
   });
@@ -3908,6 +3980,10 @@ function bindAuthObserver(){
       if(_authDropTimer){clearTimeout(_authDropTimer);_authDropTimer=null;}
       _localOnlyWarned=false;
       // Only announce reconnection within an existing trainer session.
+      if(cur&&document.getElementById('app')?.style.display==='flex'){
+        reportGoogleLink();
+        renderGoogleInvite();
+      }
       setSyncStatus(Object.keys(syncQueue).length?'syncing':'online');
       ensureProtectedSubscriptions();
       ensureAccountSyncRuntime().catch(error=>console.warn('Account sync startup failed'));
@@ -4013,13 +4089,23 @@ function refreshSharedLanguage(){
   const out=document.getElementById('share-list-out');
   if(loading&&out)out.innerHTML=stateHtml(stateModel('loading',{title:i18nCore.t('trainer.profileLoading'),detail:i18nCore.t('trainer.profileLoadingHelp')}));
 }
+// Keep the confirmation in Language so it cannot obscure controls on the next screen.
+function reportLanguageChoice(key){
+  const message=i18nCore.t(key);
+  const status=document.getElementById('settings-language-status');
+  if(status?.getClientRects().length){
+    status.textContent=message;
+    status.classList.add('is-saved');
+  }
+  announceFeedback(message);
+}
 function changePokemonGoSearchLocale(value){
   const next=pokemonGoSearchSyntaxDomain.SUPPORTED_LOCALES.includes(value)?value:'follow-app';
   if(next==='follow-app'){lsRemove(POGO_SEARCH_LANGUAGE_KEY);lsRemove(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY);}
   else{_pokemonGoSearchOverrideDraft=next;lsSet(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY,true);lsSet(POGO_SEARCH_LANGUAGE_KEY,next);}
   syncPokemonGoSearchLanguageControl();
   rerenderPokemonGoSearchLanguageSurfaces();
-  toast(i18nCore.t('settings.searchLanguageSaved'));
+  reportLanguageChoice('settings.searchLanguageSaved');
 }
 function togglePokemonGoSearchLocaleOverride(enabled){
   if(enabled){
@@ -4034,7 +4120,7 @@ function togglePokemonGoSearchLocaleOverride(enabled){
   lsRemove(POGO_SEARCH_LANGUAGE_OVERRIDE_KEY);
   syncPokemonGoSearchLanguageControl();
   rerenderPokemonGoSearchLanguageSurfaces();
-  toast(i18nCore.t('settings.searchLanguageSaved'));
+  reportLanguageChoice('settings.searchLanguageSaved');
 }
 function saveSyncQueue(){
   const result=managedSessionCache.writeQueue(syncQueue||{});
@@ -4145,12 +4231,16 @@ function dismissFeedbackToast(){
   }
 }
 function resetSessionTransientUi(reason='session_boundary'){
-  dismissedGoogleInviteKey='';
+  clearTimeout(googleReminderTimer);
+  googleReminderSnooze=null;
+  googleLinkReport=null;
+  document.querySelectorAll('[data-preference-value="profile"],#more-profile-avatar').forEach(node=>node.replaceChildren());
   const invite=document.getElementById('google-invite');
   if(invite)invite.hidden=true;
   draftRecovery.reset(reason);
   clearMemberInputs();memberLoginTask=null;
   clearAdmissionReview();
+  clearAdminView();
   const backgroundNotice=document.getElementById('background-recovery');
   if(backgroundNotice){backgroundNotice.hidden=true;backgroundNotice.replaceChildren();}
   document.getElementById('background-transfer')?.remove();
@@ -6641,6 +6731,7 @@ function subscribePath(path){
     onError:error=>{
       if(path==='loginDirectory'){
         managedLoginDirectory.fail(directoryToken,error);
+        if(activeTabName()==='admin'&&protectedOwnerSession())renderAdmin();
         populateLoginUsers(loginUserSuggestionsShouldOpen());
       }
       setSyncStatus('offline');
@@ -6652,6 +6743,7 @@ function subscribePath(path){
   if(!result.ok){
     if(path==='loginDirectory'){
       managedLoginDirectory.fail(directoryToken,result.error);
+      if(activeTabName()==='admin'&&protectedOwnerSession())renderAdmin();
       populateLoginUsers(loginUserSuggestionsShouldOpen());
     }
     setSyncStatus('offline');
@@ -6668,15 +6760,32 @@ function protectedOwnerSession(){
   const user=allData.users?.[cur];
   return !!(auth?.currentUser&&cur===OWNER&&user?.authUid===auth.currentUser.uid&&(user.isOwner||user.isAdmin));
 }
+// Observe the existing owner-only reads. A partial roster must not be
+// presented as an all-clear or a queue of directory repairs.
+const adminSources=new Map();
 function subscribeLegacyAdminPath(path){
   if(!db||!protectedOwnerSession())return false;
+  const track=path==='users'||path==='authIndex'||path==='wishlist';
+  const failed=()=>{
+    setSyncStatus('offline');
+    if(track&&activeTabName()==='admin'&&protectedOwnerSession()){
+      adminSources.set(path,'error');
+      renderAdmin();
+    }
+  };
   const result=managedListenerLifecycle.subscribeLegacyAdmin({
     path,key:`legacyAdmin:${path}`,
-    start:handlers=>startManagedSnapshotListener(path,handlers),
-    onValue:snap=>_onSubSnapshot(path,snap),
-    onError:()=>setSyncStatus('offline')
+    start:handlers=>{
+      if(track)adminSources.set(path,'loading');
+      return startManagedSnapshotListener(path,handlers);
+    },
+    onValue:snap=>{
+      if(track)adminSources.set(path,'loaded');
+      _onSubSnapshot(path,snap);
+    },
+    onError:failed
   });
-  if(!result.ok)setSyncStatus('offline');
+  if(!result.ok)failed();
   return result.ok;
 }
 const LEGACY_ADMIN_COLLECTION_PATHS=Object.freeze([
@@ -6695,16 +6804,27 @@ function ownedExactReadsEnabled(){
   return NARROW_READ_CLIENT_ENABLED&&!LEGACY_BROAD_READS_ENABLED;
 }
 let _ownedReadErrorShown=false;
+// A returning trainer may already have a complete account-sync projection,
+// including an intentionally empty list. Earlier per-list reads can still
+// contain deleted entries. Keep this display cache until sync replaces it.
+// This never makes the account ready for a write or a public share.
+function hasCachedListProjection(profile){
+  if(!ACCOUNT_SYNC_ROLLOUT.enabled||!ACCOUNT_SYNC_ROLLOUT.writesEnabled||
+      !Array.isArray(profile?.intentDeclarations)||!profile.specialOrders)return false;
+  const {activeOwner,protectedAccessible}=managedSessionCache.snapshot();
+  return !!auth?.currentUser?.uid&&protectedAccessible&&activeOwner?.uid===auth.currentUser.uid&&activeOwner.username===cur;
+}
 function _onOwnedDataSnapshot({surface,path,value}){
   const started=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
   const canonicalActive=accountSyncProjectionReady();
   let s=getLocal();
-  const canonicalBoard=canonicalActive?accountSyncClone(s.users?.[cur]?.specialTradeBoard||{lf:[],ft:[]}):null;
-  const specialOrders=canonicalActive&&surface==='profile'?s.users?.[cur]?.specialOrders||{}:null;
-  if(!(canonicalActive&&OWNED_MY_LIST_TYPES.includes(surface)))s=cacheAdapterDomain.applyExactRecord(s,path,value);
+  const profile=s.users?.[cur];
+  const keepLists=canonicalActive||hasCachedListProjection(profile);
+  if(!(keepLists&&OWNED_MY_LIST_TYPES.includes(surface)))s=cacheAdapterDomain.applyExactRecord(s,path,value);
   s=normalizeData(s);
-  if(canonicalActive&&surface==='profile'){
-    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:canonicalBoard,specialOrders};
+  if(keepLists&&surface==='profile'){
+    s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:profile?.specialTradeBoard||{lf:[],ft:[]},
+      specialOrders:profile?.specialOrders||{},intentDeclarations:profile?.intentDeclarations||[]};
   }
   saveLocal(s);
   allData=runtimeDataWithSelectedTrainer(s);
@@ -7664,7 +7784,7 @@ async function changeInterfaceLocale(locale){
   else populateLoginUsers(loginUserSuggestionsShouldOpen());
   refreshSharedLanguage();
   requestAnimationFrame(()=>window.scrollTo(scrollX,scrollY));
-  toast(i18nCore.t('settings.languageSaved'));
+  reportLanguageChoice('settings.languageSaved');
 }
 let trainerSuggestionTimer=0;
 let trainerSuggestionItems=[];
@@ -9384,7 +9504,7 @@ function refreshOwnedAvatarChrome(){
   // Set avatars with optional custom Pokemon
   const ud=allData.users?.[cur]||{};
   const ini=cur.slice(0,2).toUpperCase();
-  ['top-av','my-av','account-menu-av','settings-account-av'].forEach(id=>{
+  ['top-av','my-av','account-menu-av','settings-account-av','more-profile-avatar'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     if(ud.avatarPokemon){
       const found=avatarEntryForName(ud.avatarPokemon);
@@ -9469,6 +9589,7 @@ function showApp(){
   document.getElementById('top-un').textContent=cur;
   document.getElementById('my-un').textContent=cur;
   document.getElementById('account-menu-name').textContent=cur;
+  reportGoogleLink();
   renderGoogleInvite();
   document.getElementById('settings-account-name').textContent=cur;
   syncSpeedAddMode();
@@ -9568,7 +9689,7 @@ function switchTab(t,opts={}){
   if(t==='admin'&&!protectedOwnerSession())t='mylist';
   if(t==='browse')t='find';
   if(previous==='find'&&t!=='find')closeTrainerSuggestions();
-  if(previous==='admin'&&t!=='admin')stopLegacyAdminReads('admin_closed');
+  if(previous==='admin'&&t!=='admin'){stopLegacyAdminReads('admin_closed');clearAdminView();}
   document.querySelectorAll('.tab').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false');});
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const navTarget=['admin','updates'].includes(t)?'more':t;
@@ -9577,8 +9698,12 @@ function switchTab(t,opts={}){
   if(!page)return;
   if(tabBtn){tabBtn.classList.add('active');tabBtn.setAttribute('aria-selected','true');}
   page.classList.add('active');
-  if(t==='more')document.getElementById('more-admin-link')?.toggleAttribute('hidden',!protectedOwnerSession());
+  if(t==='more'){
+    document.getElementById('more-admin-link')?.toggleAttribute('hidden',!protectedOwnerSession());
+    syncPreferenceLabels();
+  }
   window.scrollTo(0,0);
+  if(t==='admin'&&previous!==t)document.getElementById('admin-title')?.focus({preventScroll:true});
   if(opts.render!==false)queueRenderActiveTab(t);
 }
 let productShareSelection=null,productShareScope='full',productShareSnapshot=[],productShareOwner='',productShareOwnerUid='',productShareMode='link';
@@ -9814,7 +9939,7 @@ function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!run
 // Only an active owner can choose, inspect or apply a backup. Dismissing the
 // settings panel detaches the file input and its review callbacks.
 function renderBackgroundTransfer(){
- const anchor=document.getElementById('settings-install'),runtime=backgroundOwnerRuntime;
+ const anchor=document.getElementById('settings-device'),runtime=backgroundOwnerRuntime;
  document.getElementById('background-transfer')?.remove();
  if(!anchor||_settingsContext!=='account'||_settingsSection!=='data'||!ownsBackgroundTools(runtime))return;
  const panel=document.createElement('details'),help=document.createElement('p');
@@ -11738,69 +11863,76 @@ function renderSecurityPanel(){
   const el=document.getElementById('security-panel');if(!el)return;
   const meta=FIREBASE_RULES_STATUS;
   el.innerHTML=`
-    <div class="sec" style="margin-top:0">${escHtml(i18nCore.t('admin.securityTitle'))}</div>
-    <div style="font-size:13px;font-weight:700;color:var(--green);margin-bottom:10px">${escHtml(i18nCore.t('admin.securityDeployed'))}</div>
-    <dl style="display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:7px 12px;margin:0;font-size:12px;line-height:1.45">
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityDeploymentTime'))}</dt><dd style="margin:0">${escHtml(meta.deployedAt)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityCandidateSha'))}</dt><dd style="margin:0;font-family:var(--mono);word-break:break-all">${escHtml(meta.candidateSha256)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityReviewedArtifact'))}</dt><dd style="margin:0;font-family:var(--mono);word-break:break-all">${escHtml(meta.reviewedCandidatePath)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityRollbackReady'))}</dt><dd style="margin:0">${escHtml(i18nCore.t(meta.rollbackReady?'admin.securityRollbackReadyValue':'admin.securityRollbackUnavailableValue'))}</dd>
+    <h3>${escHtml(i18nCore.t('admin.securityTitle'))}</h3>
+    <p>${escHtml(i18nCore.t('admin.securityDeployed'))}</p>
+    <dl>
+      <dt>${escHtml(i18nCore.t('admin.securityDeploymentTime'))}</dt><dd>${escHtml(meta.deployedAt)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityCandidateSha'))}</dt><dd class="security-reference">${escHtml(meta.candidateSha256)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityReviewedArtifact'))}</dt><dd class="security-reference">${escHtml(meta.reviewedCandidatePath)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityRollbackReady'))}</dt><dd>${escHtml(i18nCore.t(meta.rollbackReady?'admin.securityRollbackReadyValue':'admin.securityRollbackUnavailableValue'))}</dd>
     </dl>
-    <div style="font-size:12px;color:var(--warn);line-height:1.5;margin-top:12px">${escHtml(i18nCore.t('admin.securityArtifactWarning'))}</div>
-    <div class="admin-actions" style="margin-top:10px">
+    <p class="security-note">${escHtml(i18nCore.t('admin.securityArtifactWarning'))}</p>
+    <div class="admin-actions">
       <button class="btn-export" data-copy="${escAttr(meta.candidateSha256)}" onclick="copyStr(this.dataset.copy,this)">${escHtml(i18nCore.t('admin.securityCopySha'))}</button>
       <button class="btn-export" data-copy="${escAttr(meta.reviewedCandidatePath)}" onclick="copyStr(this.dataset.copy,this)">${escHtml(i18nCore.t('admin.securityCopyPath'))}</button>
     </div>`;
 }
 
 function loginAuditRows(){
-  const users=allData.users||{};
-  // This panel audits legacy PIN lookup records only. Google members have
-  // neither an app-owned email alias nor a PIN lookup row by design.
-  return Object.entries(users).filter(([,d])=>d.loginMethod!=='google'&&
-    d.identityKind!=='provider_only'&&d.legacyAccessConfigured!==false).map(([u,d])=>{
-    const dir=allData.loginDirectory?.[u]||null;
-    const expectedVersion=authVersionForUser(d);
-    const expectedEmail=authEmail(u,expectedVersion);
-    const issues=[];
-    if(!d.authUid)issues.push(i18nCore.t('admin.missingAuthUid'));
-    if(!d.authEmail)issues.push(i18nCore.t('admin.missingEmail'));
-    if(d.authEmail&&d.authEmail!==expectedEmail)issues.push(i18nCore.t('admin.emailMismatch'));
-    if(!dir)issues.push(i18nCore.t('admin.missingDirectory'));
-    else{
-      if(!dir.authReady)issues.push(i18nCore.t('admin.directoryNotReady'));
-      if(dir.authEmail&&d.authEmail&&dir.authEmail!==d.authEmail)issues.push(i18nCore.t('admin.directoryEmailMismatch'));
-      if(parseInt(dir.authVersion||1)!==expectedVersion)issues.push(i18nCore.t('admin.directoryVersionMismatch'));
-    }
-    const needsPin=!d.authUid||!d.authEmail;
-    return{u,d,dir,issues,needsPin};
-  }).filter(r=>r.issues.length).sort((a,b)=>
-    (b.needsPin?1:0)-(a.needsPin?1:0)||alphaCompare(a.u,b.u)
-  );
+  // The PIN lookup directory is intentionally absent for Google accounts.
+  return Object.entries(allData.users||{}).map(([u,d])=>adminSignInRecord(u,d))
+    .filter(row=>row.issues.length)
+    .sort((a,b)=>Number(b.needsPin)-Number(a.needsPin)||alphaCompare(a.u,b.u));
 }
-function renderLoginAudit(){
+// This check describes loaded records. It does not attempt a login or
+// decide whether a trainer is authorized to perform an operation.
+function adminSignInRecord(u,d){
+  // Provider-only profiles omit legacy credentials by design. Their
+  // sign-in readiness cannot be inferred from this directory.
+  if(d.identityKind==='provider_only'||d.legacyAccessConfigured===false)
+    return{u,legacy:false,unassessed:true,issues:[],needsPin:false,directoryOnly:false};
+  const legacy=d.loginMethod!=='google';
+  const issues=[];
+  if(!d.authUid)issues.push(i18nCore.t('admin.missingAuthUid'));
+  if(!legacy)return{u,legacy,issues,needsPin:false,directoryOnly:false};
+  const dir=allData.loginDirectory?.[u],expectedVersion=authVersionForUser(d);
+  const mismatch=d.authEmail&&d.authEmail!==authEmail(u,expectedVersion);
+  if(!d.authEmail)issues.push(i18nCore.t('admin.missingEmail'));
+  if(mismatch)issues.push(i18nCore.t('admin.emailMismatch'));
+  if(!dir)issues.push(i18nCore.t('admin.missingDirectory'));
+  else{
+    if(!loginDirectoryDomain.readyRecord(dir))issues.push(i18nCore.t('admin.directoryNotReady'));
+    if(dir.authEmail&&d.authEmail&&dir.authEmail!==d.authEmail)issues.push(i18nCore.t('admin.directoryEmailMismatch'));
+    if(parseInt(dir.authVersion||1)!==expectedVersion)issues.push(i18nCore.t('admin.directoryVersionMismatch'));
+  }
+  // A directory rewrite preserves the established identity. It cannot
+  // correct an alias that conflicts with the trainer's own record.
+  return{u,legacy,issues,needsPin:!d.authUid,directoryOnly:!!(d.authUid&&d.authEmail&&!mismatch&&issues.length)};
+}
+function renderLoginAudit(complete){
   const el=document.getElementById('login-audit-panel');if(!el)return;
-  if(!allData.users?.[cur]?.isAdmin){el.style.display='none';el.innerHTML='';return;}
+  if(!allData.users?.[cur]?.isAdmin||!complete){el.style.display='none';el.replaceChildren();return;}
   const rows=loginAuditRows();
-  if(!rows.length){el.style.display='none';el.innerHTML='';return;}
-  const dirOnly=rows.filter(r=>!r.needsPin).length;
   el.style.display='block';
+  if(!rows.length){el.textContent=i18nCore.t('admin.reviewClear');return;}
+  const dirOnly=rows.filter(r=>r.directoryOnly).length;
   el.innerHTML=`
     <div class="login-audit-head">
       <div>
-        <div class="login-audit-title">${escHtml(i18nCore.t('admin.loginAuditTitle',{count:i18nCore.formatNumber(rows.length)}))}</div>
-        <div class="login-audit-sub">${escHtml(i18nCore.t('admin.loginAuditHelp'))}</div>
+        <h3 class="login-audit-title">${escHtml(i18nCore.t('admin.loginAuditTitle',{count:i18nCore.formatNumber(rows.length)}))}</h3>
+        ${dirOnly>1?`<p class="login-audit-sub">${escHtml(i18nCore.t('admin.loginAuditHelp'))}</p>`:''}
       </div>
-      <div class="login-audit-actions">
-        ${dirOnly?`<button class="rpin" onclick="repairLoginDirectories()">${escHtml(i18nCore.t('admin.repairDirectoryOnly',{count:i18nCore.formatNumber(dirOnly)}))}</button>`:''}
-      </div>
+      ${dirOnly>1?`<div class="login-audit-actions"><button class="rpin" type="button" onclick="repairLoginDirectories()">${escHtml(i18nCore.t('admin.repairDirectoryOnly',{count:i18nCore.formatNumber(dirOnly)}))}</button></div>`:''}
     </div>
     <div class="login-audit-list">
       ${rows.map(r=>{
-        return`<div class="login-audit-row">
+        const key=r.needsPin?'admin.repairWithPin':'admin.repairDirectory';
+        const action=r.needsPin||r.directoryOnly?`<button class="rpin" type="button" data-admin-user-action="${r.needsPin?'repair':'repair-directory'}" data-username="${escAttr(r.u)}" ${adminActionLabel(key,r.u)}>${escHtml(i18nCore.t(key))}</button>`:
+          `<p class="login-audit-advice">${escHtml(i18nCore.t('admin.checkIdentity'))}</p>`;
+        return`<div class="login-audit-row" role="group" aria-label="${escAttr(r.u)}" tabindex="-1" data-audit-name="${escAttr(r.u)}">
           <div class="login-audit-user">${escHtml(r.u)}</div>
           <div class="login-audit-issues">${r.issues.map(x=>`<span class="login-audit-chip">${escHtml(x)}</span>`).join('')}</div>
-          <button class="rpin" type="button" data-admin-user-action="${r.needsPin?'repair':'repair-directory'}" data-username="${escAttr(r.u)}">${escHtml(i18nCore.t(r.needsPin?'admin.repairWithPin':'admin.repairDirectory'))}</button>
+          ${action}
         </div>`;
       }).join('')}
     </div>`;
@@ -12347,30 +12479,413 @@ async function removeNonDefaultCommunityMember(){
 }
 async function repairLoginDirectory(u){
   if(!allData.users?.[cur]?.isAdmin){toast(i18nCore.t('admin.only'));return;}
+  const target=allData.users?.[u];
+  if(!protectedOwnerSession()||adminRosterNotice()||!target||!adminSignInRecord(u,target).directoryOnly)return;
+  if(!confirm(i18nCore.t('admin.confirmDirectory',{trainer:u})))return;
+  const session=startMemberLogin();if(!session)return;
   try{
-    await repairMemberAccount(u,{});
-    renderAdmin();populateLoginUsers();
+    const result=await repairMemberAccount(u,{});
+    if(!session.current()||!result)return;
+    if(activeTabName()==='admin')renderAdmin();
+    populateLoginUsers();
     toast(i18nCore.t('admin.directoryRepaired',{trainer:u}));
   }catch(e){
-    toast(i18nCore.t('admin.directoryRepairFailed'),6000);
+    if(session.current())toast(i18nCore.t('admin.directoryRepairFailed'),6000);
+  }finally{
+    finishMemberLogin(session);
+    if(session.current())returnToMemberAction(u,'repair-directory');
   }
 }
 async function repairLoginDirectories(){
   if(!allData.users?.[cur]?.isAdmin){toast(i18nCore.t('admin.only'));return;}
-  const rows=loginAuditRows().filter(r=>!r.needsPin);
+  const rows=loginAuditRows().filter(r=>r.directoryOnly);
   if(!rows.length){toast(i18nCore.t('admin.directoryNoRepairs'));return;}
+  if(!protectedOwnerSession()||adminRosterNotice()||!confirm(i18nCore.t('admin.confirmDirectories',{count:i18nCore.formatNumber(rows.length)})))return;
+  const session=startMemberLogin();if(!session)return;
+  const targets=rows.map(({u})=>{
+    const {authUid,authVersion,authEmail,joined}=allData.users[u];
+    return{u,authUid,authVersion,authEmail,joined};
+  });
   let ok=0,fail=0;
-  for(const r of rows){
-    try{await repairMemberAccount(r.u,{});ok++;}
-    catch(e){console.warn('Directory repair failed');fail++;}
+  try{
+    for(const record of targets){
+      const {u}=record;
+      if(!session.current())return;
+      const current=allData.users?.[u];
+      if(adminRosterNotice()||!current||record.authUid!==current.authUid||record.authEmail!==current.authEmail||authVersionForUser(record)!==authVersionForUser(current)||
+         record.joined!==current.joined||!adminSignInRecord(u,current).directoryOnly){fail++;continue;}
+      try{if(await repairMemberAccount(u,{}))ok++;else fail++;}
+      catch{fail++;}
+    }
+    if(!session.current())return;
+    if(activeTabName()==='admin')renderAdmin();
+    populateLoginUsers();
+    toast(i18nCore.t(fail?'admin.directoryRepairSummaryFailed':'admin.directoryRepairSummary',{ok:i18nCore.formatNumber(ok),failed:i18nCore.formatNumber(fail)}),5000);
+  }finally{
+    finishMemberLogin(session);
   }
-  renderAdmin();populateLoginUsers();
-  toast(i18nCore.t(fail?'admin.directoryRepairSummaryFailed':'admin.directoryRepairSummary',{ok:i18nCore.formatNumber(ok),failed:i18nCore.formatNumber(fail)}),5000);
 }
 
 // ── ADMIN ─────────────────────────────────────────────────────
+// The login, public list and privacy shells never use these screens.
+// Install trusted static markup before binding Admin controls and translating.
+(function installAccountWorkspace(){
+  if(typeof document==='undefined')return;
+  const host=document.getElementById('tab-admin');
+  if(!host||host.firstElementChild)return;
+  const style=document.createElement('style');
+  style.id='account-workspace-styles';
+  style.textContent=String.raw`/* Owner workspace. Keep the collection pages readable at the same widths as My List. */
+.admin-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.admin-shell [hidden]{display:none!important}
+.admin-header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.admin-back{display:inline-flex;gap:4px;align-items:center;min-height:48px;padding:0 8px 0 2px;border-radius:var(--radius-md);background:transparent;color:var(--ac2);font:650 15px/1.35 var(--font)}
+.admin-back:hover{background:var(--accent-soft)}
+.admin-title{font:750 28px/1.2 var(--font);margin:0;border-left:1px solid var(--border2);padding-left:18px;letter-spacing:-.025em}
+.admin-subtitle{font:450 14px/1.5 var(--font);color:var(--muted);margin-left:auto}
+.admin-nav{display:flex;align-items:stretch;gap:4px;border-bottom:1px solid var(--border)}
+.admin-nav-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:48px;padding:8px 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);font:650 15px/1.35 var(--font);cursor:pointer;overflow-wrap:anywhere}
+.admin-nav-button .ui-icon{width:19px;height:19px}
+.admin-nav-button:hover{background:var(--surface-hover);color:var(--text)}
+.admin-nav-button[aria-current="page"]{border-color:var(--accent);background:transparent;color:var(--ac2);box-shadow:none}
+.admin-nav-button:focus-visible{outline-offset:-4px}
+.admin-short-label{display:none}
+.admin-section{min-width:0}
+#admin-source-state:not([hidden])~.admin-section :is(.admin-role-list,.admin-member-list,.admin-maintenance-list){display:none}
+.admin-section h2,.login-audit-row{scroll-margin-block:134px 90px}
+.admin-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.admin-section-heading h2{font:720 22px/1.3 var(--font);margin:0;letter-spacing:-.02em}
+.admin-section-heading p,.admin-maintenance-note,#admin-source-state{font:450 14px/1.45 var(--font);color:var(--muted);margin:4px 0 0}
+.admin-maintenance-note{display:flex;align-items:baseline;margin:0 0 14px;max-width:80ch}
+.admin-shell .admin-actions{margin:0}
+.admin-shell :is(.btn-export,.rpin){display:inline-flex;align-items:center;justify-content:center;min-height:48px;line-height:1.35;gap:7px;font-size:14px;font-weight:600;color:var(--text);white-space:normal}
+.admin-shell .rpin{border-color:var(--border2)}
+.admin-shell .rpin.btn-destructive{color:var(--danger)}
+.admin-shell .rpin:enabled:hover,.admin-shell .btn-export:hover{color:var(--ac2);border-color:var(--ac2)}
+.admin-shell .rpin:disabled{opacity:.6}
+.admin-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.admin-summary-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:start;gap:10px 12px;padding:20px;background:var(--card);text-align:start;border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-low);color:var(--text)}
+.admin-summary-card:hover{border-color:var(--ac2)}
+.admin-summary-card>.ui-icon:first-child,#admin-review-summary>.ui-icon{color:var(--ac2);width:22px;height:22px}
+.admin-summary-card .admin-card-arrow{grid-area:1/3;width:16px;height:16px;color:var(--muted)}
+.admin-summary-value{font:750 30px/1.1 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-summary-label{grid-column:1/-1;font:550 15px/1.35 var(--font);color:var(--muted)}
+#admin-review-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:18px 20px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg)}
+#admin-review-summary>div{flex:1 1 300px}
+#admin-review-summary h3{font:700 17px/1.4 var(--font)}
+#admin-review-summary h3 span{display:inline-block;min-width:26px;padding:2px 7px;margin-left:6px;border-radius:var(--radius-pill);font-size:14px;text-align:center;color:var(--ac2);background:var(--accent-soft)}
+#admin-review-summary p{margin:3px 0 0;font:450 14px/1.45 var(--font);color:var(--muted)}
+#admin-review-summary:not(.needs-review) .ui-icon{color:var(--ok)}
+#admin-review-summary .btn{display:inline-flex;font-size:15px;align-items:center;justify-content:center;gap:10px;min-height:48px;white-space:normal}
+#admin-google-summary{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:14px;padding:17px 20px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--card)}
+#admin-google-summary>div:first-child{flex:1 1 235px}
+#admin-google-summary h3{font:700 17px/1.35 var(--font);margin:0}
+#admin-google-summary p{margin:4px 0 0;font:450 14px/1.4 var(--font);color:var(--muted)}
+#admin-google-totals{display:grid;flex:1.6 1 460px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#admin-google-totals button{display:grid;grid-template-columns:1fr auto;align-items:center;align-content:start;gap:4px;text-align:start;min-height:48px;padding:11px;border-radius:var(--radius-md);background:var(--bg);border:1px solid var(--border);color:var(--text);cursor:pointer;font:600 14px/1.3 var(--font);overflow-wrap:anywhere}
+#admin-google-totals button:hover{border-color:var(--ac2)}
+#admin-google-totals button span{grid-column:1/-1;color:var(--muted)}
+#admin-google-totals button strong{font:750 21px/1.1 var(--font);font-variant-numeric:tabular-nums}
+#admin-google-totals .ui-icon{grid-area:1/2;color:var(--muted);width:15px;height:15px}
+.admin-google-label{flex-basis:100%;color:var(--muted);font:500 13px/1.4 var(--font)}
+@media(max-width:767px){
+  #admin-google-summary{padding:14px;gap:12px}
+  #admin-google-summary p{font-size:13px}
+  #admin-google-totals{gap:6px}
+  #admin-google-totals button{font-size:13px;padding:9px 7px}
+  #admin-google-totals button strong{font-size:18px}
+  .admin-google-label{flex-basis:auto}
+}
+@media(max-width:370px){
+  #admin-google-totals{grid-template-columns:1fr;gap:0}
+  #admin-google-totals button{grid-template-columns:1fr auto auto;align-content:center;gap:12px;background:transparent;padding:6px 0;border:0;border-radius:0;border-top:1px solid var(--border)}
+  #admin-google-totals button span{grid-area:1/1}
+  #admin-google-totals .ui-icon{grid-area:1/3}
+}
+.admin-filters{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0 0 14px}
+.admin-filter-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(156px,220px);gap:10px;align-items:center;flex:1 1 420px;min-width:0}
+#tab-admin #admin-search,#tab-admin #admin-filter{min-width:0;min-height:48px;font-size:16px}
+#tab-admin #admin-search{padding-inline:40px 10px}
+#tab-admin #admin-filter{padding-inline:10px 32px}
+.admin-filter-controls .app-search-icon{width:18px;height:18px;left:13px;top:50%}
+.admin-filter-info{display:flex;align-items:center;gap:6px;justify-content:space-between;font:500 14px/1.4 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);min-height:44px}
+#admin-clear{min-height:44px;padding:0 10px;font-size:14px;font-weight:650;color:var(--ac2);background:transparent;border-radius:var(--radius-md)}
+#admin-clear:hover{background:var(--accent-soft)}
+.admin-member-list,.admin-role-list,.admin-maintenance-list{display:grid;overflow:hidden;gap:0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.admin-member-row,.admin-role-row,.admin-maintenance-row{align-items:center;min-width:0;gap:12px 20px;padding:14px 18px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}
+.admin-shell :is(.admin-member-row,.admin-role-row,.admin-maintenance-row):last-child{border-bottom:0}
+.admin-shell :is(.admin-member-row,.admin-role-row,.admin-maintenance-row):hover{background:var(--surface-hover)}
+.admin-member-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 104px}
+.admin-member-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.admin-member-identity .av{width:38px;height:38px;flex:none;font-size:14px;background:var(--accent-soft);color:var(--ac2)}
+.admin-member-copy,.admin-maintenance-copy,.admin-role-copy,.admin-member-status,.admin-member-meta{min-width:0;overflow-wrap:anywhere}
+.admin-member-name,.admin-maintenance-copy strong,.admin-role-copy strong{display:block;font:680 16px/1.35 var(--font)}
+.admin-member-friend,.admin-maintenance-copy span,.admin-role-copy span{display:block;margin-top:3px;font:450 13px/1.45 var(--font);color:var(--muted)}
+.admin-member-friend{font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.admin-member-status{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
+.admin-member-status .type-meta,.admin-member-meta{font:450 13px/1.45 var(--font);color:var(--muted)}
+.admin-member-meta{display:grid;gap:1px;font-variant-numeric:tabular-nums}
+.admin-member-meta span:first-child{font-weight:600;color:var(--text)}
+.admin-role-badge,.admin-shell .acct-pill{display:inline-flex;align-items:center;justify-self:start;max-width:100%;min-height:26px;padding:4px 9px;border:0;border-radius:var(--radius-pill);font:650 13px/1.35 var(--font);white-space:normal;overflow-wrap:anywhere}
+.admin-role-badge{background:var(--bg2);color:var(--muted)}
+.admin-role-badge.admin{color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--card))}
+.admin-role-badge.owner{color:var(--ac2);background:var(--accent-soft)}
+.admin-member-row>.admin-role-badge{justify-self:end}
+.admin-role-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,20%) minmax(170px,25%)}
+.admin-maintenance-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,20%) minmax(240px,34%)}
+.admin-role-actions,.admin-maintenance-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.admin-role-actions:empty{display:none}
+.admin-empty{padding:24px;text-align:center;color:var(--muted);font:var(--type-meta)}
+@media(max-width:900px){
+  .admin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-member-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 94px;row-gap:6px}
+  .admin-member-identity{grid-row:1 / span 2}
+  .admin-member-status{grid-column:2;grid-row:1}
+  .admin-member-meta{grid-column:2;grid-row:2}
+  .admin-member-row>.admin-role-badge{grid-column:3;grid-row:1 / span 2}
+  .admin-nav-button{flex:1 1 auto;padding:8px 6px;gap:6px;font-size:14px}
+  .admin-short-label{display:block}
+  .admin-full-label{display:none}
+}
+@media(max-width:700px){
+  .admin-shell{gap:10px}
+  .admin-subtitle{display:none}
+  .admin-role-row,.admin-maintenance-row{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+  .admin-role-row>.admin-role-badge,.admin-maintenance-row>.acct-pill{grid-column:2;grid-row:1;justify-self:end;max-width:115px}
+  .admin-role-actions,.admin-maintenance-actions{grid-column:1/-1;justify-content:flex-end}
+  .admin-filter-controls{grid-template-columns:minmax(0,1fr) minmax(130px,38%)}
+  .admin-filter-info{width:100%;min-height:32px}
+  .admin-role-row:has(.admin-role-actions button){grid-template-columns:minmax(0,1fr) fit-content(48%);row-gap:5px}
+  .admin-role-row:has(.admin-role-actions button)>.admin-role-badge{grid-area:2/1;justify-self:start;max-width:100%}
+  .admin-role-row:has(.admin-role-actions button) .admin-role-actions{grid-column:2;grid-row:1/3}
+  .admin-filters{margin-bottom:4px}
+  .admin-shell .admin-nav{justify-content:space-between;gap:2px;margin-inline:-6px}
+  .admin-shell .admin-nav-button{flex-direction:column;min-width:44px;padding:6px 4px 9px;font-size:13px;gap:5px}
+  .admin-nav-button .ui-icon{width:20px;height:20px}
+  .admin-section-heading{margin-bottom:12px;gap:10px}
+  .admin-summary-card{padding:14px;gap:7px}
+  .admin-summary-grid{gap:10px}
+  .admin-summary-label{font-size:14px}
+  .admin-summary-value{font-size:26px}
+  #admin-review-summary{padding:14px;gap:10px}
+  #admin-review-summary>div{flex:1;min-width:0}
+  #admin-review-summary .btn{flex:1 1 100%}
+}
+@media(max-width:600px){.admin-header{gap:10px}
+  #tab-admin{padding-top:12px}
+  .admin-title{font-size:23px;padding-left:12px}
+  .admin-section-heading h2{font-size:20px}
+  .admin-member-row,.admin-role-row,.admin-maintenance-row{padding:13px 14px}
+  .admin-member-row{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  .admin-member-identity{grid-column:1;grid-row:1;gap:9px}
+  .admin-member-identity .av{width:34px;height:34px;font-size:13px}
+  .admin-member-status{grid-column:1 / -1;grid-row:2}
+  .admin-member-meta{grid-column:1 / -1;grid-row:3;display:flex;flex-wrap:wrap;gap:3px 12px}
+  .admin-member-row>.admin-role-badge{grid-column:2;grid-row:1;max-width:100px}
+  .admin-member-name,.admin-role-copy strong,.admin-maintenance-copy strong{font-size:15px}
+  .admin-shell .admin-filter-controls{grid-template-columns:minmax(0,1fr) minmax(138px,42%);gap:8px}
+  .admin-section:not([data-admin-section="access"]) .admin-section-heading p{display:none}
+  .admin-section-heading{margin-bottom:10px}
+  .admin-section-heading .btn-export{padding-inline:10px}
+  .admin-maintenance-note{margin-bottom:12px}
+  #admin-review-summary.needs-review p{display:none}
+  .admin-maintenance-actions .rpin{flex:1 1 108px}
+}
+@media(max-width:380px){
+  .admin-shell .admin-nav-button{font-size:12px;padding-inline:2px}
+  .admin-member-row,.admin-maintenance-row,.admin-role-row{column-gap:8px;padding-inline:12px}
+  .admin-summary-card{padding:12px;column-gap:6px}
+  #admin-review-summary>.ui-icon{display:none}
+}
+#tab-more{max-width:var(--container-wide);padding-top:24px}
+.more-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.more-intro{margin:4px 0 18px;color:var(--muted);font:450 14px/1.45 var(--font)}
+#tab-more h2{font-size:30px;line-height:1.25;letter-spacing:-.5px}
+#more-admin-link:not([hidden]),.more-footer .signout{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;min-height:48px}
+#more-admin-link[hidden]{display:none}
+#more-admin-link .ui-icon{color:var(--ac2);width:19px;height:19px}
+.more-profile,.more-entry{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:12px 18px;text-align:start;background:var(--card);color:var(--text);font:inherit}
+.more-profile{border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:20px;padding-block:16px}
+#more-profile-avatar{width:48px;height:48px;flex:0 0 48px;font-size:18px}
+.more-entry-copy{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.more-entry-copy strong{font-size:15px;font-weight:650}
+.more-entry-copy small{font:450 13px/1.4 var(--font);color:var(--muted)}
+.more-profile .more-entry-copy strong{font-size:14px;font-weight:600;color:var(--ac2)}
+.more-profile .more-entry-copy small{order:-1;font-size:19px;letter-spacing:-.02em;font-weight:700;color:var(--text)}
+.more-entry-icon{width:21px;height:21px;flex:none;color:var(--ac2)}
+.more-entry>.ui-icon:last-child,.more-profile>.ui-icon:last-child{width:17px;height:17px;color:var(--muted);flex:none}
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.more-group{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;background:var(--card)}
+.more-group h3{padding:16px 18px 12px;font-size:16px;line-height:1.35}
+.more-entry{border:0;border-top:1px solid var(--border)}
+.more-profile:hover,.more-entry:hover{background:var(--bg2)}
+.more-footer{display:flex;margin-top:20px}
+#tab-more .more-footer .signout{color:var(--danger);background:transparent;border-color:transparent}
+#tab-more .more-footer .signout:hover{background:var(--card);border-color:var(--border)}
+@media(max-width:700px){
+#tab-more{padding-top:22px}.more-grid{grid-template-columns:minmax(0,1fr);gap:16px}.more-profile{margin-bottom:16px}
+}`;
+  document.head.appendChild(style);
+  host.innerHTML=`
+    <div class="admin-shell">
+      <header class="admin-header">
+        <button class="admin-back" type="button" onclick="closeAdmin()"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-left"></use></svg><span data-i18n="product.more">More</span></button>
+        <h1 class="admin-title" id="admin-title" tabindex="-1" data-i18n="admin.title">Admin</h1>
+        <p class="admin-subtitle" data-i18n="admin.subtitle">Manage trainers and their access to Apri.</p>
+      </header>
+      <nav class="admin-nav" aria-label="Admin sections" data-i18n-aria-label="admin.sectionsLabel">
+        <button class="admin-nav-button" type="button" data-admin-target="overview" aria-current="page" onclick="setAdminSection('overview')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span data-i18n="admin.overview">Overview</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="members" onclick="setAdminSection('members')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span data-i18n="admin.members">Members</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="access" onclick="setAdminSection('access')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-key"></use></svg><span class="admin-full-label" data-i18n="admin.accessRoles">Access &amp; Roles</span><span class="admin-short-label" data-i18n="admin.compactRoles">Roles</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="maintenance" onclick="setAdminSection('maintenance')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="admin-full-label" data-i18n="admin.maintenance">Maintenance</span><span class="admin-short-label" data-i18n="admin.compactCare">Sign-ins</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="diagnostics" onclick="setAdminSection('diagnostics')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="admin-full-label" data-i18n="admin.diagnostics">Diagnostics</span><span class="admin-short-label" data-i18n="admin.compactChecks">Checks</span></button>
+      </nav>
+      <div id="admin-source-state" role="status" hidden></div>
+      <div class="admin-filters" id="admin-filters" hidden>
+        <div class="admin-filter-controls">
+          <div class="app-search-shell"><svg class="ui-icon ui-icon-sm app-search-icon" aria-hidden="true"><use href="#ui-icon-search"></use></svg><input class="app-search-input" type="search" id="admin-search" autocomplete="off" spellcheck="false" aria-label="Search trainer name" data-i18n-aria-label="trainer.findPlaceholder" placeholder="Search" data-i18n-placeholder="tradeView.search"></div>
+          <select class="field-control" id="admin-filter" aria-label="Filter trainers" data-i18n-aria-label="admin.filterLabel">
+            <option value="all" data-i18n="common.all">All</option>
+            <option value="review" data-i18n="admin.filterReview">Review</option>
+            <option value="ready" data-i18n="admin.loginReady">Ready</option>
+            <option value="admins" data-i18n="admin.filterAdmins">Admins</option>
+            <option value="lists" data-i18n="admin.filterLists">With wants</option>
+            <optgroup label="Google linking" id="admin-google-options">
+              <option value="google-linked" data-i18n="admin.linkedShort">Linked</option>
+              <option value="google-missing" data-i18n="admin.unlinkedShort">Unlinked</option>
+              <option value="google-unknown" data-i18n="admin.googleUnknown">Unchecked</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="admin-filter-info"><span id="admin-results" role="status" aria-atomic="true"></span><button type="button" id="admin-clear" data-i18n="common.clear" hidden>Clear</button></div>
+      </div>
+      <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">Choose a total to see the trainers behind it.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div><div id="admin-review-summary"></div>
+        <section id="admin-google-summary" aria-labelledby="admin-google-title" hidden>
+          <div><h3 id="admin-google-title" data-i18n="admin.googleTitle">Google linking</h3>
+          <p data-i18n="admin.googleNote">Reported by Apri in the last 30 days. Unchecked trainers have no recent report.</p></div>
+          <div id="admin-google-totals"></div>
+        </section>
+      </section>
+      <section class="admin-section" data-admin-section="members" aria-labelledby="admin-members-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-members-heading" data-i18n="admin.members">Members</h2><p data-i18n="admin.membersHelp">View sign-in status, wants and recent activity.</p></div></div><div class="admin-member-list" id="admin-member-list"></div></section>
+      <section class="admin-section" data-admin-section="access" aria-labelledby="admin-access-heading" hidden>
+        <div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Manage access for existing trainers. New requests are paused.</p></div></div>
+        <div class="join-review" hidden><header><h3 data-i18n="join.reviewTitle">Google requests</h3><button class="btn btn-secondary" type="button" id="join-review-refresh" data-i18n="join.refresh" onclick="loadAdmissionReview()">Refresh</button></header><p id="join-review-status" role="status"></p><div id="join-review-list"></div></div>
+        <div id="pending-requests-section" style="display:none;margin-bottom:16px"><div class="sec" style="margin-top:0;display:flex;align-items:center;gap:6px"><span data-i18n="admin.pendingRequests">Pending requests</span> <span class="notif-badge" id="req-count-badge">0</span></div><div id="pending-requests-list"></div></div>
+        <div class="admin-role-list" id="admin-role-list"></div>
+      </section>
+      <section class="admin-section" data-admin-section="maintenance" aria-labelledby="admin-maintenance-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-maintenance-heading" data-i18n="admin.maintenance">Maintenance</h2><p data-i18n="admin.maintenanceHelp">Review sign-in issues first or find a trainer by name.</p></div><div class="admin-actions"><button class="btn-export btn btn-secondary" onclick="exportData()" data-i18n-aria-label="admin.exportBackup" aria-label="Export backup"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-download"></use></svg><span class="admin-full-label" data-i18n="admin.exportBackup">Export backup</span><span class="admin-short-label" data-i18n="admin.shortBackup">Backup</span></button></div></div><div id="backup-reminder-slot"></div><p class="admin-maintenance-note" id="admin-reset-safety-note"></p><div class="admin-maintenance-list" id="admin-maintenance-list"></div></section>
+      <section class="admin-section" data-admin-section="diagnostics" aria-labelledby="admin-diagnostics-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-diagnostics-heading" data-i18n="admin.diagnostics">Diagnostics</h2><p data-i18n="admin.diagnosticsHelp">Check sign-in records and view the archived security release.</p></div></div><div class="login-audit" id="login-audit-panel" style="display:none"></div><div class="security-box" id="security-panel"></div></section>
+    </div>
+  `;
+})();
+
 let adminSection='overview';
 const ADMIN_SECTIONS=Object.freeze(['overview','members','access','maintenance','diagnostics']);
+// Each list uses the same filters. Keep the toolbar mounted while live
+// snapshots replace rows, and never persist a trainer search.
+const adminLists=Object.freeze({members:'admin-member-list',access:'admin-role-list',maintenance:'admin-maintenance-list'});
+function resetAdminFilters(value='all'){
+  document.getElementById('admin-search').value='';
+  document.getElementById('admin-filter').value=value;
+}
+function clearAdminView(){
+  adminSection='overview';
+  adminSources.clear();
+  resetAdminFilters();
+  document.getElementById('admin-source-state').hidden=true;
+  clearAdminRecords();
+}
+function clearAdminRecords(){
+  document.getElementById('admin-filters').hidden=true;
+  document.getElementById('admin-review-summary').hidden=true;
+  document.getElementById('admin-google-summary').hidden=true;
+  document.getElementById('admin-google-totals').replaceChildren();
+  for(const id of [...Object.values(adminLists),'login-audit-panel','admin-review-summary','admin-summary-grid','admin-results']){
+    document.getElementById(id)?.replaceChildren();
+  }
+}
+function closeAdmin(){
+  switchTab('more');
+  document.getElementById('more-admin-link')?.focus({preventScroll:true});
+}
+function filterAdminRows(){
+  // The notice already reflects the current snapshot. Do not clone the
+  // full sign-in directory again for each character the owner types.
+  const list=document.getElementById('admin-source-state').hidden&&document.getElementById(adminLists[adminSection]);
+  const toolbar=document.getElementById('admin-filters');
+  toolbar.hidden=!list;
+  if(!list)return;
+  if(toolbar.nextElementSibling!==list)list.before(toolbar);
+  const search=document.getElementById('admin-search'),filter=document.getElementById('admin-filter');
+  search.setAttribute('aria-controls',list.id);
+  filter.setAttribute('aria-controls',list.id);
+  const query=search.value.trim().toLowerCase(),category=filter.value;
+  const clear=document.getElementById('admin-clear');
+  clear.hidden=!search.value&&category==='all';
+  let shown=0;
+  const rows=list.querySelectorAll('[data-admin-name]');
+  for(const row of rows){
+    const matches=row.dataset.adminName.toLowerCase().includes(query)&&
+      (category==='all'||row.dataset.adminGroups.split(' ').includes(category));
+    row.hidden=!matches;
+    if(matches)shown++;
+  }
+  list.hidden=!!rows.length&&!shown;
+  const label=shown?i18nCore.t('admin.matches',{shown:i18nCore.formatNumber(shown),total:i18nCore.formatNumber(rows.length)}):
+    rows.length?i18nCore.t('admin.noMatch'):'';
+  const result=document.getElementById('admin-results');
+  const text=category.startsWith('google-')?'Google · '+label:label;
+  if(result.textContent!==text)result.textContent=text;
+}
+function adminRowData(user){
+  const groups=user.unassessed?[]:[user.authOk?'ready':'review'];
+  if(user.owner||user.admin)groups.push('admins');
+  if(user.listed)groups.push('lists');
+  if(user.google)groups.push(user.google.group);
+  return `data-admin-name="${escAttr(user.u)}" data-admin-groups="${groups.join(' ')}"`;
+}
+function adminActionLabel(key,user){
+  return `aria-label="${escAttr(i18nCore.t(key)+' · '+user)}"`;
+}
+document.getElementById('admin-search')?.addEventListener('input',filterAdminRows);
+document.getElementById('admin-filter')?.addEventListener('change',filterAdminRows);
+document.getElementById('admin-clear')?.addEventListener('click',()=>{
+  resetAdminFilters();filterAdminRows();document.getElementById('admin-search').focus();
+});
+function openAdminFilter(category){
+  if(!protectedOwnerSession())return;
+  resetAdminFilters(category);
+  setAdminSection(category==='admins'?'access':category==='review'?'maintenance':'members',{focus:true});
+}
+function inspectSignIn(username){
+  if(!protectedOwnerSession())return;
+  setAdminSection('diagnostics',{focus:true});
+  const target=auditRowFor(username);
+  if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'});}
+}
+function auditRowFor(username){
+  return Array.from(document.querySelectorAll('#login-audit-panel [data-audit-name]'))
+    .find(row=>row.dataset.auditName===username);
+}
+function restoreAdminRowFocus(previous,section){
+  if(!previous||previous.isConnected||section!==adminSection||document.activeElement!==document.body)return;
+  const action=previous.dataset.adminUserAction,username=previous.dataset.username,category=previous.dataset.adminFilter;
+  const button=previous.dataset.auditName?auditRowFor(previous.dataset.auditName):category?document.querySelector(`[data-admin-filter="${category}"]`):adminActionButton(action,username);
+  (button&&!button.disabled?button:document.querySelector('[data-admin-target][aria-current]'))?.focus({preventScroll:true});
+}
+function adminRosterNotice(){
+  if(!adminSources.size)return '';
+  const states=[...adminSources.values(),managedLoginDirectory.snapshot().status];
+  if(states.includes('error'))return 'admin.partialRecords';
+  return states.every(state=>state==='loaded')?'':'admin.loadingRecords';
+}
+function renderAdminRosterState(){
+  const el=document.getElementById('admin-source-state'),key=adminRosterNotice();
+  const message=key?i18nCore.t(key):'';
+  el.hidden=!key;
+  if(el.textContent!==message)el.textContent=message;
+  return !key;
+}
 function setAdminSection(section,{focus=false}={}){
   if(adminSection==='access'&&section!=='access'){clearMemberInputs();reconcileUpdateNotice();}
   adminSection=ADMIN_SECTIONS.includes(section)?section:'overview';
@@ -12379,15 +12894,48 @@ function setAdminSection(section,{focus=false}={}){
     if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
   document.querySelectorAll('[data-admin-section]').forEach(panel=>{panel.hidden=panel.dataset.adminSection!==adminSection;});
+  filterAdminRows();
   const requests=document.querySelector('.join-review');
   if(requests)requests.hidden=!GOOGLE_REVIEW_ENABLED;
   if(GOOGLE_REVIEW_ENABLED&&adminSection==='access'&&!admissionLoaded)loadAdmissionReview();
-  if(focus)document.querySelector(`[data-admin-section="${adminSection}"] h2`)?.focus?.({preventScroll:true});
+  if(focus){
+    const heading=document.querySelector(`[data-admin-section="${adminSection}"] h2`);
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'nearest'});
+  }
 }
 function adminRelativeTime(timestamp){
   return timestamp?i18nCore.relativeTimeFromTimestamp(timestamp):i18nCore.t('admin.never');
 }
+const googleProgressGroups=Object.freeze({
+  'google-linked':'admin.googleLinked','google-missing':'admin.googleMissing','google-unknown':'admin.googleUnknown'
+});
+function adminGoogleReport(username,profile,now){
+  if(!protectedOwnerSession())return null;
+  const uid=profile.authUid,index=uid&&allData.authIndex?.[uid];
+  const report=index?.username===username?index.googleLink:null;
+  const valid=typeof report?.linked==='boolean'&&Number.isSafeInteger(report.checkedAt)&&
+    report.checkedAt>0&&report.checkedAt<=now+5*60*1000&&now-report.checkedAt<30*86400000&&
+    (report.linked||profile.loginMethod!=='google')&&profile.identityKind!=='provider_only'&&profile.legacyAccessConfigured!==false;
+  return valid?{group:report.linked?'google-linked':'google-missing',at:report.checkedAt}:{group:'google-unknown',at:null};
+}
+function adminGoogleLabel(google){
+  if(!google)return '';
+  const label=i18nCore.t(googleProgressGroups[google.group]);
+  const detail=google.at?label+' · '+adminRelativeTime(google.at):i18nCore.t('admin.googleUnchecked');
+  return `<span class="admin-google-label">${escHtml(detail)}</span>`;
+}
+function renderGoogleProgress(users){
+  const panel=document.getElementById('admin-google-summary'),totals=document.getElementById('admin-google-totals');
+  panel.hidden=!protectedOwnerSession()||!users.length;
+  document.getElementById('admin-google-options').label=i18nCore.t('admin.googleTitle');
+  totals.innerHTML=panel.hidden?'':Object.entries(googleProgressGroups).map(([group,key])=>{
+    const count=users.filter(user=>user.google?.group===group).length;
+    return `<button type="button" data-admin-filter="${group}"><strong>${escHtml(i18nCore.formatNumber(count))}</strong><span>${escHtml(i18nCore.t(key))}</span>${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</button>`;
+  }).join('');
+}
 function adminUserRows(){
+  const now=Date.now();
   const iAmOwner=allData.users?.[cur]?.isOwner||cur===OWNER;
   return Object.entries(allData.users||{}).sort((a,b)=>
     lastLoginTime(b[0],b[1])-lastLoginTime(a[0],a[1])||alphaCompare(a[0],b[0])
@@ -12396,23 +12944,25 @@ function adminUserRows(){
     const canonical=activity?.schemaVersion===1&&Number.isSafeInteger(activity.updatedAt)&&activity.updatedAt>=0&&Number.isSafeInteger(activity.listed)&&activity.listed>=0;
     const listed=canonical?activity.listed:Object.keys(allData.wishlist?.[u]||{}).length;
     const updated=canonical?activity.updatedAt:d.lastUpdated,viewed=d.lastSeen||(d.authUid&&allData.authIndex?.[d.authUid]?.lastSeen);
-    const dir=allData.loginDirectory?.[u]||{};
-    const googleOnly=d.loginMethod==='google';
-    const authOk=!!(d.authUid&&(googleOnly||d.authEmail&&dir.authReady));
-    const authIssues=[
-      !d.authUid?i18nCore.t('admin.missingAuthUid'):'',
-      !googleOnly&&!d.authEmail?i18nCore.t('admin.missingEmail'):'',
-      !googleOnly&&!dir.authReady?i18nCore.t('admin.directoryNotReady'):''
-    ].filter(Boolean);
+    const {legacy,issues:authIssues,unassessed}=adminSignInRecord(u,d);
+    const authOk=!unassessed&&!authIssues.length;
     const owner=u===OWNER||d.isOwner;
     const admin=d.isAdmin&&!owner;
-    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,owner,admin,canChangeRole:iAmOwner&&u!==cur&&u!==OWNER,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
+    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,google:adminGoogleReport(u,d,now),canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
   });
 }
+function adminSignInBadge(user){
+  const style=user.unassessed?'':user.authOk?'ok':'warn';
+  const key=user.unassessed?'admin.providerManaged':user.authOk?'admin.loginReady':'admin.needsRepair';
+  return `<span class="acct-pill ${style}">${escHtml(i18nCore.t(key))}</span>`;
+}
 function adminUserAction(event){
+  const shortcut=event.target.closest('[data-admin-filter]');
+  if(shortcut){openAdminFilter(shortcut.dataset.adminFilter);return;}
   const control=event.target.closest('[data-admin-user-action]');if(!control)return;
   const username=control.dataset.username||'',action=control.dataset.adminUserAction;
   if(action==='toggle-role')toggleAdmin(username,control.dataset.makeAdmin==='true');
+  else if(action==='inspect')inspectSignIn(username);
   else if(action==='reset')openReset(username);
   else if(action==='reset-existing')openExistingPinReset(username);
   else if(action==='repair')repairAccount(username);
@@ -12420,26 +12970,28 @@ function adminUserAction(event){
 }
 document.getElementById('tab-admin')?.addEventListener('click',adminUserAction);
 function renderAdmin(){
+  if(!document.getElementById('tab-admin')?.classList.contains('active'))return;
   const memberList=document.getElementById('admin-member-list');if(!memberList)return;
+  const previous=document.activeElement?.closest('[data-admin-user-action],[data-admin-filter],[data-audit-name]'),section=adminSection;
+  const complete=renderAdminRosterState();
   renderSecurityPanel();
-  renderLoginAudit();
+  renderLoginAudit(complete);
   const resetSafetyNote=document.getElementById('admin-reset-safety-note');
-  if(resetSafetyNote)resetSafetyNote.textContent=i18nCore.t('admin.establishedResetUnavailable');
+  if(resetSafetyNote)resetSafetyNote.textContent=i18nCore.t('admin.secureRepairRequired');
+  if(!complete){
+    clearAdminRecords();
+    setAdminSection(adminSection);
+    return;
+  }
   const users=adminUserRows();
-  const summary=document.getElementById('admin-summary-grid');
-  const admins=users.filter(user=>user.owner||user.admin).length;
-  const ready=users.filter(user=>user.authOk).length;
-  const activeLists=users.filter(user=>user.listed>0).length;
-  if(summary)summary.innerHTML=[
-    ['admin.members',users.length],['admin.admins',admins],['admin.loginReadyAccounts',ready],['admin.activeLists',activeLists]
-  ].map(([key,value])=>`<div class="admin-summary-card"><span class="admin-summary-value">${escHtml(i18nCore.formatNumber(value))}</span><span class="admin-summary-label">${escHtml(i18nCore.t(key))}</span></div>`).join('');
+  renderAdminSummary(users);
+  renderGoogleProgress(users);
   memberList.innerHTML=users.length?users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const activityColor=freshnessColor(freshnessClass(user.updated));
-    return`<article class="admin-member-row">
-      <div class="admin-member-identity"><div class="av" style="width:36px;height:36px;font-size:12px;border:2px solid ${activityColor}">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
-      <div class="admin-member-status"><span class="acct-pill ${user.authOk?'ok':'warn'}">${escHtml(i18nCore.t(user.authOk?'admin.loginReady':'admin.needsRepair'))}</span>${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}</div>
+    return`<article class="admin-member-row" ${adminRowData(user)}>
+      <div class="admin-member-identity"><div class="av" aria-hidden="true">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
+      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
       <div class="admin-member-meta"><span>${escHtml(i18nCore.t(user.canonical?'admin.canonicalEntries':'admin.legacyEntries',{count:i18nCore.formatNumber(user.listed)}))}</span><span>${escHtml(!user.canonical&&!user.updated?i18nCore.t('admin.earlierUpdateUnknown'):i18nCore.t(user.canonical?'admin.updated':'admin.legacyUpdated',{time:adminRelativeTime(user.updated)}))}</span><span>${escHtml(i18nCore.t('admin.viewed',{time:adminRelativeTime(user.viewed)}))}</span></div>
       <span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span>
     </article>`;
@@ -12448,22 +13000,51 @@ function renderAdmin(){
   if(roleList)roleList.innerHTML=users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
-    return`<article class="admin-role-row"><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
+    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
+    return`<article class="admin-role-row" ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
   }).join('');
   const maintenanceList=document.getElementById('admin-maintenance-list');
-  if(maintenanceList)maintenanceList.innerHTML=users.map(user=>{
-    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row"><div class="admin-maintenance-copy"><strong>${escHtml(user.u)}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div></article>`;
-    const repairTitle=user.canMaintain?i18nCore.t(user.authOk?'admin.repairLogin':'admin.repairOrReset'):i18nCore.t('admin.ownerRepairOnly');
-    const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?`<button class="rpin" type="button" data-admin-user-action="reset-existing" data-username="${escAttr(user.u)}">${escHtml(i18nCore.t('admin.resetPin'))}</button>`:user.canMaintain&&!user.established?`<button class="rpin" type="button" data-admin-user-action="reset" data-username="${escAttr(user.u)}">${escHtml(i18nCore.t('admin.resetPin'))}</button>`:'';
-    const repairAction=user.canMaintain?`<button class="rpin" type="button" data-admin-user-action="repair" data-username="${escAttr(user.u)}" title="${escAttr(repairTitle)}">${escHtml(i18nCore.t('admin.repairAccount'))}</button>`:'';
-    const explanation=user.established?i18nCore.t('admin.secureRepairRequired'):i18nCore.t('admin.firstUseResetAvailable');
-    return`<article class="admin-maintenance-row"><div class="admin-maintenance-copy"><strong>${escHtml(user.u)}</strong><span>${escHtml(explanation)}</span></div><span class="acct-pill ${user.authOk?'ok':'warn'}">${escHtml(i18nCore.t(user.authOk?'admin.loginReady':'admin.needsRepair'))}</span><div class="admin-maintenance-actions">${resetAction}${repairAction}</div></article>`;
+  if(maintenanceList)maintenanceList.innerHTML=[...users].sort((a,b)=>Number(a.authOk)-Number(b.authOk)).map(user=>{
+    const name=escHtml(user.u),attrs=adminRowData(user);
+    const badge=adminSignInBadge(user);
+    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div>${badge}</article>`;
+    if(!user.legacy)return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong></div>${badge}</article>`;
+    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${escHtml(i18nCore.t(key))}</button>`;
+    const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?button('reset-existing','admin.resetPin'):user.canMaintain&&!user.established?button('reset','admin.resetPin'):'';
+    const repairAction=!user.canMaintain||user.authOk?'':!user.established?button('repair','admin.repairAccount'):
+      allData.users?.[cur]?.isAdmin?button('inspect','admin.viewIssue'):'';
+    const explanation=user.established?user.authIssues.join(' · '):i18nCore.t('admin.firstUseResetAvailable');
+    return`<article class="admin-maintenance-row" ${attrs}>
+      <div class="admin-maintenance-copy"><strong>${name}</strong>${explanation?`<span>${escHtml(explanation)}</span>`:''}</div>
+      ${badge}
+      ${resetAction||repairAction?`<div class="admin-maintenance-actions">${repairAction}${resetAction}</div>`:''}
+    </article>`;
   }).join('');
   setAdminSection(adminSection);
   syncMemberLoginControls();
+  restoreAdminRowFocus(previous,section);
 }
 
+function renderAdminSummary(users){
+  const summary=document.getElementById('admin-summary-grid');
+  const admins=users.filter(user=>user.owner||user.admin).length;
+  const ready=users.filter(user=>user.authOk).length;
+  const activeLists=users.filter(user=>user.listed>0).length;
+  const categories=['all','admins','ready','lists'],icons=['users','shield','key','list'];
+  if(summary)summary.innerHTML=[
+    ['admin.members',users.length],['admin.admins',admins],['admin.loginReadyAccounts',ready],['admin.activeLists',activeLists]
+  ].map(([key,value],i)=>`<button type="button" class="admin-summary-card" data-admin-filter="${categories[i]}">
+    ${uiIconMarkup(icons[i])}<span class="admin-summary-value">${escHtml(i18nCore.formatNumber(value))}</span>
+    <span class="admin-summary-label">${escHtml(i18nCore.t(key))}</span>${uiIconMarkup('chevron-right','ui-icon admin-card-arrow')}
+  </button>`).join('');
+  const review=document.getElementById('admin-review-summary'),count=users.filter(user=>user.authIssues.length).length;
+  review.hidden=!users.some(user=>!user.unassessed);
+  review.classList.toggle('needs-review',!!count);
+  review.innerHTML=count?`${uiIconMarkup('activity')}<div><h3>${escHtml(i18nCore.t('admin.reviewTitle'))} <span>${escHtml(i18nCore.formatNumber(count))}</span></h3>
+    <p>${escHtml(i18nCore.t('admin.reviewHint'))}</p></div>
+    <button class="btn btn-primary" type="button" data-admin-filter="review">${escHtml(i18nCore.t('admin.reviewAction'))}${uiIconMarkup('chevron-right')}</button>`:
+    `${uiIconMarkup('check')}<p>${escHtml(i18nCore.t('admin.reviewClear'))}</p>`;
+}
 // The dedicated backend independently enforces the pinned owner and identity boundary.
 function legacyPinResetAvailable(){return protectedOwnerSession();}
 function legacyPinResetFailure(error){
@@ -12584,9 +13165,9 @@ function adminActionButton(action,username){
   return Array.from(document.querySelectorAll('[data-admin-user-action]')).find(node=>
     node.dataset.adminUserAction===action&&node.dataset.username===username&&node.getClientRects().length);
 }
-function returnToMemberAction(username){
+function returnToMemberAction(username,action='repair'){
   if(activeTabName()!=='admin'||privatePinSheet||_modalActiveId)return;
-  const control=adminActionButton('repair',username);
+  const control=adminActionButton(action,username);
   (control||document.querySelector('[data-admin-target][aria-current]'))?.focus();
 }
 function startMemberLogin(){
@@ -12604,7 +13185,7 @@ function finishMemberLogin(session){
 }
 function syncMemberLoginControls(){
   const busy=!!memberLoginTask?.current();
-  for(const node of document.querySelectorAll('#join-review-list button,#join-review-refresh,#pending-requests-list button,[data-admin-user-action="repair"],[data-admin-user-action="reset"]')){
+  for(const node of document.querySelectorAll('#join-review-list button,#join-review-refresh,#pending-requests-list button,[data-admin-user-action="repair"],[data-admin-user-action="reset"],[data-admin-user-action="repair-directory"],.login-audit-actions button')){
     node.disabled=busy;
     if(busy)node.setAttribute('aria-busy','true');else node.removeAttribute('aria-busy');
   }
@@ -13870,14 +14451,23 @@ function selectSettingsSection(section='profile',options={}){
   if(!SETTINGS_SECTIONS.includes(section))section='profile';
   if(_settingsContext!=='account')section='language';
   const previous=_settingsSection;
+  if(section==='language'){
+    const status=document.getElementById('settings-language-status');
+    if(status?.classList.contains('is-saved')){
+      status.classList.remove('is-saved');
+      status.textContent=i18nCore.t('settings.languageDescription');
+    }
+  }
   if(section!=='profile'||options.keepList)closeAvatarPicker(false);
   if(previous==='security'&&(section!==previous||options.keepList))clearSettingsPinDraft();
   _settingsSection=section;
   renderBackgroundTransfer();
   document.querySelectorAll('[data-settings-section]').forEach(panel=>{panel.hidden=panel.dataset.settingsSection!==section;const heading=panel.querySelector('h2');if(heading)heading.tabIndex=-1;});
   document.querySelectorAll('[data-settings-target]').forEach(button=>{const active=button.dataset.settingsTarget===section;button.setAttribute('aria-current',active?'page':'false');});
-  const layout=document.getElementById('settings-layout');if(!options.keepList)layout?.classList.remove('mobile-list');
-  const detail=document.getElementById('settings-detail');if(detail&&previous!==section&&options.resetScroll!==false)detail.scrollTop=0;
+  const layout=document.getElementById('settings-layout'),fromList=!options.keepList&&layout?.classList.contains('mobile-list');
+  if(fromList)layout.classList.remove('mobile-list');
+  const detail=document.getElementById('settings-detail');
+  if(detail&&(fromList||previous!==section)&&options.resetScroll!==false)detail.scrollTop=0;
   if(_settingsContext==='account'&&options.updateHistory!==false&&document.getElementById('settings-modal')?.classList.contains('open'))writeSettingsRoute(section,{mode:options.historyMode||'push'});
   if(options.focus!==false)requestAnimationFrame(()=>{
     const panel=document.querySelector(`[data-settings-section="${section}"]`);
@@ -13885,6 +14475,15 @@ function selectSettingsSection(section='profile',options={}){
     if(!panel||panel.hidden||panel.contains(document.activeElement))return;
     panel.querySelector('h2')?.focus({preventScroll:true});
   });
+}
+// Reveal the selected row inside a short phone sheet without scrolling
+// the page behind it or losing the saved position on Close.
+function scrollSettingsRowIntoView(target){
+  const nav=target?.closest('.mobile-list .settings-nav');
+  if(!nav)return;
+  const row=target.getBoundingClientRect(),area=nav.getBoundingClientRect();
+  if(row.top<area.top)nav.scrollTop-=area.top-row.top+6;
+  else if(row.bottom>area.bottom)nav.scrollTop+=row.bottom-area.bottom+6;
 }
 function showSettingsSectionList(options={}){
   document.getElementById('background-transfer')?.remove();
@@ -13895,7 +14494,12 @@ function showSettingsSectionList(options={}){
   document.getElementById('settings-layout')?.classList.add('mobile-list');
   if(route.section&&options.updateHistory!==false&&history.state?.settingsPanel&&Number(history.state?.settingsDepth)>1&&history.state?.settingsSection===route.section&&history.state?.settingsParentSection==null){history.back();return;}
   if(route.section&&options.updateHistory!==false)writeSettingsRoute(null,{mode:'replace'});
-  requestAnimationFrame(()=>document.querySelector(`[data-settings-target="${_settingsSection}"]`)?.focus({preventScroll:true}));
+  requestAnimationFrame(()=>{
+    const button=document.querySelector(`.mobile-list [data-settings-target="${_settingsSection}"]`);
+    if(!button?.getClientRects().length)return;
+    button.focus({preventScroll:true});
+    scrollSettingsRowIntoView(button);
+  });
 }
 function settingsDetailIsOpenOnMobile(){return!matchMedia(SETTINGS_DESKTOP_QUERY).matches&&!document.getElementById('settings-layout')?.classList.contains('mobile-list')&&_settingsContext==='account';}
 function openSettingsPanel(context='public',options={}){
@@ -14464,6 +15068,7 @@ function openModal(id,options={}){
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
     const target=visible(preferred)?preferred:controls()[0];
     if(target)target.focus(id==='settings-modal'?{preventScroll:true}:undefined);
+    if(id==='settings-modal')scrollSettingsRowIntoView(target);
   },50);
   _modalKeyHandler=ev=>{
     if(_modalActiveId!==id||!m.classList.contains('open'))return;
@@ -16660,7 +17265,21 @@ function applyTheme(theme){
   syncAppearanceControls();
 }
 function setSettingsTheme(theme){applyTheme(theme);}
+// Read the same device preferences the controls use. Never use a pending
+// profile edit, provider credential or email as an account label.
+function syncPreferenceLabels(){
+  const theme=lsGet('pogoTheme','auto');
+  const values={
+    profile:cur||'',
+    appearance:i18nCore.t(theme==='dark'?'settings.themeDark':theme==='light'?'settings.themeLight':'settings.themeSystem'),
+    language:document.getElementById('settings-language')?.selectedOptions[0]?.textContent||''
+  };
+  document.querySelectorAll('[data-preference-value]').forEach(node=>{
+    node.textContent=values[node.dataset.preferenceValue]||'';
+  });
+}
 function syncAppearanceControls(){
+  syncPreferenceLabels();
   const theme=lsGet('pogoTheme','auto'),dark=effectiveTheme(theme)==='dark',wallpaper=activeWallpaper();
   document.querySelectorAll('[data-settings-theme]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.settingsTheme===theme)));
   const hidden=document.getElementById('prof-wallpaper');if(hidden)hidden.value=wallpaper;
@@ -18507,25 +19126,25 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
   style.id='owner-list-tools';
   style.textContent=String.raw`.google-invite:not([hidden]){
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;
-  margin:0 0 18px;padding:12px 8px 12px 18px;border-radius:var(--radius-lg);
-  background:color-mix(in srgb,var(--accent) 10%,var(--card));
-  border:1px solid color-mix(in srgb,var(--accent) 33%,var(--border))
+  margin:0 0 16px;padding:13px 10px 13px 18px;border-radius:var(--radius-lg);
+  background:color-mix(in srgb,var(--accent) 8%,var(--card));
+  border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border))
 }
+.google-invite-copy{min-width:0;overflow-wrap:anywhere}
+.google-invite-copy strong{color:var(--text);font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
+#google-invite-action,#google-invite-dismiss{min-width:0;min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;padding:8px 12px;font-size:14px;line-height:1.3}
+#google-invite-dismiss{color:var(--muted);background:transparent;border-color:transparent}
+#google-invite-dismiss:hover{color:var(--text);background:var(--surface-hover)}
 @media(min-width:768px){
   .google-invite:not([hidden]){margin-top:14px}
 }
-.google-invite-copy{min-width:0;overflow-wrap:anywhere}
-.google-invite-copy strong{color:var(--text);font-size:16px;letter-spacing:-.015em;line-height:1.3}
-.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
-#google-invite-action{min-height:44px;background:var(--card);border-color:var(--control-border);color:var(--text);white-space:normal}
-#google-invite-action:hover{background:var(--surface-hover)}
-#google-invite-dismiss{color:var(--muted);min-height:44px;min-width:44px}
-@media(max-width:640px){
-  .google-invite:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:9px 0;padding:13px 12px;margin-bottom:14px}
-  #google-invite-dismiss{grid-area:1/2;align-self:start;margin:-10px -8px 0 0}
-  #google-invite-action{grid-column:1/-1;width:100%}
+@media(max-width:760px){
+  .google-invite:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px;padding:13px 12px 10px;margin-bottom:14px}
+  .google-invite-copy{grid-column:1/-1}
   .google-invite-copy strong{font-size:15px}
-  .google-invite-copy p{font-size:13px}
+  .google-invite-copy p,#google-invite-action,#google-invite-dismiss{font-size:13px}
+  #google-invite-action,#google-invite-dismiss{padding-inline:5px}
 }
 .import-preview{
   max-height:clamp(156px,44dvh,420px);overflow:auto;overscroll-behavior:contain;
@@ -19769,48 +20388,12 @@ async function previewPreservedFavorites(candidateIds){
   const button=(label,handler,cls='btn btn-secondary')=>{
     const b=element('button',label,cls);b.type='button';b.onclick=handler;return b;
   };
-  let expanded=false,filter='*',marks=new Map(),pending=null;
+  let expanded=false,filter='*',marks=new Map();
   function owner(){
     return JSON.stringify([cur,auth?.currentUser?.uid,_sessionTransientGeneration]);
   }
-  function cancelDone(){
-    clearTimeout(pending?.timer);pending=null;
-    const bar=byId('prep-pending');bar.hidden=true;bar.replaceChildren();
-    document.querySelectorAll('.prep-wait').forEach(row=>row.classList.remove('prep-wait'));
-  }
-  function complete(target){
-    if(wantsRemovalBusy||pending){byId('prep-pending').querySelector('button')?.focus();return;}
-    const key=target.closest('.wants-row')?.dataset.key;
-    const rows=combinedGroups().find(g=>combinedKey(g[0])===key);
-    if(!rows||!cur||!auth?.currentUser?.uid)return;
-    const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');
-    const matches=group=>session===owner()&&JSON.stringify(group)===signature;
-    const undo=button(t('undo'),()=>{
-      cancelDone();
-      if(session!==owner())return;
-      // Sync or a layout change can replace the button during the grace period.
-      const row=combinedRowCache.get(key)?.row;
-      const action=row?.querySelector('.prep-done');
-      if(action?.getClientRects().length)action.focus();
-      else if(row?.getClientRects().length)focusWantRow(row);
-      else byId('wants-add-name')?.focus();
-    });
-    bar.replaceChildren(element('span',t('pending')+' · '+productShareDescription(rows[0])),undo);
-    bar.hidden=false;target.closest('.myrow').classList.add('prep-wait');
-    pending={timer:setTimeout(()=>{
-      cancelDone();
-      if(session!==owner())return;
-      const group=combinedGroups().find(g=>combinedKey(g[0])===key);
-      if(wantsRemovalBusy||!group||!matches(group)){toast(i18nCore.t('removal.changed'));return;}
-      void removeWantsGroups([key],target,{matches});
-    },8000)};
-  }
-  byId('combined-list').addEventListener('click',event=>{
-    const target=event.target.closest('.prep-done');
-    if(target)complete(target);
-  });
   function reset(){
-    cancelDone();expanded=false;filter='*';marks.clear();importScan?.reset();
+    expanded=false;filter='*';marks.clear();importScan?.reset();
   }
   function planFor(member,scope){
     if(member?.status!=='available'||!member.listSnapshot)return null;

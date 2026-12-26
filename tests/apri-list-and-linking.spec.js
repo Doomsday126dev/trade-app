@@ -30,15 +30,22 @@ async function oneSymbol(page,name,symbol,label){
   await expect(card.locator('.share-pcard-sprite-wrap')).not.toContainText(/[♀♂]/);
 }
 
-test('an unlinked trainer can dismiss the prompt for this tab without losing the account action',async({page})=>{
+test('an unlinked trainer can snooze for a week across reloads without losing the account action',async({page})=>{
   await enter(page);
   const dismiss=page.locator('#google-invite-dismiss');
   await expect(dismiss).toBeVisible();
+  await expect(dismiss).toHaveText('Remind in a week');
+  await expect(page.locator('#google-invite')).toContainText('PIN sign-in will be retired');
+  await expect(page.locator('#google-invite')).toContainText('Your PIN still works for now.');
   // Complete the login's regular sync and presence writes before observing dismissal.
   await settled(page);
   await page.waitForFunction(()=>__bootWrites.includes('users/LunaTrail/lastSeen'));
   const writes=await page.evaluate(()=>__bootWrites.slice());
+  const start=await page.evaluate(()=>Date.now());
   await dismiss.click();
+  const {end,until}=await page.evaluate(uid=>({end:Date.now(),until:Number(localStorage.getItem('apri:google-invite:'+uid))}),owner.uid);
+  expect(until).toBeGreaterThanOrEqual(start+7*86400000);
+  expect(until).toBeLessThanOrEqual(end+7*86400000);
   await expect(page.locator('#google-invite')).toBeHidden();
   await expect(page.locator('#account-trigger')).toBeFocused();
   expect(await page.evaluate(()=>__bootWrites)).toEqual(writes);
@@ -51,20 +58,88 @@ test('an unlinked trainer can dismiss the prompt for this tab without losing the
   await expect(page.locator('#settings-account-security')).toBeVisible();
 });
 
-test('Rows names the reversible Done action and a trainer’s share shows just one gender symbol',async({page})=>{
+test('the reminder respects other tabs, ignores a different trainer and returns when due',async({page})=>{
+  await enter(page);
+  const notice=page.locator('#google-invite');
+  await expect(notice).toBeVisible();
+  const otherTab=await page.context().newPage();
+  const url=new URL('./snooze-test',page.url()).href;
+  await otherTab.route(url,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Other tab</title>'}));
+  await otherTab.goto(url);
+  const snooze=(uid,ms)=>otherTab.evaluate(({uid,ms})=>{
+    localStorage.setItem('apri:google-invite:'+uid,String(Date.now()+ms));
+  },{uid,ms});
+  await snooze(owner.uid,86400000);
+  await expect(notice).toBeHidden();
+  await snooze('other-test-uid',-1);
+  await snooze(owner.uid,800);
+  await expect(notice).toBeHidden();
+  await expect(notice).toBeVisible();
+  await snooze('other-test-uid',86400000);
+  await page.reload();
+  await expect(page.locator('#combined-list .wants-row').first()).toBeVisible();
+  await expect(notice).toBeVisible();
+  await otherTab.close();
+});
+
+test('only a bound trainer can report Google status and an interrupted write cannot affect the list',async({page})=>{
+  await enter(page);await settled(page);
+  const report=await page.evaluate(uid=>JSON.parse(localStorage.getItem('__bootMockRemote')).authIndex[uid].googleLink,owner.uid);
+  expect(report).toEqual({linked:false,checkedAt:expect.any(Number)});
+  const results=await page.evaluate(async()=>{
+    const user=auth.currentUser,prior=update,session=_sessionTransientGeneration;
+    const writes=[],reloads=[];
+    update=async({path},body)=>{
+      writes.push({path,body});
+      if(writes.length===1)throw new Error('Interrupted report');
+    };
+    try{
+      user.reload=async()=>{reloads.push(true);};
+      reportGoogleLink();reportGoogleLink({refresh:true});
+      const deduplicated=!writes.length&&!reloads.length;
+      user.providerData.push({providerId:'google.com',email:'test@example.invalid'});
+      reportGoogleLink();await Promise.resolve();
+      const failed=googleLinkReport.failed;
+      reportGoogleLink();
+      const throttled=writes.length===1;
+      googleLinkReport.at-=61000;
+      reportGoogleLink();await Promise.resolve();
+      const recovered=!googleLinkReport.failed&&!googleLinkReport.pending;
+      user.providerData=[];
+      reportGoogleLink();
+      let finish;
+      user.reload=()=>new Promise(resolve=>{finish=resolve;});
+      user.providerData=[{providerId:'password'}];
+      reportGoogleLink({refresh:true});
+      _sessionTransientGeneration++;
+      finish();await Promise.resolve();
+      return {deduplicated,failed,throttled,recovered,writes};
+    }finally{
+      _sessionTransientGeneration=session;
+      update=prior;delete user.reload;
+    }
+  });
+  const call={path:'authIndex/'+owner.uid,body:{googleLink:{linked:true,checkedAt:expect.any(Number)}}};
+  expect(results).toEqual({deduplicated:true,failed:true,throttled:true,recovered:true,writes:[call,call]});
+  await expect(page.locator('#combined-list .wants-row').first()).toBeVisible();
+  await expect(page.locator('#google-invite')).toBeVisible();
+});
+
+test('Rows omit completion shortcuts and a trainer’s share shows just one gender symbol',async({page})=>{
   await enter(page);
   await page.locator('#trade-scope').selectOption('H');
   await page.locator('#wants-layout').click();
-  const done=page.locator('.wants-row[data-name=Indeedee] .prep-done');
-  await expect(done).toHaveText('Done');
-  await expect(done).toHaveAccessibleName(/Mark done.*Indeedee/);
-  expect(await done.evaluate(el=>['::before','::after'].map(p=>getComputedStyle(el,p).content).join(''))).not.toMatch(/[✔✓☑]/);
-  await done.click();
-  // Switch layouts while Undo is available, replacing the original control.
-  await page.locator('#wants-layout').click();
-  await page.locator('#wants-layout').click();
-  await page.locator('#prep-pending button').click();
-  await expect(done).toBeFocused();
+  const row=page.locator('.wants-row[data-name=Indeedee]');
+  await expect(row.locator('.myrow-edit')).toBeVisible();
+  for(const layout of ['rows','cards','rows']){
+    await expect(page.locator('#combined-list .prep-done, #prep-pending')).toHaveCount(0);
+    await expect(row.getByRole('button',{name:/mark done|^done$/i})).toHaveCount(0);
+    expect(await row.evaluate(el=>[...el.querySelectorAll('button')].some(button=>
+      [button.innerText,...['::before','::after'].map(p=>getComputedStyle(button,p).content)]
+      .some(label=>/[✔✓☑]/.test(label))))).toBe(false);
+    await expect(row.locator('.mctrl button')).toHaveCount(layout==='rows'?2:0);
+    await page.locator('#wants-layout').click();
+  }
   await page.locator('#nav-find').click();
   await page.locator('[data-discovery-mode=trainers]').click();
   await page.locator('#find-trainer-input').fill(other);

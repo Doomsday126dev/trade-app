@@ -26,6 +26,13 @@ async function signIn(page,trainer,uid){
   await identity(page,trainer,uid);
   await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
 }
+async function assertReport(page,uid,linked){
+  await page.waitForFunction(value=>googleLinkReport?.pending===false&&googleLinkReport.linked===value,linked,{timeout:6000});
+  const entry=await ok(db('fixture','authIndex/'+uid+'/googleLink'));
+  assert.equal(entry?.linked,linked);
+  assert.ok(Number.isSafeInteger(entry.checkedAt));
+  assert.deepEqual(Object.keys(entry).sort(),['checkedAt','linked']);
+}
 async function settings(page){
   const action='[data-provider="google"] [data-provider-action]';
   await page.click('#account-trigger');
@@ -121,11 +128,24 @@ for(const engine of ['chromium','webkit']){
       assert.equal(Object.values(edited.tradeEntries).filter(row=>row.deleted).length,remove?1:0);
       assert.deepEqual(edited.migrations,before.migrations);
       await checkSharedList('M');
+      // Capture every painted list, including the brief interval between
+      // the old per-list reads and the account listener becoming ready.
+      await fast.addInitScript(()=>{
+        window.reloadLists=[];
+        new MutationObserver(()=>{
+          const rows=document.querySelectorAll('#combined-list .wants-row');
+          if(!rows.length)return;
+          const names=Array.from(rows,row=>row.dataset.name+':'+row.dataset.priority).sort().join(',');
+          if(names!==reloadLists.at(-1))reloadLists.push(names);
+        }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-name','data-priority']});
+      });
       await fast.reload();
       await identity(fast,trainer,uid);
       await fast.locator('#combined-list .wants-row[data-name="Bulbasaur"][data-priority="M"]').waitFor();
       assert.equal(await fast.locator('#combined-list .wants-row[data-name="Eevee"]').count(),remove?0:1);
       await checkSharedList('M');
+      await fast.waitForFunction(()=>!initialListLoad&&accountSyncProjectionReady());
+      assert.deepEqual(await fast.evaluate(()=>window.reloadLists),[remove?'Bulbasaur:M':'Bulbasaur:M,Eevee:H']);
       await close(user);
     }finally{await browser.close();}
   });
@@ -188,6 +208,7 @@ for(const engine of ['chromium','webkit']){
       await page.reload();
       await identity(page,name,uid);
       await invite.waitFor();
+      await assertReport(page,uid,false);
       await shot(page,engine+'-prompt');
       const review='[data-provider="google"] [data-provider-action="continue"]';
       await invite.click();
@@ -213,6 +234,7 @@ for(const engine of ['chromium','webkit']){
       await shot(page,engine+'-prompt-review');
       await createIdentity(await chooser(page,review),key);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.status==='connected');
+      await assertReport(page,uid,true);
       await page.click('#settings-modal .settings-modal-close');
       await identity(page,name,uid);
       assert.ok(await invite.isHidden());
@@ -221,6 +243,7 @@ for(const engine of ['chromium','webkit']){
       await identity(page,name,uid);
       await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
       assert.ok(await invite.isHidden());
+      await assertReport(page,uid,true);
       assert.ok(await page.evaluate(()=>auth.currentUser.providerData.some(p=>p.providerId==='google.com')));
       assert.equal((await ok(db('fixture','users/'+name))).authUid,uid);
       assert.deepEqual(await ok(db('fixture','wishlist/'+name)),{Bulbasaur:'L',Eevee:'H'});
@@ -241,11 +264,13 @@ for(const engine of ['chromium','webkit']){
       const first=await chooser(page,action);
       await first.close();
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.code==='provider-link/canceled');
+      await assertReport(page,uid,false);
       await identity(page,name,uid);
       // A canceled, already prepared link retries the chooser directly.
       assert.equal(await page.locator(action).getAttribute('data-provider-action'),'retry');
       await choose(page,key,action);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.code==='provider-link/collision');
+      await assertReport(page,uid,false);
       await identity(page,name,uid);
       assert.equal(await ok(db('fixture','authIndex/'+guest.uid)),null);
       assert.equal((await ok(db('fixture','users/'+name))).authUid,uid);

@@ -199,7 +199,7 @@ test('verified catalogue joins preserve artwork restrictions and do not qualify 
 // clean offline report can omit some of the archival rows or have stale pins.
 test('all reviewed runtime fingerprints still resolve, including rows absent from the current queue',()=>{
  const root=path.resolve(__dirname,'..');
- const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
+ const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review,apri199RuntimeReview:account}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
  const context=loadContext(root);
  const available=new Set(context.identities.all.map(item=>item.catalogId));
  const fingerprints=new Map();
@@ -222,6 +222,21 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(review.priorFingerprintsVerified,checked);
  assert.equal(review.reviewedIdentities,fingerprints.size);
  assert.equal(review.allPickerIdentities,available.size);
- assert.equal(context.resolverHash,review.candidateResolver);
+ assert.equal(account.priorResolver,review.candidateResolver);
+ assert.equal(context.resolverHash,account.candidateResolver);
+ assert.equal(account.priorObservationCount,rows.length);
+ assert.equal(account.observationDigest,review.observationDigest);
+ assert.equal(account.reviewedRowCount,checked);
+ assert.equal(account.reviewedIdentities,fingerprints.size);
+ assert.equal(account.allPickerIdentities,available.size);
+ assert.equal(account.proofGroups,context.proofs.size);
+ // Reproduce the entire previous register with today's proofs. The only
+ // accepted difference is the reviewed list control and its event handlers.
+ const previousPins=rows.filter(r=>r.catalogId).map(({catalogId})=>{
+   const proofs=[...(context.proofs.get(catalogId)||[])].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+   return [catalogId,hash({resolverHash:review.candidateResolver,catalogId,proofs})];
+ });
+ assert.equal(account.priorFingerprintDigest,'b7c98daba7c6942d2985bb5efead430b23f390df5f01a448119e4958af4dccf4');
+ assert.equal(hash(previousPins),account.priorFingerprintDigest);
  assert.equal(hash(rows.map(({runtimeFingerprint,...observation})=>observation)),review.observationDigest);
 });
