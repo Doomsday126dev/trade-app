@@ -178,3 +178,33 @@ test('idle trainer lookup hides its live region until lookup work begins',()=>{
   assert.match(html,/if\(query\.length<2\)[\s\S]*status\.textContent=''/);
   assert.match(html,/queueTrainerSuggestions[\s\S]*trainer\.searching/);
 });
+
+test('publication timestamps reuse formatters within a render and follow the current locale',()=>{
+  let locale='en',constructions=0;
+  const records=new Map();
+  const context={
+    favoriteShareSessionCache:{peek:item=>records.get(item.key)},
+    i18nCore:{getLocale:()=>locale,t:key=>key},escHtml:String,escAttr:String,
+    Intl:{DateTimeFormat:function(...args){
+      constructions++;
+      return new Intl.DateTimeFormat(...args);
+    }}
+  };
+  const format=vm.runInNewContext(html.slice(html.indexOf('function favoritePublicationTimestamp('),html.indexOf('function orderFavoritesByPublication('))+
+    html.slice(html.indexOf('function favoritePublicationHtml('),html.indexOf('// Rows can gain or lose'))+'\nfavoritePublicationHtml',context);
+  const item={key:'trainer',targetUid:'uid'},formatters={};
+  const stamp=Date.UTC(2025,2,9,6,59);
+  records.set(item.key,{targetUid:item.targetUid,status:'transport_error',updatedAt:stamp});
+  assert.match(format(item,formatters),/groups\.unavailable/);
+  assert.equal(constructions,0);
+  records.set(item.key,{targetUid:item.targetUid,status:'published',updatedAt:stamp});
+  const first=format(item,formatters);
+  records.set(item.key,{targetUid:item.targetUid,status:'published_empty',updatedAt:stamp+60000});
+  assert.notEqual(format(item,formatters),first);
+  assert.equal(constructions,2);
+  locale='ja';
+  const translated=format(item,formatters);
+  assert.equal(constructions,4);
+  assert.equal(translated,format(item));
+  assert.equal(constructions,6);
+});

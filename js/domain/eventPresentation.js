@@ -65,12 +65,23 @@
     return dateKey>=startKey&&dateKey<=endKey;
   }
   function eventsOnDate(events,dateKey,options={}){return(events||[]).filter(event=>eventIntersectsDate(event,dateKey,options));}
+  function markerDateKey(event,timeZone){
+    const start=eventDate(event?.start);
+    return Number.isFinite(start.getTime())?dateParts(start,timeZone):'';
+  }
   function eventMarksDate(event,dateKey,{timeZone}={}){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey||'')))return false;
-    const start=eventDate(event?.start);
-    return Number.isFinite(start.getTime())&&dateParts(start,timeZone)===dateKey;
+    return markerDateKey(event,timeZone)===dateKey;
   }
   function markerEventsOnDate(events,dateKey,options={}){return(events||[]).filter(event=>eventMarksDate(event,dateKey,options));}
+  function markerDates(events,{timeZone}={}){
+    const keys=new Set();
+    for(const event of events||[]){
+      const key=markerDateKey(event,timeZone);
+      if(key)keys.add(key);
+    }
+    return keys;
+  }
   function shortTimedEvent(event){
     if(dateOnly(event?.start)||dateOnly(event?.end)||timingBasis(event)==='venue-unknown')return false;
     const start=eventDate(event?.start).getTime(),end=eventDate(event?.end).getTime();
@@ -125,7 +136,11 @@
     return typeof formatter.formatRange==='function'?formatter.formatRange(start,end):`${formatter.format(start)} – ${formatter.format(end)}`;
   }
   const dateKeyFormatters=new Map();
-  function resetDateFormatters(){dateKeyFormatters.clear();}
+  let timingFormatters;
+  function resetDateFormatters(){
+    dateKeyFormatters.clear();
+    timingFormatters=undefined;
+  }
   function dateParts(date,timeZone){
     const key=timeZone||'device';let formatter=dateKeyFormatters.get(key);
     if(!formatter){
@@ -146,13 +161,22 @@
     }
     return Object.freeze({value:Math.max(1,Math.ceil(remaining/day)),unit:'day'});
   }
+  function eventTimingFormatters(locale,timeZone){
+    // Each schedule render resets the device zone. Reuse the last pair only
+    // for stable locale and zone values, never for mutable locale lists.
+    if(timingFormatters?.locale===locale&&timingFormatters.timeZone===timeZone)return timingFormatters;
+    const zone=timeZone?{timeZone}:{};
+    const dateFormatter=new Intl.DateTimeFormat(locale,{weekday:'short',year:'numeric',month:'short',day:'numeric',...zone});
+    const timeFormatter=new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit',...zone});
+    const formatters={locale,timeZone,dateFormatter,timeFormatter};
+    if(typeof locale==='string'&&(!timeZone||typeof timeZone==='string'))timingFormatters=formatters;
+    return formatters;
+  }
   function eventTiming(event,{now=Date.now(),locale='en',timeZone}={}){
     const start=eventDate(event?.start),end=eventDate(event?.end,dateOnly(event?.end)),nowDate=new Date(now);
     if(!Number.isFinite(start.getTime()))return Object.freeze({dateLabel:'',timeLabel:'',relative:null,multiDay:false,dayOffset:null});
     const allDay=event?.allDay===true||dateOnly(event?.start),hasEnd=Number.isFinite(end.getTime());
-    const dateOptions={weekday:'short',year:'numeric',month:'short',day:'numeric'};if(timeZone)dateOptions.timeZone=timeZone;
-    const timeOptions={hour:'numeric',minute:'2-digit'};if(timeZone)timeOptions.timeZone=timeZone;
-    const dateFormatter=new Intl.DateTimeFormat(locale,dateOptions),timeFormatter=new Intl.DateTimeFormat(locale,timeOptions);
+    const {dateFormatter,timeFormatter}=eventTimingFormatters(locale,timeZone);
     const sameDay=hasEnd&&dateParts(start,timeZone)===dateParts(end,timeZone),multiDay=hasEnd&&!sameDay;
     const dateLabel=hasEnd&&multiDay
       ?(typeof dateFormatter.formatRange==='function'?dateFormatter.formatRange(start,end):`${dateFormatter.format(start)} – ${dateFormatter.format(end)}`)
@@ -214,5 +238,5 @@
       return url.href;
     }catch{return'';}
   }
-  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,reconcileVerifiedEventCoverage,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
+  root.eventPresentation=Object.freeze({GROUPS,TYPES,UP_NEXT_CATEGORIES,dateOnly,eventDate,eventType,eventGroup,prepareEvents,normalizedEventKind,upNextCategory,upNextEvents,eventIntersectsDate,eventsOnDate,eventMarksDate,markerEventsOnDate,markerDates,calendarMonth,eventTimeLabel,eventTiming,relativeDuration,resetDateFormatters,timingBasis,eventFacts,reconcileVerifiedEventCoverage,safeHttpsUrl,fallbackEventData,shortTimedEvent,dayAgenda});
 })(window);

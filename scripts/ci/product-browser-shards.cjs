@@ -45,6 +45,26 @@ function requiresBackgroundEmulator(plan,index){
  const rows=new Map(plan.cases.map(r=>[r.id,r]));
  return shard.cases.some(id=>rows.get(id).file==='tests/background-authenticated-editor.spec.js');
 }
+function requiresSpriteFixture(plan,index,changes){
+ validatePlan(plan);
+ const shard=plan.shards.find(s=>s.index===index);
+ if(!shard)fail('Invalid browser shard');
+ // Keep the live check when its inputs or shared test dependencies change.
+ const inputs=[
+  /^(?:data\/|data\.js$|assets\/|tests\/(?:fixtures|helpers|support)\/)/,
+  /^scripts\/(?:assets\/|sprites\/|check-released-catalog\.cjs$|prepare-recent-catalog-sprite-fixture\.cjs$)/,
+  /^js\/domain\/(?:publicPokemonDex|spriteSlugs|costumeSpriteCatalog|pokemonKeys)\.js$/
+ ];
+ if(changes.some(file=>inputs.some(pattern=>pattern.test(file))))return true;
+ const rows=new Map(plan.cases.map(r=>[r.id,r]));
+ const files=new Set(shard.cases.map(id=>rows.get(id).file));
+ for(const file of files){
+  if(!plan.files.includes(file)||!/^tests\/[\w/-]+\.spec\.js$/.test(file))fail('Invalid sprite fixture owner');
+  const source=fs.readFileSync(path.resolve(__dirname,'../..',file),'utf8');
+  if(/CATALOG_SPRITE_CACHE|trade-recent-catalog-sprite-cache|prepare-recent-catalog-sprite-fixture/.test(source))return true;
+ }
+ return false;
+}
 function testListLines(plan,shard){
  const byId=new Map(plan.cases.map(r=>[r.id,r]));
  return shard.cases.map(id=>{const r=byId.get(id);if(!r||!r.file.startsWith('tests/'))fail('Invalid native test-list identity');return `[desktop] › ${r.file.slice(6)} › ${r.title}`;});
@@ -116,6 +136,14 @@ function readBatch(){
  return plan;
 }
 const listPath=(plan,index)=>path.join(PLAN_DIR,'batch-'+(plan.batch||1)+'-shard-'+index+'.txt');
+function readShard(index){
+ const plan=readBatch(),shard=plan.shards.find(s=>s.index===index);
+ if(!shard||!plan.cases.length)fail('Invalid/empty browser shard');
+ const listFile=listPath(plan,index);
+ const text=fs.readFileSync(listFile,'utf8').trim();
+ if(!equal(text?text.split('\n'):[],testListLines(plan,shard)))fail('Changed shard test list');
+ return {plan,shard,listFile};
+}
 const gitSha=()=>cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 function filesNamed(dir,name){if(!fs.existsSync(dir))return[];return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?filesNamed(path.join(dir,e.name),name):e.isFile()&&e.name===name?[path.join(dir,e.name)]:[]);}
 function main(){
@@ -132,13 +160,11 @@ function main(){
   console.log(JSON.stringify({source:plan.sourceSha,count:rows.length,batches:batches.map(b=>b.shards.map(s=>({index:s.index,cases:s.cases.length,estimatedSeconds:s.estimatedSeconds})))}));
  }else if(mode==='requires-background-emulator'){
   console.log(requiresBackgroundEmulator(readBatch(),Number(process.argv[3]))?'true':'false');
+ }else if(mode==='requires-sprite-fixture'){
+  const index=Number(process.argv[3]),{plan}=readShard(index);
+  console.log(requiresSpriteFixture(plan,index,changedFiles(plan.base))?'true':'false');
  }else if(mode==='run'){
-  const index=Number(process.argv[3]),plan=readBatch();
-  const shard=plan.shards.find(s=>s.index===index);
-  if(!shard||!plan.cases.length)fail('Invalid/empty browser shard');
-  const listFile=listPath(plan,index);
-  const text=fs.readFileSync(listFile,'utf8').trim();
-  if(!equal(text?text.split('\n'):[],testListLines(plan,shard)))fail('Changed shard test list');
+  const index=Number(process.argv[3]),{plan,shard,listFile}=readShard(index);
   fs.mkdirSync(RESULT_DIR,{recursive:true});
   const write=result=>fs.writeFileSync(path.join(RESULT_DIR,'shard-result.json'),JSON.stringify({
    schemaVersion:1,index,sourceSha:plan.sourceSha,planDigest:plan.planDigest,...result
@@ -163,4 +189,4 @@ function main(){
  }else fail('Expected plan, run or verify');
 }
 if(require.main===module)try{main();}catch(e){console.error(e.message);process.exitCode=1;}
-module.exports={batchPlans,validateBatchResults,requiresBackgroundEmulator,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};
+module.exports={batchPlans,validateBatchResults,requiresBackgroundEmulator,requiresSpriteFixture,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};

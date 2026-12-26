@@ -28,6 +28,29 @@ function representativePublicProjection(){
 
 test.describe('anonymous public share bootstrap',()=>{
 
+test('public scripts download ahead of a failed prerequisite and execute in order on retry',async({page})=>{
+  await installPublicFirebase(page);
+  let release,unavailable=true;
+  const blocked=new Promise(resolve=>{release=resolve;});
+  await page.route('**/pokemonNames/variants.js*',async route=>{
+    if(!unavailable)return route.continue();
+    await blocked;
+    await route.abort('connectionreset');
+  });
+  const requested=page.waitForRequest('**/app/publicShareApp.js*');
+  await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
+  try{
+    await requested;
+    expect(await page.evaluate(()=>typeof window.__pogoStartPublicShare)).toBe('undefined');
+  }finally{release();}
+  await expect(page.locator('#share-list-out')).toContainText('The shared list could not be loaded');
+  expect(await page.evaluate(()=>[typeof window.__pogoStartPublicShare,window.__publicShareReads])).toEqual(['undefined',undefined]);
+  unavailable=false;
+  await page.evaluate(()=>window.__pogoEnsurePublicShareApp());
+  await expect(page.locator('#share-list-out .share-pcard')).toHaveCount(2);
+  await assertPublicPrivacy(page);
+});
+
 test('a shared link opens only a compact language picker, including after translation',async({page})=>{
   await installPublicFirebase(page,{projection:publicProjection});
   await page.goto('./?view=PublicTrainer&list=wishlist');

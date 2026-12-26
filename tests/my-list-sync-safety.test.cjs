@@ -240,6 +240,34 @@ function mutationHarness({queueResult={ok:true,status:'queued',changed:1},initia
   return{context,effects,state:()=>JSON.parse(JSON.stringify(state))};
 }
 
+test('list writes refresh the tray even without the legacy picker and search the current open input',()=>{
+  const calls=[];
+  let input=null, open=false;
+  const context={
+    cur:'TrainerA',myListType:'wishlist',
+    document:{getElementById:id=>id==='ac-input'?input:id==='ac-dropdown'?{classList:{contains:()=>open}}:null},
+    buildAcItems:()=>calls.push('build'),
+    renderAddTray:()=>{
+      calls.push('tray');
+      if(input)input={value:'Eevee'};
+    },
+    acSearch:value=>calls.push(value)
+  };
+  vm.runInNewContext(between('function refreshAddPokemonChoices(', '// Bump last-seen timestamp'),context);
+  const refresh=()=>context.refreshAddPokemonChoices('wishlist','TrainerA');
+  context.refreshAddPokemonChoices('costumes','TrainerA');
+  context.refreshAddPokemonChoices('wishlist','TrainerB');
+  assert.deepEqual(calls,[]);
+  refresh();
+  assert.deepEqual(calls,['tray']);
+  input={value:'Pikachu'};
+  refresh();
+  assert.deepEqual(calls,['tray','build','tray']);
+  open=true;
+  refresh();
+  assert.deepEqual(calls,['tray','build','tray','build','tray','Eevee']);
+});
+
 test('failed queue persistence leaves whole-list and item writes completely unchanged',async()=>{
   const failed={ok:false,status:'persistence_failed',changed:1,errorCode:'storage/quota'};
   for(const operation of[

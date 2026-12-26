@@ -14,10 +14,19 @@
       return row&&row.version===1&&row.ownerUid===owner&&validHandle(row.handle)&&/^op_[A-Za-z0-9_-]{16,96}$/.test(row.operationId||'')&&Number.isSafeInteger(row.createdAt)&&row.createdAt>=0&&Number.isSafeInteger(row.expectedGeneration)&&row.expectedGeneration>=0&&STATES.has(row.state)&&
         (!row.expectedUid||model.firebaseKey(row.expectedUid,128)===row.expectedUid)&&(!row.targetUid||model.firebaseKey(row.targetUid,128)===row.targetUid);
     }
-    async function read(){current();const entries=await journal.listMeta(PREFIX);current();if(entries.some(entry=>!valid(entry.value)||entry.name!==PREFIX+entry.value.operationId))throw failure('favorite/intent-invalid');return entries.map(entry=>({...entry.value})).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));}
+    async function read(){
+      current();
+      const entries=await journal.listMeta(PREFIX,{canonicalKeys:true});
+      current();
+      if(entries.some(entry=>!valid(entry.value)||entry.name!==PREFIX+entry.value.operationId))throw failure('favorite/intent-invalid');
+      return entries.map(entry=>({...entry.value})).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));
+    }
     async function save(row){current();if(!valid(row))throw failure('favorite/intent-invalid');await journal.setMeta(PREFIX+row.operationId,row);current();}
     async function snapshot(){
-      const rows=await read(),operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
+      const rows=await read();
+      // Only intent rows need operation status. Capacity comes from active favorites.
+      const operations=rows.length?await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']}):[];
+      current();
       const byId=new Map(operations.map(record=>[record.operationId,record]));
       const values=rows.map(row=>{
         const operation=byId.get(row.operationId),uid=row.targetUid||row.expectedUid,entity=uid?controller.getEntity('favorite',uid):null;
@@ -102,7 +111,8 @@
         if(!row){
           // Capture the generation before awaiting identity resolution. A later
           // removal cannot turn this intent into an implicit resurrection.
-          const stored=(await journal.listEntities()).find(entity=>entity.entityType==='favorite'&&entity.values.displayName===handle);current();
+          const favorites=await journal.listEntities({entityType:'favorite'});current();
+          const stored=favorites.find(entity=>entity.entityType==='favorite'&&entity.values.displayName===handle);
           row={version:1,ownerUid:owner,handle,operationId:model.operationId(),createdAt:now(),expectedUid:stored?.entityId||'',expectedGeneration:stored?.generation||0,state:'selected',code:''};await save(row);
         }
         rows.push(row);

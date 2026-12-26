@@ -1,6 +1,7 @@
 (function(global){
   const root=global.PogoDomain=global.PogoDomain||{};
   const LIST_TYPES=Object.freeze(['wishlist','dynamax','gmax','costumes']);
+  const trainerCollator=new Intl.Collator('en',{sensitivity:'base'});
 
   function fold(value){
     return String(value||'').normalize('NFKC').toLocaleLowerCase('en-US').trim();
@@ -52,13 +53,11 @@
     return [...unique.entries()]
       .map(([normalized,name])=>{
         const index=normalized.indexOf(needle);
-        const tokens=normalizedTokens(name);
-        const fuzzy=needle.length>=4&&oneEditApart(normalized,needle);
-        if(index<0&&!fuzzy)return null;
+        if(index<0&&(needle.length<4||!oneEditApart(normalized,needle)))return null;
         const matchType=normalized===needle?'exact'
-          :normalized.startsWith(needle)?'prefix'
-          :tokens.some(token=>token.startsWith(needle))?'token_prefix'
-          :index>=0?'substring':'fuzzy';
+          :index===0?'prefix'
+          :index<0?'fuzzy'
+          :normalizedTokens(name).some(token=>token.startsWith(needle))?'token_prefix':'substring';
         const score={exact:0,prefix:1,token_prefix:2,substring:3,fuzzy:4}[matchType];
         const reciprocal=reciprocalCounts(matchCounts,normalized);
         return{name,normalized,index,score,matchType,
@@ -67,7 +66,9 @@
           recentRank:recents.has(normalized)?recents.get(normalized):Number.MAX_SAFE_INTEGER};
       })
       .filter(Boolean)
-      .sort((a,b)=>a.score-b.score||b.reciprocal.total-a.reciprocal.total||a.favoriteRank-b.favoriteRank||a.recentRank-b.recentRank||Math.max(0,a.index)-Math.max(0,b.index)||a.normalized.localeCompare(b.normalized,'en',{sensitivity:'base'})||a.name.localeCompare(b.name,'en'))
+      .sort((a,b)=>a.score-b.score||b.reciprocal.total-a.reciprocal.total||a.favoriteRank-b.favoriteRank
+        ||a.recentRank-b.recentRank||Math.max(0,a.index)-Math.max(0,b.index)
+        ||trainerCollator.compare(a.normalized,b.normalized)||a.name.localeCompare(b.name,'en'))
       .slice(0,limit)
       .map(item=>({name:item.name,normalized:item.normalized,matchStart:item.index,matchLength:item.index>=0?needle.length:0,matchType:item.matchType,favorite:item.favoriteRank!==Number.MAX_SAFE_INTEGER,recent:item.recentRank!==Number.MAX_SAFE_INTEGER,...item.reciprocal}));
   }

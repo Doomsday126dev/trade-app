@@ -24,6 +24,15 @@ test('verified GBL gap is filled once and the next season takes over at exactly 
  assert.equal(p.reconcileVerifiedEventCoverage(merged),merged);
 });
 
+test('weekly markers count each valid start day once and follow the viewer zone',()=>{
+ const d=domain(),events=[null,{}, {start:'invalid'},rows[2],rows[1],rows[3]];
+ const options={timeZone:'UTC'};
+ assert.deepEqual([...d.markerDates(events,options)],['2026-10-31','2026-11-01']);
+ assert.deepEqual(Array.from(d.markerEventsOnDate(events,'2026-10-31',options),e=>e.eventID),['overnight','hour']);
+ assert.deepEqual([...d.markerDates(events,{timeZone:'Asia/Tokyo'})],['2026-11-01']);
+ assert.deepEqual([...d.markerDates([{start:'2026-11-02'}])],['2026-11-02']);
+ assert.equal(d.markerDates([]).size,0);
+});
 test('calendar labels, keys and markers agree when the viewer and host have different dates',()=>{
  const d=domain(),now=Date.parse('2026-11-01T02:00:00Z');
  for(const [timeZone,expected,year,month,day] of [

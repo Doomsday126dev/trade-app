@@ -1,6 +1,43 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const window={};vm.runInNewContext(fs.readFileSync('js/domain/tradeListComparison.js','utf8'),{window});
 const {groupWants}=window.PogoDomain.tradeListComparison,now=2000000000000;
+
+test('pending group review uses current bindings without projecting saved lists',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorites=['Alice','Bob','Cora','Drew','Eve'].map(displayName=>({
+    key:displayName.toLowerCase(),displayName,targetUid:displayName,tagIds:displayName==='Eve'?[]:['team']
+  }));
+  const snapshots={alice:{targetUid:'Alice',snapshot:{lists:{wishlist:{Pikachu:'H'}}}}};
+  const records=[
+    {key:'alice',targetUid:'old',status:'published'},
+    {key:'bob',targetUid:'Bob',status:'loading'},
+    {key:'cora',targetUid:'Cora',status:'loading',displayName:'New name'},
+    {key:'drew',targetUid:'Drew',status:'transport_error'}
+  ];
+  const host={innerHTML:'',querySelector:()=>({open:true})},status={};
+  let projections=0;
+  const context=vm.createContext({
+    trainerGroupState:{id:'team',busy:true,records},trainerDiscoveryMode:'favorites',
+    ensureTrainerHistoryStore:()=>({read:()=>({favorites,snapshots})}),
+    document:{getElementById:id=>id==='trainer-group-results'?host:status},
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{},normalizeTradeQualifier:String,
+    groupSnapshotEntries:()=>{projections++;return[];},
+    groupText:String,i18nCore:{t:String},escHtml:String,escAttr:String
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','renderTrainerGroupResults'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  context.renderTrainerGroupResults();
+  assert.equal(status.textContent,'prep.loading');
+  assert.match(host.innerHTML,/<details class="group-review" open>/);
+  assert.deepEqual([...host.innerHTML.matchAll(/data-pending-member="([^"]+)">([^<]+)/g)].map(match=>match.slice(1)),[
+    ['alice','Alice'],['bob','Bob'],['cora','New name']
+  ]);
+  assert.equal(projections,0);
+  context.trainerGroupState.busy=false;
+  assert.equal(context.trainerGroupModel().members[0].status,'unavailable');
+  assert.equal(projections,1);
+});
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
 test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
@@ -13,6 +50,21 @@ test('who wants separates explicit species breadth from exact published variants
   assert.equal(whoWants(entries,{selected:{name:'Unknown'}}).entries.length,0);
   const permitted=groupWants([member('private',{status:'not_published',entries}),member('expired',{fetchedAt:now-300001,entries}),member('old',{updatedAt:now-31*86400000,entries})],{now});
   assert.equal(whoWants(permitted.entries,{selected:{no:25}}).entries.every(e=>e.members.length===1&&e.members[0].key==='old'),true);
+});
+test('only projected trainer views skip changes for excluded members',()=>{
+  const expired=member('expired',{fetchedAt:now-300001,previous:[entry({p:'L'})]});
+  const current=member('current',{previous:[entry({p:'L'})]});
+  const expected=groupWants([expired,current],{now,scope:'newTop'});
+  const seen=[];
+  const result=groupWants([expired,current],{now,scope:'newTop',skipUnavailableChanges:true,
+    nameKey:name=>{seen.push(name);return name.toLowerCase();}});
+  assert.deepEqual(result,expected);
+  assert.equal(result.members[0].changes,null);
+  assert.equal(result.members[1].changes.updated,true);
+  assert.equal(seen.length,3);
+  const failure=new Error('invalid comparison');
+  assert.throws(()=>groupWants([expired],{now,nameKey:()=>{throw failure;}}),error=>error===failure);
+  assert.throws(()=>groupWants([{...expired,entries:[null]}],{now}),{name:'TypeError'});
 });
 test('aggregate preserves exact variants and trainer attribution, excludes FT and inactive BG',()=>{
   const result=groupWants([member('A',{entries:[entry(),entry({shiny:true}),entry({intent:'ft',name:'Mewtwo'})]}),member('B',{entries:[entry({p:'M',backgroundId:'old-test-bg'})]})],{now});
@@ -28,8 +80,24 @@ test('access expiration excludes results but publication age does not revoke pub
 });
 test('new scopes distinguish first check, additions, promotions, removals and exact variants',()=>{
   const {wantsChanges}=window.PogoDomain.tradeListComparison;
-  assert.equal(wantsChanges([entry()]).first,true);
-  assert.equal(wantsChanges([entry()]).added.length,0);
+  const currentFirst=[entry()];
+  let lookups=0;
+  const options={nameKey:name=>{lookups++;return name;}};
+  const first=wantsChanges(currentFirst,null,options);
+  assert.deepEqual(JSON.parse(JSON.stringify(first)),{first:true,added:[],newTop:[],changed:[],removed:0,updated:false});
+  assert.equal(lookups,0);
+  const emptyBaseline=wantsChanges(currentFirst,[],options);
+  assert.equal(emptyBaseline.first,false);
+  assert.equal(emptyBaseline.added[0],currentFirst[0]);
+  assert.equal(emptyBaseline.newTop[0],currentFirst[0]);
+  assert.equal(emptyBaseline.updated,true);
+  const members=[member('first'),member('empty',{previous:[]})];
+  for(const scope of ['new','newTop']){
+    const {entries}=groupWants(members,{now,scope});
+    assert.equal(entries[0].members.length,1);
+    assert.equal(entries[0].members[0].key,'empty');
+  }
+  assert.equal(groupWants(members,{now}).entries[0].members.length,2);
   const before=[entry({p:'L'}),entry({name:'Snom'})];
   const current=[entry(),entry({shiny:true})];
   const result=wantsChanges(current,before);
@@ -61,6 +129,35 @@ test('existing history retains Favorite baselines beyond recents, fences target 
   const other=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'other',username:'Other'}});
   assert.equal(other.snapshotFor('A'),null);
 });
+test('group checks save eligible snapshots once and report rejected or unsaved checks',()=>{
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),{window});
+  const values=new Map();
+  let writes=0,fail=false;
+  const storage={getItem:key=>values.get(key),setItem:(key,value)=>{
+    writes++;
+    if(fail)throw new Error('quota');
+    values.set(key,value);
+  }};
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'batch',username:'Owner'}});
+  for(const username of ['A','B','C','D'])store.saveFavoriteOrganization(username,{targetUid:username});
+  const check=username=>({username,targetUid:username,seenAt:now,snapshot:{lists:{wishlist:{Pikachu:'H'}}}});
+  assert.equal(store.rememberCheckedBatch([check('A'),check('B')]).ok,true);
+  writes=0;
+  assert.equal(store.rememberCheckedBatch([
+    {...check('A'),seenAt:now-1},{...check('B'),targetUid:'wrong'},
+    {...check('C'),snapshot:{}},check('D'),check('Missing')
+  ]).ok,false);
+  assert.equal(writes,1);
+  const saved=store.read().snapshots;
+  assert.equal(saved.a.seenAt,now);
+  assert.equal(saved.b.targetUid,'B');
+  assert.equal(saved.c,undefined);
+  assert.equal(saved.d.seenAt,now);
+  const before=values.get(store.key);
+  fail=true;
+  assert.equal(store.rememberCheckedBatch([check('C'),{...check('D'),seenAt:now+1}]).ok,false);
+  assert.equal(values.get(store.key),before);
+});
 test('Favorite history stays bounded and quota failures cannot acknowledge unseen data',()=>{
   const values=new Map();let fail=false;
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>{if(fail)throw new Error('quota');values.set(key,value);}};
@@ -68,9 +165,44 @@ test('Favorite history stays bounded and quota failures cannot acknowledge unsee
   const snapshot={lists:{wishlist:{Pikachu:'H'}},padding:'x'.repeat(500000)};
   for(let n=0;n<5;n++){store.saveFavoriteOrganization('T'+n);assert.equal(store.rememberChecked('T'+n,snapshot,{seenAt:now+n}).ok,true);}
   assert.equal(Object.keys(store.read().snapshots).length,4);assert.equal(store.snapshotFor('T0'),null);
+  const checks=Array.from({length:5},(_,n)=>({username:'T'+n,snapshot,seenAt:now+10+n}));
+  assert.equal(store.rememberCheckedBatch(checks).ok,false);
+  assert.equal(Object.keys(store.read().snapshots).length,4);assert.equal(store.snapshotFor('T0'),null);
   const before=JSON.stringify(store.snapshotFor('T4'));fail=true;
-  assert.equal(store.rememberChecked('T4',{lists:{}},{seenAt:now+10}).ok,false);
+  assert.equal(store.rememberChecked('T4',{lists:{}},{seenAt:now+20}).ok,false);
   assert.equal(JSON.stringify(store.snapshotFor('T4')),before);
+});
+test('snapshot byte limit survives a partial UTF-8 count and encoder failure',()=>{
+  const historySource=fs.readFileSync('js/data/trainerHistoryStore.js','utf8');
+  const limits=fs.readFileSync('js/domain/productLimits.js','utf8');
+  const cap=512*1024;
+  const note='a'.repeat(4086)+'😀'+'あ'.repeat(150000);
+  const padding=cap-Buffer.byteLength(JSON.stringify({note}));
+  const snapshot={note:note+'x'.repeat(padding)};
+  assert.equal(Buffer.byteLength(JSON.stringify(snapshot)),cap);
+  for(const failure of ['none','throw','stall']){
+    let calls=0;
+    class Encoder extends TextEncoder{
+      encodeInto(value,buffer){
+        calls++;
+        if(calls===2&&failure==='throw')throw new Error('encoder failed');
+        if(calls===2&&failure==='stall')return{read:0,written:0};
+        return super.encodeInto(value,buffer);
+      }
+    }
+    const window={},storage=new Map();
+    vm.runInNewContext(limits+'\n'+historySource,{window,TextEncoder:Encoder});
+    const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({
+      identity:{uid:'owner',username:'Owner'},
+      storage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
+    });
+    store.saveFavoriteOrganization('A');
+    assert.equal(store.rememberChecked('A',snapshot,{seenAt:now}).ok,true);
+    assert.ok(calls>=2);
+    calls=0;
+    assert.equal(store.rememberChecked('A',{note:snapshot.note+'x'},{seenAt:now+1}).ok,false);
+    assert.equal(store.snapshotFor('A').seenAt,now);
+  }
 });
 test('empty scopes and source data remain unchanged',()=>{
   const data=[member('A',{entries:[entry({p:'L'})]})],before=JSON.stringify(data);
@@ -87,4 +219,39 @@ test('active published backgrounds remain separate in groups and exact lookup',(
   assert.equal(exact.entries.length,1);
   assert.equal(exact.entries[0].members[0].key,'A');
   assert.equal(wantsChanges([a],[b]).added.length,1);
+});
+
+test('completed group review reuses one date formatter per locale and skips invalid dates',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  let count=0;
+  const host={innerHTML:'',querySelector:()=>null};
+  const model={members:[
+    member('A',{status:'available',aged:true}),
+    member('B',{status:'stale',updatedAt:now-86400000}),
+    member('C',{status:'unavailable',updatedAt:'invalid'}),
+    member('D',{status:'unavailable',updatedAt:null})
+  ]};
+  const context=vm.createContext({
+    window:{},Intl:{DateTimeFormat:function(...args){count++;return new Intl.DateTimeFormat(...args);}},
+    document:{getElementById:()=>host},trainerDiscoveryMode:'compare',trainerGroupState:{busy:false},
+    trainerGroupViews:new Map(),trainerGroupModel:()=>model,trainerGroupReviewSignature:()=>'',escHtml:String,escAttr:String
+  });
+  for(const file of ['js/i18n/locales/en.js','js/i18n/locales/ja.js','js/i18n/core.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
+  const core=context.i18nCore=context.window.PogoI18n.core;
+  const functions=['groupText','groupChangeLabel','groupAgeLabel','groupMemberStatus','groupUpdateCount','renderTrainerGroupResults'];
+  vm.runInContext(functions.map(appFunction).join('\n'),context);
+  for(const locale of ['en','ja']){
+    core.setLocale(locale,{persist:false});
+    count=0;
+    context.renderTrainerGroupResults();
+    assert.equal(count,1);
+    for(const row of model.members){
+      const expected=context.groupMemberStatus(row);
+      assert.ok(host.innerHTML.includes('<span>'+expected+'</span>'));
+    }
+  }
+  for(const row of model.members)row.updatedAt='invalid';
+  count=0;
+  context.renderTrainerGroupResults();
+  assert.equal(count,0);
 });

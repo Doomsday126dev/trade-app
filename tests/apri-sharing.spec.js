@@ -42,6 +42,52 @@ test('native format and scope controls trap focus, skip empty exports and leave 
   expect(await page.evaluate(()=>JSON.stringify(allData)===__shareTest.before)).toBe(true);
 });
 
+test('toolbar Share and Share selected honor even a hidden selection and restore their own opener',async({page})=>{
+  await installShareApplication(page,{allowRemoteArtwork:false});
+  await page.locator('#wants-select-toggle').click();
+  const selected=page.locator('#wants-selection-share');
+  const wants=page.locator('.wants-row[data-name="Relicanth"] .wants-select');
+  await wants.check();
+  await page.locator('#wants-list-tools > summary').click();
+  await page.locator('[data-i18n="workflow.findInList"]').click();
+  await page.locator('#combined-filter').fill('Snom');
+  await expect(wants).toHaveCount(0);
+  await expect(page.locator('#wants-selection-filter-note')).toContainText('1 selected outside this search');
+  for(const opener of [trigger(page),selected]){
+    await opener.click();
+    await expect(scope(page)).toHaveValue('selected');
+    await expect(format(page)).toHaveValue('image');
+    await expect(preview(page).locator('li')).toHaveCount(1);
+    await expect(preview(page)).toContainText('Relicanth');
+    await expect(preview(page)).not.toContainText('Snom');
+    await format(page).selectOption('link');
+    await expect(action(page)).toBeDisabled();
+    await scope(page).selectOption('full');
+    await expect(action(page)).toBeEnabled();
+    await expect(preview(page).locator('li')).toHaveCount(9);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+  }
+  await page.locator('#combined-filter').clear();
+  await expect(wants).toBeChecked();
+  await wants.uncheck();
+  await expect(selected).toBeHidden();
+  await trigger(page).click();
+  await expect(scope(page)).toHaveValue('selected');
+  await expect(page.locator('#product-share-image > button')).toBeDisabled();
+  await expect(page.locator('#product-share-modal')).toContainText('No entries in this scope.');
+  await close(page).click();
+  await page.locator('#wants-selection-tools [data-i18n="workflow.clear"]').click();
+  await trigger(page).click();
+  await expect(scope(page)).toHaveValue('full');
+  await expect(format(page)).toHaveValue('link');
+  await expect(preview(page).locator('li')).toHaveCount(9);
+  await expect(action(page)).toBeEnabled();
+  await close(page).click();
+  expect(await delivered(page)).toEqual([0,0]);
+  expect(await page.evaluate(()=>JSON.stringify(allData)===__shareTest.before)).toBe(true);
+});
+
 test('filtered-out selections are counted, retrievable and never expand into a full export',async({page})=>{
   await installShareApplication(page);
   await page.locator('#wants-select-toggle').click();

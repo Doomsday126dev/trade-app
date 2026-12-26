@@ -15,9 +15,11 @@ function emptyState(){
 }
 
 test('active login, navigation, My List, and Settings controls use translation hooks',()=>{
-  for(const key of ['login.subtitle','login.username','login.pin','login.signIn','login.trouble','login.requestAccess','app.mainSections','myList.addTitle','myList.searchPlaceholder','myList.categories','settings.languageTitle','settings.sectionTools','settings.sectionData']){
+  for(const key of ['login.subtitle','login.username','login.pin','login.signIn','login.trouble','login.requestAccess','app.mainSections','myList.addTitle','myList.searchPlaceholder','import.destination','import.numbers','import.priority','import.scope','import.filter','settings.languageTitle','settings.sectionTools','settings.sectionData']){
     assert.match(html,new RegExp(`data-i18n(?:-[a-z-]+)?="${key.replaceAll('.','\\.')}"`),key);
   }
+  assert.match(html,/<label class="group-picker"><span data-i18n="import\.destination">[^<]+<\/span><select [^>]*id="import-category"/);
+  assert.match(html,/<select [^>]*id="import-scope"[^>]*data-i18n-aria-label="import\.scope"[^>]*aria-controls="import-preview-list"/);
   assert.match(html,/function applyTranslationAttributes\(root=document\)/);
   assert.match(html,/document\.documentElement\.lang=i18nCore\.getLocale\(\)/);
 });

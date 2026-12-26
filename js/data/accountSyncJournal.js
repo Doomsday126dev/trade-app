@@ -65,10 +65,16 @@
       const db=await database(),transaction=writeTransaction(db,storeName);
       transaction.objectStore(storeName).delete(key);await transactionDone(transaction);
     }
+    function ownerIndex(db,storeName){
+      return db.transaction(storeName,'readonly').objectStore(storeName).index('ownerUid');
+    }
     async function ownerRecords(storeName){
-      const db=await database(),transaction=db.transaction(storeName,'readonly'),index=transaction.objectStore(storeName).index('ownerUid');
+      const index=ownerIndex(await database(),storeName);
       const range=global.IDBKeyRange?.only?global.IDBKeyRange.only(owner):owner;
       return requestResult(index.getAll(range));
+    }
+    async function countEntities(){
+      return requestResult(ownerIndex(await database(),'entities').count(owner));
     }
     function requireOwner(value){if(value?.ownerUid!==owner)throw Object.assign(new Error('Journal owner mismatch'),{code:'account-sync/owner-mismatch'});}
     async function enqueueOperations(operations,optimisticEntities=[]){
@@ -101,7 +107,7 @@
         }
         if(optimisticEntities.length){
           const entityStore=transaction.objectStore('entities');
-          for(const entity of optimisticEntities)entityStore.put({key:recordKey(owner,entity.entityType,entity.entityId),ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity});
+          for(const entity of optimisticEntities)entityStore.put(entityRecord(entity));
         }
         await done;return Object.freeze(results);
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
@@ -111,6 +117,16 @@
     }
     async function listOperations({statuses=['pending','sending','blocked','conflict']}={}){
       const allowed=new Set(statuses);return(await ownerRecords('operations')).filter(record=>allowed.has(record.status)).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));
+    }
+    async function getBlockedOperation(operationId,expectedKey){
+      if(typeof operationId!=='string'||!operationId||model.firebaseKey(operationId,100)!==operationId)return null;
+      const key=recordKey(owner,operationId);
+      if(expectedKey!==key)return null;
+      const record=await read('operations',key);
+      // The separator can occur inside an ID. Check both bindings before dispatch.
+      if(record?.status!=='blocked'||record.ownerUid!==owner||record.operationId!==operationId)return null;
+      if(record.operation?.ownerUid!==owner||record.operation.operationId!==operationId)return null;
+      return record;
     }
     async function nextOperation({includeBlocked=false}={}){
       const time=Number(now()),statuses=includeBlocked?['pending','sending','blocked']:['pending','sending'];
@@ -145,12 +161,50 @@
       if(!model.blockedRetryEligible(record))return false;
       await write('operations',{...record,status:'pending',attempts:0,nextAttemptAt:Number(now()),lastErrorCode:'',updatedAt:Number(now())});return true;
     }
+    function entityRecord(entity){
+      requireOwner(entity);
+      return{key:recordKey(owner,entity.entityType,entity.entityId),ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity};
+    }
     async function putEntity(entity){
-      requireOwner(entity);const key=recordKey(owner,entity.entityType,entity.entityId);return write('entities',{key,ownerUid:owner,entityType:entity.entityType,entityId:entity.entityId,entity});
+      return write('entities',entityRecord(entity));
+    }
+    async function putEntities(entities){
+      if(!entities.length)return;
+      const db=await database(),transaction=writeTransaction(db,'entities'),done=transactionDone(transaction);
+      try{
+        const store=transaction.objectStore('entities');
+        // Another tab may have saved optimistic data since the last listener
+        // delivery. Compare against the journal under the same write lock.
+        const stored=await requestResult(store.index('ownerUid').getAll(owner));
+        requireWritable();
+        const byKey=new Map(stored.map(record=>[record.key,record]));
+        for(const entity of entities){
+          const record=entityRecord(entity),prior=byKey.get(record.key);
+          if(!prior||JSON.stringify(prior)!==JSON.stringify(record))store.put(record);
+        }
+        await done;
+      }catch(error){
+        // A synchronous clone or owner error can follow already queued puts.
+        try{transaction.abort();}catch{}
+        await done.catch(()=>{});
+        throw error;
+      }
     }
     async function deleteEntity(entityType,entityId){return remove('entities',recordKey(owner,entityType,entityId));}
     async function getEntity(entityType,entityId){return(await read('entities',recordKey(owner,entityType,entityId)))?.entity||null;}
-    async function listEntities(){return(await ownerRecords('entities')).map(record=>record.entity);}
+    async function listEntities({entityType}={}){
+      if(!entityType||!global.IDBKeyRange?.bound){
+        return(await ownerRecords('entities')).map(record=>record.entity).filter(entity=>!entityType||entity.entityType===entityType);
+      }
+      // The primary key ends in |type|id. The next character after | is },
+      // so this half-open interval includes every ID in primary key order.
+      const prefix=recordKey(owner,entityType);
+      const range=global.IDBKeyRange.bound(recordKey(owner,entityType,''),prefix+'}',false,true);
+      const db=await database(),store=db.transaction('entities','readonly').objectStore('entities');
+      const records=await requestResult(store.getAll(range));
+      // Owner UIDs can themselves contain the separator.
+      return records.filter(record=>record.ownerUid===owner&&record.entity.entityType===entityType).map(record=>record.entity);
+    }
     async function listConflicts({unresolvedOnly=true}={}){return(await ownerRecords('conflicts')).filter(item=>!unresolvedOnly||item.resolved!==true).sort((a,b)=>a.createdAt-b.createdAt);}
     async function resolveConflict(conflictId){
       const key=recordKey(owner,conflictId),db=await database(),transaction=writeTransaction(db,['conflicts','operations']),done=transactionDone(transaction);
@@ -164,7 +218,19 @@
       await done;return true;
     }
     async function setMeta(key,value){const name=model.firebaseKey(key,180);if(!name)throw new TypeError('Meta key is invalid');return write('meta',{key:recordKey(owner,name),ownerUid:owner,name,value});}
-    async function listMeta(prefix=''){return(await ownerRecords('meta')).filter(record=>record.name.startsWith(prefix)).map(record=>({name:record.name,value:record.value}));}
+    async function listMeta(prefix='',options){
+      let records;
+      if(options?.canonicalKeys===true&&typeof prefix==='string'&&prefix.endsWith(':')&&global.IDBKeyRange?.bound){
+        // ':' and ';' are consecutive UTF-16 units. This interval includes
+        // every suffix in the same primary-key order as the owner index.
+        const upper=prefix.slice(0,-1)+';';
+        const range=global.IDBKeyRange.bound(recordKey(owner,prefix),recordKey(owner,upper),false,true);
+        const db=await database(),store=db.transaction('meta','readonly').objectStore('meta');
+        // A different owner can have a UID containing the key separator.
+        records=(await requestResult(store.getAll(range))).filter(record=>record.ownerUid===owner);
+      }else records=await ownerRecords('meta');
+      return records.filter(record=>record.name.startsWith(prefix)).map(record=>({name:record.name,value:record.value}));
+    }
     async function getMeta(key){return(await read('meta',recordKey(owner,key)))?.value??null;}
     async function removeMeta(key){const name=model.firebaseKey(key,180);if(!name)throw new TypeError('Meta key is invalid');return remove('meta',recordKey(owner,name));}
     async function putRecoveryCandidate(candidate){
@@ -199,12 +265,12 @@
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
     }
     async function snapshot(){
-      const[operations,entities,conflicts,recoveryCandidates]=await Promise.all([ownerRecords('operations'),ownerRecords('entities'),ownerRecords('conflicts'),listRecoveryCandidates()]);
+      const[operations,entityCount,conflicts,recoveryCandidates]=await Promise.all([ownerRecords('operations'),countEntities(),ownerRecords('conflicts'),listRecoveryCandidates()]);
       const blocked=operations.filter(item=>item.status==='blocked'),blockedCodes=[...new Set(blocked.map(item=>String(item.lastErrorCode||'')).filter(code=>/^account-sync\/[a-z0-9-]{1,80}$/.test(code)))];
       const blockedErrorCode=blocked.length?(blockedCodes.length===1?blockedCodes[0]:'account-sync/blocked-operation'):'';
       const recoverableBlocked=blocked.filter(model.blockedRetryEligible),unsafeBlockedCount=blocked.length-recoverableBlocked.length;
       const blockedCategories=[...new Set(blocked.map(item=>model.blockedRetryCategory(item.lastErrorCode)))].sort();
-      return Object.freeze({ownerUid:owner,pendingCount:operations.filter(item=>['pending','sending'].includes(item.status)).length,blockedCount:blocked.length,recoverableBlockedCount:recoverableBlocked.length,unsafeBlockedCount,blockedCategories:Object.freeze(blockedCategories),blockedErrorCode,conflictCount:conflicts.filter(item=>!item.resolved).length,entityCount:entities.length,recoveryCandidateCount:recoveryCandidates.length});
+      return Object.freeze({ownerUid:owner,pendingCount:operations.filter(item=>['pending','sending'].includes(item.status)).length,blockedCount:blocked.length,recoverableBlockedCount:recoverableBlocked.length,unsafeBlockedCount,blockedCategories:Object.freeze(blockedCategories),blockedErrorCode,conflictCount:conflicts.filter(item=>!item.resolved).length,entityCount,recoveryCandidateCount:recoveryCandidates.length});
     }
     async function close(){
       if(closed)return;
@@ -213,7 +279,7 @@
       const pending=databasePromise;databasePromise=null;
       if(pending)(await pending).close();
     }
-    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
+    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,getBlockedOperation,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,putEntities,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
   }
 
   root.accountSyncJournal=Object.freeze({STORE_NAMES,openDatabase,createAccountSyncJournal});

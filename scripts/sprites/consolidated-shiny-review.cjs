@@ -2,12 +2,20 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const proofPath=path.resolve(__dirname,'../../data/reviewed-consolidated-shiny-assets.json');
 const PROOF_SHA='c9f9ef1daee810692a04781fd9fee9fc8fa28017f34654e99c2812261fd92ba9';
-const proof=JSON.parse(fs.readFileSync(proofPath));
+const proofBytes=Buffer.from(fs.readFileSync(proofPath));
+const proof=JSON.parse(proofBytes);
+let proofVerified=false;
 function validateConsolidatedShinyReview(entry,root){
  const r=entry.consolidatedShinyArtworkReview,fail=()=>{throw Error('Consolidated Shiny review mismatch: '+entry.names[0]);};
  const expected=proof.records.find(p=>p.name===entry.names[0]);
  if(!r){if(expected&&!entry.costume20ShinyArtworkReview)fail();if(Object.values(entry.assets||{}).some(a=>a.includes('pogorewind-consolidated-')))fail();return;}
- if(crypto.createHash('sha256').update(fs.readFileSync(root?path.join(root,'data/reviewed-consolidated-shiny-assets.json'):proofPath)).digest('hex')!==PROOF_SHA)fail();
+ // Read every target afresh. Only the private, digest-verified bytes can
+ // stand in for another hash, never a path or file metadata match.
+ const bytes=fs.readFileSync(root?path.join(root,'data/reviewed-consolidated-shiny-assets.json'):proofPath);
+ if(!proofVerified||!Buffer.isBuffer(bytes)||!proofBytes.equals(bytes)){
+  if(crypto.createHash('sha256').update(bytes).digest('hex')!==PROOF_SHA)fail();
+  if(!proofVerified&&Buffer.isBuffer(bytes)&&proofBytes.equals(bytes))proofVerified=true;
+ }
  if(!expected||JSON.stringify(expected)!==JSON.stringify(r)||r.no!==entry.no||entry.shinyAvailability!=='released')fail();
  if(r.sourceGenders.length===1&&JSON.stringify(entry.availableGenders)!==JSON.stringify(r.genderModel==='genderless'?[]:r.sourceGenders))fail();
  for(const [key,a]of Object.entries(r.retainedNormal))if(entry.assets[key]!==a.asset||entry.sha256[key]!==a.sha256)fail();

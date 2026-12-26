@@ -18,6 +18,44 @@ test('verified subset is usable only after explicit rollout while completeness r
  expect(result.before).toBe(false);expect(result.after).toBe(true);expect(result.choices).toBeGreaterThan(0);expect(result.complete).toBe(false);expect(result.missingScope).toBe(false);
 });
 
+test('Share background choices preserve form eligibility, original row indexes and catalogue order',async({page})=>{
+ await install(page,null,{backgroundRollout:false});
+ const result=await page.evaluate(async()=>{
+  const payload=await(await fetch('data/background-runtime-catalog.json')).json();
+  backgroundExportCatalog=BackgroundEditorAdapter.readCatalogue(payload,{resolveEntry:accountSyncCatalogEntryForId});
+  const base='pokemon:916:standard:legacy:Oinkologne',exact='pokemon:916:standard:background:female';
+  const entries=[
+   {name:'Pikachu',category:'wishlist'},
+   {name:'Pikachu',category:'wishlist',isBackgroundV2:true},
+   {name:'Oinkologne',category:'wishlist',catalogId:base,gender:'m'},
+   {name:'Oinkologne',category:'wishlist',catalogId:base,gender:'f'},
+   {name:'Oinkologne (Female Form)',category:'wishlist',ref:{catalogId:exact},gender:'f'},
+   {name:'Pikachu',category:'wishlist',shiny:true},
+   {name:'Unknown',category:'wishlist'}
+  ];
+  productShareSnapshot=entries;
+  const host=document.getElementById('share-background-choices');
+  renderProductShareBackgroundChoices();
+  const hiddenBefore=host.hidden;
+  BACKGROUND_ROLLOUT.enabled=true;
+  const expected=entries.flatMap((entry,index)=>{
+   const choices=productShareBackgroundChoices(entry);
+   return entry.isBackgroundV2||!choices.length?[]:[{index,ids:choices.map(choice=>choice.id)}];
+  });
+  renderProductShareBackgroundChoices();
+  const actual=[...host.querySelectorAll('select')].map(select=>({
+   index:Number(select.getAttribute('onchange').match(/\((\d+),/)[1]),
+   ids:[...select.options].slice(1).map(option=>option.value)
+  }));
+  backgroundExportCatalog={...backgroundExportCatalog,releaseScope:null};
+  renderProductShareBackgroundChoices();
+  return {expected,actual,hiddenBefore,hiddenAfter:host.hidden,cleared:host.innerHTML===''};
+ });
+ expect(result.expected.length).toBeGreaterThan(0);
+ expect(result.actual).toEqual(result.expected);
+ expect(result.hiddenBefore&&result.hiddenAfter&&result.cleared).toBe(true);
+});
+
 const {addDialog}=require('./helpers/want-editor-application.cjs');
 const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
 const dark='sb-go-fest-2025-dark-skies',mega='sb-go-tour-2026-mega';

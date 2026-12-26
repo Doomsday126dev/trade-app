@@ -1277,6 +1277,9 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 #combined-list.compact-wants .myrow{min-height:0}
 #combined-list.compact-wants .myrow-copy,.share-want-section .share-pcard-info{width:100%;padding:0 4px;position:static}
 #combined-list.compact-wants .wants-name,.share-want-section .share-pcard-name{display:block;position:static;text-align:center;white-space:normal;font-size:13px;font-weight:600;line-height:1.22;padding:0;width:100%;min-height:0;overflow-wrap:anywhere}
+/* The button is one line, but its focus ring surrounds the full tile.
+   Reserve room for the artwork above and traits below on keyboard moves. */
+#combined-list.compact-wants .wants-name{scroll-margin-block:80px 44px}
 #combined-list.compact-wants .wants-name:after{content:'';position:absolute;inset:0;z-index:3}
 #combined-list.compact-wants .myrow-active-traits,.share-want-section .share-pcard-meta{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
 #combined-list.compact-wants .myrow-trait,.share-want-section .share-pcard-flag{font-size:12px;padding:1px 3px;white-space:normal;overflow-wrap:anywhere}
@@ -1480,10 +1483,21 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 #trainer-group-results .demand-trainer{font-size:13px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:6px 10px;background:var(--bg2);border-radius:10px}
 .matrix-nav{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 8px}
 .matrix-nav[hidden]{display:none}
+.matrix-jump{
+  display:flex;align-items:center;justify-content:center;gap:10px;position:relative;min-width:0;min-height:var(--control-min);
+  border:1px solid var(--border);padding:4px 10px;border-radius:var(--radius-md);background:var(--card);color:var(--ac2)
+}
+.matrix-prompt{font-size:13px;font-weight:600}
+@media(max-width:760px){.matrix-prompt{display:none}}
+.matrix-jump select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+.matrix-jump .ui-icon{width:16px;height:16px;flex:none}
+.matrix-jump:hover{border-color:var(--ac2)}
+.matrix-jump:focus-within{outline:2px solid var(--ac2);outline-offset:1px}
+.demand-matrix .matrix-target{box-shadow:inset 0 -3px var(--ac2)}
 .matrix-range{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
 #trainer-group-results .matrix-nav .btn{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ac2)}
 #trainer-group-results .matrix-nav .btn[aria-disabled=true]{opacity:.45;cursor:default}
-.matrix-scroll{position:relative;max-width:100%;overflow:auto;max-height:56vh;overscroll-behavior:contain;isolation:isolate;border:1px solid var(--border);border-radius:10px;scrollbar-color:var(--muted) var(--bg);scroll-padding-inline-start:var(--matrix-sticky,0)}
+.matrix-scroll{position:relative;max-width:100%;overflow:auto;overflow-anchor:none;max-height:56vh;overscroll-behavior:contain;isolation:isolate;border:1px solid var(--border);border-radius:10px;scrollbar-color:var(--muted) var(--bg);scroll-padding-inline-start:var(--matrix-sticky,0)}
 /* Above 600px, keep the final species clear of the fixed controls.
    Allow up to 124px for app bars, 56px for paging, and 8px at each edge. */
 @media(min-width:601px){
@@ -1585,7 +1599,8 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
  .demand-matrix thead th:first-child{padding-inline-start:3px;text-align:center}
  .demand-matrix :is(th,td){padding:5px 3px}
  .demand-matrix{--species:clamp(94px,29vw,124px);--trainer-width:85px}
- .matrix-nav{justify-content:space-between}
+ .matrix-nav{gap:6px;justify-content:space-between}
+ .matrix-jump{flex:1;gap:5px;padding-inline:5px}
  .matrix-nav .btn{flex:none}
  .demand-matrix .compare-species{flex-direction:column;align-items:center;text-align:center;gap:6px}
  .demand-matrix .compare-species strong,.demand-matrix .compare-species small{font-size:12px}
@@ -1786,7 +1801,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 }
 #import-title{display:flex;align-items:center;gap:9px}
 #import-title svg{flex-shrink:0;color:var(--ac2)}
-#import-modal .group-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--muted);font:600 var(--type-meta)}
+#import-modal .group-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--text);font:620 var(--type-meta)}
 #import-modal #import-category{min-width:0;width:100%;max-width:none;font-size:16px}
 #import-modal.show-preview .import-modal{display:flex;flex-direction:column}
 #import-modal #import-step2.active{display:flex;flex-direction:column;min-height:0}
@@ -1805,8 +1820,20 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #import-modal ::file-selector-button{min-height:44px;border:1px solid var(--border2);border-radius:var(--radius-md);padding:6px 10px;font:600 var(--type-meta);background:var(--card);color:var(--text)}
 #import-modal .import-textarea{display:block;font:var(--type-body);min-height:76px;max-height:26dvh;margin-bottom:8px;background:var(--surface-canvas)}
 #import-modal #import-names-status:not(:empty){margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere}
-#import-modal .import-pri-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#import-modal .import-pri-btn{padding:6px 2px;white-space:normal;overflow-wrap:anywhere}
+#import-modal .import-input-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+#import-modal :is(.import-input-heading label,.import-priority-label){color:var(--text);font:620 var(--type-meta)}
+#import-help{min-height:44px;padding:0 3px;color:var(--ac2);background:none;border:none;font:600 var(--type-meta);cursor:pointer}
+#import-help[aria-expanded="true"],#import-help:hover{text-decoration:underline;text-underline-offset:3px}
+#import-guide{color:var(--muted);line-height:1.5;margin-bottom:10px}
+#import-modal #import-hint{color:var(--muted);margin:5px 0 10px}
+#import-modal #import-str-input{margin:0}
+#import-modal .import-pri-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--surface-canvas);border:1px solid var(--border);border-radius:var(--radius-md);padding:3px;margin:6px 0 0}
+#import-modal .import-pri-btn{font:600 var(--type-meta);padding:6px 2px;white-space:normal;overflow-wrap:anywhere;background:none;border-color:transparent}
+#import-modal .import-pri-btn.sel{background:color-mix(in srgb,currentColor 10%,var(--card));border-color:currentColor}
+#import-modal .import-pri-btn:not(.sel):hover{background:var(--surface-hover)}
+#import-modal .import-pri-btn:focus-visible{outline-offset:-3px}
+#import-modal .import-preview-row.is-conflict{box-shadow:inset 3px 0 var(--danger)}
+#import-modal .import-preview-row:focus-within{outline:2px solid var(--ac2);outline-offset:-2px}
 #import-modal .err:empty{display:none}
 #import-modal .err:not(:empty){height:auto;min-height:0;margin:8px 0}
 #import-modal .mact{margin:14px 0 0}
@@ -1814,7 +1841,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #import-modal .mact .bpri:disabled{opacity:1;cursor:not-allowed;background:var(--bg2);color:var(--muted);border:1px solid var(--border2);box-shadow:none;transform:none}
 @media(max-width:480px){
   #import-modal .import-textarea{font-size:16px}
-  #import-modal .import-pri-btn{font-size:12px}
   #import-modal .import-modal{max-height:calc(100dvh - 26px - env(safe-area-inset-bottom))}
 }
 @media(max-height:600px){
@@ -2121,6 +2147,21 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #tab-schedule .event-filter-row .event-filter{line-height:1.35;font-weight:600;padding:6px 10px;min-height:44px;font-size:13px;box-shadow:none;border-radius:var(--radius-md);border:1px solid transparent}
 #tab-schedule .event-filter[aria-pressed=true]{color:var(--ac2);background:var(--accent-soft);border-color:color-mix(in srgb,var(--ac2) 32%,transparent)}
 #tab-schedule .event-filter-row:focus-visible{outline-offset:1px}
+/* Keep a complete set of labels between the two paging controls. */
+@container event-agenda (max-width:665px){
+ #tab-schedule .event-filter-scroll::after{width:6px}
+ #tab-schedule .event-filter-row{--per-page:5;scroll-snap-type:x mandatory;align-items:stretch}
+ #tab-schedule .event-filter-row .event-filter{
+   scroll-snap-align:start;flex:0 0 calc((100% + 4px) / var(--per-page) - 4px);
+   white-space:normal;text-wrap:balance;overflow-wrap:anywhere;padding:4px;
+   line-height:1.25;justify-content:center;text-align:center
+ }
+ #tab-schedule .event-filter-scroll :is(.event-filter-before,.event-filter-more){align-self:center;margin-top:0}
+}
+@container event-agenda (max-width:552px){#tab-schedule .event-filter-row{--per-page:4}}
+@container event-agenda (max-width:459px){#tab-schedule .event-filter-row{--per-page:3}}
+@container event-agenda (max-width:395px){#tab-schedule:lang(es) .event-filter-row{--per-page:2}}
+@container event-agenda (max-width:353px){#tab-schedule .event-filter-row{--per-page:2}}
 /* Match the agenda column itself. It narrows again when highlights move beside it. */
 .events-timeline{container:event-agenda / inline-size}
 @media(min-width:601px){
@@ -2229,19 +2270,40 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
   border:0;padding:5px 0;text-align:start;color:var(--ac2);font-family:inherit;font-weight:650;cursor:pointer;
 }
 #tab-mylist #wants-selection-tools:not([hidden]){gap:6px;padding:10px 0;margin:0 0 8px;border-block:1px solid var(--border)}
+body.selection-pinned #tab-mylist.wants-selecting #wants-selection-tools{
+  position:sticky;top:var(--selection-top);z-index:20;background:var(--bg)
+}
+body.selection-pinned #tab-mylist.wants-selecting #wants-selection-tools ~ * :is(.wants-row,input,button,summary){
+  scroll-margin-block-start:var(--selection-clearance)
+}
+@media(max-width:700px){
+  /* Horizontal clipping must not make a second vertical scroll container. */
+  body.selection-pinned,body.selection-pinned #tab-mylist.wants-selecting{overflow-x:clip}
+  body.selection-pinned #app > .topbar{position:relative}
+}
 #tab-mylist #wants-selection-tools .btn{font-size:13px;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 #tab-mylist #combined-selected-count{font-weight:650;line-height:1.3;color:var(--ac2)}
 #tab-mylist #wants-selection-tools #wants-remove-selected{color:var(--H)}
 @media(max-width:540px){
  #tab-mylist #wants-result:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto}
  #tab-mylist #wants-result button{max-width:32vw;font-size:12px;line-height:1.25;padding:4px;white-space:normal}
- #tab-mylist #wants-selection-tools.has-selection:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.95fr)}
- #tab-mylist #wants-selection-tools #wants-selection-filter-note:not([hidden]){grid-column:1/-1;grid-row:3}
- #tab-mylist #wants-selection-tools :is(#combined-search,.btn,.contextual-search,.contextual-copy-actions){min-width:0;max-width:100%;width:100%;margin:0}
- #tab-mylist #wants-selection-tools .btn{font-size:12px;padding:4px;gap:4px}
- #tab-mylist #wants-selection-tools .btn svg{display:none}
- #tab-mylist #wants-selection-tools #combined-selected-count{font-size:13px;text-align:center}
- #tab-mylist #wants-selection-tools:not(.has-selection) .btn{flex:1 1 80px}
+ #tab-mylist #wants-selection-tools:not(.has-selection) .btn{flex:1 1 80px;min-width:0;max-width:100%;width:100%;margin:0;padding:4px}
+}
+/* Keep the count and five actions together. Filter notices get their own line. */
+#tab-mylist #wants-selection-filter-note{order:1;grid-column:1/-1}
+@media(max-width:1000px){
+ #tab-mylist #wants-selection-tools.has-selection:not([hidden]){
+   display:grid;grid-template-columns:minmax(0,.74fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.16fr) minmax(0,1.1fr) minmax(0,1fr);
+ }
+ #tab-mylist #wants-selection-tools.has-selection :is(#combined-search,.btn,.contextual-search,.contextual-copy-actions){min-width:0;max-width:100%;width:100%;margin:0}
+ #tab-mylist #wants-selection-tools.has-selection .btn{padding:4px;gap:0}
+ #tab-mylist #wants-selection-tools.has-selection .btn svg{display:none}
+ #tab-mylist #wants-selection-tools.has-selection #combined-selected-count{margin:0;text-align:center;overflow-wrap:anywhere}
+}
+@media(max-width:700px){
+ #tab-mylist #wants-selection-tools.has-selection:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.95fr)}
+ #tab-mylist #wants-selection-tools .btn{font-size:12px}
+ #tab-mylist #wants-selection-tools #combined-selected-count{font-size:13px}
 }
 
 /* Selection is a temporary row view. Leave the item name and Edit active. */
@@ -2259,7 +2321,13 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 }
 #tab-mylist.wants-selecting #combined-list .myrow.wants-selected{background:var(--selected)}
 @media(max-width:700px){
+  #tab-mylist.wants-selecting .list-controls{gap:6px;padding-bottom:6px;margin-bottom:0}
+  #tab-mylist.wants-selecting .list-controls .my-hdr{display:none}
   #tab-mylist.wants-selecting .list-controls .order-tools{grid-template-columns:minmax(0,1fr) auto}
+  #tab-mylist.wants-selecting #wants-result:not([hidden]){margin-block:0}
+  #tab-mylist.wants-selecting #wants-selection-tools:not([hidden]){margin:0;padding:6px 0}
+  #tab-mylist.wants-selecting #wants-selection-tools #wants-selection-share{color:var(--action-text);background:var(--action-bg);border-color:transparent}
+  #tab-mylist.wants-selecting #wants-selection-tools :is([data-i18n="workflow.clear"],#wants-remove-selected){background:transparent;border-color:transparent}
   #tab-mylist.wants-selecting #combined-list .mctrl .myrow-remove{display:none}
   #tab-mylist.wants-selecting .list-controls .wants-add-form:invalid:not(:focus-within){display:none}
 }

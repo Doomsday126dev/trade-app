@@ -45,3 +45,36 @@ test('mixed verified, unavailable, transport, and write results render truthful 
  await vm.runInContext('submitFavoritePicker()',context);
  assert.deepEqual(requestAttempts[1],['Connection trainer','Write trainer']);
 });
+
+test('duplicate intents count pending trainers once and use the last row for retries and results',async()=>{
+ const nodes=new Map(),delays=[];
+ const dialog={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,{});return nodes.get(selector);}};
+ const pending={handle:'Trainer',state:'pending'};
+ const failed={handle:'Trainer',state:'unsuccessful',code:'favorite/network-failed'};
+ const runtime={controller:{activeEntities:()=>[]}};
+ const additions={async refresh(){return {rows:[pending,failed]};}};
+ const context=vm.createContext({window:{},document:{activeElement:null},dialog,
+  auth:{currentUser:{uid:'owner'}},managedAccountSyncRuntime:runtime,managedFavoriteAdditions:additions,
+  favoriteAdditionUiState:{remaining:100,rows:[pending,pending,failed]},escHtml:String,escAttr:String,
+  i18nCore:{t:(key,values)=>key+' '+JSON.stringify(values)},
+  setTimeout(resolve,delay){delays.push(delay);resolve();},
+  async ensureTrainerFavorites(handles){
+   assert.deepEqual(Array.from(handles),['Trainer']);
+   return {rows:[failed,pending]};
+  }
+ });
+ vm.runInContext(source('js/domain/favoritePickerModel.js')+'\n'+source('js/app/favoritePicker.js'),context);
+ vm.runInContext(`
+  favoritePickerSession={
+    dialog,uid:auth.currentUser.uid,runtime:managedAccountSyncRuntime,additions:managedFavoriteAdditions,
+    model:window.PogoDomain.favoritePickerModel.createFavoritePickerModel({names:['Trainer']}),
+    preserved:[],evidenceReady:true,busy:false
+  };
+  favoritePickerSession.model.selectAll();
+  renderFavoritePicker();
+ `,context);
+ assert.equal(nodes.get('[data-picker-status]').textContent,'favoritePicker.pendingDetail {"count":1}');
+ await vm.runInContext('submitFavoritePicker()',context);
+ assert.deepEqual(delays,[250]);
+ assert.equal(nodes.get('[data-picker-status]').textContent,'favoritePicker.results {"confirmed":0,"pending":0,"failed":1}');
+});

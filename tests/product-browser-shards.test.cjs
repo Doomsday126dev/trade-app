@@ -21,6 +21,35 @@ test('authenticated background cases require the real local emulator on precisel
  assert.throws(()=>requiresBackgroundEmulator(p,0),/Invalid browser shard/);
 });
 
+test('sprite preparation follows the actual spec in each batch and preserves input checks',()=>{
+ const {batchPlans,requiresSpriteFixture}=require('../scripts/ci/product-browser-shards.cjs');
+ const owners=['catalog-inventory-audit','catalogue-selectable-repair','recent-release-catalog','max-icon-preview']
+   .map(name=>'tests/'+name+'.spec.js');
+ const ordinary='tests/anonymous-public-share.spec.js';
+ const files=[ordinary,...owners];
+ const cases=rows.slice(0,20).map((row,i)=>{
+   const file=files[i%files.length];
+   const title=i===0?'max-icon-preview.spec.js':row.title;
+   return {id:'[desktop] › '+file+' › '+title,file,title};
+ });
+ const p=makePlan(cases,{sourceSha:sha,base,files,timings:{defaultSeconds:200}});
+ const batches=batchPlans(p);
+ assert.ok(batches.length>1);
+ for(const batch of batches)for(const shard of batch.shards){
+   const expected=shard.cases.some(id=>owners.includes(cases.find(row=>row.id===id).file));
+   assert.equal(requiresSpriteFixture(batch,shard.index,[]),expected);
+   for(const file of ['data/catalogue-art-checks.json','scripts/assets/browser-sprites.cjs','tests/helpers/fixture.cjs']){
+     assert.equal(requiresSpriteFixture(batch,shard.index,[file]),true);
+   }
+ }
+ const single=makePlan(cases.slice(0,1),{sourceSha:sha,base,files:[ordinary]});
+ for(const shard of single.shards)assert.equal(requiresSpriteFixture(single,shard.index,[]),false);
+ assert.throws(()=>requiresSpriteFixture(single,0,[]),/Invalid browser shard/);
+ single.cases[0].file='tests/unknown.spec.js';
+ assert.throws(()=>requiresSpriteFixture(single,1,[]),/Invalid\/changed browser shard plan/);
+ single.planDigest=digest(single);
+ assert.throws(()=>requiresSpriteFixture(single,1,[]),/Invalid sprite fixture owner/);
+});
 test('long browser jobs retain fixed parallelism and require the original case set exactly once',()=>{
  const {batchPlans,validateBatchResults}=require('../scripts/ci/product-browser-shards.cjs');
  const p=plan(),batches=batchPlans(p);

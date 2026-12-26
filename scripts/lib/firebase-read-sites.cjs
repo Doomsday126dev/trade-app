@@ -13,24 +13,37 @@ function collectReadSites(root,{repository=false}={}){
   const result=[];
   function inspect(source,file,lineOffset=0){
     const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});
-    function visit(node,handler='<top-level>',handlerHash=''){
+    // Only direct reads need a handler fingerprint. Hash each enclosing
+    // declaration once, even when it contains several reads.
+    const handlerHashes=new WeakMap();
+    function hashHandler(declaration){
+      if(!declaration)return '';
+      if(!handlerHashes.has(declaration)){
+        const key=expressionKey(source.slice(declaration.start,declaration.end));
+        handlerHashes.set(declaration,createHash('sha256').update(key).digest('hex'));
+      }
+      return handlerHashes.get(declaration);
+    }
+    function visit(node,handler='<top-level>',declaration=null){
       if(!node||typeof node!=='object')return;
       if(node.type==='FunctionDeclaration'){
         handler=node.id?.name||handler;
-        handlerHash=createHash('sha256').update(expressionKey(source.slice(node.start,node.end))).digest('hex');
+        declaration=node;
       }
-      if(node.type==='CallExpression'&&node.callee.type==='Identifier'&&['get','onValue'].includes(node.callee.name)){
-        if(!repository)result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,handlerHash,operation:node.callee.name,expression:source.slice(node.start,node.end)});
+      if(!repository&&node.type==='CallExpression'&&node.callee.type==='Identifier'&&['get','onValue'].includes(node.callee.name)){
+        result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
       }
       if(repository&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
         const method=node.callee.computed?node.callee.property.value:node.callee.property.name;
         if(node.callee.computed&&typeof method!=='string')throw new Error(`Dynamic client method requires review: ${file}:${node.loc.start.line}`);
         if(['read','listen'].includes(method))result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,operation:method,expression:source.slice(node.start,node.end)});
       }
-      for(const [key,value] of Object.entries(node)){
-        if(['loc','start','end'].includes(key))continue;
-        if(Array.isArray(value))value.forEach(child=>visit(child,handler,handlerHash));
-        else if(value&&typeof value==='object')visit(value,handler,handlerHash);
+      for(const key of Object.keys(node)){
+        if(key==='loc'||key==='start'||key==='end')continue;
+        const value=node[key];
+        if(Array.isArray(value)){
+          for(const child of value)visit(child,handler,declaration);
+        }else if(value&&typeof value==='object')visit(value,handler,declaration);
       }
     }
     visit(tree);

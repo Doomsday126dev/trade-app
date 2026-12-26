@@ -9,7 +9,7 @@ function harness(read){
  const timers=new Map();let timerId=0;
  const cache=window.PogoData.favoriteShareSessionCache.createFavoriteShareSessionCache({repository:{read},validateProjection:window.PogoDomain.publicSharePublication.publicShareProjectionStatus,projectSnapshot:()=>[],setTimer:fn=>{timers.set(++timerId,fn);return timerId;},clearTimer:id=>timers.delete(id)});cache.activate({uid:'owner',username:'Owner'});
  const field={outerHTML:'field'},card={dataset:{trainer:favorite.displayName},isConnected:true,querySelector:()=>field};
- Object.assign(c,{auth:{currentUser:{uid:'owner'}},cur:'Owner',trainerDiscoveryMode:'favorites',activeTabName:()=> 'find',favoriteShareSessionCache:cache,ensureFavoriteShareSessionCache:()=>cache,ensureTrainerHistoryStore:()=>({read:()=>({favorites:[favorite]})}),favoritePublicationObserver:null,favoritePublicationRetries:new WeakMap(),canonicalTrainerName:name=>name,document:{querySelectorAll:()=>[card],activeElement:null},favoritePublicationHtml:()=> 'field',scheduleFavoritePublicationOrder:()=>{}});
+ Object.assign(c,{auth:{currentUser:{uid:'owner'}},cur:'Owner',trainerDiscoveryMode:'favorites',activeTabName:()=> 'find',favoriteShareSessionCache:cache,ensureFavoriteShareSessionCache:()=>cache,ensureTrainerHistoryStore:()=>({read:()=>({favorites:[favorite]})}),favoritePublicationObserver:null,favoritePublicationRetries:new WeakMap(),document:{querySelectorAll:()=>[card],activeElement:null},favoritePublicationHtml:()=> 'field',scheduleFavoritePublicationOrder:()=>{}});
  c.IntersectionObserver=function(callback){this.disconnect=()=>{};this.unobserve=()=>{};this.observe=target=>queueMicrotask(()=>callback([{isIntersecting:true,target}]));};
  vm.runInContext(app.slice(app.indexOf('function observeFavoritePublications('),app.indexOf('async function renderTrainerQuickLists(')),c);
  return{c,cache,enter:async()=>{c.observeFavoritePublications();await flush();},expire:async()=>{const values=[...timers.values()];timers.clear();values.forEach(fn=>fn());await flush();},used:()=>c.favoritePublicationRetries.get(cache)?.has(favorite.displayName)===true};
@@ -36,4 +36,20 @@ for(const recover of [true,false])test(`normal Favorites re-entry after HTML503 
  await h.enter();assert.equal(requests,2);assert.equal(h.used(),true);
  assert.equal(h.cache.peek(favorite).status,recover?'published':'transport_error');assert.equal(h.cache.peek(favorite).updatedAt,recover?100:null);
  for(let n=0;n<5;n++)await h.enter();assert.equal(requests,2,'repeated normal navigation must not add requests');
+});
+
+test('publication observation resolves exact card names from a single history snapshot',async()=>{
+ const reads=[],h=harness(async(name,{targetUid})=>{reads.push([name,targetUid]);return{ok:false,error:{code:'offline'}};});
+ const favorites=[favorite,{key:'trainer2',displayName:'Trainer2',targetUid:'target-2'}];
+ let historyReads=0;
+ h.c.ensureTrainerHistoryStore=()=>({
+  read(){historyReads++;return{favorites};},
+  favoriteFor(){throw new Error('unexpected per-card history lookup');}
+ });
+ h.c.document.querySelectorAll=()=>['Trainer2','trainer2','Removed',favorite.displayName].map(trainer=>({
+  dataset:{trainer},isConnected:true,querySelector:()=>({outerHTML:'field'})
+ }));
+ await h.enter();
+ assert.equal(historyReads,1);
+ assert.deepEqual(reads,[['Trainer2','target-2'],[favorite.displayName,'']]);
 });

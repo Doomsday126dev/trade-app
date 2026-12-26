@@ -5,3 +5,16 @@ for(const locale of ['en','ja','es','de'])test(`multi-day hours do not repeat nu
  assert.match(t.dateLabel,/2026/);assert.match(t.dateLabel,/2027/);assert.doesNotMatch(t.timeLabel,/2026|2027|12\/31|1\/2/);assert.ok(t.startTimeLabel);assert.ok(t.endTimeLabel);assert.notEqual(t.startTimeLabel,t.endTimeLabel);
  assert.equal(d.eventTiming({start:'2026-12-31',end:'2027-01-02'},{locale,timeZone:'UTC'}).timeLabel,'');
 });
+
+test('timing formatters follow locale and zone changes across a daylight-saving transition',()=>{
+ const event={start:'2026-03-08T06:30:00Z',end:'2026-03-08T07:30:00Z'};
+ const now=Date.parse('2026-03-08T06:00:00Z');
+ for(const [locale,timeZone] of [['en','America/New_York'],['en','Asia/Tokyo'],['ja','Asia/Tokyo'],['de','Europe/Berlin'],['en','America/New_York']]){
+   const formatter=new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit',timeZone});
+   const timing=d.eventTiming(event,{now,locale,timeZone});
+   assert.equal(timing.startTimeLabel,formatter.format(new Date(event.start)));
+   assert.equal(timing.endTimeLabel,formatter.format(new Date(event.end)));
+   d.resetDateFormatters();
+   assert.deepEqual(d.eventTiming(event,{now,locale,timeZone}),timing);
+ }
+});

@@ -5,7 +5,7 @@
 //     trimmed by max entry count to keep storage bounded
 //   - Firebase realtime endpoints: never cached (always network)
 
-const RELEASE='2026-12-26.200';
+const RELEASE='2026-12-26.201';
 // Browsers revalidate the last script URL even after Pages has switched
 // releases. Stage the complete shell, but don't interrupt an old worker's
 // navigation. The new shell registers its own URL after startup settles.

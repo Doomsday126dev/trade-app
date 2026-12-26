@@ -297,6 +297,22 @@ test('Intl date, number, and relative-time formatting follow the active locale',
   assert.match(core.formatRelativeTime(-3,'day'),/3 Tagen/);
 });
 
+test('relative times follow locale changes and mutable explicit options',()=>{
+  const {core}=load();
+  const options={numeric:'always'};
+  for(const requested of ['de','ja','es-MX','unsupported','en']){
+    const locale=core.setLocale(requested,{persist:false});
+    const expected=new Intl.RelativeTimeFormat(locale,{numeric:'auto'});
+    assert.equal(core.formatRelativeTime(-1,'day'),expected.format(-1,'day'));
+    assert.equal(core.formatRelativeTime(1,'day'),expected.format(1,'day'));
+    options.numeric='always';
+    assert.equal(core.formatRelativeTime(0,'day',options),new Intl.RelativeTimeFormat(locale,options).format(0,'day'));
+    options.numeric='auto';
+    assert.equal(core.formatRelativeTime(0,'day',options),expected.format(0,'day'));
+    assert.equal(core.formatRelativeTime(-1,'day'),expected.format(-1,'day'));
+  }
+});
+
 test('active Japanese, Spanish, and German labels are natural overrides rather than Pokemon-name data',()=>{
   const {catalogs}=load();
   assert.equal(catalogs.ja['trainer.findTitle'],'トレーナーを探す');
