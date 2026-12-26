@@ -103,6 +103,28 @@
       }catch{return empty(identity);}
     }
     function favoriteFor(username){const item=trainerRef(username);return read().favorites.find(value=>value.key===item.key)||null;}
+    function rememberCheckedBatch(checks){
+      if(!checks.length)return{ok:true};
+      const state=read(),favorites=new Map(state.favorites.map(item=>[item.key,item]));
+      const pending=new Map();
+      let ok=true;
+      for(const {username,snapshot,seenAt=Number(now()),targetUid=''} of checks){
+        const {key}=trainerRef(username),favorite=favorites.get(key);
+        if(!favorite||String(favorite.targetUid||'')!==String(targetUid)||state.snapshots[key]?.seenAt>seenAt||!cleanSnapshot({seenAt,snapshot})){
+          ok=false;continue;
+        }
+        state.snapshots[key]={seenAt,snapshot,targetUid};
+        pending.set(key,seenAt);
+      }
+      if(!pending.size)return{ok:false};
+      try{
+        write(state);
+        // The history size cap can evict some of the checked snapshots.
+        const saved=read().snapshots;
+        for(const [key,seenAt] of pending)if(saved[key]?.seenAt!==seenAt)ok=false;
+        return{ok};
+      }catch{return{ok:false};}
+    }
     function uniqueTagId(state){let suffix=Number(now()).toString(36),id=`tag_${suffix}`,index=1;while(state.tags[id])id=`tag_${suffix}_${index++}`;return id;}
     return Object.freeze({
       key,retainedKey,read,favoriteFor,
@@ -125,12 +147,9 @@
         if(!state.favorites.some(favorite=>favorite.key===item.key))state.snapshots[item.key]={seenAt:openedAt,snapshot};
         write(state);return read();
       },
-      rememberChecked(username,snapshot,{seenAt=Number(now()),targetUid=''}={}){
-        const state=read(),item=trainerRef(username),favorite=state.favorites.find(value=>value.key===item.key);
-        if(!favorite||String(favorite.targetUid||'')!==String(targetUid)||!cleanSnapshot({seenAt,snapshot}))return{ok:false};
-        if(state.snapshots[item.key]?.seenAt>seenAt)return{ok:false};
-        state.snapshots[item.key]={seenAt,snapshot,targetUid};
-        try{write(state);return{ok:read().snapshots[item.key]?.seenAt===seenAt};}catch{return{ok:false};}
+      rememberCheckedBatch,
+      rememberChecked(username,snapshot,{seenAt,targetUid}={}){
+        return rememberCheckedBatch([{username,snapshot,seenAt,targetUid}]);
       },
       snapshotFor:username=>read().snapshots[trainerRef(username).key]||null,
       createTag(label){

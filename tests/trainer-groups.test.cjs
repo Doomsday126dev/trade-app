@@ -61,6 +61,35 @@ test('existing history retains Favorite baselines beyond recents, fences target 
   const other=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'other',username:'Other'}});
   assert.equal(other.snapshotFor('A'),null);
 });
+test('group checks save eligible snapshots once and report rejected or unsaved checks',()=>{
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),{window});
+  const values=new Map();
+  let writes=0,fail=false;
+  const storage={getItem:key=>values.get(key),setItem:(key,value)=>{
+    writes++;
+    if(fail)throw new Error('quota');
+    values.set(key,value);
+  }};
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'batch',username:'Owner'}});
+  for(const username of ['A','B','C','D'])store.saveFavoriteOrganization(username,{targetUid:username});
+  const check=username=>({username,targetUid:username,seenAt:now,snapshot:{lists:{wishlist:{Pikachu:'H'}}}});
+  assert.equal(store.rememberCheckedBatch([check('A'),check('B')]).ok,true);
+  writes=0;
+  assert.equal(store.rememberCheckedBatch([
+    {...check('A'),seenAt:now-1},{...check('B'),targetUid:'wrong'},
+    {...check('C'),snapshot:{}},check('D'),check('Missing')
+  ]).ok,false);
+  assert.equal(writes,1);
+  const saved=store.read().snapshots;
+  assert.equal(saved.a.seenAt,now);
+  assert.equal(saved.b.targetUid,'B');
+  assert.equal(saved.c,undefined);
+  assert.equal(saved.d.seenAt,now);
+  const before=values.get(store.key);
+  fail=true;
+  assert.equal(store.rememberCheckedBatch([check('C'),{...check('D'),seenAt:now+1}]).ok,false);
+  assert.equal(values.get(store.key),before);
+});
 test('Favorite history stays bounded and quota failures cannot acknowledge unseen data',()=>{
   const values=new Map();let fail=false;
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>{if(fail)throw new Error('quota');values.set(key,value);}};
@@ -68,8 +97,11 @@ test('Favorite history stays bounded and quota failures cannot acknowledge unsee
   const snapshot={lists:{wishlist:{Pikachu:'H'}},padding:'x'.repeat(500000)};
   for(let n=0;n<5;n++){store.saveFavoriteOrganization('T'+n);assert.equal(store.rememberChecked('T'+n,snapshot,{seenAt:now+n}).ok,true);}
   assert.equal(Object.keys(store.read().snapshots).length,4);assert.equal(store.snapshotFor('T0'),null);
+  const checks=Array.from({length:5},(_,n)=>({username:'T'+n,snapshot,seenAt:now+10+n}));
+  assert.equal(store.rememberCheckedBatch(checks).ok,false);
+  assert.equal(Object.keys(store.read().snapshots).length,4);assert.equal(store.snapshotFor('T0'),null);
   const before=JSON.stringify(store.snapshotFor('T4'));fail=true;
-  assert.equal(store.rememberChecked('T4',{lists:{}},{seenAt:now+10}).ok,false);
+  assert.equal(store.rememberChecked('T4',{lists:{}},{seenAt:now+20}).ok,false);
   assert.equal(JSON.stringify(store.snapshotFor('T4')),before);
 });
 test('empty scopes and source data remain unchanged',()=>{
