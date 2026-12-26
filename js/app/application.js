@@ -17779,19 +17779,26 @@ function eventSelectedDayHours(event,timing){
   return i18nCore.t('apri.ongoing');
 }
 function syncEventFilterScrollState(row,reveal=false){
-  if(!row)return;
-  if(reveal&&row.clientWidth){
-    // WebKit can retain the far edge of a previously non-scrolling strip
-    // after rotation. Keep focus or the selection visible without moving
-    // the page. Normal swipes should never snap back to the selection.
-    const target=row.querySelector('.event-filter:focus')||row.querySelector('[aria-pressed="true"]');
-    if(target){
-      const bounds=row.getBoundingClientRect(),rect=target.getBoundingClientRect();
-      if(rect.left<bounds.left)row.scrollLeft+=rect.left-bounds.left;
-      else if(rect.right>bounds.right)row.scrollLeft+=rect.right-bounds.right;
-    }
-  }
-  row.parentElement?.classList.toggle('is-at-end',row.scrollLeft+row.clientWidth>=row.scrollWidth-2);
+  if(!row?.clientWidth)return;
+  // Measure the chips themselves. Reserving space for arrows must never
+  // create overflow in a row that fits without them.
+  const track=row.parentElement,first=row.firstElementChild,last=row.lastElementChild;
+  const fits=!first||last.offsetLeft+last.offsetWidth-first.offsetLeft<=track.clientWidth+1;
+  const edges=()=>{
+    const start=fits||row.scrollLeft<=1;
+    track.classList.toggle('is-at-start',start);
+    track.classList.toggle('is-at-end',fits||!start&&row.scrollLeft+row.clientWidth>=row.scrollWidth-2);
+  };
+  edges();
+  // Restore focus after the buttons are rebuilt, including Home and End.
+  // Normal scrolling updates the arrows without pulling back to selection.
+  const target=reveal&&(row.querySelector('.event-filter:focus')||row.querySelector('[aria-pressed="true"]'));
+  if(!target||fits)return;
+  const bounds=row.getBoundingClientRect(),rect=target.getBoundingClientRect();
+  if(rect.left<bounds.left-1)row.scrollLeft+=rect.left-bounds.left;
+  else if(rect.right>bounds.right+1)row.scrollLeft+=rect.right-bounds.right;
+  else return;
+  edges();
 }
 async function retryEvents(){
   if(_eventInflight)return;_eventLoadState=_eventData?.events?.length?'refreshing':'loading';renderEventsOnly();await fetchPogoEvents(true);renderEventsOnly();
@@ -17930,17 +17937,22 @@ function renderEventsOnly(){
   if(anyOpenModal())return;
   eventPresentationDomain.resetDateFormatters();
   const out=document.getElementById('events-out');if(!out)return;
-  const filterPosition=out.querySelector('.event-filter-row')?.scrollLeft||0;
+  const oldFilters=out.querySelector('.event-filter-row');
+  const filterPosition=oldFilters?.scrollLeft||0;
+  const changed=oldFilters?.querySelector('[aria-pressed="true"]')?.dataset.type!==eventTypeFilter;
   const disclosureState=new Map([...out.querySelectorAll('[data-event-disclosure]')].map(node=>[node.dataset.eventDisclosure,node.open]));
   const focused=document.activeElement?.closest?.('[data-event-action]'),activeDisclosure=document.activeElement?.tagName==='SUMMARY'?document.activeElement.parentElement?.dataset.eventDisclosure:null;
   const focusKey=focused?{action:focused.dataset.eventAction,id:focused.dataset.eventId,date:focused.dataset.date,type:focused.dataset.type,delta:focused.dataset.eventMonthDelta,weekDelta:focused.dataset.eventWeekDelta,calendar:focused.closest('.event-calendar')?.className}:null;
   const restoreInteraction=()=>{
     const filterRow=out.querySelector('.event-filter-row');
-    if(filterPosition&&eventTypeFilter!=='all')filterRow.scrollLeft=filterPosition;
-    syncEventFilterScrollState(filterRow);
+    if(filterPosition&&(!changed||eventTypeFilter!=='all'))filterRow.scrollLeft=filterPosition;
+    syncEventFilterScrollState(filterRow,changed);
     out.querySelectorAll('[data-event-disclosure]').forEach(node=>{if(disclosureState.has(node.dataset.eventDisclosure))node.open=disclosureState.get(node.dataset.eventDisclosure);});
     if(activeDisclosure){[...out.querySelectorAll('[data-event-disclosure]')].find(node=>node.dataset.eventDisclosure===activeDisclosure)?.querySelector('summary')?.focus({preventScroll:true});return;}
     if(!focusKey)return;
+    // A reset can leave the previous category focused until this render.
+    // Restoring that stale button scrolls the new selection out of view.
+    if(changed&&focusKey.action==='filter')focusKey.type=eventTypeFilter;
     const next=[...out.querySelectorAll('[data-event-action]')].find(node=>node.getClientRects().length&&node.dataset.eventAction===focusKey.action&&node.dataset.eventId===focusKey.id&&node.dataset.date===focusKey.date&&node.dataset.type===focusKey.type&&node.dataset.eventMonthDelta===focusKey.delta&&node.dataset.eventWeekDelta===focusKey.weekDelta&&node.closest('.event-calendar')?.className===focusKey.calendar);
     next?.focus({preventScroll:true});
   };
@@ -17953,9 +17965,10 @@ function renderEventsOnly(){
   page.classList.add('show-week');
   const allEvents=_eventData.events||[],sections=eventAllSchedule?eventPresentationDomain.prepareEvents(allEvents,{filter:eventTypeFilter}):eventSelectedDaySections(allEvents);
   const filters=[['all','events.filterAll'],['spotlight','events.filterSpotlight'],['raids','events.filterRaids'],['max','events.filterMax'],['gbl','events.filterGbl'],['research','events.filterResearch'],['general','events.filterGeneral']];
-  const moreFilters=i18nCore.t('workflow.showSection',{section:i18nCore.t('events.filtersLabel')});
-  const filterHtml=`<div class="event-filter-scroll"><div class="event-filter-row" role="group" aria-label="${escAttr(i18nCore.t('events.filtersLabel'))}" tabindex="0">${filters.map(([type,key])=>`<button class="event-filter chip chip-filter" data-event-action="filter" data-type="${type}" aria-pressed="${eventTypeFilter===type}">${escHtml(i18nCore.t(key))}</button>`).join('')}</div>
-    <button type="button" class="event-filter-more" data-event-action="more-filters" aria-label="${escAttr(moreFilters)}">${uiIconMarkup('chevron-right','ui-icon')}</button>
+  const filterHtml=`<div class="event-filter-scroll is-at-start">
+    <button type="button" class="event-filter-before" data-event-action="previous-filters" aria-label="${escAttr(i18nCore.t('events.previousTypes'))}">${uiIconMarkup('chevron-left','ui-icon')}</button>
+    <div class="event-filter-row" role="group" aria-label="${escAttr(i18nCore.t('events.filtersLabel'))}" tabindex="0">${filters.map(([type,key])=>`<button class="event-filter chip chip-filter" data-event-action="filter" data-type="${type}" aria-pressed="${eventTypeFilter===type}">${escHtml(i18nCore.t(key))}</button>`).join('')}</div>
+    <button type="button" class="event-filter-more" data-event-action="more-filters" aria-label="${escAttr(i18nCore.t('events.moreTypes'))}">${uiIconMarkup('chevron-right','ui-icon')}</button>
   </div>`;
   const dayLabel=new Intl.DateTimeFormat(i18nCore.getLocale(),{weekday:'long',month:'long',day:'numeric'}).format(new Date(eventAgendaDate()+'T12:00:00'));
   const dateContext=!eventAllSchedule?`<h2 class="event-agenda-title">${escHtml(dayLabel)}</h2>`:'';
@@ -18026,12 +18039,16 @@ function eventsAction(event){
   }
   if(action==='details'){openEventBrief(control.dataset.eventId,control);return;}
   if(action==='filter'){setEventTypeFilter(control.dataset.type||'all');return;}
-  if(action==='more-filters'){
-    const row=control.previousElementSibling;
-    const edge=row.getBoundingClientRect().right;
-    const next=[...row.children].find(button=>button.getBoundingClientRect().right>edge+1);
-    next?.focus({preventScroll:true});
-    next?.scrollIntoView({block:'nearest',inline:'start'});
+  if(action==='previous-filters'||action==='more-filters'){
+    const row=control.parentElement.querySelector('.event-filter-row'),bounds=row.getBoundingClientRect();
+    const back=action==='previous-filters',buttons=[...row.children];
+    const next=back?buttons.reverse().find(b=>b.getBoundingClientRect().left<bounds.left-1):
+      buttons.find(b=>b.getBoundingClientRect().right>bounds.right+1);
+    if(next){
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest',inline:back?'end':'start',behavior:'instant'});
+      syncEventFilterScrollState(row,true);
+    }
     return;
   }
   if(action==='clear-date'){eventAllSchedule=true;eventCalendarDate='';renderEventsOnly();return;}
@@ -18057,6 +18074,9 @@ function eventsScroll(event){
 document.addEventListener('visibilitychange',()=>{clearTimeout(eventClockTimer);if(!document.hidden&&activeTabName()==='schedule')renderEventsOnly();});
 document.getElementById('events-out')?.addEventListener('click',eventsAction);
 document.getElementById('events-out')?.addEventListener('keydown',eventsKeydown);
+document.getElementById('events-out')?.addEventListener('focusin',event=>{
+  if(event.target.matches('.event-filter'))syncEventFilterScrollState(event.target.closest('.event-filter-row'),true);
+});
 document.getElementById('events-out')?.addEventListener('scroll',eventsScroll,true);
 window.addEventListener('resize',()=>syncEventFilterScrollState(document.querySelector('#events-out .event-filter-row'),true));
 function renderSchedule(){

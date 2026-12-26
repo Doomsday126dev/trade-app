@@ -1121,6 +1121,8 @@
 "addFlow.onList":"On your list",
 "addFlow.editSaved":"Edit entry",
 "addFlow.draftKept":"Your new choices are in an unfinished draft on My List.",
+"events.previousTypes":"Previous event types",
+"events.moreTypes":"More event types",
 "addFlow.duplicate":"This Pokémon is already on your list.",
 "wantsView.heading":"Compare with {trainer}",
 "wantsView.mine":"Me",

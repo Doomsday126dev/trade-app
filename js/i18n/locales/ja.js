@@ -850,6 +850,8 @@
 "addFlow.onList":"リストに追加済み",
 "addFlow.editSaved":"項目を編集",
 "addFlow.draftKept":"追加時の選択はマイリストの下書きに残っています。",
+"events.previousTypes":"前のイベントの種類",
+"events.moreTypes":"次のイベントの種類",
 "addFlow.duplicate":"このポケモンはすでにリストにあります。",
 "wantsView.heading":"{trainer}と比較",
 "wantsView.mine":"自分",

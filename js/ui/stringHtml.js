@@ -2147,6 +2147,21 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #tab-schedule .event-filter-row .event-filter{line-height:1.35;font-weight:600;padding:6px 10px;min-height:44px;font-size:13px;box-shadow:none;border-radius:var(--radius-md);border:1px solid transparent}
 #tab-schedule .event-filter[aria-pressed=true]{color:var(--ac2);background:var(--accent-soft);border-color:color-mix(in srgb,var(--ac2) 32%,transparent)}
 #tab-schedule .event-filter-row:focus-visible{outline-offset:1px}
+/* Keep a complete set of labels between the two paging controls. */
+@container event-agenda (max-width:665px){
+ #tab-schedule .event-filter-scroll::after{width:6px}
+ #tab-schedule .event-filter-row{--per-page:5;scroll-snap-type:x mandatory;align-items:stretch}
+ #tab-schedule .event-filter-row .event-filter{
+   scroll-snap-align:start;flex:0 0 calc((100% + 4px) / var(--per-page) - 4px);
+   white-space:normal;text-wrap:balance;overflow-wrap:anywhere;padding:4px;
+   line-height:1.25;justify-content:center;text-align:center
+ }
+ #tab-schedule .event-filter-scroll :is(.event-filter-before,.event-filter-more){align-self:center;margin-top:0}
+}
+@container event-agenda (max-width:552px){#tab-schedule .event-filter-row{--per-page:4}}
+@container event-agenda (max-width:459px){#tab-schedule .event-filter-row{--per-page:3}}
+@container event-agenda (max-width:395px){#tab-schedule:lang(es) .event-filter-row{--per-page:2}}
+@container event-agenda (max-width:353px){#tab-schedule .event-filter-row{--per-page:2}}
 /* Match the agenda column itself. It narrows again when highlights move beside it. */
 .events-timeline{container:event-agenda / inline-size}
 @media(min-width:601px){

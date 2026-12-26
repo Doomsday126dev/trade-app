@@ -851,6 +851,8 @@
 "addFlow.onList":"En tu lista",
 "addFlow.editSaved":"Editar entrada",
 "addFlow.draftKept":"Tus cambios están en un borrador de Mi lista.",
+"events.previousTypes":"Tipos de evento anteriores",
+"events.moreTypes":"Más tipos de evento",
 "addFlow.duplicate":"Este Pokémon ya está en tu lista.",
 "wantsView.heading":"Comparar con {trainer}",
 "wantsView.mine":"Yo",

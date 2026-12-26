@@ -852,6 +852,8 @@
 "addFlow.onList":"Auf deiner Liste",
 "addFlow.editSaved":"Bearbeiten",
 "addFlow.draftKept":"Deine neue Auswahl liegt als Entwurf in „Meine Liste“.",
+"events.previousTypes":"Vorherige Eventtypen",
+"events.moreTypes":"Weitere Eventtypen",
 "addFlow.duplicate":"Dieses Pokémon steht bereits auf deiner Liste.",
 "wantsView.heading":"Mit {trainer} vergleichen",
 "wantsView.mine":"Ich",
