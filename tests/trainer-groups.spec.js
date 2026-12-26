@@ -551,6 +551,30 @@ test('Compare opens Summary and Who wants this opens the direct species lookup',
   await expect(page.locator('#trainer-mode-pokemon')).toHaveAttribute('aria-selected','true');
 });
 
+test('Who wants this scopes projected species without losing trainer coverage or name-only matches',async({page})=>{
+  await fixture(page);
+  const result=await page.evaluate(async()=>{
+    window.__whoVariants=true;
+    const cache=ensureFavoriteShareSessionCache();
+    await cache.hydrate(ensureTrainerHistoryStore().read().favorites);
+    const reads=__reads.length;
+    const lookup=selected=>{
+      favoriteBrowseState.selected=selected;
+      const model=favoriteLookupModel();
+      return {members:model.members.map(m=>[m.displayName,m.status]),names:model.entries.map(e=>e.name)};
+    };
+    const species=lookup({name:'Pikachu',no:25});
+    const absent=lookup({name:'Bulbasaur',no:1});
+    const byName=lookup({name:'Pikachu',no:null});
+    return {species,absent,byName,reads:__reads.length-reads};
+  });
+  expect(result.reads).toBe(0);
+  expect(result.species.members).toEqual([['Alice','available'],['Bob','available'],['Old','available'],['Private','unavailable']]);
+  expect(result.absent).toEqual({members:result.species.members,names:[]});
+  expect(result.byName).toEqual(result.species);
+  expect(result.species.names).toEqual(['Pikachu','Pikachu','Pikachu']);
+});
+
 test('Who wants this lists each trainer once and associates every want with the right note, priority and group',async({page})=>{
   await fixture(page);
   await page.evaluate(()=>{

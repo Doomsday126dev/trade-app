@@ -8666,11 +8666,16 @@ function favoriteLookupModel(){
   if(!state||!cache)return{members:[],entries:[],variants:[]};
   cache.syncFavorites(state.favorites);
   const favorites=state.favorites.filter(item=>!favoriteLookupScope||item.tagIds.includes(favoriteLookupScope));
+  const selected=favoriteBrowseState.selected,nameKey=pokemonCatalogDomain.catalogKey;
+  const dex=Number(selected?.no);
   const aggregate=tradeListComparisonDomain.groupWants(favorites.map(item=>{
     const record=cache.peek(item),bound=record?.targetUid===(item.targetUid||'');
-    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),entries:bound&&record.listSnapshot?groupSnapshotEntries(item.displayName,record.listSnapshot):[]};
+    const entries=bound&&record.listSnapshot?groupSnapshotEntries(item.displayName,record.listSnapshot):[];
+    // Project the whole list first so aliases and special trade order stay intact.
+    // Only the selected species can contribute variants to this lookup.
+    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),
+      entries:dex>0?entries.filter(entry=>Number(entry.no)===dex):entries};
   }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
-  const selected=favoriteBrowseState.selected,nameKey=pokemonCatalogDomain.catalogKey;
   const species=selected&&pokemonNamesI18n.speciesName(selected,'en');
   const key=selected&&nameKey(selected.name);
   const form=!!species&&nameKey(species)!==key;
