@@ -17601,9 +17601,10 @@ function renderEventCalendar(events,{variant='desktop'}={}){
   const locale=i18nCore.getLocale(),calendar=eventPresentationDomain.calendarMonth(events,{year:selectedDay.getFullYear(),month:selectedDay.getMonth(),weekStartsOn:1});
   const heading=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(calendar.year,calendar.month,1));
   const weekday=new Intl.DateTimeFormat(locale,{weekday:'short'});
+  const longDate=new Intl.DateTimeFormat(locale,{dateStyle:'long'});
   const weekdays=calendar.cells.slice(0,7).map(cell=>weekday.format(new Date(cell.key+'T12:00:00')));
   const days=calendar.cells.map(cell=>{
-    const selected=cell.key===selectedDate,label=i18nCore.t('events.plannerDate',{date:new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(`${cell.key}T12:00:00`)),count:i18nCore.formatNumber(cell.timedCount)});
+    const selected=cell.key===selectedDate,label=i18nCore.t('events.plannerDate',{date:longDate.format(new Date(`${cell.key}T12:00:00`)),count:i18nCore.formatNumber(cell.timedCount)});
     return`<button type="button" class="event-calendar-day${cell.inMonth?'':' outside'}${cell.today?' today':''}${selected?' selected':''}${cell.timedCount?' has-timed-events':''}" data-event-action="date" data-date="${cell.key}" role="gridcell" tabindex="${selected?0:-1}" aria-selected="${selected}" aria-label="${escAttr(label)}"><span>${cell.day}</span>${cell.timedCount?`<small class="event-calendar-count" aria-hidden="true">${escHtml(i18nCore.formatNumber(cell.timedCount))}</small>`:''}</button>`;
   });
   const weeks=[];
@@ -17761,9 +17762,9 @@ function eventBonusGroups(bonuses){
 function eventBonusesHtml(event,{full=false,linkedSource=''}={}){
   const facts=eventPresentationDomain.eventFacts(event,{locale:i18nCore.getLocale()}),bonuses=facts.bonuses.length?facts.bonuses:localizedEventBonuses(event);
   const source=facts.bonusSource,sourceUrl=eventPresentationDomain.safeHttpsUrl(source?.url);
-  const date=source?.checkedAt?new Intl.DateTimeFormat(i18nCore.getLocale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(source.checkedAt)):'';
   const notes=[];
   if(full&&sourceUrl){
+    const date=source?.checkedAt?new Intl.DateTimeFormat(i18nCore.getLocale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(source.checkedAt)):'';
     if(sourceUrl!==linkedSource){
       const official=['https://pokemongo.com','https://www.pokemongo.com'].includes(new URL(sourceUrl).origin);
       notes.push(`<a href="${escAttr(sourceUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(i18nCore.t(official?'events.officialNews':'events.sourceDetails'))}</a>`);
