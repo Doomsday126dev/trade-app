@@ -1277,6 +1277,9 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 #combined-list.compact-wants .myrow{min-height:0}
 #combined-list.compact-wants .myrow-copy,.share-want-section .share-pcard-info{width:100%;padding:0 4px;position:static}
 #combined-list.compact-wants .wants-name,.share-want-section .share-pcard-name{display:block;position:static;text-align:center;white-space:normal;font-size:13px;font-weight:600;line-height:1.22;padding:0;width:100%;min-height:0;overflow-wrap:anywhere}
+/* The button is one line, but its focus ring surrounds the full tile.
+   Reserve room for the artwork above and traits below on keyboard moves. */
+#combined-list.compact-wants .wants-name{scroll-margin-block:80px 44px}
 #combined-list.compact-wants .wants-name:after{content:'';position:absolute;inset:0;z-index:3}
 #combined-list.compact-wants .myrow-active-traits,.share-want-section .share-pcard-meta{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
 #combined-list.compact-wants .myrow-trait,.share-want-section .share-pcard-flag{font-size:12px;padding:1px 3px;white-space:normal;overflow-wrap:anywhere}
