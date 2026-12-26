@@ -137,6 +137,33 @@ test('shared slots and centralized optical metadata preserve source quality',()=
   assert.match(opticalRuntime,/new URL\(url,document\.baseURI\)\.href/);
 });
 
+test('public optical probes flush pending sizes on page hide and queue drain',async()=>{
+  const images=[],writes=[],events={};
+  const global={
+    localStorage:{getItem:()=>null,setItem:(_key,value)=>writes.push(JSON.parse(value))},
+    addEventListener:(name,fn)=>{events[name]=fn;}
+  };
+  const document={baseURI:'https://fixture.test/',addEventListener(){}};
+  class Image{set src(url){this.url=url;images.push(this);}}
+  const source=opticalRuntime.slice(opticalRuntime.indexOf('const spriteOptical='),opticalRuntime.indexOf('global.__pogoPublicShareDiagnostics='));
+  const optical=vm.runInNewContext(source+'spriteOptical',{global,document,Image,URL,setTimeout,clearTimeout});
+  const urls=['a','b','c'].map(name=>document.baseURI+name+'.png');
+  const pending=urls.map(url=>optical.detect(url));
+  assert.equal(images.length,2);
+  assert.equal(optical.detect(urls[0]),pending[0]);
+  images[0].onerror();
+  assert.equal((await pending[0]).scale,1.2);
+  assert.equal(writes.length,0);
+  events.pagehide();
+  assert.deepEqual(Object.keys(writes[0]),[urls[0]]);
+  assert.equal(images.length,3);
+  images[1].onerror();images[2].onerror();
+  await Promise.all(pending);
+  events.pagehide();
+  assert.equal(writes.length,2);
+  assert.deepEqual(Object.keys(writes[1]),urls);
+});
+
 test('standard Shiny requests preserve color and gender without normal-color fallback',()=>{
  const eevee=Array.from(sprites.publicSpriteUrls('Eevee','f',133,true));
  assert.equal(eevee[0],'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/shiny/female/133.png');
