@@ -196,6 +196,31 @@ test('private tags remain bounded, searchable, and account isolated',()=>{
   assert.equal(bob.read().favorites.length,0);assert.equal(Object.keys(bob.read().tags).length,0);
 });
 
+test('history keeps saved favorites when the name collator cannot be constructed',()=>{
+  let attempts=0;
+  const window={};
+  const context=vm.createContext({window,Intl:{Collator:class {
+    constructor(){attempts++;throw new Error('locale unavailable');}
+  }}});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity});
+  const seed=names=>storage.setItem(store.key,JSON.stringify({
+    owner:identity,version:3,schemaVersion:3,migrationVersion:3,
+    favorites:names.map(displayName=>({displayName}))
+  }));
+  seed(['One']);
+  assert.equal(store.read().favorites.length,1);
+  assert.equal(attempts,0);
+  seed(['Zulu','Béa','Alex']);
+  assert.deepEqual(Array.from(store.read().favorites,item=>item.displayName),['Alex','Béa','Zulu']);
+  assert.equal(attempts,1);
+  store.toggleFavorite('Carol');
+  assert.deepEqual(Array.from(store.read().favorites,item=>item.displayName),['Alex','Béa','Carol','Zulu']);
+});
+
 test('favorite organization saves tags immediately',()=>{
   const storage=memoryStorage(),store=history.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'Alice'},now:()=>200});
   store.toggleFavorite('TrainerOne');const tag=store.createTag('Raid');
