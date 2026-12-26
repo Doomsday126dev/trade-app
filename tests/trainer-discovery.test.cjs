@@ -128,6 +128,27 @@ test('legacy local favorites migrate once into the existing account partition',(
   assert.equal(storage.getItem(store.key),persisted);
 });
 
+test('organization reads preserve saved snapshots during migration and reject malformed owner history',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  const snapshot={seenAt:12,targetUid:'uid-b',snapshot:{lists:{wishlist:{Pikachu:'H'}}}};
+  storage.setItem(store.key,JSON.stringify({version:1,owner:identity,
+    favorites:[{displayName:'Bob',targetUid:'uid-b',tagIds:['tag_raid']}],
+    tags:{tag_raid:{label:'Raid'}},snapshots:{bob:snapshot}}));
+  const organization=store.readOrganization();
+  assert.equal(organization.favorites[0].displayName,'Bob');
+  assert.equal(organization.tags.tag_raid.label,'Raid');
+  assert.deepEqual(JSON.parse(storage.getItem(store.key)).snapshots.bob,snapshot);
+  const persisted=storage.getItem(store.key);
+  assert.equal(JSON.stringify(store.readOrganization()),JSON.stringify(organization));
+  assert.equal(storage.getItem(store.key),persisted);
+  const malformed=JSON.parse(persisted);
+  malformed.snapshots.bob.targetUid={toString:null};
+  storage.setItem(store.key,JSON.stringify(malformed));
+  assert.equal(store.readOrganization().favorites.length,0);
+  assert.equal(store.read().favorites.length,0);
+});
+
 test('empty, absent, and interrupted local migrations are safe and repeatable',()=>{
   const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'},store=history.createTrainerHistoryStore({storage,identity});
   assert.equal(store.read().favorites.length,0);
