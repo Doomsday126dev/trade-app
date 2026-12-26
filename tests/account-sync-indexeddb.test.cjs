@@ -482,3 +482,69 @@ test('guarded source revision persists through real IndexedDB close/reopen with 
  const result=await page.evaluate(async()=>{const m=PogoDomain.accountSyncModel,api=PogoData.accountSyncJournal,ownerUid='guarded-owner',databaseName='guarded-'+crypto.randomUUID(),identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:25:base'},entityId=m.tradeEntryId(identity);const created=await m.createOperation({ownerUid,entityType:'tradeEntry',entityId,kind:'delete',baseGeneration:1,generation:2,expectedRevision:7,patch:{},baseFieldRevisions:{},clientAt:10});const first=api.createAccountSyncJournal({ownerUid,databaseName});await first.enqueueOperation(created.value);await first.close();const reopened=api.createAccountSyncJournal({ownerUid,databaseName}),other=api.createAccountSyncJournal({ownerUid:'other-owner',databaseName});const records=await reopened.listOperations({statuses:['pending']}),others=await other.listOperations({statuses:['pending']});const operation=records[0].operation,verified=await m.verifyOperation(operation),stripped=await m.verifyOperation({...operation,expectedRevision:undefined});await reopened.close();await other.close();return{count:records.length,expectedRevision:operation.expectedRevision,hash:operation.inputHash===created.value.inputHash,verified:verified.ok,stripped:stripped.ok,other:others.length};});
  assert.deepEqual(result,{count:1,expectedRevision:7,hash:true,verified:true,stripped:false,other:0});
 });
+
+test('favorite refresh reads only its metadata range and preserves owner and session checks',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/data/accountSyncJournal.js','js/data/favoriteAdditions.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const {accountSyncJournal,favoriteAdditions}=window.PogoData;
+    const ownerUid='owner',databaseName=crypto.randomUUID(),prefix=favoriteAdditions.PREFIX;
+    const open=ownerUid=>accountSyncJournal.createAccountSyncJournal({ownerUid,databaseName});
+    const journal=open(ownerUid),other=open(ownerUid+'|'+prefix+'nested');
+    const intent=(id,createdAt)=>({version:1,ownerUid,handle:'Trainer'+id,operationId:'op_'+String(id).padStart(16,'0'),createdAt,expectedGeneration:0,state:'selected',code:''});
+    await journal.setMeta('legacy-source:test',{wishlist:{Pikachu:'H'}});
+    await other.setMeta(prefix+'foreign',null);
+    for(const row of [intent(2,1),intent(1,2)])await journal.setMeta(prefix+row.operationId,row);
+    let active=true,notifications=0;
+    const additions=favoriteAdditions.createFavoriteAdditions({
+      ownerUid,journal,controller:{activeEntities:()=>[],ensureFavorite(){}},resolver:{resolve(){}},
+      sessionCurrent:()=>active,onChange:()=>notifications++
+    });
+    const getAll=IDBObjectStore.prototype.getAll;
+    let bounds=null,drop=false,retire=false;
+    IDBObjectStore.prototype.getAll=function(range){
+      const request=getAll.call(this,range);
+      if(this.name==='meta'){
+        bounds=[range.lower,range.upper,range.lowerOpen,range.upperOpen];
+        if(drop)this.transaction.abort();
+        if(retire)active=false;
+      }
+      return request;
+    };
+    try{
+      const refreshed=await additions.refresh();
+      const range=bounds;
+      drop=true;
+      const dropped=await additions.refresh().then(()=>false,()=>true);
+      drop=false;retire=true;
+      const retired=await additions.refresh().catch(error=>error.code);
+      retire=false;active=true;
+      await journal.setMeta(prefix,null);
+      await journal.setMeta(prefix+'\uffffsuffix',null);
+      await journal.setMeta(prefix.slice(0,-1)+';',null);
+      const names=(await journal.listMeta(prefix,{canonicalKeys:true})).map(entry=>entry.name);
+      const full=(await journal.listMeta(prefix)).map(entry=>entry.name);
+      const invalid=await additions.refresh().catch(error=>error.code);
+      const otherNames=(await journal.listMeta('legacy-source:')).map(entry=>entry.name);
+      return{prefix,range,handles:refreshed.rows.map(row=>row.handle),names,full,otherNames,dropped,retired,invalid,notifications};
+    }finally{
+      IDBObjectStore.prototype.getAll=getAll;
+      additions.close();
+      await Promise.all([journal.close(),other.close()]);
+    }
+  });
+  const {prefix}=result;
+  assert.deepEqual(result.range,['owner|'+prefix,'owner|'+prefix.slice(0,-1)+';',false,true]);
+  assert.deepEqual(result.handles,['Trainer2','Trainer1']);
+  assert.deepEqual(result.names,[prefix,prefix+'op_0000000000000001',prefix+'op_0000000000000002',prefix+'\uffffsuffix']);
+  assert.deepEqual(result.full,result.names);
+  assert.deepEqual(result.otherNames,['legacy-source:test']);
+  assert.equal(result.dropped,true);
+  assert.equal(result.retired,'favorite/session-changed');
+  assert.equal(result.invalid,'favorite/intent-invalid');
+  assert.equal(result.notifications,1);
+});

@@ -14,7 +14,13 @@
       return row&&row.version===1&&row.ownerUid===owner&&validHandle(row.handle)&&/^op_[A-Za-z0-9_-]{16,96}$/.test(row.operationId||'')&&Number.isSafeInteger(row.createdAt)&&row.createdAt>=0&&Number.isSafeInteger(row.expectedGeneration)&&row.expectedGeneration>=0&&STATES.has(row.state)&&
         (!row.expectedUid||model.firebaseKey(row.expectedUid,128)===row.expectedUid)&&(!row.targetUid||model.firebaseKey(row.targetUid,128)===row.targetUid);
     }
-    async function read(){current();const entries=await journal.listMeta(PREFIX);current();if(entries.some(entry=>!valid(entry.value)||entry.name!==PREFIX+entry.value.operationId))throw failure('favorite/intent-invalid');return entries.map(entry=>({...entry.value})).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));}
+    async function read(){
+      current();
+      const entries=await journal.listMeta(PREFIX,{canonicalKeys:true});
+      current();
+      if(entries.some(entry=>!valid(entry.value)||entry.name!==PREFIX+entry.value.operationId))throw failure('favorite/intent-invalid');
+      return entries.map(entry=>({...entry.value})).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));
+    }
     async function save(row){current();if(!valid(row))throw failure('favorite/intent-invalid');await journal.setMeta(PREFIX+row.operationId,row);current();}
     async function snapshot(){
       const rows=await read();

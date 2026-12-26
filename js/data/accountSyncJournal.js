@@ -208,7 +208,19 @@
       await done;return true;
     }
     async function setMeta(key,value){const name=model.firebaseKey(key,180);if(!name)throw new TypeError('Meta key is invalid');return write('meta',{key:recordKey(owner,name),ownerUid:owner,name,value});}
-    async function listMeta(prefix=''){return(await ownerRecords('meta')).filter(record=>record.name.startsWith(prefix)).map(record=>({name:record.name,value:record.value}));}
+    async function listMeta(prefix='',options){
+      let records;
+      if(options?.canonicalKeys===true&&typeof prefix==='string'&&prefix.endsWith(':')&&global.IDBKeyRange?.bound){
+        // ':' and ';' are consecutive UTF-16 units. This interval includes
+        // every suffix in the same primary-key order as the owner index.
+        const upper=prefix.slice(0,-1)+';';
+        const range=global.IDBKeyRange.bound(recordKey(owner,prefix),recordKey(owner,upper),false,true);
+        const db=await database(),store=db.transaction('meta','readonly').objectStore('meta');
+        // A different owner can have a UID containing the key separator.
+        records=(await requestResult(store.getAll(range))).filter(record=>record.ownerUid===owner);
+      }else records=await ownerRecords('meta');
+      return records.filter(record=>record.name.startsWith(prefix)).map(record=>({name:record.name,value:record.value}));
+    }
     async function getMeta(key){return(await read('meta',recordKey(owner,key)))?.value??null;}
     async function removeMeta(key){const name=model.firebaseKey(key,180);if(!name)throw new TypeError('Meta key is invalid');return remove('meta',recordKey(owner,name));}
     async function putRecoveryCandidate(candidate){
