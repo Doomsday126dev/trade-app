@@ -130,12 +130,15 @@
     }
     return{first:false,added,newTop,changed,removed,updated:changed.length>0||removed>0};
   }
+  function isFreshPublication(member,now){
+    const fresh=Number(member.fetchedAt)>0&&member.fetchedAt<=now&&now-member.fetchedAt<=300000;
+    return ['published','published_empty'].includes(member.status)&&fresh;
+  }
   function groupWants(members=[],{scope='all',now=Date.now(),...options}={}){
     const rows=new Map();
     const states=members.map(member=>{
-      const fresh=Number(member.fetchedAt)>0&&member.fetchedAt<=now&&now-member.fetchedAt<=300000;
+      const available=isFreshPublication(member,now);
       const aged=!(Number(member.updatedAt)>0&&member.updatedAt<=now)||now-member.updatedAt>30*86400000;
-      const available=['published','published_empty'].includes(member.status)&&fresh;
       const status=available?'available':['published','published_empty'].includes(member.status)?'stale':member.status==='loading'?'loading':'unavailable';
       const changes=wantsChanges(member.entries,member.previous??null,options);
       if(available)for(const raw of member.entries||[]){
@@ -226,5 +229,5 @@
     }
     return {ids:[...ids],unknown};
   }
-  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,groupWants,whoWants});
+  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,isFreshPublication,groupWants,whoWants});
 })(window);
