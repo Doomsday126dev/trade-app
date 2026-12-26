@@ -45,23 +45,37 @@ function renderFavoritePicker(){
   dialog.querySelector('[data-picker-capacity]').textContent=t('capacity',{remaining:state.remaining,selected:state.selected.length});
   dialog.querySelector('[data-picker-page]').textContent=t('page',{page:state.pageCount?state.page+1:0,pages:state.pageCount,count:state.resultCount});
   dialog.querySelector('[data-picker-prev]').disabled=state.page===0;dialog.querySelector('[data-picker-next]').disabled=state.page+1>=state.pageCount;
-  const pending=state.selected.filter(name=>(value?.rows||[]).some(row=>row.handle===name&&row.state==='pending')).length;
+  let pending=0;
+  if(!state.overCapacity&&!session.message&&state.selected.length){
+    const pendingHandles=new Set();
+    for(const row of value?.rows||[])if(row.state==='pending')pendingHandles.add(row.handle);
+    for(const name of state.selected)if(pendingHandles.has(name))pending++;
+  }
   dialog.querySelector('[data-picker-status]').textContent=state.overCapacity?t('over',{count:state.newCount-state.remaining}):session.message||(pending?t('pendingDetail',{count:pending}):t('selectionDetail'));
   const add=dialog.querySelector('[data-picker-add]');add.textContent=session.busy?t('working'):t('add',{count:state.newCount});add.disabled=!session.evidenceReady||session.busy||state.overCapacity||!state.newCount;
 }
+function favoritePickerLatestRows(snapshot){
+  const latest=new Map();
+  for(const row of snapshot?.rows||[])latest.set(row.handle,row);
+  return latest;
+}
 async function submitFavoritePicker(){
   const session=favoritePickerSession;if(!session||session.busy)return;const state=session.model.snapshot();if(state.overCapacity||!state.newCount)return;
-  const handles=state.selected.filter(name=>{const row=(favoriteAdditionUiState?.rows||[]).filter(row=>row.handle===name).at(-1);return !row||!['pending','confirmed','already-present'].includes(row.state);});
+  const prior=favoritePickerLatestRows(favoriteAdditionUiState);
+  const handles=state.selected.filter(name=>{
+    const row=prior.get(name);
+    return !row||!['pending','confirmed','already-present'].includes(row.state);
+  });
   session.busy=true;session.message=favoritePickerText('working');renderFavoritePicker();
-  let result=await ensureTrainerFavorites(handles);
+  let latest=favoritePickerLatestRows(await ensureTrainerFavorites(handles));
   for(const delay of [250,500,1000,1500,2000,2500]){
-    if(!favoritePickerCurrent(session)||!handles.some(handle=>[...(result?.rows||[])].reverse().find(row=>row.handle===handle)?.state==='pending'))break;
+    if(!favoritePickerCurrent(session)||!handles.some(handle=>latest.get(handle)?.state==='pending'))break;
     await new Promise(resolve=>setTimeout(resolve,delay));
     if(!favoritePickerCurrent(session))return;
-    try{result=await session.additions.refresh();}catch{break;}
+    try{latest=favoritePickerLatestRows(await session.additions.refresh());}catch{break;}
   }
   if(!favoritePickerCurrent(session))return;session.busy=false;
-  const rows=handles.map(handle=>[...(result?.rows||[])].reverse().find(row=>row.handle===handle));
+  const rows=handles.map(handle=>latest.get(handle));
   const confirmed=rows.filter(row=>['confirmed','already-present'].includes(row?.state)).length,pending=rows.filter(row=>row?.state==='pending').length,failed=rows.length-confirmed-pending;
   session.model.unselectUnverified(rows);
   const unverified=rows.some(row=>window.PogoDomain.favoritePickerModel.failureKind(row)==='notVerified');
