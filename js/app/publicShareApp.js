@@ -162,14 +162,25 @@
       if(!response.ok)throw Error('background-catalogue-unavailable');
       const catalog=global.BackgroundEditorAdapter.readCatalogue(await response.json(),{resolveEntry:id=>backgroundName(id)?{name:backgroundName(id)}:null});
       if(!catalog.loaded||catalog.releaseScope!=='verified-subset')throw Error('background-catalogue-unavailable');
-      return catalog;
+      // Index the validated catalogue once for both validation and rendering,
+      // retaining the original order of gender-specific and neutral records.
+      const recordsById=new Map();
+      for(const record of catalog.records){
+        if(!recordsById.has(record.catalogId))recordsById.set(record.catalogId,[]);
+        recordsById.get(record.catalogId).push(record);
+      }
+      return recordsById;
     })().catch(error=>{backgroundCatalogPromise=null;throw error;});
     return backgroundCatalogPromise;
   }
   async function resolveBackgroundRows(snapshot,databaseSdk,database){
     if(snapshot.version!==3)return[];
-    const catalog=await backgroundCatalog();
-    const matches=row=>catalog.records.filter(record=>record.id===row.backgroundId&&record.catalogId===row.catalogId&&record.shiny===row.shiny&&record.category===(row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist')&&(!record.gender||record.gender===row.gender));
+    const recordsById=await backgroundCatalog();
+    const matches=row=>{
+      const category=row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist';
+      return (recordsById.get(row.catalogId)||[]).filter(record=>record.id===row.backgroundId&&
+        record.shiny===row.shiny&&record.category===category&&(!record.gender||record.gender===row.gender));
+    };
     const protocol=global.BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:row=>matches(row).length>0});
     const rows=await global.BackgroundEditorAdapter.readV3({snapshot,validateEntries:protocol.validate,readPublic:async path=>{
       diagnostics.events.push('read:current-public-background');
