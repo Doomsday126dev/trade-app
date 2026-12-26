@@ -93,6 +93,18 @@ test('owner follows a sign-in issue from matching overview totals to the correct
   await section(page,'overview');
   await page.locator('[data-admin-filter="admins"]').click();
   await expect(records(page,'role')).toHaveCount(2);
+  // Only editable roles need two lines on small screens. The owner has
+  // no action, so keep the name and badge together in a single row.
+  const editable=page.locator('#admin-role-list [data-admin-name="Spruce"]');
+  const protectedRole=records(page,'role').filter({hasNot:page.locator('button')});
+  await expect(protectedRole).toHaveCount(1);
+  const [copy,badge,action,owner,ownerBadge]=await Promise.all([
+    editable.locator('.admin-role-copy'),editable.locator('.admin-role-badge'),editable.locator('button'),
+    protectedRole.locator('.admin-role-copy'),protectedRole.locator('.admin-role-badge'),
+  ].map(el=>el.boundingBox()));
+  expect(badge.y).toBeGreaterThanOrEqual(copy.y+copy.height);
+  expect(action.x).toBeGreaterThanOrEqual(Math.max(copy.x+copy.width,badge.x+badge.width));
+  expect(ownerBadge.x).toBeGreaterThanOrEqual(owner.x+owner.width);
   await expect(page.locator('#admin-role-list [data-admin-name="Spruce"] button')).toHaveAccessibleName(/Spruce/);
   await page.locator('#admin-role-list [data-admin-name="Spruce"] button').click();
   expect(confirmations).toHaveLength(2);expect(confirmations[1]).toContain('Spruce');

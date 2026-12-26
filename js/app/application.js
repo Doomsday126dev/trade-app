@@ -12662,9 +12662,9 @@ async function repairLoginDirectories(){
   .admin-role-actions,.admin-maintenance-actions{grid-column:1/-1;justify-content:flex-end}
   .admin-filter-controls{grid-template-columns:minmax(0,1fr) minmax(130px,38%)}
   .admin-filter-info{width:100%;min-height:32px}
-  .admin-role-row:has(.admin-role-actions button){grid-template-columns:minmax(0,1fr) fit-content(48%);row-gap:5px}
-  .admin-role-row:has(.admin-role-actions button)>.admin-role-badge{grid-area:2/1;justify-self:start;max-width:100%}
-  .admin-role-row:has(.admin-role-actions button) .admin-role-actions{grid-column:2;grid-row:1/3}
+  .admin-role-row[data-role-action]{grid-template-columns:minmax(0,1fr) fit-content(48%);row-gap:5px}
+  .admin-role-row[data-role-action]>.admin-role-badge{grid-area:2/1;justify-self:start;max-width:100%}
+  .admin-role-row[data-role-action] .admin-role-actions{grid-column:2;grid-row:1/3}
   .admin-filters{margin-bottom:4px}
   .admin-shell .admin-nav{justify-content:space-between;gap:2px;margin-inline:-6px}
   .admin-shell .admin-nav-button{flex-direction:column;min-width:44px;padding:6px 4px 9px;font-size:13px;gap:5px}
@@ -13008,7 +13008,7 @@ function renderAdmin(){
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
     const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
-    return`<article class="admin-role-row" ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
+    return`<article class="admin-role-row"${action?' data-role-action':''} ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
   }).join('');
   const maintenanceList=document.getElementById('admin-maintenance-list');
   if(maintenanceList)maintenanceList.innerHTML=[...users].sort((a,b)=>Number(a.authOk)-Number(b.authOk)).map(user=>{
@@ -14473,6 +14473,7 @@ function selectSettingsSection(section='profile',options={}){
   document.querySelectorAll('[data-settings-target]').forEach(button=>{const active=button.dataset.settingsTarget===section;button.setAttribute('aria-current',active?'page':'false');});
   const layout=document.getElementById('settings-layout'),fromList=!options.keepList&&layout?.classList.contains('mobile-list');
   if(fromList)layout.classList.remove('mobile-list');
+  layout?.closest('.settings-modal')?.classList.toggle('settings-account-detail',_settingsContext==='account'&&!layout.classList.contains('mobile-list'));
   const detail=document.getElementById('settings-detail');
   if(detail&&(fromList||previous!==section)&&options.resetScroll!==false)detail.scrollTop=0;
   if(_settingsContext==='account'&&options.updateHistory!==false&&document.getElementById('settings-modal')?.classList.contains('open'))writeSettingsRoute(section,{mode:options.historyMode||'push'});
@@ -14498,7 +14499,9 @@ function showSettingsSectionList(options={}){
   if(_settingsSection==='profile')closeAvatarPicker(false);
   if(_settingsSection==='security')clearSettingsPinDraft();
   const route=parseSettingsRoute();
-  document.getElementById('settings-layout')?.classList.add('mobile-list');
+  const layout=document.getElementById('settings-layout');
+  layout?.classList.add('mobile-list');
+  layout?.closest('.settings-modal')?.classList.remove('settings-account-detail');
   if(route.section&&options.updateHistory!==false&&history.state?.settingsPanel&&Number(history.state?.settingsDepth)>1&&history.state?.settingsSection===route.section&&history.state?.settingsParentSection==null){history.back();return;}
   if(route.section&&options.updateHistory!==false)writeSettingsRoute(null,{mode:'replace'});
   requestAnimationFrame(()=>{
