@@ -133,8 +133,14 @@ jobs:
           if grep -Eiq 'ui-consolidation[.]spec[.]js|webkit' "$PLAN"; then engines+=(webkit); fi
           npx playwright install --with-deps "${engines[@]}"
       - name: Prepare reviewed browser sprites
+        env:
+          PRODUCT_BROWSER_BATCH: ${{ matrix.batch }}
+          PRODUCT_BROWSER_SHARD: ${{ matrix.shard }}
         run: |
-          node scripts/prepare-recent-catalog-sprite-fixture.cjs --selectable-repair
+          required=$(node scripts/ci/product-browser-shards.cjs requires-sprite-fixture "$PRODUCT_BROWSER_SHARD")
+          if [[ "$required" == true ]]; then
+            node scripts/prepare-recent-catalog-sprite-fixture.cjs --selectable-repair
+          fi
       - name: Exact single-worker browser shard
         env:
           CATALOG_SPRITE_CACHE: /tmp/trade-recent-catalog-sprite-cache
