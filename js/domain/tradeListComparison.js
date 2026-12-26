@@ -98,6 +98,8 @@
   }
 
   function wantsChanges(current=[],previous=null,options={}){
+    // A first visit establishes no changes. A saved empty list is a baseline.
+    if(previous===null)return{first:true,added:[],newTop:[],changed:[],removed:0,updated:false};
     const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
     const unique=(rows=[])=>{
@@ -112,23 +114,21 @@
     const beforeExact=new Set(beforeEntries.map(item=>JSON.stringify([item.id,item.semantic])));
     const beforeIds=new Set(beforeEntries.map(item=>item.id));
     const beforeTopIds=new Set(beforeEntries.filter(item=>item.entry.p==='H').map(item=>item.id));
-    const added=previous===null?[]:entries.filter(item=>!beforeIds.has(item.id)).map(item=>item.entry);
-    const newTop=previous===null?[]:entries.filter(item=>item.entry.p==='H'&&!beforeTopIds.has(item.id)).map(item=>item.entry);
-    const changed=previous===null?[]:entries.filter(item=>!beforeExact.has(JSON.stringify([item.id,item.semantic]))).map(item=>item.entry);
+    const added=entries.filter(item=>!beforeIds.has(item.id)).map(item=>item.entry);
+    const newTop=entries.filter(item=>item.entry.p==='H'&&!beforeTopIds.has(item.id)).map(item=>item.entry);
+    const changed=entries.filter(item=>!beforeExact.has(JSON.stringify([item.id,item.semantic]))).map(item=>item.entry);
     let removed=0;
-    if(previous!==null){
-      const currentById=new Map();
-      for(const item of entries){if(!currentById.has(item.id))currentById.set(item.id,new Set());currentById.get(item.id).add(item.semantic);}
-      const beforeById=new Map();
-      for(const item of beforeEntries){if(!beforeById.has(item.id))beforeById.set(item.id,new Set());beforeById.get(item.id).add(item.semantic);}
-      for(const[id,signatures]of beforeById){
-        const currentSignatures=currentById.get(id)||new Set();
-        const beforeUnmatched=[...signatures].filter(value=>!currentSignatures.has(value)).length;
-        const currentUnmatched=[...currentSignatures].filter(value=>!signatures.has(value)).length;
-        removed+=Math.max(0,beforeUnmatched-currentUnmatched);
-      }
+    const currentById=new Map();
+    for(const item of entries){if(!currentById.has(item.id))currentById.set(item.id,new Set());currentById.get(item.id).add(item.semantic);}
+    const beforeById=new Map();
+    for(const item of beforeEntries){if(!beforeById.has(item.id))beforeById.set(item.id,new Set());beforeById.get(item.id).add(item.semantic);}
+    for(const[id,signatures]of beforeById){
+      const currentSignatures=currentById.get(id)||new Set();
+      const beforeUnmatched=[...signatures].filter(value=>!currentSignatures.has(value)).length;
+      const currentUnmatched=[...currentSignatures].filter(value=>!signatures.has(value)).length;
+      removed+=Math.max(0,beforeUnmatched-currentUnmatched);
     }
-    return{first:previous===null,added,newTop,changed,removed,updated:changed.length>0||removed>0};
+    return{first:false,added,newTop,changed,removed,updated:changed.length>0||removed>0};
   }
   function groupWants(members=[],{scope='all',now=Date.now(),...options}={}){
     const rows=new Map();
