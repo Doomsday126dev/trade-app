@@ -33,6 +33,19 @@
   function timestamp(value,fallback=0){const parsed=Number(value);return Number.isFinite(parsed)&&parsed>=0?parsed:fallback;}
   function plainObject(value){return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
   function empty(identity){return{version:VERSION,schemaVersion:VERSION,migrationVersion:VERSION,owner:{uid:String(identity.uid),username:String(identity.username)},favorites:[],recent:[],snapshots:{},tags:{},syncState:'local-only',migration:{skippedFavorites:0,skippedRecents:0}};}
+  function sortFavorites(favorites){
+    if(favorites.length<2)return favorites;
+    // Trainer references already contain normalized string names and keys.
+    const compareNames=typeof Intl!=='undefined'&&typeof Intl?.Collator==='function'
+      ?new Intl.Collator('en',{sensitivity:'base'}).compare
+      :null;
+    return favorites.sort((a,b)=>{
+      const byName=compareNames
+        ?compareNames(a.displayName,b.displayName)
+        :a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'});
+      return byName||a.key.localeCompare(b.key);
+    });
+  }
   function createTrainerHistoryStore({storage,identity,maxFavorites=MAX_FAVORITES,maxRecent=6,maxTags=MAX_TAGS,now=()=>Date.now()}={}){
     if(!storage)throw new TypeError('trainer history requires storage');
     const key=ownerKey(identity);
@@ -68,9 +81,7 @@
       for(const raw of Array.isArray(source.favorites)?source.favorites:[]){
         const item=cleanFavorite(raw);if(!item||seen.has(item.key)){state.migration.skippedFavorites++;continue;}seen.add(item.key);state.favorites.push(item);
       }
-      state.favorites=state.favorites
-        .sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key))
-        .slice(0,maxFavorites);
+      state.favorites=sortFavorites(state.favorites).slice(0,maxFavorites);
       const recentSeen=new Set();
       for(const raw of Array.isArray(source.recent)?source.recent:[]){
         const item=cleanRecent(raw);if(!item||recentSeen.has(item.key)){state.migration.skippedRecents++;continue;}recentSeen.add(item.key);state.recent.push(item);
@@ -111,7 +122,7 @@
         const state=read(),item=trainerRef(username),index=state.favorites.findIndex(value=>value.key===item.key),timestamp=Number(now());
         if(index>=0)state.favorites.splice(index,1);
         else state.favorites.push({...item,...(String(targetUid).trim()?{targetUid:String(targetUid).trim()}:{}),tagIds:[],createdAt:timestamp,updatedAt:timestamp});
-        state.favorites.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key));
+        sortFavorites(state.favorites);
         write(state);return{ok:true,favorite:index<0,state:read()};
       },
       updateCanonicalName(username){
@@ -185,7 +196,7 @@
           const timestamp=Number(now());item={...ref,...(String(targetUid).trim()?{targetUid:String(targetUid).trim()}:{}),tagIds:[],createdAt:timestamp,updatedAt:timestamp};state.favorites.push(item);created=true;
         }
         item.displayName=ref.displayName;if(String(targetUid).trim())item.targetUid=String(targetUid).trim();item.tagIds=ids;
-        item.updatedAt=Number(now());state.favorites.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key));
+        item.updatedAt=Number(now());sortFavorites(state.favorites);
         write(state);return{ok:true,created,state:read()};
       },
       replaceSyncedOrganization({favorites=[],tags={}}={}){
