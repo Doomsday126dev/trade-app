@@ -9805,7 +9805,8 @@ function showApp(){
   window.scrollTo(0,0);
   updateFcDisplay();
   draftRecovery.start();
-  buildAcItems();
+  // The current wants picker prepares its own catalog on focus.
+  if(document.getElementById('ac-input'))buildAcItems();
   window.__pogoStartup.catalogsReadyAt=performance.now();
   window.__pogoStartup.signedInReadyAt=performance.now();
   try{performance.mark('pogo:signed-in-ready')}catch{}
