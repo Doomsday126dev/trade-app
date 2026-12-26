@@ -36,9 +36,14 @@
   function sortFavorites(favorites){
     if(favorites.length<2)return favorites;
     // Trainer references already contain normalized string names and keys.
-    const compareNames=typeof Intl!=='undefined'&&typeof Intl?.Collator==='function'
-      ?new Intl.Collator('en',{sensitivity:'base'}).compare
-      :null;
+    let compareNames;
+    if(typeof Intl!=='undefined'&&typeof Intl?.Collator==='function'){
+      try{
+        compareNames=new Intl.Collator('en',{sensitivity:'base'}).compare;
+      }catch{
+        // A runtime can expose the constructor but refuse this locale.
+      }
+    }
     return favorites.sort((a,b)=>{
       const byName=compareNames
         ?compareNames(a.displayName,b.displayName)
