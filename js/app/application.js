@@ -15897,6 +15897,7 @@ function _ensureSafeTransferController(){
 }
 async function _refreshSafeTransferCandidate(){
   if(!SAFE_TRANSFER_GENERATION_ENABLED)return null;
+  if(!_safeTransferSelected?.size){_safeTransferController?.invalidate('explicit_scope_required');return null;}
   const request=_safeTransferOwnerRequest();
   if(!request.account||!request.universe||!request.selection.length){_safeTransferController?.invalidate('explicit_scope_required');return null;}
   _safeTransferLiveSourceVersions={};return _ensureSafeTransferController().start(request);
