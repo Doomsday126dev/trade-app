@@ -39,6 +39,13 @@ function transientHarness(){
     'prof-av-open':{expanded:'true',setAttribute(k,v){assert.equal(k,'aria-expanded');this.expanded=v;},focus(){assert.fail('A dismissed session must not reclaim focus');}},
     'prof-av-results':{items:['old selection'],replaceChildren(){this.items=[];}},
     'combined-filter':{value:'private search'},
+    'combined-identity-art':{
+      dataset:{dex:'25'},style:'--type-color:gold',items:['Pikachu'],
+      removeAttribute(key){assert.equal(key,'style');delete this.style;},
+      replaceChildren(){this.items=[];}
+    },
+    'wants-remove':{label:'Remove Pikachu',removeAttribute(key){assert.equal(key,'aria-label');delete this.label;}},
+    'google-invite':{hidden:false},
     'have-filter':{value:'private inventory search'},
     'add-tray':{hidden:false,innerHTML:'Pidgey'},
     'sync-banner':{hidden:false}
@@ -53,6 +60,7 @@ function transientHarness(){
     _sessionTransientGeneration:0,undoTimer:11,undoStack:{name:'Pidgey'},undoReturnFocus:{},_toastTimer:12,
     _feedbackAnnouncementTimer:13,_lastFeedbackAnnouncement:{message:'Removed Pidgey Undo',at:1},
     trainerSuggestionTimer:14,favoriteSavedPromptTimer:15,_modalFocusTimer:16,
+    googleReminderTimer:17,googleReminderSnooze:{uid:'uid-a'},googleLinkReport:{uid:'uid-a'},
     clearTimeout:id=>cleared.push(id),
     importSession:4,importSaving:true,importReturnScroll:{x:0,y:1},importNavigation:7,
     avatarPickerFocusIndex:2,_wallpaperPreview:'preview-a',_loadedWallpaper:'wallpaper-a',
@@ -61,6 +69,7 @@ function transientHarness(){
     importMatches:[{id:'test-selection'}],clearImportReview(){context.importMatches=[];},
     publicLinkAttempt:9,publicLinkFeedback:{username:'TrainerA'},clearPublicLinkFeedback(){context.publicLinkFeedback=null;},
     clearAdmissionReview(){context.admissionCleared=true;},
+    clearAdminView(){context.adminCleared=true;},
     draftRecovery:{calls:0,reset(){this.calls++;}},
     wantDecision:{calls:0,clear(){this.calls++;}},
     document:{
@@ -194,6 +203,14 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   assert.equal(h.context.draftRecovery.calls,1);
   assert.equal(h.context.diagnosticsCleared,true);
   assert.equal(h.context.admissionCleared,true);
+  assert.equal(h.context.adminCleared,true);
+  assert.equal(h.context.googleReminderSnooze,null);
+  assert.equal(h.context.googleLinkReport,null);
+  assert.equal(h.elements['google-invite'].hidden,true);
+  assert.deepEqual(h.elements['combined-identity-art'].items,[]);
+  assert.equal(h.elements['combined-identity-art'].dataset.dex,undefined);
+  assert.equal(h.elements['combined-identity-art'].style,undefined);
+  assert.equal(h.elements['wants-remove'].label,undefined);
   assertProfileStateCleared(h);
   assert.equal(h.context.wantDecision.calls,1);
   assert.equal(h.context.importMatches.length,0);
@@ -217,7 +234,7 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   assert.deepEqual(h.elements['share-background-choices'].items,[]);
   assert.equal(h.context.publicLinkAttempt,10);
   assert.equal(h.context.publicLinkFeedback,null);
-  assert.deepEqual(h.cleared,[14,15,16,11,12,13]);
+  assert.deepEqual(h.cleared,[17,14,15,16,11,12,13]);
   assert.equal(h.elements['undo-msg'].textContent,'');
   assert.equal(h.elements['undo-toast'].hidden,true);
   assert.equal(h.elements.toast.textContent,'');
