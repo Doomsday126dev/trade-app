@@ -8081,11 +8081,16 @@ function renderTrainerGroups(history){
   else if(focusMember)[...host.querySelectorAll('[data-group-member]')].find(input=>input.dataset.groupMember===focusMember)?.focus({preventScroll:true});
   else if(focusForm){const input=host.querySelector(`[data-group-form="${focusForm}"] input`);input?.focus({preventScroll:true});if(selection)input?.setSelectionRange(...selection);}
 }
+function trainerGroupMembers(state){
+  return (state?.favorites||[]).filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
+}
+function trainerGroupRecord(item){
+  return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
+}
 function trainerGroupModel(scope=trainerGroupState.scope){
   const state=ensureTrainerHistoryStore()?.read();
-  const members=(state?.favorites||[]).filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
-  return tradeListComparisonDomain.groupWants(members.map(item=>{
-    const record=trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
+  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+    const record=trainerGroupRecord(item);
     const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
     return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
   }),{scope,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
@@ -8162,7 +8167,12 @@ function renderTrainerGroupResults({expired=false}={}){
   if(trainerGroupState.busy){
     document.getElementById('trainer-group-status').textContent=i18nCore.t('prep.loading');
     if(!comparing){
-      const pending=trainerGroupModel().members.filter(member=>member.status==='loading');
+      // The pending list only needs names and bindings, before history is compared.
+      const pending=[];
+      for(const item of trainerGroupMembers(ensureTrainerHistoryStore()?.read())){
+        const record=trainerGroupRecord(item);
+        if(!record||record.status==='loading')pending.push({...item,...record});
+      }
       const open=host.querySelector('.group-review')?.open;
       host.innerHTML=pending.length?`<details class="group-review"${open?' open':''}><summary>${escHtml(groupText('review'))}</summary>
         <ul class="group-availability group-pending">${pending.map(member=>

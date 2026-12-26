@@ -1,6 +1,43 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const window={};vm.runInNewContext(fs.readFileSync('js/domain/tradeListComparison.js','utf8'),{window});
 const {groupWants}=window.PogoDomain.tradeListComparison,now=2000000000000;
+
+test('pending group review uses current bindings without projecting saved lists',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorites=['Alice','Bob','Cora','Drew','Eve'].map(displayName=>({
+    key:displayName.toLowerCase(),displayName,targetUid:displayName,tagIds:displayName==='Eve'?[]:['team']
+  }));
+  const snapshots={alice:{targetUid:'Alice',snapshot:{lists:{wishlist:{Pikachu:'H'}}}}};
+  const records=[
+    {key:'alice',targetUid:'old',status:'published'},
+    {key:'bob',targetUid:'Bob',status:'loading'},
+    {key:'cora',targetUid:'Cora',status:'loading',displayName:'New name'},
+    {key:'drew',targetUid:'Drew',status:'transport_error'}
+  ];
+  const host={innerHTML:'',querySelector:()=>({open:true})},status={};
+  let projections=0;
+  const context=vm.createContext({
+    trainerGroupState:{id:'team',busy:true,records},trainerDiscoveryMode:'favorites',
+    ensureTrainerHistoryStore:()=>({read:()=>({favorites,snapshots})}),
+    document:{getElementById:id=>id==='trainer-group-results'?host:status},
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{},normalizeTradeQualifier:String,
+    groupSnapshotEntries:()=>{projections++;return[];},
+    groupText:String,i18nCore:{t:String},escHtml:String,escAttr:String
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','renderTrainerGroupResults'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  context.renderTrainerGroupResults();
+  assert.equal(status.textContent,'prep.loading');
+  assert.match(host.innerHTML,/<details class="group-review" open>/);
+  assert.deepEqual([...host.innerHTML.matchAll(/data-pending-member="([^"]+)">([^<]+)/g)].map(match=>match.slice(1)),[
+    ['alice','Alice'],['bob','Bob'],['cora','New name']
+  ]);
+  assert.equal(projections,0);
+  context.trainerGroupState.busy=false;
+  assert.equal(context.trainerGroupModel().members[0].status,'unavailable');
+  assert.equal(projections,1);
+});
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
 test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
