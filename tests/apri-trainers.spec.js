@@ -1319,6 +1319,31 @@ test('Rotating Compare keeps the last row and a partially read species under the
   }
 });
 
+test('a scroll immediately before rotation can leave either edge without returning to it',async({page})=>{
+  const grid=await largeMatrix(page,390,844);
+  const rotate=async(width,height)=>{
+    await page.setViewportSize({width,height});
+    await grid.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  };
+  for(const [fromBottom,width,height] of [[true,844,390],[false,390,844]]){
+    await grid.evaluate(async(el,fromBottom)=>{
+      el.scrollTop=fromBottom?el.scrollHeight:0;
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      // Browsers can deliver resize before the last queued scroll event.
+      el.addEventListener('scroll',e=>e.stopImmediatePropagation(),{capture:true,once:true});
+      const edge=el.querySelector('thead th').getBoundingClientRect().bottom;
+      const row=el.querySelectorAll('tbody tr')[6].getBoundingClientRect();
+      el.scrollTop+=row.top+row.height/2-edge;
+    },fromBottom);
+    await rotate(width,height);
+    await expect.poll(()=>grid.evaluate(el=>{
+      const edge=el.querySelector('thead th').getBoundingClientRect().bottom;
+      const row=el.querySelectorAll('tbody tr')[6].getBoundingClientRect();
+      return (edge-row.top)/row.height;
+    })).toBeCloseTo(.5,1);
+  }
+});
+
 test('Compare keeps the focused trainer between the pinned species and the far edge on resize',async({page})=>{
   const matrix=await largeMatrix(page,1440,900);
   const headers=matrix.locator('thead button');

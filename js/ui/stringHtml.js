@@ -1497,7 +1497,7 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 .matrix-range{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
 #trainer-group-results .matrix-nav .btn{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ac2)}
 #trainer-group-results .matrix-nav .btn[aria-disabled=true]{opacity:.45;cursor:default}
-.matrix-scroll{position:relative;max-width:100%;overflow:auto;max-height:56vh;overscroll-behavior:contain;isolation:isolate;border:1px solid var(--border);border-radius:10px;scrollbar-color:var(--muted) var(--bg);scroll-padding-inline-start:var(--matrix-sticky,0)}
+.matrix-scroll{position:relative;max-width:100%;overflow:auto;overflow-anchor:none;max-height:56vh;overscroll-behavior:contain;isolation:isolate;border:1px solid var(--border);border-radius:10px;scrollbar-color:var(--muted) var(--bg);scroll-padding-inline-start:var(--matrix-sticky,0)}
 /* Above 600px, keep the final species clear of the fixed controls.
    Allow up to 124px for app bars, 56px for paging, and 8px at each edge. */
 @media(min-width:601px){

@@ -20495,21 +20495,36 @@ async function previewPreservedFavorites(candidateIds){
         const prev=arrow(-1,'previous','chevron-left'),next=arrow(1,'next','chevron-right');
         nav.append(position,prev,next);list.append(nav,scroll);
         let capacity=1,fitWidth=0,fitHeight=0,fitBottom=0,lastLeft=0,lastTop=0;
-        let resizeAnchor=0,reading=null;
-        // A portrait layout can add several lines per form. Keep the row under
-        // the pinned header as its height changes.
-        function readingPosition(){
-          if(scroll.scrollTop<=0)return null;
-          if(scroll.scrollTop>=scroll.scrollHeight-scroll.clientHeight-1)return 'bottom';
-          const rows=table.rows,edge=header.cells[0].getBoundingClientRect().bottom;
-          let low=1,high=rows.length-1;
-          while(low<high){
-            const mid=Math.floor((low+high)/2);
-            if(rows[mid].getBoundingClientRect().bottom<=edge)low=mid+1;
-            else high=mid;
+        let resizeAnchor=0,reading=null,layout=[];
+        // Resize can overtake a pending scroll event. At that point the new
+        // CSS already applies, so recover the row from the last fitted layout.
+        function measureRows(){
+          const rows=table.rows,origin=rows[1]?.getBoundingClientRect().top;
+          const positions=[];
+          for(let i=1;i<rows.length;i++){
+            const rect=rows[i].getBoundingClientRect();
+            positions.push({top:rect.top-origin,height:rect.height});
           }
-          const row=rows[low],rect=row?.getBoundingClientRect();
-          return rect?.height?{row,fraction:(edge-rect.top)/rect.height}:null;
+          return positions;
+        }
+        function rememberPosition(){
+          const offset=scroll.scrollTop;
+          if(offset===lastTop||!layout.length)return;
+          const edge=scroll.scrollHeight-scroll.clientHeight;
+          // A smaller document can clamp the old position before resize.
+          if(lastTop>edge&&Math.abs(offset-edge)<=1)return;
+          if(offset<=0)reading=null;
+          else if(offset>=Math.min(fitBottom,edge)-1)reading='bottom';
+          else{
+            let lo=0,hi=layout.length-1;
+            while(lo<hi){
+              const mid=Math.floor((lo+hi)/2);
+              if(layout[mid].top+layout[mid].height<=offset)lo=mid+1;
+              else hi=mid;
+            }
+            const row=layout[lo];
+            reading=row.height?{index:lo,fraction:(offset-row.top)/row.height}:null;
+          }
         }
         function atEdge(control,blocked){
           // A native disabled transition drops keyboard focus on the last step.
@@ -20520,8 +20535,8 @@ async function previewPreservedFavorites(candidateIds){
           // During a resize the browser can clamp scrollLeft before the new columns fit.
           if(scroll.clientWidth!==fitWidth||scroll.clientHeight!==fitHeight)return;
           if(lastTop!==scroll.scrollTop){
+            rememberPosition();
             lastTop=scroll.scrollTop;
-            reading=readingPosition();
           }
           const width=header.cells[1].getBoundingClientRect().width;
           if(!width)return;
@@ -20580,9 +20595,7 @@ async function previewPreservedFavorites(candidateIds){
         });
         function fitColumns(){
           const resized=fitWidth>0&&(fitWidth!==scroll.clientWidth||fitHeight!==scroll.clientHeight);
-          // A rotation can overtake the last scroll event. Recognize the
-          // old bottom before fitting the rows to their new width.
-          if(resized&&fitBottom>1&&Math.abs(scroll.scrollTop-fitBottom)<=1)reading='bottom';
+          rememberPosition();
           const species=header.cells[0].getBoundingClientRect().width;
           fitWidth=scroll.clientWidth;
           const room=fitWidth-species;
@@ -20593,10 +20606,11 @@ async function previewPreservedFavorites(candidateIds){
           table.style.width=(species+columns.length*room/capacity)+'px';
           fitHeight=scroll.clientHeight;
           fitBottom=scroll.scrollHeight-fitHeight;
+          layout=measureRows();
           if(reading==='bottom')scroll.scrollTop=fitBottom;
           else if(reading){
-            const row=reading.row.getBoundingClientRect();
-            scroll.scrollTop+=row.top+reading.fraction*row.height-header.cells[0].getBoundingClientRect().bottom;
+            const row=layout[reading.index];
+            if(row)scroll.scrollTop=row.top+reading.fraction*row.height;
           }
           lastTop=scroll.scrollTop;
           alignHeaders(true);
