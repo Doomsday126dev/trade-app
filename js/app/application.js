@@ -9573,18 +9573,16 @@ async function openTrainerPublicShare(value,replay=null,trigger=null){
 }
 function renderSettings(){renderInterimProductLabels();configureSettingsPanel(_settingsContext);}
 function refreshOwnedAvatarChrome(){
-  // Set avatars with optional custom Pokemon
   const ud=allData.users?.[cur]||{};
   const ini=cur.slice(0,2).toUpperCase();
+  let img;
   ['top-av','my-av','account-menu-av','settings-account-av','more-profile-avatar'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
-    if(ud.avatarPokemon){
-      const found=avatarEntryForName(ud.avatarPokemon);
-      if(found?.no){
-        const img=_avatarImgHtml(found.no,found.name,found.catalogId);
-        if(img){el.innerHTML=img;el.style.overflow='hidden';return;}
-      }
+    if(img===undefined){
+      const found=ud.avatarPokemon&&avatarEntryForName(ud.avatarPokemon);
+      img=found?.no?_avatarImgHtml(found.no,found.name,found.catalogId):'';
     }
+    if(img){el.innerHTML=img;el.style.overflow='hidden';return;}
     el.textContent=ini;el.style.overflow='';
   });
 }
