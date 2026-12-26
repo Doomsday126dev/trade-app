@@ -10143,6 +10143,7 @@ function renderProductShareBackgroundChoices(){
 
 function productSelectionKey(entry){return JSON.stringify([entry.key,entry.name,entry.ref?.surface,entry.ref?.type,entry.ref?.side,entry.ref?.index]);}
 function productScopeEntries(scope=productShareScope){
+  if(scope==='selected'&&!(productShareSelection??combinedSelection).size)return [];
   const entries=productDeclarations().entries;
   return scope==='top'?entries.filter(e=>e.intent==='lf'&&priorityValueDomain.tradeFilter(e,'H')):scope==='selected'?entries.filter(e=>(productShareSelection??combinedSelection).has(productSelectionKey(e))):entries;
 }
