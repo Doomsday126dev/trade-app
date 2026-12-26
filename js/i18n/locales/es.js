@@ -847,7 +847,10 @@
 "addFlow.noteHelp":"Las notas son visibles al publicar tu lista."
 ,
 "addFlow.addPokemon":"Añadir {name}",
-"addFlow.duplicate":"Este Pokémon ya está en tu lista. Cierra este diálogo y edita la entrada existente.",
+"addFlow.onList":"En tu lista",
+"addFlow.editSaved":"Editar entrada",
+"addFlow.draftKept":"Tus cambios están en un borrador de Mi lista.",
+"addFlow.duplicate":"Este Pokémon ya está en tu lista.",
 "wantsView.heading":"Comparar con {trainer}",
 "wantsView.mine":"Yo",
 "wantsView.shared":"Lista compartida",

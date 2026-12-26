@@ -848,7 +848,10 @@
 "addFlow.noteHelp":"Notizen sind sichtbar, wenn du deine Liste veröffentlichst."
 ,
 "addFlow.addPokemon":"{name} hinzufügen",
-"addFlow.duplicate":"Dieses Pokémon steht bereits auf deiner Liste. Schließe den Dialog und bearbeite den vorhandenen Eintrag.",
+"addFlow.onList":"Auf deiner Liste",
+"addFlow.editSaved":"Bearbeiten",
+"addFlow.draftKept":"Deine neue Auswahl liegt als Entwurf in „Meine Liste“.",
+"addFlow.duplicate":"Dieses Pokémon steht bereits auf deiner Liste.",
 "wantsView.heading":"Mit {trainer} vergleichen",
 "wantsView.mine":"Ich",
 "wantsView.shared":"Geteilte Liste",

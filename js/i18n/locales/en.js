@@ -1117,7 +1117,10 @@
 "addFlow.noteHelp":"Notes are visible when you publish your list."
 ,
 "addFlow.addPokemon":"Add {name}",
-"addFlow.duplicate":"This Pokémon is already on your list. Close this dialog and edit the existing entry.",
+"addFlow.onList":"On your list",
+"addFlow.editSaved":"Edit entry",
+"addFlow.draftKept":"Your new choices are in an unfinished draft on My List.",
+"addFlow.duplicate":"This Pokémon is already on your list.",
 "wantsView.heading":"Compare with {trainer}",
 "wantsView.mine":"Me",
 "wantsView.shared":"Shared list",

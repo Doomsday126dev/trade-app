@@ -1456,6 +1456,7 @@ function combinedBackgroundBatchRows(){
 function renderCombinedBackgroundBatch(){
   const draft=combinedEditor,toggle=document.getElementById('combined-background-batch-toggle'),panel=document.getElementById('combined-background-batch');
   if(!draft||!toggle||!panel)return;
+  document.getElementById('combined-open-saved').disabled=!!draft.saving;
   const rows=combinedBackgroundBatchRows(),canBatch=!draft.entries.length&&(rows.length>1||draft.backgroundBatch);
   if(!canBatch)draft.backgroundBatch=false;
   const active=!!draft.backgroundBatch,busy=!!draft.saving,paused=!!(BACKGROUND_ROLLOUT.enabled&&backgroundOwnerRuntime?.paused);
@@ -1582,6 +1583,49 @@ function renderWantContext(){
   if(!document.getElementById('combined-preferences').open&&document.getElementById('combined-note').value.trim())labels.push(i18nCore.t('want.hasNote'));
   context.textContent=labels.join(' · ');context.hidden=!labels.length;
 }
+// Only a plain want for this exact catalog ID can block a plain Add.
+// Old list and board lanes can also carry genuinely different requests.
+function existingPlainWant(uid,catalogId,values){
+  const rows=accountSyncCanonicalEntities.filter(e=>!e.deleted&&e.ownerUid===uid&&e.identity?.catalogId===catalogId&&
+    (e.identity.surface==='my-list'&&accountSyncProduct.MY_LIST_LANES.includes(e.identity.lane)||
+     ['my-list','special-board'].includes(e.identity.surface)&&e.identity.lane==='looking-for'));
+  const managed=rows.find(e=>e.identity.surface==='my-list'&&e.identity.lane==='looking-for');
+  if(managed)return managed;
+  if(!values)return rows.length===1?rows[0]:null;
+  return rows.find(e=>Object.entries(values).every(([key,value])=>key==='sortOrder'||e.values[key]===value));
+}
+function showSavedWant(name,match){
+  const draft=combinedEditor,notice=document.getElementById('combined-existing');
+  const id=name&&!draft?.entries.length&&!draft?.backgroundAddOrigin&&!draft?.backgroundBatch&&
+    draft?.reviewedName===name&&!document.getElementById('combined-background').value&&accountSyncProjectionReady()&&
+    accountSyncCatalogIdentity('wishlist',name)?.catalogId;
+  const saved=id&&(match||existingPlainWant(draft.uid,id));
+  notice.hidden=!saved;
+  if(draft)draft.savedWant=saved||null;
+  const error=document.getElementById('combined-error');
+  if(!saved&&error.dataset.duplicate)wantDecision.inform('',true);
+}
+function editSavedWant(){
+  const draft=combinedEditor,source=draft?.savedWant,values=draftRecovery.editorState();
+  if(!source||!values||draft.saving||draft.entries.length||draft.backgroundAddOrigin||draft.backgroundBatch||
+    values.background||!values.reviewed||values.name!==draft.reviewedName||_modalActiveId!=='combined-editor-modal')return;
+  const changed=()=>wantDecision.inform(i18nCore.t('phase2.changed'),true);
+  if(!accountSyncProjectionReady()||draft.sessionGeneration!==_sessionTransientGeneration||
+    source.ownerUid!==draft.uid||source.identity.catalogId!==accountSyncCatalogIdentity('wishlist',values.name)?.catalogId)return changed();
+  const live=managedAccountSyncRuntime.controller.getEntity('tradeEntry',source.entityId);
+  if(!live||accountSyncModel.canonicalJson(live)!==accountSyncModel.canonicalJson(source))return changed();
+  const model=productDeclarations();
+  if(draft.before!==JSON.stringify(model.entries))return changed();
+  const group=combinedGroups(model).find(rows=>rows.some(entry=>entry.name===values.name&&!entry.isBackgroundV2&&
+    [entry,...entry.aliases||[]].some(row=>combinedSourceEntity(row)?.entityId===source.entityId)));
+  if(!group)return changed();
+  // Switch explicitly. Never apply the attempted Add over the saved entry.
+  const preserveDraft=values.chosen||!!values.note||!!values.mod||!!values.gender||values.shiny||values.lucky||values.xxl||values.xxs;
+  const returnFocus=_modalPrevFocus;
+  closeModal('combined-editor-modal',{preserveDraft});
+  openCombinedEditor(combinedKey(group[0]),{returnFocus});
+  if(preserveDraft)wantDecision.inform(i18nCore.t('addFlow.draftKept'));
+}
 const combinedArtwork=new WeakMap();
 function renderCombinedPokemonSummary(){
   const host=document.getElementById('combined-identity'),input=document.getElementById('combined-name'),field=document.getElementById('combined-name-field');
@@ -1603,6 +1647,7 @@ function renderCombinedPokemonSummary(){
     if(none.hidden&&document.getElementById('combined-priority').value===''){setCombinedPriority('H');combinedEditor.priorityChosen=false;}
   }
   host.classList.toggle('choosing',!show);field.hidden=show;
+  showSavedWant(show?input.value:'');
   if(!show)return;
   const name=input.value,gender=document.getElementById('combined-gender').value,shiny=document.getElementById('combined-shiny').checked;
   document.getElementById('combined-identity-name').textContent=maxPresentationName(pokemonDisplayName(entry)||name);
@@ -1636,7 +1681,7 @@ function renderCombinedPokemonSummary(){
 function changeCombinedPokemon(){
   if(combinedEditor?.entries?.length)return;
   const field=document.getElementById('combined-name-field');field.dataset.editing='true';field.hidden=false;
-  document.getElementById('combined-identity').classList.add('choosing');
+  document.getElementById('combined-identity').classList.add('choosing');showSavedWant('');
   const input=document.getElementById('combined-name');input.focus();input.select();
 }
 function submitCombinedEditor(){
@@ -1712,6 +1757,22 @@ function ensureAddFlowStyles(){
 .add-flow-search #combined-name-field{position:relative}
 .add-flow-search{margin-bottom:16px}
 .add-flow-intro{font:14px/1.4 var(--font);margin:0 0 8px;color:var(--muted)}
+#combined-existing{
+  display:flex;align-items:center;gap:0 4px;background:var(--accent-soft);margin-bottom:12px;
+  border-radius:var(--radius-md);color:var(--text);font:var(--type-meta);
+}
+#combined-editor-modal #combined-existing #combined-error[data-duplicate]{
+  margin:0;padding:8px 0 8px 12px;background:none;color:inherit;overflow-wrap:anywhere;
+  flex:1.4;min-width:0;max-height:none;
+}
+#combined-existing #combined-error+#combined-open-saved span{display:none}
+#combined-open-saved{
+  display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;
+  min-height:44px;padding:8px 12px;border:0;border-radius:var(--radius-md);overflow-wrap:anywhere;
+  background:none;color:inherit;font:inherit;cursor:pointer;text-align:start;
+}
+#combined-open-saved strong{text-align:end;font-weight:680;color:var(--ac2);margin-inline-start:auto}
+#combined-open-saved:is(:hover,:focus-visible) strong{text-decoration:underline}
 #combined-editor-modal #combined-error{flex:none}
 #combined-editor-modal #combined-error:empty{display:none}
 #combined-editor-modal #combined-error:not(:empty){
@@ -1906,6 +1967,9 @@ function ensureAddFlowStyles(){
     if(event.key.startsWith('Arrow')&&event.target.type==='radio')pane.classList.add('radio-keys');
   });
   pane.addEventListener('pointerdown',()=>pane.classList.remove('radio-keys'));
+  pane.addEventListener('input',()=>{
+    if(document.getElementById('combined-error').dataset.duplicate)wantDecision.inform('',true);
+  });
   const header=document.getElementById('combined-identity');
   // Keep at least half the pane for the fields. A multi-line heading
   // can otherwise hide the focused disclosure at enlarged text sizes.
@@ -2139,9 +2203,10 @@ const wantDecision=(()=>{
     const status=field('combined-error');
     // Field and save errors belong above the actions. Only a held change
     // belongs with the identity of the entry that needs review.
-    if(status.parentElement.classList.contains('add-flow-layout')){
+    if(status.parentElement.classList.contains('add-flow-layout')||status.dataset.duplicate){
       field('combined-save').closest('.mact').before(status);
     }
+    delete status.dataset.duplicate;
     status.classList.toggle('want-notice',!problem);
     status.textContent=message;status.scrollTop=0;
   }
@@ -2362,11 +2427,17 @@ async function saveCombinedEditor(remove=false){
   // A same-owner session restart can leave this exact form open. Surface
   // its stale-state error, but require sessionCurrent() for every commit.
   const current=()=>draft===combinedEditor&&draft.owner===cur&&draft.uid===auth?.currentUser?.uid;
-  const fail=key=>{
+  const fail=(key,duplicate)=>{
     if(!current())return;
     if(key==='accountSync.editReview'&&draft.sourceEntities?.length)wantDecision.blocked();
     else wantDecision.inform(i18nCore.t(key),true);
     draft.saving=false;button.disabled=false;renderCombinedBackgroundBatch();
+    if(duplicate){
+      showSavedWant(name,duplicate);
+      const notice=document.getElementById('combined-existing');
+      if(!notice.hidden){error.dataset.duplicate='true';notice.prepend(error);}
+      document.querySelector('#combined-editor-modal .add-flow-layout').scrollTop=0;
+    }
     if(!error.querySelector('#review-earlier-want')){
       error.scrollIntoView({block:'nearest'});error.focus({preventScroll:true});
     }
@@ -2496,8 +2567,11 @@ async function saveCombinedEditor(remove=false){
         }
       }else if(sides.includes(side)){
         const identity={surface:'my-list',lane:side==='lf'?'looking-for':'for-trade',catalogId:catalog.catalogId},entityId=accountSyncModel.tradeEntryId(identity);
-        if(accountSyncCanonicalEntities.some(e=>e.entityId===entityId&&!e.deleted))return fail('addFlow.duplicate');
-        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values:accountSyncProduct.tradeValues({...changes,sortOrder:newRank??0,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''})});
+        const values=accountSyncProduct.tradeValues({...changes,sortOrder:newRank??0,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''});
+        const duplicate=existingPlainWant(draft.uid,catalog.catalogId,values);
+        if(duplicate)return fail('addFlow.duplicate',duplicate);
+        if(accountSyncCanonicalEntities.some(e=>e.entityId===entityId&&!e.deleted))return fail('phase2.changed');
+        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values});
       }
     }
     if(!mutations.length){closeModal('combined-editor-modal');return;}

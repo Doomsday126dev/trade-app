@@ -846,7 +846,10 @@
 "addFlow.noteHelp":"リストを公開するとメモも表示されます。"
 ,
 "addFlow.addPokemon":"{name}を追加",
-"addFlow.duplicate":"このポケモンはすでにリストにあります。この画面を閉じて既存の項目を編集してください。",
+"addFlow.onList":"リストに追加済み",
+"addFlow.editSaved":"項目を編集",
+"addFlow.draftKept":"追加時の選択はマイリストの下書きに残っています。",
+"addFlow.duplicate":"このポケモンはすでにリストにあります。",
 "wantsView.heading":"{trainer}と比較",
 "wantsView.mine":"自分",
 "wantsView.shared":"共有リスト",
