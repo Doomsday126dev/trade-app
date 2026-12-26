@@ -160,7 +160,9 @@ test('application chrome and wanted rows use an explicit edit action with direct
 test('unified wanted rows retain identity, notes, traits and accessible selection',()=>{
   const rows=html.slice(html.indexOf('template.innerHTML=`<article class="myrow wants-row'),html.indexOf('function refreshCombinedSearch'));
   for(const token of ['data-name','data-priority','data-wants-section','myrow-sprite-wrap','myrow-name wants-name','wants-select','wants-note'])assert.ok(rows.includes(token),token);
-  assert.match(rows,/onchange="selectCombinedGroup\(this\.dataset\.group,this\.checked\)"/);
+  // The changed checkbox identifies the row that must stay clear of the action bar.
+  assert.match(rows,/onchange="selectCombinedGroup\(this\.dataset\.group,this\.checked,this\)"/);
+  assert.match(html,/function selectCombinedGroup\(index,selected,checkbox\)/);
   assert.match(css,/\.myrow-sprite-wrap\{width:34px;height:34px/);
   assert.match(css,/\.myrow-edit,\.myrow-remove\{width:var\(--control-min\)/);
   assert.doesNotMatch(rows,/draggable="true"|class="myrow-priority" role="group"/);
