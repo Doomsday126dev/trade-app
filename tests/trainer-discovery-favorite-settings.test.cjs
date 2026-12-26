@@ -129,6 +129,21 @@ test('Favorite creation is idempotent and saves stable tag assignments',()=>{
   const favorite=value.favoriteFor('ScoopskiPotat0');assert.equal(value.read().favorites.length,1);assert.deepEqual(Array.from(favorite.tagIds),[raid.id]);assert.equal('note' in favorite,false);
 });
 
+test('Favorite filtering reuses a same-owner snapshot only for the supplied render',()=>{
+  const storage=memoryStorage(),value=store({storage}),raid=value.ensureTag('Raid');
+  value.saveFavoriteOrganization('First',{tagIds:[raid.id]});
+  const history=value.read(),filter={query:'ＲＡＩＤ',tagIds:[raid.id]};
+  value.saveFavoriteOrganization('Second',{tagIds:[raid.id]});
+  assert.deepEqual(Array.from(value.filterFavorites(filter,history),item=>item.displayName),['First']);
+  assert.equal(value.filterFavorites(filter).length,2);
+  for(const owner of [{...history.owner,uid:'uid-b'},{...history.owner,username:'TrainerB'}]){
+    assert.equal(value.filterFavorites(filter,{...history,owner}).length,2);
+  }
+  storage.getItem=()=>{throw new Error('storage unavailable');};
+  assert.equal(value.filterFavorites(filter,history).length,1);
+  assert.equal(value.filterFavorites(filter).length,0);
+});
+
 test('Favorite creation supports no organization and normalized tag reuse',()=>{
   const value=store(),empty=value.saveFavoriteOrganization('PlainTrainer'),first=value.ensureTag(' Trade Often '),duplicate=value.ensureTag('ＴＲＡＤＥ　ＯＦＴＥＮ');
   assert.equal(empty.ok,true);assert.deepEqual(Array.from(value.favoriteFor('PlainTrainer').tagIds),[]);assert.equal(value.favoriteFor('PlainTrainer').note,undefined);
