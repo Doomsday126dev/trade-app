@@ -4153,6 +4153,7 @@ function resetSessionTransientUi(reason='session_boundary'){
   draftRecovery.reset(reason);
   clearMemberInputs();memberLoginTask=null;
   clearAdmissionReview();
+  clearAdminView();
   const backgroundNotice=document.getElementById('background-recovery');
   if(backgroundNotice){backgroundNotice.hidden=true;backgroundNotice.replaceChildren();}
   document.getElementById('background-transfer')?.remove();
@@ -6643,6 +6644,7 @@ function subscribePath(path){
     onError:error=>{
       if(path==='loginDirectory'){
         managedLoginDirectory.fail(directoryToken,error);
+        if(activeTabName()==='admin'&&protectedOwnerSession())renderAdmin();
         populateLoginUsers(loginUserSuggestionsShouldOpen());
       }
       setSyncStatus('offline');
@@ -6654,6 +6656,7 @@ function subscribePath(path){
   if(!result.ok){
     if(path==='loginDirectory'){
       managedLoginDirectory.fail(directoryToken,result.error);
+      if(activeTabName()==='admin'&&protectedOwnerSession())renderAdmin();
       populateLoginUsers(loginUserSuggestionsShouldOpen());
     }
     setSyncStatus('offline');
@@ -6670,15 +6673,32 @@ function protectedOwnerSession(){
   const user=allData.users?.[cur];
   return !!(auth?.currentUser&&cur===OWNER&&user?.authUid===auth.currentUser.uid&&(user.isOwner||user.isAdmin));
 }
+// Observe the existing owner-only reads. A partial roster must not be
+// presented as an all-clear or a queue of directory repairs.
+const adminSources=new Map();
 function subscribeLegacyAdminPath(path){
   if(!db||!protectedOwnerSession())return false;
+  const track=path==='users'||path==='authIndex'||path==='wishlist';
+  const failed=()=>{
+    setSyncStatus('offline');
+    if(track&&activeTabName()==='admin'&&protectedOwnerSession()){
+      adminSources.set(path,'error');
+      renderAdmin();
+    }
+  };
   const result=managedListenerLifecycle.subscribeLegacyAdmin({
     path,key:`legacyAdmin:${path}`,
-    start:handlers=>startManagedSnapshotListener(path,handlers),
-    onValue:snap=>_onSubSnapshot(path,snap),
-    onError:()=>setSyncStatus('offline')
+    start:handlers=>{
+      if(track)adminSources.set(path,'loading');
+      return startManagedSnapshotListener(path,handlers);
+    },
+    onValue:snap=>{
+      if(track)adminSources.set(path,'loaded');
+      _onSubSnapshot(path,snap);
+    },
+    onError:failed
   });
-  if(!result.ok)setSyncStatus('offline');
+  if(!result.ok)failed();
   return result.ok;
 }
 const LEGACY_ADMIN_COLLECTION_PATHS=Object.freeze([
@@ -9570,7 +9590,7 @@ function switchTab(t,opts={}){
   if(t==='admin'&&!protectedOwnerSession())t='mylist';
   if(t==='browse')t='find';
   if(previous==='find'&&t!=='find')closeTrainerSuggestions();
-  if(previous==='admin'&&t!=='admin')stopLegacyAdminReads('admin_closed');
+  if(previous==='admin'&&t!=='admin'){stopLegacyAdminReads('admin_closed');clearAdminView();}
   document.querySelectorAll('.tab').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false');});
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const navTarget=['admin','updates'].includes(t)?'more':t;
@@ -9584,6 +9604,7 @@ function switchTab(t,opts={}){
     syncPreferenceLabels();
   }
   window.scrollTo(0,0);
+  if(t==='admin'&&previous!==t)document.getElementById('admin-title')?.focus({preventScroll:true});
   if(opts.render!==false)queueRenderActiveTab(t);
 }
 let productShareSelection=null,productShareScope='full',productShareSnapshot=[],productShareOwner='',productShareOwnerUid='',productShareMode='link';
@@ -11743,69 +11764,76 @@ function renderSecurityPanel(){
   const el=document.getElementById('security-panel');if(!el)return;
   const meta=FIREBASE_RULES_STATUS;
   el.innerHTML=`
-    <div class="sec" style="margin-top:0">${escHtml(i18nCore.t('admin.securityTitle'))}</div>
-    <div style="font-size:13px;font-weight:700;color:var(--green);margin-bottom:10px">${escHtml(i18nCore.t('admin.securityDeployed'))}</div>
-    <dl style="display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:7px 12px;margin:0;font-size:12px;line-height:1.45">
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityDeploymentTime'))}</dt><dd style="margin:0">${escHtml(meta.deployedAt)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityCandidateSha'))}</dt><dd style="margin:0;font-family:var(--mono);word-break:break-all">${escHtml(meta.candidateSha256)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityReviewedArtifact'))}</dt><dd style="margin:0;font-family:var(--mono);word-break:break-all">${escHtml(meta.reviewedCandidatePath)}</dd>
-      <dt style="color:var(--muted)">${escHtml(i18nCore.t('admin.securityRollbackReady'))}</dt><dd style="margin:0">${escHtml(i18nCore.t(meta.rollbackReady?'admin.securityRollbackReadyValue':'admin.securityRollbackUnavailableValue'))}</dd>
+    <h3>${escHtml(i18nCore.t('admin.securityTitle'))}</h3>
+    <p>${escHtml(i18nCore.t('admin.securityDeployed'))}</p>
+    <dl>
+      <dt>${escHtml(i18nCore.t('admin.securityDeploymentTime'))}</dt><dd>${escHtml(meta.deployedAt)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityCandidateSha'))}</dt><dd class="security-reference">${escHtml(meta.candidateSha256)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityReviewedArtifact'))}</dt><dd class="security-reference">${escHtml(meta.reviewedCandidatePath)}</dd>
+      <dt>${escHtml(i18nCore.t('admin.securityRollbackReady'))}</dt><dd>${escHtml(i18nCore.t(meta.rollbackReady?'admin.securityRollbackReadyValue':'admin.securityRollbackUnavailableValue'))}</dd>
     </dl>
-    <div style="font-size:12px;color:var(--warn);line-height:1.5;margin-top:12px">${escHtml(i18nCore.t('admin.securityArtifactWarning'))}</div>
-    <div class="admin-actions" style="margin-top:10px">
+    <p class="security-note">${escHtml(i18nCore.t('admin.securityArtifactWarning'))}</p>
+    <div class="admin-actions">
       <button class="btn-export" data-copy="${escAttr(meta.candidateSha256)}" onclick="copyStr(this.dataset.copy,this)">${escHtml(i18nCore.t('admin.securityCopySha'))}</button>
       <button class="btn-export" data-copy="${escAttr(meta.reviewedCandidatePath)}" onclick="copyStr(this.dataset.copy,this)">${escHtml(i18nCore.t('admin.securityCopyPath'))}</button>
     </div>`;
 }
 
 function loginAuditRows(){
-  const users=allData.users||{};
-  // This panel audits legacy PIN lookup records only. Google members have
-  // neither an app-owned email alias nor a PIN lookup row by design.
-  return Object.entries(users).filter(([,d])=>d.loginMethod!=='google'&&
-    d.identityKind!=='provider_only'&&d.legacyAccessConfigured!==false).map(([u,d])=>{
-    const dir=allData.loginDirectory?.[u]||null;
-    const expectedVersion=authVersionForUser(d);
-    const expectedEmail=authEmail(u,expectedVersion);
-    const issues=[];
-    if(!d.authUid)issues.push(i18nCore.t('admin.missingAuthUid'));
-    if(!d.authEmail)issues.push(i18nCore.t('admin.missingEmail'));
-    if(d.authEmail&&d.authEmail!==expectedEmail)issues.push(i18nCore.t('admin.emailMismatch'));
-    if(!dir)issues.push(i18nCore.t('admin.missingDirectory'));
-    else{
-      if(!dir.authReady)issues.push(i18nCore.t('admin.directoryNotReady'));
-      if(dir.authEmail&&d.authEmail&&dir.authEmail!==d.authEmail)issues.push(i18nCore.t('admin.directoryEmailMismatch'));
-      if(parseInt(dir.authVersion||1)!==expectedVersion)issues.push(i18nCore.t('admin.directoryVersionMismatch'));
-    }
-    const needsPin=!d.authUid||!d.authEmail;
-    return{u,d,dir,issues,needsPin};
-  }).filter(r=>r.issues.length).sort((a,b)=>
-    (b.needsPin?1:0)-(a.needsPin?1:0)||alphaCompare(a.u,b.u)
-  );
+  // The PIN lookup directory is intentionally absent for Google accounts.
+  return Object.entries(allData.users||{}).map(([u,d])=>adminSignInRecord(u,d))
+    .filter(row=>row.issues.length)
+    .sort((a,b)=>Number(b.needsPin)-Number(a.needsPin)||alphaCompare(a.u,b.u));
 }
-function renderLoginAudit(){
+// This check describes loaded records. It does not attempt a login or
+// decide whether a trainer is authorized to perform an operation.
+function adminSignInRecord(u,d){
+  // Provider-only profiles omit legacy credentials by design. Their
+  // sign-in readiness cannot be inferred from this directory.
+  if(d.identityKind==='provider_only'||d.legacyAccessConfigured===false)
+    return{u,legacy:false,unassessed:true,issues:[],needsPin:false,directoryOnly:false};
+  const legacy=d.loginMethod!=='google';
+  const issues=[];
+  if(!d.authUid)issues.push(i18nCore.t('admin.missingAuthUid'));
+  if(!legacy)return{u,legacy,issues,needsPin:false,directoryOnly:false};
+  const dir=allData.loginDirectory?.[u],expectedVersion=authVersionForUser(d);
+  const mismatch=d.authEmail&&d.authEmail!==authEmail(u,expectedVersion);
+  if(!d.authEmail)issues.push(i18nCore.t('admin.missingEmail'));
+  if(mismatch)issues.push(i18nCore.t('admin.emailMismatch'));
+  if(!dir)issues.push(i18nCore.t('admin.missingDirectory'));
+  else{
+    if(!loginDirectoryDomain.readyRecord(dir))issues.push(i18nCore.t('admin.directoryNotReady'));
+    if(dir.authEmail&&d.authEmail&&dir.authEmail!==d.authEmail)issues.push(i18nCore.t('admin.directoryEmailMismatch'));
+    if(parseInt(dir.authVersion||1)!==expectedVersion)issues.push(i18nCore.t('admin.directoryVersionMismatch'));
+  }
+  // A directory rewrite preserves the established identity. It cannot
+  // correct an alias that conflicts with the trainer's own record.
+  return{u,legacy,issues,needsPin:!d.authUid,directoryOnly:!!(d.authUid&&d.authEmail&&!mismatch&&issues.length)};
+}
+function renderLoginAudit(complete){
   const el=document.getElementById('login-audit-panel');if(!el)return;
-  if(!allData.users?.[cur]?.isAdmin){el.style.display='none';el.innerHTML='';return;}
+  if(!allData.users?.[cur]?.isAdmin||!complete){el.style.display='none';el.replaceChildren();return;}
   const rows=loginAuditRows();
-  if(!rows.length){el.style.display='none';el.innerHTML='';return;}
-  const dirOnly=rows.filter(r=>!r.needsPin).length;
   el.style.display='block';
+  if(!rows.length){el.textContent=i18nCore.t('admin.reviewClear');return;}
+  const dirOnly=rows.filter(r=>r.directoryOnly).length;
   el.innerHTML=`
     <div class="login-audit-head">
       <div>
-        <div class="login-audit-title">${escHtml(i18nCore.t('admin.loginAuditTitle',{count:i18nCore.formatNumber(rows.length)}))}</div>
-        <div class="login-audit-sub">${escHtml(i18nCore.t('admin.loginAuditHelp'))}</div>
+        <h3 class="login-audit-title">${escHtml(i18nCore.t('admin.loginAuditTitle',{count:i18nCore.formatNumber(rows.length)}))}</h3>
+        ${dirOnly>1?`<p class="login-audit-sub">${escHtml(i18nCore.t('admin.loginAuditHelp'))}</p>`:''}
       </div>
-      <div class="login-audit-actions">
-        ${dirOnly?`<button class="rpin" onclick="repairLoginDirectories()">${escHtml(i18nCore.t('admin.repairDirectoryOnly',{count:i18nCore.formatNumber(dirOnly)}))}</button>`:''}
-      </div>
+      ${dirOnly>1?`<div class="login-audit-actions"><button class="rpin" type="button" onclick="repairLoginDirectories()">${escHtml(i18nCore.t('admin.repairDirectoryOnly',{count:i18nCore.formatNumber(dirOnly)}))}</button></div>`:''}
     </div>
     <div class="login-audit-list">
       ${rows.map(r=>{
-        return`<div class="login-audit-row">
+        const key=r.needsPin?'admin.repairWithPin':'admin.repairDirectory';
+        const action=r.needsPin||r.directoryOnly?`<button class="rpin" type="button" data-admin-user-action="${r.needsPin?'repair':'repair-directory'}" data-username="${escAttr(r.u)}" ${adminActionLabel(key,r.u)}>${escHtml(i18nCore.t(key))}</button>`:
+          `<p class="login-audit-advice">${escHtml(i18nCore.t('admin.checkIdentity'))}</p>`;
+        return`<div class="login-audit-row" role="group" aria-label="${escAttr(r.u)}" tabindex="-1" data-audit-name="${escAttr(r.u)}">
           <div class="login-audit-user">${escHtml(r.u)}</div>
           <div class="login-audit-issues">${r.issues.map(x=>`<span class="login-audit-chip">${escHtml(x)}</span>`).join('')}</div>
-          <button class="rpin" type="button" data-admin-user-action="${r.needsPin?'repair':'repair-directory'}" data-username="${escAttr(r.u)}">${escHtml(i18nCore.t(r.needsPin?'admin.repairWithPin':'admin.repairDirectory'))}</button>
+          ${action}
         </div>`;
       }).join('')}
     </div>`;
@@ -12352,30 +12380,157 @@ async function removeNonDefaultCommunityMember(){
 }
 async function repairLoginDirectory(u){
   if(!allData.users?.[cur]?.isAdmin){toast(i18nCore.t('admin.only'));return;}
+  const target=allData.users?.[u];
+  if(!protectedOwnerSession()||adminRosterNotice()||!target||!adminSignInRecord(u,target).directoryOnly)return;
+  if(!confirm(i18nCore.t('admin.confirmDirectory',{trainer:u})))return;
+  const session=startMemberLogin();if(!session)return;
   try{
-    await repairMemberAccount(u,{});
-    renderAdmin();populateLoginUsers();
+    const result=await repairMemberAccount(u,{});
+    if(!session.current()||!result)return;
+    if(activeTabName()==='admin')renderAdmin();
+    populateLoginUsers();
     toast(i18nCore.t('admin.directoryRepaired',{trainer:u}));
   }catch(e){
-    toast(i18nCore.t('admin.directoryRepairFailed'),6000);
+    if(session.current())toast(i18nCore.t('admin.directoryRepairFailed'),6000);
+  }finally{
+    finishMemberLogin(session);
+    if(session.current())returnToMemberAction(u,'repair-directory');
   }
 }
 async function repairLoginDirectories(){
   if(!allData.users?.[cur]?.isAdmin){toast(i18nCore.t('admin.only'));return;}
-  const rows=loginAuditRows().filter(r=>!r.needsPin);
+  const rows=loginAuditRows().filter(r=>r.directoryOnly);
   if(!rows.length){toast(i18nCore.t('admin.directoryNoRepairs'));return;}
+  if(!protectedOwnerSession()||adminRosterNotice()||!confirm(i18nCore.t('admin.confirmDirectories',{count:i18nCore.formatNumber(rows.length)})))return;
+  const session=startMemberLogin();if(!session)return;
+  const targets=rows.map(({u})=>{
+    const {authUid,authVersion,authEmail,joined}=allData.users[u];
+    return{u,authUid,authVersion,authEmail,joined};
+  });
   let ok=0,fail=0;
-  for(const r of rows){
-    try{await repairMemberAccount(r.u,{});ok++;}
-    catch(e){console.warn('Directory repair failed');fail++;}
+  try{
+    for(const record of targets){
+      const {u}=record;
+      if(!session.current())return;
+      const current=allData.users?.[u];
+      if(adminRosterNotice()||!current||record.authUid!==current.authUid||record.authEmail!==current.authEmail||authVersionForUser(record)!==authVersionForUser(current)||
+         record.joined!==current.joined||!adminSignInRecord(u,current).directoryOnly){fail++;continue;}
+      try{if(await repairMemberAccount(u,{}))ok++;else fail++;}
+      catch{fail++;}
+    }
+    if(!session.current())return;
+    if(activeTabName()==='admin')renderAdmin();
+    populateLoginUsers();
+    toast(i18nCore.t(fail?'admin.directoryRepairSummaryFailed':'admin.directoryRepairSummary',{ok:i18nCore.formatNumber(ok),failed:i18nCore.formatNumber(fail)}),5000);
+  }finally{
+    finishMemberLogin(session);
   }
-  renderAdmin();populateLoginUsers();
-  toast(i18nCore.t(fail?'admin.directoryRepairSummaryFailed':'admin.directoryRepairSummary',{ok:i18nCore.formatNumber(ok),failed:i18nCore.formatNumber(fail)}),5000);
 }
 
 // ── ADMIN ─────────────────────────────────────────────────────
 let adminSection='overview';
 const ADMIN_SECTIONS=Object.freeze(['overview','members','access','maintenance','diagnostics']);
+// Each list uses the same filters. Keep the toolbar mounted while live
+// snapshots replace rows, and never persist a trainer search.
+const adminLists=Object.freeze({members:'admin-member-list',access:'admin-role-list',maintenance:'admin-maintenance-list'});
+function resetAdminFilters(value='all'){
+  document.getElementById('admin-search').value='';
+  document.getElementById('admin-filter').value=value;
+}
+function clearAdminView(){
+  adminSection='overview';
+  adminSources.clear();
+  resetAdminFilters();
+  document.getElementById('admin-source-state').hidden=true;
+  clearAdminRecords();
+}
+function clearAdminRecords(){
+  document.getElementById('admin-filters').hidden=true;
+  document.getElementById('admin-review-summary').hidden=true;
+  for(const id of [...Object.values(adminLists),'login-audit-panel','admin-review-summary','admin-summary-grid','admin-results']){
+    document.getElementById(id)?.replaceChildren();
+  }
+}
+function closeAdmin(){
+  switchTab('more');
+  document.getElementById('more-admin-link')?.focus({preventScroll:true});
+}
+function filterAdminRows(){
+  // The notice already reflects the current snapshot. Do not clone the
+  // full sign-in directory again for each character the owner types.
+  const list=document.getElementById('admin-source-state').hidden&&document.getElementById(adminLists[adminSection]);
+  const toolbar=document.getElementById('admin-filters');
+  toolbar.hidden=!list;
+  if(!list)return;
+  if(toolbar.nextElementSibling!==list)list.before(toolbar);
+  const search=document.getElementById('admin-search'),filter=document.getElementById('admin-filter');
+  search.setAttribute('aria-controls',list.id);
+  filter.setAttribute('aria-controls',list.id);
+  const query=search.value.trim().toLowerCase(),category=filter.value;
+  const clear=document.getElementById('admin-clear');
+  clear.hidden=!search.value&&category==='all';
+  let shown=0;
+  const rows=list.querySelectorAll('[data-admin-name]');
+  for(const row of rows){
+    const matches=row.dataset.adminName.toLowerCase().includes(query)&&
+      (category==='all'||row.dataset.adminGroups.split(' ').includes(category));
+    row.hidden=!matches;
+    if(matches)shown++;
+  }
+  list.hidden=!!rows.length&&!shown;
+  const label=shown?i18nCore.t('admin.matches',{shown:i18nCore.formatNumber(shown),total:i18nCore.formatNumber(rows.length)}):
+    rows.length?i18nCore.t('admin.noMatch'):'';
+  const result=document.getElementById('admin-results');
+  if(result.textContent!==label)result.textContent=label;
+}
+function adminRowData(user){
+  const groups=user.unassessed?[]:[user.authOk?'ready':'review'];
+  if(user.owner||user.admin)groups.push('admins');
+  if(user.listed)groups.push('lists');
+  return `data-admin-name="${escAttr(user.u)}" data-admin-groups="${groups.join(' ')}"`;
+}
+function adminActionLabel(key,user){
+  return `aria-label="${escAttr(i18nCore.t(key)+' · '+user)}"`;
+}
+document.getElementById('admin-search')?.addEventListener('input',filterAdminRows);
+document.getElementById('admin-filter')?.addEventListener('change',filterAdminRows);
+document.getElementById('admin-clear')?.addEventListener('click',()=>{
+  resetAdminFilters();filterAdminRows();document.getElementById('admin-search').focus();
+});
+function openAdminFilter(category){
+  if(!protectedOwnerSession())return;
+  resetAdminFilters(category);
+  setAdminSection(category==='admins'?'access':category==='review'?'maintenance':'members',{focus:true});
+}
+function inspectSignIn(username){
+  if(!protectedOwnerSession())return;
+  setAdminSection('diagnostics',{focus:true});
+  const target=auditRowFor(username);
+  if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'});}
+}
+function auditRowFor(username){
+  return Array.from(document.querySelectorAll('#login-audit-panel [data-audit-name]'))
+    .find(row=>row.dataset.auditName===username);
+}
+function restoreAdminRowFocus(previous,section){
+  if(!previous||previous.isConnected||section!==adminSection||document.activeElement!==document.body)return;
+  const action=previous.dataset.adminUserAction,username=previous.dataset.username,category=previous.dataset.adminFilter;
+  const button=previous.dataset.auditName?auditRowFor(previous.dataset.auditName):category?document.querySelector(`[data-admin-filter="${category}"]`):adminActionButton(action,username);
+  (button&&!button.disabled?button:document.querySelector('[data-admin-target][aria-current]'))?.focus({preventScroll:true});
+}
+function adminRosterNotice(){
+  if(!adminSources.size)return '';
+  const states=[...adminSources.values(),managedLoginDirectory.snapshot().status];
+  if(states.includes('error'))return 'admin.partialRecords';
+  return states.every(state=>state==='loaded')?'':'admin.loadingRecords';
+}
+function renderAdminRosterState(){
+  const el=document.getElementById('admin-source-state'),key=adminRosterNotice();
+  const message=key?i18nCore.t(key):'';
+  el.hidden=!key;
+  if(el.textContent!==message)el.textContent=message;
+  return !key;
+}
 function setAdminSection(section,{focus=false}={}){
   if(adminSection==='access'&&section!=='access'){clearMemberInputs();reconcileUpdateNotice();}
   adminSection=ADMIN_SECTIONS.includes(section)?section:'overview';
@@ -12384,10 +12539,15 @@ function setAdminSection(section,{focus=false}={}){
     if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
   document.querySelectorAll('[data-admin-section]').forEach(panel=>{panel.hidden=panel.dataset.adminSection!==adminSection;});
+  filterAdminRows();
   const requests=document.querySelector('.join-review');
   if(requests)requests.hidden=!GOOGLE_REVIEW_ENABLED;
   if(GOOGLE_REVIEW_ENABLED&&adminSection==='access'&&!admissionLoaded)loadAdmissionReview();
-  if(focus)document.querySelector(`[data-admin-section="${adminSection}"] h2`)?.focus?.({preventScroll:true});
+  if(focus){
+    const heading=document.querySelector(`[data-admin-section="${adminSection}"] h2`);
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'nearest'});
+  }
 }
 function adminRelativeTime(timestamp){
   return timestamp?i18nCore.relativeTimeFromTimestamp(timestamp):i18nCore.t('admin.never');
@@ -12401,23 +12561,25 @@ function adminUserRows(){
     const canonical=activity?.schemaVersion===1&&Number.isSafeInteger(activity.updatedAt)&&activity.updatedAt>=0&&Number.isSafeInteger(activity.listed)&&activity.listed>=0;
     const listed=canonical?activity.listed:Object.keys(allData.wishlist?.[u]||{}).length;
     const updated=canonical?activity.updatedAt:d.lastUpdated,viewed=d.lastSeen||(d.authUid&&allData.authIndex?.[d.authUid]?.lastSeen);
-    const dir=allData.loginDirectory?.[u]||{};
-    const googleOnly=d.loginMethod==='google';
-    const authOk=!!(d.authUid&&(googleOnly||d.authEmail&&dir.authReady));
-    const authIssues=[
-      !d.authUid?i18nCore.t('admin.missingAuthUid'):'',
-      !googleOnly&&!d.authEmail?i18nCore.t('admin.missingEmail'):'',
-      !googleOnly&&!dir.authReady?i18nCore.t('admin.directoryNotReady'):''
-    ].filter(Boolean);
+    const {legacy,issues:authIssues,unassessed}=adminSignInRecord(u,d);
+    const authOk=!unassessed&&!authIssues.length;
     const owner=u===OWNER||d.isOwner;
     const admin=d.isAdmin&&!owner;
-    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,owner,admin,canChangeRole:iAmOwner&&u!==cur&&u!==OWNER,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
+    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
   });
 }
+function adminSignInBadge(user){
+  const style=user.unassessed?'':user.authOk?'ok':'warn';
+  const key=user.unassessed?'admin.providerManaged':user.authOk?'admin.loginReady':'admin.needsRepair';
+  return `<span class="acct-pill ${style}">${escHtml(i18nCore.t(key))}</span>`;
+}
 function adminUserAction(event){
+  const shortcut=event.target.closest('[data-admin-filter]');
+  if(shortcut){openAdminFilter(shortcut.dataset.adminFilter);return;}
   const control=event.target.closest('[data-admin-user-action]');if(!control)return;
   const username=control.dataset.username||'',action=control.dataset.adminUserAction;
   if(action==='toggle-role')toggleAdmin(username,control.dataset.makeAdmin==='true');
+  else if(action==='inspect')inspectSignIn(username);
   else if(action==='reset')openReset(username);
   else if(action==='reset-existing')openExistingPinReset(username);
   else if(action==='repair')repairAccount(username);
@@ -12425,26 +12587,27 @@ function adminUserAction(event){
 }
 document.getElementById('tab-admin')?.addEventListener('click',adminUserAction);
 function renderAdmin(){
+  if(!document.getElementById('tab-admin')?.classList.contains('active'))return;
   const memberList=document.getElementById('admin-member-list');if(!memberList)return;
+  const previous=document.activeElement?.closest('[data-admin-user-action],[data-admin-filter],[data-audit-name]'),section=adminSection;
+  const complete=renderAdminRosterState();
   renderSecurityPanel();
-  renderLoginAudit();
+  renderLoginAudit(complete);
   const resetSafetyNote=document.getElementById('admin-reset-safety-note');
-  if(resetSafetyNote)resetSafetyNote.textContent=i18nCore.t('admin.establishedResetUnavailable');
+  if(resetSafetyNote)resetSafetyNote.textContent=i18nCore.t('admin.secureRepairRequired');
+  if(!complete){
+    clearAdminRecords();
+    setAdminSection(adminSection);
+    return;
+  }
   const users=adminUserRows();
-  const summary=document.getElementById('admin-summary-grid');
-  const admins=users.filter(user=>user.owner||user.admin).length;
-  const ready=users.filter(user=>user.authOk).length;
-  const activeLists=users.filter(user=>user.listed>0).length;
-  if(summary)summary.innerHTML=[
-    ['admin.members',users.length],['admin.admins',admins],['admin.loginReadyAccounts',ready],['admin.activeLists',activeLists]
-  ].map(([key,value])=>`<div class="admin-summary-card"><span class="admin-summary-value">${escHtml(i18nCore.formatNumber(value))}</span><span class="admin-summary-label">${escHtml(i18nCore.t(key))}</span></div>`).join('');
+  renderAdminSummary(users);
   memberList.innerHTML=users.length?users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const activityColor=freshnessColor(freshnessClass(user.updated));
-    return`<article class="admin-member-row">
-      <div class="admin-member-identity"><div class="av" style="width:36px;height:36px;font-size:12px;border:2px solid ${activityColor}">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
-      <div class="admin-member-status"><span class="acct-pill ${user.authOk?'ok':'warn'}">${escHtml(i18nCore.t(user.authOk?'admin.loginReady':'admin.needsRepair'))}</span>${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}</div>
+    return`<article class="admin-member-row" ${adminRowData(user)}>
+      <div class="admin-member-identity"><div class="av" aria-hidden="true">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
+      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}</div>
       <div class="admin-member-meta"><span>${escHtml(i18nCore.t(user.canonical?'admin.canonicalEntries':'admin.legacyEntries',{count:i18nCore.formatNumber(user.listed)}))}</span><span>${escHtml(!user.canonical&&!user.updated?i18nCore.t('admin.earlierUpdateUnknown'):i18nCore.t(user.canonical?'admin.updated':'admin.legacyUpdated',{time:adminRelativeTime(user.updated)}))}</span><span>${escHtml(i18nCore.t('admin.viewed',{time:adminRelativeTime(user.viewed)}))}</span></div>
       <span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span>
     </article>`;
@@ -12453,22 +12616,51 @@ function renderAdmin(){
   if(roleList)roleList.innerHTML=users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
-    return`<article class="admin-role-row"><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
+    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
+    return`<article class="admin-role-row" ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
   }).join('');
   const maintenanceList=document.getElementById('admin-maintenance-list');
-  if(maintenanceList)maintenanceList.innerHTML=users.map(user=>{
-    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row"><div class="admin-maintenance-copy"><strong>${escHtml(user.u)}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div></article>`;
-    const repairTitle=user.canMaintain?i18nCore.t(user.authOk?'admin.repairLogin':'admin.repairOrReset'):i18nCore.t('admin.ownerRepairOnly');
-    const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?`<button class="rpin" type="button" data-admin-user-action="reset-existing" data-username="${escAttr(user.u)}">${escHtml(i18nCore.t('admin.resetPin'))}</button>`:user.canMaintain&&!user.established?`<button class="rpin" type="button" data-admin-user-action="reset" data-username="${escAttr(user.u)}">${escHtml(i18nCore.t('admin.resetPin'))}</button>`:'';
-    const repairAction=user.canMaintain?`<button class="rpin" type="button" data-admin-user-action="repair" data-username="${escAttr(user.u)}" title="${escAttr(repairTitle)}">${escHtml(i18nCore.t('admin.repairAccount'))}</button>`:'';
-    const explanation=user.established?i18nCore.t('admin.secureRepairRequired'):i18nCore.t('admin.firstUseResetAvailable');
-    return`<article class="admin-maintenance-row"><div class="admin-maintenance-copy"><strong>${escHtml(user.u)}</strong><span>${escHtml(explanation)}</span></div><span class="acct-pill ${user.authOk?'ok':'warn'}">${escHtml(i18nCore.t(user.authOk?'admin.loginReady':'admin.needsRepair'))}</span><div class="admin-maintenance-actions">${resetAction}${repairAction}</div></article>`;
+  if(maintenanceList)maintenanceList.innerHTML=[...users].sort((a,b)=>Number(a.authOk)-Number(b.authOk)).map(user=>{
+    const name=escHtml(user.u),attrs=adminRowData(user);
+    const badge=adminSignInBadge(user);
+    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div>${badge}</article>`;
+    if(!user.legacy)return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong></div>${badge}</article>`;
+    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${escHtml(i18nCore.t(key))}</button>`;
+    const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?button('reset-existing','admin.resetPin'):user.canMaintain&&!user.established?button('reset','admin.resetPin'):'';
+    const repairAction=!user.canMaintain||user.authOk?'':!user.established?button('repair','admin.repairAccount'):
+      allData.users?.[cur]?.isAdmin?button('inspect','admin.viewIssue'):'';
+    const explanation=user.established?user.authIssues.join(' · '):i18nCore.t('admin.firstUseResetAvailable');
+    return`<article class="admin-maintenance-row" ${attrs}>
+      <div class="admin-maintenance-copy"><strong>${name}</strong>${explanation?`<span>${escHtml(explanation)}</span>`:''}</div>
+      ${badge}
+      ${resetAction||repairAction?`<div class="admin-maintenance-actions">${repairAction}${resetAction}</div>`:''}
+    </article>`;
   }).join('');
   setAdminSection(adminSection);
   syncMemberLoginControls();
+  restoreAdminRowFocus(previous,section);
 }
 
+function renderAdminSummary(users){
+  const summary=document.getElementById('admin-summary-grid');
+  const admins=users.filter(user=>user.owner||user.admin).length;
+  const ready=users.filter(user=>user.authOk).length;
+  const activeLists=users.filter(user=>user.listed>0).length;
+  const categories=['all','admins','ready','lists'],icons=['users','shield','key','list'];
+  if(summary)summary.innerHTML=[
+    ['admin.members',users.length],['admin.admins',admins],['admin.loginReadyAccounts',ready],['admin.activeLists',activeLists]
+  ].map(([key,value],i)=>`<button type="button" class="admin-summary-card" data-admin-filter="${categories[i]}">
+    ${uiIconMarkup(icons[i])}<span class="admin-summary-value">${escHtml(i18nCore.formatNumber(value))}</span>
+    <span class="admin-summary-label">${escHtml(i18nCore.t(key))}</span>${uiIconMarkup('chevron-right','ui-icon admin-card-arrow')}
+  </button>`).join('');
+  const review=document.getElementById('admin-review-summary'),count=users.filter(user=>user.authIssues.length).length;
+  review.hidden=!users.some(user=>!user.unassessed);
+  review.classList.toggle('needs-review',!!count);
+  review.innerHTML=count?`${uiIconMarkup('activity')}<div><h3>${escHtml(i18nCore.t('admin.reviewTitle'))} <span>${escHtml(i18nCore.formatNumber(count))}</span></h3>
+    <p>${escHtml(i18nCore.t('admin.reviewHint'))}</p></div>
+    <button class="btn btn-primary" type="button" data-admin-filter="review">${escHtml(i18nCore.t('admin.reviewAction'))}${uiIconMarkup('chevron-right')}</button>`:
+    `${uiIconMarkup('check')}<p>${escHtml(i18nCore.t('admin.reviewClear'))}</p>`;
+}
 // The dedicated backend independently enforces the pinned owner and identity boundary.
 function legacyPinResetAvailable(){return protectedOwnerSession();}
 function legacyPinResetFailure(error){
@@ -12589,9 +12781,9 @@ function adminActionButton(action,username){
   return Array.from(document.querySelectorAll('[data-admin-user-action]')).find(node=>
     node.dataset.adminUserAction===action&&node.dataset.username===username&&node.getClientRects().length);
 }
-function returnToMemberAction(username){
+function returnToMemberAction(username,action='repair'){
   if(activeTabName()!=='admin'||privatePinSheet||_modalActiveId)return;
-  const control=adminActionButton('repair',username);
+  const control=adminActionButton(action,username);
   (control||document.querySelector('[data-admin-target][aria-current]'))?.focus();
 }
 function startMemberLogin(){
@@ -12609,7 +12801,7 @@ function finishMemberLogin(session){
 }
 function syncMemberLoginControls(){
   const busy=!!memberLoginTask?.current();
-  for(const node of document.querySelectorAll('#join-review-list button,#join-review-refresh,#pending-requests-list button,[data-admin-user-action="repair"],[data-admin-user-action="reset"]')){
+  for(const node of document.querySelectorAll('#join-review-list button,#join-review-refresh,#pending-requests-list button,[data-admin-user-action="repair"],[data-admin-user-action="reset"],[data-admin-user-action="repair-directory"],.login-audit-actions button')){
     node.disabled=busy;
     if(busy)node.setAttribute('aria-busy','true');else node.removeAttribute('aria-busy');
   }

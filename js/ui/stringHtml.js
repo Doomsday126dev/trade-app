@@ -1057,7 +1057,6 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 @media(max-width:800px){.group-management-panel{grid-template-columns:minmax(0,1fr)}.group-delete-action{justify-self:start;white-space:normal}}
 
 #combined-list .wants-row .myrow-name{min-height:44px}
-body .admin-nav-button[aria-current=page]{color:var(--ac2);background:var(--selected);border-radius:var(--radius-md);box-shadow:none}
 :is(.admin-nav,.event-filter-row){scroll-padding-inline:12px}
 :is(.share-hdr,.public-share-cta,.share-body) .btn{min-height:44px}
 :is(.share-hdr,.share-body) .btn-secondary{background:var(--card)}
