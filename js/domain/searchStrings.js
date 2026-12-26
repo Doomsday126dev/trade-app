@@ -105,7 +105,7 @@
     return{len,cls};
   }
 
-  function contextualEntryIdentity(entry={}){
+  function resolveContextualIdentity(entry,resolutionOnly){
     const raw=entry.no,number=(typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw))?Number(raw):NaN;
     if(!Number.isSafeInteger(number)||number<1||number>9999)return Object.freeze({resolved:false,explicit:false,category:'invalid-dex'});
     const name=String(entry.name||'').normalize('NFKC').trim();
@@ -116,8 +116,19 @@
     const canonicalName=legacy?.canonicalKey||
       (entry.category==='gmax'&&root.spriteSlugs?.reviewedGmaxName?.(name,number))||name;
     if(dex.dex(canonicalName)!==number&&dex.dex(name)!==number)return Object.freeze({resolved:false,explicit:false,category:'unresolved-catalog',speciesId:number});
+    // A plan needs only the validated species. Keep mutable catalogs and
+    // metadata with custom coercion on the full path so errors still surface.
+    if(resolutionOnly&&Object.isFrozen(catalog)&&
+      ![entry.maxType,entry.goFormId,entry.goCostumeId,entry.gameplayDistinctGender]
+        .some(value=>value!==null&&(typeof value==='object'||typeof value==='function'))){
+      return {resolved:true};
+    }
     const canonical=catalog?.decorateCatalogEntry?.({...entry,no:number,name:canonicalName,displayName:canonicalName,dn:canonicalName});
     return Object.freeze({resolved:true,explicit:false,category:'catalog-identity',catalogId:canonical?.catalogId||'',speciesId:number});
+  }
+
+  function contextualEntryIdentity(entry={}){
+    return resolveContextualIdentity(entry,false);
   }
 
   function contextualEntryPolicy(entry={}){
@@ -134,7 +145,7 @@
       const raw=entry.no,number=(typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw))?Number(raw):NaN;
       const no=Number.isSafeInteger(number)&&number>0&&number<=9999?number:null;
       const normalized={...entry,no};
-      return{...normalized,unresolved:no===null||contextualEntryPolicy(normalized).id==='unresolved'};
+      return{...normalized,unresolved:no===null||!resolveContextualIdentity(normalized,true).resolved};
     });
     const resolved=manual.filter(e=>!e.unresolved);
     const parts=[],partPolicies=[];
