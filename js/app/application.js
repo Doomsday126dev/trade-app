@@ -7992,12 +7992,12 @@ function markTrainerWantsChecked(username=''){
   if(!view||!store||trainerGroupState.busy||view.review!==trainerGroupReviewSignature(model)){
     renderTrainerGroupResults();return;
   }
-  let failed=false;
+  const checks=[];
   for(const member of model.members){
     if(member.status!=='available'||username&&username!==member.displayName)continue;
-    const result=store.rememberChecked(member.displayName,member.listSnapshot,{seenAt:member.fetchedAt,targetUid:member.targetUid||''});
-    if(!result.ok)failed=true;
+    checks.push({username:member.displayName,snapshot:member.listSnapshot,seenAt:member.fetchedAt,targetUid:member.targetUid||''});
   }
+  const failed=!store.rememberCheckedBatch(checks).ok;
   // Checking advances local history only. Keep the live matrix, filters,
   // disclosures and focus if the same public snapshots are still current.
   const next=view.refresh&&trainerDiscoveryMode==='compare'&&trainerGroupModel('all');
