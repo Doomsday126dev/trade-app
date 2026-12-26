@@ -9155,13 +9155,18 @@ function scheduleFavoritePublicationOrder(){
   },120);
 }
 // Display and order use the same already-loaded public publication timestamp.
-function favoritePublicationHtml(favorite){
+function favoritePublicationHtml(favorite,formatters={}){
   const record=favoriteShareSessionCache?.peek(favorite),stamp=favoritePublicationTimestamp(favorite),locale=i18nCore.getLocale();
   const valid=stamp>0;
   const failed=record?.status==='transport_error';
   const explanation=i18nCore.t(valid?'apri.publicationHelp':'apri.publicationMissing');
-  const date=valid?new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',year:'numeric'}).format(stamp):failed?i18nCore.t('groups.unavailable'):'—';
-  const time=valid?new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit'}).format(stamp):'';
+  if(valid&&(!formatters.date||formatters.locale!==locale)){
+    formatters.date=new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',year:'numeric'});
+    formatters.time=new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit'});
+    formatters.locale=locale;
+  }
+  const date=valid?formatters.date.format(stamp):failed?i18nCore.t('groups.unavailable'):'—';
+  const time=valid?formatters.time.format(stamp):'';
   return`<span class="favorite-publication" role="group"${valid||failed?' tabindex="0"':' hidden'} title="${escAttr(explanation)}" aria-label="${escAttr(`${i18nCore.t('apri.lastUpdated')}: ${date}${time?' · '+time:''}. ${explanation}`)}"><span class="favorite-publication-label">${escHtml(i18nCore.t('apri.lastUpdated'))}</span>${valid?`<time datetime="${new Date(stamp).toISOString()}"><span>${escHtml(date)}</span><span class="favorite-publication-time">${escHtml(time)}</span></time>`:`<span>${escHtml(date)}</span>`}</span>`;
 }
 // Rows can gain or lose an update time after a delayed public read.
@@ -9246,10 +9251,12 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   // The visible View list label activates the trainer's own native button.
   // This keeps the name and action aligned without a duplicate tab stop.
   const headings=`<div class="favorite-list-head" aria-hidden="true"><span>${escHtml(i18nCore.t('settings.profileGroupTrainer'))}</span><span>${escHtml(i18nCore.t('apri.lastUpdated'))}</span></div>`;
+  // Share formatters only across this synchronous card render.
+  const timestampFormatters={};
   favoritesListEl.innerHTML=items.length?`${headings}<div class="trainer-quick-grid">${items.map((item,index)=>{
     const openId='favorite-list-'+index;
     const trainer=escAttr(item.displayName),hasTags=!!item.tagIds?.length,editLabel=i18nCore.t(hasTags?'organizer.editTagsFor':'organizer.addTagsFor',{trainer:item.displayName});
-    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" id="${openId}" aria-label="${trainer} · ${escAttr(i18nCore.t('trainer.openAction'))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><label class="favorite-card-open btn btn-ghost" for="${openId}">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</label><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
+    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" id="${openId}" aria-label="${trainer} · ${escAttr(i18nCore.t('trainer.openAction'))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item,timestampFormatters)}<div class="favorite-card-footer"><label class="favorite-card-open btn btn-ghost" for="${openId}">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</label><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
   }).join('')}</div>`:emptyHtml(i18nCore.t(state.favorites.length?'organizer.noMatches':'organizer.noFavorites'),i18nCore.t(state.favorites.length?'organizer.noMatchesHelp':'organizer.noFavoritesHelp'),state.favorites.length?'search':'users');
   const empty=favoritesListEl.querySelector('.empty-state');
   if(empty){
