@@ -1953,9 +1953,15 @@ function openCombinedEditor(index,options={}){
   }))return;
   wantDecision.clear();wantDecision.inform('',true);
   ensureAddFlowStyles();
-  const entries=typeof index==='string'?combinedGroups().find(g=>combinedKey(g[0])===index):Number.isInteger(index)?combinedGroups()[index]:[];
+  // Resolve the clicked rows and capture their draft baseline from one model.
+  const model=productDeclarations();
+  let entries=[];
+  if(typeof index==='string'){
+    entries=model.entries.filter(entry=>combinedKey(entry)===index);
+    if(!entries.length)return;
+  }else if(Number.isInteger(index))entries=combinedGroups(model)[index];
   if(index!==undefined&&!entries)return;
-  combinedEditor={owner:cur,uid:auth?.currentUser?.uid,sessionGeneration:_sessionTransientGeneration,entries:accountSyncClone(entries||[]),backgroundBatch:false,backgroundSelection:[],saving:false,before:JSON.stringify(productDeclarations().entries)};
+  combinedEditor={owner:cur,uid:auth?.currentUser?.uid,sessionGeneration:_sessionTransientGeneration,entries:accountSyncClone(entries||[]),backgroundBatch:false,backgroundSelection:[],saving:false,before:JSON.stringify(model.entries)};
   ensureCombinedBackgroundBatchControls();
   combinedEditor.sourceEntities=accountSyncClone([...new Map((entries||[]).flatMap(e=>[e,...e.aliases||[]]).filter(e=>!e.isBackgroundV2&&e.ref?.surface!=='background-prototype').map(combinedSourceEntity).filter(Boolean).map(e=>[e.entityId,e])).values()]);
   combinedEditor.baseVersion=draftRecovery.version(entries);
