@@ -176,17 +176,35 @@
   }
   function differences(before,after,identity){
     if(!before)return [];
-    const unique=rows=>new Map(rows.filter(e=>e.intent==='lf').map(e=>[JSON.stringify([identity(e),e.p,e.note||'']),e]));
+    const unique=rows=>{
+      const entries=new Map();
+      for(const entry of rows){
+        if(entry.intent!=='lf')continue;
+        const id=identity(entry);
+        entries.set(JSON.stringify([id,entry.p,entry.note||'']),{id,entry});
+      }
+      return entries;
+    };
     const old=unique(before),next=unique(after);
     for(const k of next.keys())if(old.delete(k))next.delete(k);
+    // Only pair changes when exactly one unmatched row remains on each side.
+    const unmatchedKeys=entries=>{
+      const keys=new Map();
+      for(const [key,{id}] of entries){
+        if(!Number.isNaN(id))keys.set(id,keys.has(id)?null:key);
+      }
+      return keys;
+    };
+    const priorKeys=unmatchedKeys(old),currentKeys=unmatchedKeys(next);
     const changes=[];
-    for(const [k,e] of next){
-      const prior=[...old].filter(([,p])=>identity(p)===identity(e));
-      if(prior.length===1&&[...next.values()].filter(p=>identity(p)===identity(e)).length===1){
-        changes.push([prior[0][1],e]);old.delete(prior[0][0]);
-      }else changes.push([null,e]);
+    for(const {id,entry} of next.values()){
+      const priorKey=priorKeys.get(id);
+      if(priorKey&&currentKeys.get(id)){
+        changes.push([old.get(priorKey).entry,entry]);
+        old.delete(priorKey);
+      }else changes.push([null,entry]);
     }
-    for(const e of old.values())changes.push([e,null]);
+    for(const {entry} of old.values())changes.push([entry,null]);
     return changes;
   }
   const normalize=s=>s.normalize('NFKC').toLowerCase().trim();
