@@ -28,8 +28,24 @@ test('access expiration excludes results but publication age does not revoke pub
 });
 test('new scopes distinguish first check, additions, promotions, removals and exact variants',()=>{
   const {wantsChanges}=window.PogoDomain.tradeListComparison;
-  assert.equal(wantsChanges([entry()]).first,true);
-  assert.equal(wantsChanges([entry()]).added.length,0);
+  const currentFirst=[entry()];
+  let lookups=0;
+  const options={nameKey:name=>{lookups++;return name;}};
+  const first=wantsChanges(currentFirst,null,options);
+  assert.deepEqual(JSON.parse(JSON.stringify(first)),{first:true,added:[],newTop:[],changed:[],removed:0,updated:false});
+  assert.equal(lookups,0);
+  const emptyBaseline=wantsChanges(currentFirst,[],options);
+  assert.equal(emptyBaseline.first,false);
+  assert.equal(emptyBaseline.added[0],currentFirst[0]);
+  assert.equal(emptyBaseline.newTop[0],currentFirst[0]);
+  assert.equal(emptyBaseline.updated,true);
+  const members=[member('first'),member('empty',{previous:[]})];
+  for(const scope of ['new','newTop']){
+    const {entries}=groupWants(members,{now,scope});
+    assert.equal(entries[0].members.length,1);
+    assert.equal(entries[0].members[0].key,'empty');
+  }
+  assert.equal(groupWants(members,{now}).entries[0].members.length,2);
   const before=[entry({p:'L'}),entry({name:'Snom'})];
   const current=[entry(),entry({shiny:true})];
   const result=wantsChanges(current,before);
