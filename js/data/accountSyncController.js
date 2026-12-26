@@ -338,17 +338,29 @@
     }
     async function mutationReviewDecision(mutations,{freshFavoriteAddition=false}={}){
       const candidates=await journal.listRecoveryCandidates();
+      let tradeIds;
       for(const candidate of candidates){
         if(candidate.ownerUid!==owner||candidate.schemaVersion!==model.SCHEMA_VERSION||!['tradeEntry','favorite','tag'].includes(candidate.entityType))return model.failure('account-sync/recovery-evidence-invalid','Preserved evidence needs review');
+        if(candidate.entityType==='tradeEntry'){
+          // Index only this batch's ordinary trade edits. Validate each preserved
+          // identity once, in evidence order, even when its ID looks unrelated.
+          if(!tradeIds){
+            tradeIds=new Set();
+            for(const mutation of mutations)if(mutation.migration!==true&&mutation.entityType==='tradeEntry')tradeIds.add(mutation.entityId);
+          }
+          if(!tradeIds.size)continue;
+          let overlaps=tradeIds.has(candidate.entityId);
+          // Unmapped catalog evidence cannot prove independence within trades.
+          try{overlaps||=model.tradeEntryId(candidate.identity)!==candidate.entityId;}
+          catch{overlaps=true;}
+          if(overlaps)return model.failure('account-sync/entity-review-required','This item has a preserved change to review before editing');
+          continue;
+        }
         for(const mutation of mutations){
           if(mutation.migration===true)continue;
           if(mutation.entityType!==candidate.entityType)continue;
           let overlaps=mutation.entityId===candidate.entityId;
-          if(candidate.entityType==='tradeEntry'){
-            // Unmapped catalog evidence cannot prove independence within trades.
-            try{overlaps||=model.tradeEntryId(candidate.identity)!==candidate.entityId;}
-            catch{overlaps=true;}
-          }else if(candidate.entityType==='favorite'){
+          if(candidate.entityType==='favorite'){
             // A securely resolved, explicit current addition does not resolve,
             // delete or replay preserved legacy evidence. Other Favorite edits
             // still require review when they overlap that evidence.
