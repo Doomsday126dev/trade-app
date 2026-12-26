@@ -8294,9 +8294,11 @@ function renderFindTrainer(){
   }
   const status=document.getElementById('find-trainer-status');
   if(!document.getElementById('find-trainer-input')?.value.trim()){setTrainerRecovery(false);if(status)status.textContent='';}
-  renderFavoriteBrowseResults();
-  renderTrainerQuickLists();
+  // The Pokémon mode renders its results after the quick lists. Other modes
+  // still need the initial browse state, even when the lists are unavailable.
+  renderTrainerQuickLists({renderBrowse:false});
   setTrainerDiscoveryMode(trainerDiscoveryMode);
+  if(trainerDiscoveryMode!=='pokemon'||!trainerModes.length)renderFavoriteBrowseResults();
 }
 function deferSuggestionClose(input,close){
   // Allow a suggestion click to settle, but keep a fresh set of results
@@ -9077,7 +9079,7 @@ function trainerInitial(name){
   const initial=Array.from(String(name).trim())[0]||'?';
   return `<span class="trainer-initial" aria-hidden="true" data-tone="${initial.codePointAt(0)%4}">${escHtml(initial.toUpperCase())}</span>`;
 }
-async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId=''}={}){
+async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId='',renderBrowse=true}={}){
   const store=ensureTrainerHistoryStore(),favoritesEl=document.getElementById('favorite-trainers'),favoritesControlsEl=document.getElementById('favorite-trainers-controls'),favoritesListEl=document.getElementById('favorite-trainers-list'),previewEl=document.getElementById('trainer-favorites-preview'),recentEl=document.getElementById('recent-trainers'),noteEl=document.getElementById('trainer-history-note');
   if(!favoritesEl||!favoritesControlsEl||!favoritesListEl||!previewEl||!recentEl)return;
   if(!store||accountSyncOrganizationHydrating()){
@@ -9134,7 +9136,7 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
   const recentHeading=`<div class="trainer-section-heading"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t('trainer.recentTitle'))}</h2>${state.recent.length?`<span class="trainer-section-count">${state.recent.length}</span>`:''}</div>`;
   recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${trainerNameHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
-  renderFavoriteBrowseResults();
+  if(renderBrowse)renderFavoriteBrowseResults();
 }
 async function accountSyncFavoriteIdentity(username){
   const expected=accountSyncProduct.exactFavoriteTargetUid(username,{users:allData.users||{},authIndex:allData.authIndex||{}})||'';
