@@ -1,6 +1,18 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const window={};vm.runInNewContext(fs.readFileSync('js/domain/favoritePickerModel.js','utf8'),{window});const create=window.PogoDomain.favoritePickerModel.createFavoritePickerModel;
+test('picker preserves exact handles and numeric order while refreshing folded evidence',()=>{
+ const model=create({names:['Ｓｅｌｆ','Trainer10','Trainer2','Trainer2','trainer2','Ｔｒａｉｎｅｒ３'],self:'self',existing:['Trainer2'],preserved:['TRAINER３']});
+ const state=model.search('ｔｒａｉｎｅｒ');
+ assert.deepEqual(Array.from(state.rows,row=>row.name),['trainer2','Trainer2','Ｔｒａｉｎｅｒ３','Trainer10']);
+ assert.deepEqual(Array.from(state.rows,row=>row.status),['candidate','already-present','preserved','candidate']);
+ assert.deepEqual(Array.from(model.selectAll().selected),['trainer2','Trainer10']);
+ const updated=model.update({existing:['Trainer10'],preserved:['TRAINER2']});
+ assert.deepEqual(Array.from(updated.selected),['trainer2']);
+ assert.deepEqual(Array.from(updated.rows,row=>row.status),['preserved','preserved','candidate','already-present']);
+ assert.equal(model.update({preserved:[]}).selectAllCount,3);
+ assert.equal(model.update({existing:[]}).selectAllCount,4);
+});
 test('Select all includes preserved names as deliberate new additions while excluding self and confirmed',()=>{
  const model=create({names:['Self','Saved','Preserved',...Array.from({length:60},(_,i)=>'Trainer'+i)],self:'Self',existing:['Saved'],preserved:['Preserved'],remaining:70});
  assert.equal(model.snapshot().resultCount,62);assert.equal(model.snapshot().selectAllCount,60);assert.equal(model.snapshot().rows.find(row=>row.name==='Preserved').selectable,true);model.toggle('Preserved');assert.equal(JSON.stringify(model.snapshot().selected),JSON.stringify(['Preserved']));model.clear();model.search('Trainer');model.selectAll();assert.equal(model.snapshot().selected.length,60);model.go(2);assert.ok(model.snapshot().rows.every(row=>row.selected));model.search('Trainer1');assert.equal(model.snapshot().selected.length,60);assert.equal(model.snapshot().resultCount,11);model.clear();model.selectAll();assert.equal(model.snapshot().selected.length,11);model.search('');assert.equal(model.snapshot().selected.length,11);
