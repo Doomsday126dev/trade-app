@@ -203,8 +203,9 @@
         state.favorites=canonical;
         return{ok:true,state:write(state)};
       },
-      filterFavorites({query='',tagIds=[]}={}){
-        const state=read(),needle=labelIdentity(query),selected=[...new Set(tagIds.map(String))];
+      filterFavorites({query='',tagIds=[]}={},history){
+        const state=history?.owner?.uid===identity.uid&&history.owner.username===identity.username?history:read();
+        const needle=labelIdentity(query),selected=[...new Set(tagIds.map(String))];
         return state.favorites.filter(item=>{
           const tagLabels=item.tagIds.map(id=>state.tags[id]?.label||'');
           const text=labelIdentity([item.displayName,...tagLabels].join(' '));
