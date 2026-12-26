@@ -10226,21 +10226,47 @@ async function resolveBackgroundPublicRows(snapshot){
 }
 
 function backgroundChoiceValue(choice){return BackgroundEditorAdapter.intrinsicBinding(choice.catalogId)?choice.id+'|'+choice.catalogId:choice.id;}
-function productShareBackgroundChoices(entry){
+function createShareBackgroundIndex(){
+  const recordsById=new Map();
+  for(const record of backgroundExportCatalog.records){
+    const baseId=BackgroundEditorAdapter.intrinsicBinding(record.catalogId)?.baseCatalogId;
+    // Preserve catalogue order even when a base form also accepts intrinsic art.
+    for(const id of new Set([record.catalogId,baseId])){
+      if(!id)continue;
+      if(!recordsById.has(id))recordsById.set(id,[]);
+      recordsById.get(id).push(record);
+    }
+  }
+  return {recordsById,namesByLane:new Map()};
+}
+function shareBackgroundNames(lane){
+  const names=new Map();
+  for(const raw of listSource(lane)||[]){
+    const candidate=pokemonCatalogDomain.decorateCatalogEntry(raw);
+    for(const name of [candidate.name,candidate.displayName,...(candidate.legacyAliases||[])]){
+      const key=pokemonCatalogDomain.normalizeCatalogKey(name);
+      if(!names.has(key))names.set(key,candidate.catalogId);
+      else if(names.get(key)!==candidate.catalogId)names.set(key,null);
+    }
+  }
+  return names;
+}
+function productShareBackgroundChoices(entry,index){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
   if(!catalogId){
-    const key=pokemonCatalogDomain.normalizeCatalogKey(entry.name),ids=new Set();
-    for(const raw of listSource(lane)||[]){
-      const candidate=pokemonCatalogDomain.decorateCatalogEntry(raw);
-      if([candidate.name,candidate.displayName,...(candidate.legacyAliases||[])].some(name=>pokemonCatalogDomain.normalizeCatalogKey(name)===key))ids.add(candidate.catalogId);
+    let names=index?.namesByLane.get(lane);
+    if(!names){
+      names=shareBackgroundNames(lane);
+      index?.namesByLane.set(lane,names);
     }
-    if(ids.size===1)catalogId=[...ids][0];
+    catalogId=names.get(pokemonCatalogDomain.normalizeCatalogKey(entry.name));
   }
   if(!catalogId)return[];
   const gender=entry.gender||'';
-  return backgroundExportCatalog.records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
+  const records=index?index.recordsById.get(catalogId)||[]:backgroundExportCatalog.records;
+  return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
     (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
 }
 function selectProductShareBackground(index,value){
@@ -10252,7 +10278,13 @@ function selectProductShareBackground(index,value){
 }
 function renderProductShareBackgroundChoices(){
   const host=document.getElementById('share-background-choices');if(!host)return;
-  const entries=productShareSnapshot.map((entry,index)=>({entry,index,choices:productShareBackgroundChoices(entry)})).filter(row=>!row.entry.isBackgroundV2&&row.choices.length);
+  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()?createShareBackgroundIndex():null;
+  const entries=[];
+  productShareSnapshot.forEach((entry,index)=>{
+    if(entry.isBackgroundV2)return;
+    const choices=productShareBackgroundChoices(entry,lookup);
+    if(choices.length)entries.push({entry,index,choices});
+  });
   host.hidden=!entries.length;
   host.parentElement.classList.toggle('with-choices',!host.hidden);
   host.innerHTML=entries.length?`<summary>${escHtml(i18nCore.t('share.backgrounds'))}</summary>${entries.map(({entry,index,choices})=>{
