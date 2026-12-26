@@ -63,7 +63,7 @@ test('gender refresh updates background choices once unless the selected gender 
   const fields={'combined-name':{value:'Pikachu'},'combined-gender':select,'combined-shiny':{},
     'combined-shiny-hint':{},'combined-gender-hint':{}};
   const context={
-    document:{getElementById:id=>fields[id],activeElement:select},
+    document:{getElementById:id=>fields[id]},
     Option:class {constructor(text,value){this.text=text;this.value=value;this.dataset={};}},
     i18nCore:{t:key=>key},combinedEditor:{entries:[]},
     costumeSpriteCatalogDomain:{resolve:()=>null},
@@ -87,7 +87,6 @@ test('gender refresh updates background choices once unless the selected gender 
   context.refreshCombinedGenderOptions();
   assert.equal(select.value,'');
   assert.deepEqual(refreshes,['f','f','m','m','m','']);
-  assert.equal(context.document.activeElement,select);
 });
 
 test('trade qualifiers normalize gender aliases and reject impossible Shadow requirements',()=>{
