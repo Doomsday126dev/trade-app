@@ -1292,7 +1292,7 @@ function selectCombinedGroup(index,selected){
   document.querySelectorAll('#combined-list .wants-row').forEach(row=>{const input=row.querySelector('input');if(input.dataset.group===(typeof index==='string'?index:combinedKey(group?.[0]||{})))input.checked=selected;row.classList.toggle('wants-selected',input.checked);});
   refreshCombinedSearch(model);
 }
-let wantsPickerItems=[],wantsPickerLocale='';
+let wantsPickerItems=[],wantsCatalogCache=null;
 function showWantsPickerEmpty(input,show){
   const message=document.getElementById(input.id+'-empty');
   if(!message)return;
@@ -1307,6 +1307,7 @@ function closeWantsPicker(input){
 function renderWantsPicker(input){
   const list=document.getElementById(input.getAttribute('aria-controls'));if(!list||input.readOnly)return;
   const query=normalizeAcText(input.value);
+  wantsCatalog();
   // A fully entered reviewed costume is already an exact choice; keep its
   // requirements controls reachable. Partial/family queries still show aliases.
   if(costumeSpriteCatalogDomain.resolve({name:input.value})&&wantsPickerItems.some(item=>normalizeAcText(item.name)===query)){closeWantsPicker(input);return;}
@@ -1337,17 +1338,33 @@ function chooseWantsPicker(input,index){
   const item=input._pickerRows?.[index];if(!item)return;
   input.value=item.name;closeWantsPicker(input);if(input.id==='combined-name'){refreshCombinedGenderOptions();finishCombinedPokemonChoice();}else if(input.id==='wants-add-name'){openWantsAddEditor(input);}else input.focus({preventScroll:true});
 }
-function prepareWantsCatalog(){
+function wantsCatalog(){
   const locale=i18nCore.getLocale();
-  if(wantsPickerLocale!==locale||!wantsPickerItems.length){
-    const items=new Map();
-    for(const entry of _specialAllItems()){
-      const prior=items.get(entry.name)||{...entry,search:''};
-      // Aliases help matching, but never become a second visible name.
-      prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
-    }
-    wantsPickerItems=[...items.values()];wantsPickerLocale=locale;
+  // Check the live catalog, including in-place edits, before reusing a choice.
+  // Only identity, eligibility and display fields feed the editor's rows.
+  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes];
+  if(wantsCatalogCache?.locale===locale&&sources.every((rows,lane)=>{
+    const previous=wantsCatalogCache.sources[lane];
+    return rows.length===previous.length&&rows.every((row,index)=>{
+      const saved=previous[index];
+      return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
+        row.displayName===saved.displayName&&row.gender===saved.gender&&row.maxType===saved.maxType;
+    });
+  }))return wantsCatalogCache;
+  const snapshot=sources.map(rows=>rows.map(({name,no,speciesId,displayName,gender,maxType})=>
+    ({name,no,speciesId,displayName,gender,maxType})));
+  const items=new Map();
+  for(const entry of _specialAllItems({editorOnly:true})){
+    const prior=items.get(entry.name)||{...entry,search:''};
+    // Aliases help matching, but never become a second visible name.
+    prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
   }
+  wantsPickerItems=[...items.values()];
+  wantsCatalogCache={locale,sources:snapshot,byName:items};
+  return wantsCatalogCache;
+}
+function prepareWantsCatalog(){
+  wantsCatalog();
   for(const id of ['wants-add-name','combined-name']){
     const input=document.getElementById(id);if(!input)continue;
     if(id==='combined-name')input.setAttribute('aria-label',i18nCore.t('wantEditor.pokemon'));
@@ -1586,7 +1603,7 @@ const combinedArtwork=new WeakMap();
 function renderCombinedPokemonSummary(){
   const host=document.getElementById('combined-identity'),input=document.getElementById('combined-name'),field=document.getElementById('combined-name-field');
   if(!host||!input||!field)return;
-  let entry=_specialAllItems().find(entry=>entry.name===input.value)||combinedEditor?.entries?.[0];
+  let entry=wantsCatalog().byName.get(input.value)||combinedEditor?.entries?.[0];
   // Use the same reviewed, local-only catalog slice as the picker. IDs
   // such as event locations are shared across many Pokémon and forms.
   const value=document.getElementById('combined-background').value;
@@ -1654,7 +1671,7 @@ function submitCombinedEditor(){
 }
 function finishCombinedPokemonChoice(){
   const field=document.getElementById('combined-name-field'),input=document.getElementById('combined-name');
-  if(!_specialAllItems().some(entry=>entry.name===input.value)){field.dataset.editing='true';renderCombinedPokemonSummary();return false;}
+  if(!wantsCatalog().byName.has(input.value)){field.dataset.editing='true';renderCombinedPokemonSummary();return false;}
   delete field.dataset.editing;closeWantsPicker(input);
   if(combinedEditor&&!combinedEditor.entries.length&&!combinedEditor.priorityChosen){
     const entry=_nameToSpriteEntry(input.value);
@@ -2375,7 +2392,7 @@ async function saveCombinedEditor(remove=false){
   const sides=remove?[]:['lf'];
   if(!catalog)return fail('myList.selectPokemon');
   if(!sides.length&&!draft.entries.length)return fail('phase2.chooseSide');
-  if(!draft.entries.length&&!_specialAllItems().some(e=>e.name===name))return fail('myList.selectPokemon');
+  if(!draft.entries.length&&!wantsCatalog().byName.has(name))return fail('myList.selectPokemon');
   const changes={};for(const field of ['mod','note','gender'])changes[field]=document.getElementById('combined-'+field).value;
   for(const field of ['shiny','lucky','xxl','xxs'])changes[field]=document.getElementById('combined-'+field).checked;
   const costume=costumeSpriteCatalogDomain.resolve({name}),allowedGenders=combinedAllowedGenders(name);
@@ -16905,7 +16922,7 @@ function selectableSpriteEntry(entry){
   if(context.unresolved)return false;
   return !reviewed.knownVariant||reviewed.status==='exact'&&reviewed.urls.length>0;
 }
-function _specialAllItems(){
+function _specialAllItems({editorOnly=false}={}){
   // Reuse the wishlist autocomplete pool (now includes legendaries via listSource)
   const seen=new Set();const out=[];
   ['wishlist','dynamax','gmax','costumes'].forEach(t=>{
@@ -16917,8 +16934,12 @@ function _specialAllItems(){
       if(!e?.name||seen.has(key))return;
       if(!selectableSpriteEntry(e))return;
       seen.add(key);
-      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,spriteUrl:entrySpriteUrl(e,e.name),catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
-      item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
+      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
+      // The editor builds its own search terms and renders only the chosen art.
+      if(!editorOnly){
+        item.spriteUrl=entrySpriteUrl(e,e.name);
+        item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
+      }
       out.push(item);
     });
   });
