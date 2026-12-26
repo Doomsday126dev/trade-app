@@ -199,7 +199,7 @@ test('verified catalogue joins preserve artwork restrictions and do not qualify 
 // clean offline report can omit some of the archival rows or have stale pins.
 test('all reviewed runtime fingerprints still resolve, including rows absent from the current queue',()=>{
  const root=path.resolve(__dirname,'..');
- const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review,apri199RuntimeReview:account,apri200RuntimeReview:editor}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
+ const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review,apri199RuntimeReview:account,apri200RuntimeReview:editor,apri201RuntimeReview:journeys}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
  const context=loadContext(root);
  const available=new Set(context.identities.all.map(item=>item.catalogId));
  const fingerprints=new Map();
@@ -226,7 +226,18 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(account.candidateResolver,'22b843e7a4cf6492ab008a037f2fe90f52cd343775ec7b2844d06631079c62be');
  assert.equal(editor.baseline,'c941af0928a269d7ad3c71e210557eab51ddd9a1');
  assert.equal(editor.priorResolver,account.candidateResolver);
- assert.equal(context.resolverHash,editor.candidateResolver);
+ assert.equal(editor.candidateResolver,'e578c4e931a0e42eb25f73b703de4975e0576212fb1cfac6bb1c15158e1c344e');
+ assert.equal(journeys.baseline,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
+ assert.equal(journeys.priorResolver,editor.candidateResolver);
+ assert.equal(context.resolverHash,journeys.candidateResolver);
+ assert.equal(journeys.priorObservationCount,rows.length);
+ assert.equal(journeys.observationDigest,editor.observationDigest);
+ assert.equal(journeys.reviewedRowCount,checked);
+ assert.equal(journeys.reviewedIdentities,fingerprints.size);
+ assert.equal(journeys.allPickerIdentities,available.size);
+ assert.equal(journeys.proofGroups,context.proofs.size);
+ assert.equal(journeys.routeCases,available.size*6);
+ assert.equal(journeys.routeDigest,'fb7aa0c7a90267226a29168835e4ca2a7ddcb4cda2571b757e3eaaee34c02858');
  assert.equal(editor.priorObservationCount,rows.length);
  assert.equal(editor.observationDigest,account.observationDigest);
  assert.equal(editor.reviewedRowCount,checked);
@@ -249,5 +260,7 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(hash(previousPins(review.candidateResolver)),account.priorFingerprintDigest);
  assert.equal(editor.priorFingerprintDigest,'17700b8ffa8bd8e5a2671c55b9b57595b92f66220ba77ef541ac629460042385');
  assert.equal(hash(previousPins(account.candidateResolver)),editor.priorFingerprintDigest);
+ assert.equal(journeys.priorFingerprintDigest,'d784398d90961aeceb68e688524008a30219d96fff22b5e3b70c864324a5dbee');
+ assert.equal(hash(previousPins(editor.candidateResolver)),journeys.priorFingerprintDigest);
  assert.equal(hash(rows.map(({runtimeFingerprint,...observation})=>observation)),review.observationDigest);
 });
