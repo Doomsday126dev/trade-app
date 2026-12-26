@@ -9802,7 +9802,7 @@ async function loadReviewedBackgroundCatalogue(){
 }
 let backgroundOwnerRuntime=null,backgroundRuntimeLoading=null;
 function backgroundSession(){return{uid:auth?.currentUser?.uid||'',generation:_sessionTransientGeneration};}
-function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
+function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
 async function ensureBackgroundOwnerRuntime(){
   if(BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();
   if(!BACKGROUND_ROLLOUT.enabled||!backgroundCatalogueReady()||!auth?.currentUser?.uid||!db)return null;
