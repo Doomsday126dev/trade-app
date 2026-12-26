@@ -55,6 +55,57 @@ test('Favorite Browse uses current permitted wants without reciprocal inventory 
   assert.doesNotMatch(render,/allData\.have|haveEntryInfo|splitHaveKey|diffInventoryEntries|iHaveTheirWants/);
 });
 
+test('Favorite Browse skips excluded snapshots and rechecks access before copying',()=>{
+  const window={};
+  vm.runInNewContext(readFileSync(path.join(root,'js/domain/tradeListComparison.js'),'utf8'),{window});
+  const now=2000000000000;
+  const item={key:'trainer',displayName:'Trainer',tagIds:['friends'],targetUid:'uid'};
+  const state={favorites:[item],tags:{friends:{label:'Friends'}}};
+  const record={...item,status:'published',listSnapshot:{},updatedAt:now-31*86400000};
+  let samples,projections;
+  const context={
+    Date:{now:()=>samples.shift()},
+    ensureTrainerHistoryStore:()=>({read:()=>state}),
+    ensureFavoriteShareSessionCache:()=>({syncFavorites(){},peek:()=>record}),
+    favoriteLookupScope:'friends',favoriteLookupVariant:'',
+    favoriteBrowseState:{selected:{name:'Pikachu',no:25}},
+    pokemonCatalogDomain:{catalogKey:name=>name},pokemonNamesI18n:{speciesName:entry=>entry.name},
+    pokemonGoSearchLocale:()=>'en',normalizeTradeQualifier:value=>value,
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    groupSnapshotEntries:()=>{
+      projections++;
+      return [{intent:'lf',name:'Pikachu',no:25,type:'wishlist',p:'H'}];
+    }
+  };
+  vm.runInNewContext(html.slice(html.indexOf('function favoriteLookupModel('),html.indexOf('function favoriteVariantLabel(')),context);
+  function lookup(status,fetchedAt,expected,expectedProjections,finish=now){
+    Object.assign(record,{status,fetchedAt});
+    samples=[now,finish];
+    projections=0;
+    const model=context.favoriteLookupModel();
+    assert.equal(projections,expectedProjections);
+    assert.equal(model.members[0].status,expected);
+    assert.equal(model.members[0].groups[0],'Friends');
+    assert.equal(model.members[0].aged,true);
+    assert.equal(model.entries.length,expected==='available'?1:0);
+    return context.favoriteLookupSignature(model);
+  }
+  const fresh=lookup('published',now-300000,'available',1);
+  const stale=lookup('published',now-300001,'stale',0);
+  assert.notEqual(fresh,stale);
+  assert.equal(lookup('published',now,'available',1),fresh);
+  assert.equal(lookup('published',now-300000,'stale',1,now+1),stale);
+  assert.equal(lookup('published',now-300001,'available',1,now-1),fresh);
+  assert.equal(lookup('published',now+1,'available',1,now+1),fresh);
+  lookup('published',0,'stale',0);
+  lookup('published_empty',now,'available',1);
+  lookup('loading',now,'loading',0);
+  lookup('pending',now,'unavailable',0);
+  lookup('transport_error',now,'unavailable',0);
+  record.targetUid='other';
+  lookup('published',now,'unavailable',0);
+});
+
 test('trainer search, Favorites, and Find by Pokémon are sibling discovery modes',()=>{
   const block=html.slice(html.indexOf('<!-- FIND TRAINER'),html.indexOf('<!-- MY LIST'));
   const trainer=block.indexOf('class="trainer-search-shell discovery-search-shell search-lookup"');

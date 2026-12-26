@@ -8666,10 +8666,20 @@ function favoriteLookupModel(){
   if(!state||!cache)return{members:[],entries:[],variants:[]};
   cache.syncFavorites(state.favorites);
   const favorites=state.favorites.filter(item=>!favoriteLookupScope||item.tagIds.includes(favoriteLookupScope));
-  const aggregate=tradeListComparisonDomain.groupWants(favorites.map(item=>{
+  const projectMembers=now=>favorites.map(item=>{
     const record=cache.peek(item),bound=record?.targetUid===(item.targetUid||'');
-    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),entries:bound&&record.listSnapshot?groupSnapshotEntries(item.displayName,record.listSnapshot):[]};
-  }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+    // Grouping checks freshness again after projection. A future timestamp
+    // can become current during this pass, so only skip settled exclusions.
+    const project=bound&&record.listSnapshot&&(tradeListComparisonDomain.isFreshPublication(record,now)||record.fetchedAt>now);
+    const entries=project?groupSnapshotEntries(item.displayName,record.listSnapshot):[];
+    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),entries};
+  });
+  const startedAt=Date.now(),members=projectMembers(startedAt);
+  const now=Date.now();
+  // A backwards clock adjustment can revive a skipped list mid-render.
+  const aggregate=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
+    now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+  });
   const selected=favoriteBrowseState.selected,nameKey=pokemonCatalogDomain.catalogKey;
   const species=selected&&pokemonNamesI18n.speciesName(selected,'en');
   const key=selected&&nameKey(selected.name);
