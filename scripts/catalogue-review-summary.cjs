@@ -57,14 +57,31 @@ function loadContext(root){
  const read=file=>JSON.parse(fs.readFileSync(path.join(root,file)));
  const identities=require('./reconcile-catalogue.cjs').loadIdentities(),proofs=new Map();
  const checks=read('data/catalogue-art-checks.json').records,route=read('data/catalogue-variant-route-review.json');
+ const bySpecies=rows=>{
+  const groups=new Map();
+  // Leave malformed inputs to the original lookup and validation paths.
+  if(!Array.isArray(rows))return null;
+  for(const row of rows){
+   if(row==null)return null;
+   if(!groups.has(row.no))groups.set(row.no,[]);
+   groups.get(row.no).push(row);
+  }
+  return no=>groups.get(no)||[];
+ };
+ const identitiesByNo=bySpecies(identities.all),checksByNo=bySpecies(checks);
  function add(name,no,variant,proof){
-  const item=identities.all.find(r=>r.name===name&&r.no===no);
+  const match=r=>r.name===name&&r.no===no;
+  const item=identitiesByNo?identitiesByNo(no).find(match):identities.all.find(match);
   if(!item||!proof?.sha256||!/^[a-f0-9]{64}$/.test(proof.sha256)||!proof.url)return;
   const list=proofs.get(item.catalogId)||[];
   const pin={variant,url:proof.url,sha256:proof.sha256,...(proof.gitBlobSha?{gitBlobSha:proof.gitBlobSha}:{}),...(proof.asset?{asset:proof.asset}:{}),...(proof.assetKey?{assetKey:proof.assetKey}:{})};
   if(!list.some(r=>JSON.stringify(r)===JSON.stringify(pin)))list.push(pin);proofs.set(item.catalogId,list);
  }
- const checked=(name,no,variant,url)=>{const p=checks.find(r=>r.no===no&&r.url===url&&r.shiny===(variant==='shiny')&&r.status==='verified-bytes'&&r.decoded&&!r.gender);if(p)add(name,no,variant,p);};
+ const checked=(name,no,variant,url)=>{
+  const match=r=>r.no===no&&r.url===url&&r.shiny===(variant==='shiny')&&r.status==='verified-bytes'&&r.decoded&&!r.gender;
+  const p=checksByNo?checksByNo(no).find(match):checks.find(match);
+  if(p)add(name,no,variant,p);
+ };
  for(const r of route.homeRows||[]){if(r.state!=='qualified-exact-source-model')continue;checked(r.name,r.no,'shiny',r.url);checked(r.name,r.no,'normal',r.url.replace('/home/shiny/','/home/'));}
  for(const r of read('data/catalogue-selectable-repair.json').records){if(r.normalArt?.status==='verified-bytes'&&r.normalArt.decoded)add(r.name,r.no,'normal',r.normalArt);if(r.shinyArt?.status==='verified-bytes'&&r.shinyArt.decoded)add(r.name,r.no,'shiny',r.shinyArt);}
  for(const r of route.otherForms||[])for(const variant of ['normal','shiny'])checked(r.name,r.no,variant,r[variant]);
