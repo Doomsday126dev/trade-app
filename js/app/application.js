@@ -8034,15 +8034,27 @@ function renderTrainerGroups(){
   const members=state.favorites.filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
   for(const el of document.querySelectorAll('#favorite-trainers'))el.hidden=isOpen;
   const countLabel=count=>groupText('memberCount',{count:i18nCore.formatNumber(count)});
-  const groupRow=item=>{
-    const favorites=state.favorites.filter(member=>item.id==='favorites'||member.tagIds.includes(item.id));
+  // A favorite can belong to several groups. Resolve its update once for
+  // this overview, using the same freshness and identity checks for every tag.
+  const updatedKeys=new Set();
+  if(!isOpen){
     const cache=ensureFavoriteShareSessionCache();
-    const model=tradeListComparisonDomain.groupWants(favorites.map(member=>{
+    const model=tradeListComparisonDomain.groupWants(state.favorites.map(member=>{
       const record=cache?.peek?.(member),bound=record?.targetUid===(member.targetUid||'');
       const baseline=state.snapshots[member.key],sameTarget=baseline&&baseline.targetUid===(member.targetUid||'');
-      return {...member,...(bound?record:{status:'unavailable'}),entries:bound&&record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],previous:sameTarget?groupSnapshotEntries(member.displayName,baseline.snapshot):null};
+      // An update needs a published share and a previous check for this trainer.
+      if(!bound||!sameTarget||!['published','published_empty'].includes(record.status))return {...member,status:'unavailable'};
+      return {...member,...record,
+        entries:record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],
+        previous:groupSnapshotEntries(member.displayName,baseline.snapshot)};
     }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
-    const updated=model.members.filter(member=>member.status==='available'&&member.changes?.updated&&!member.changes.first).length;
+    for(const member of model.members){
+      if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
+    }
+  }
+  const groupRow=item=>{
+    const favorites=state.favorites.filter(member=>item.id==='favorites'||member.tagIds.includes(item.id));
+    const updated=favorites.filter(member=>updatedKeys.has(member.key)).length;
     return `<button type="button" class="group-row" data-group-open-id="${escAttr(item.id)}"><span class="group-row-copy"><strong>${escHtml(item.label)}</strong><span>${escHtml(countLabel(favorites.length))}${updated?` · <span class="group-update">${escHtml(groupText('updatedTrainers',{count:updated}))}</span>`:''}</span></span>${uiIconMarkup('chevron-down','ui-icon group-open-icon')}</button>`;
   };
   host.innerHTML=`<div class="trainer-section-heading"><h2 id="trainer-groups-title">${escHtml(isOpen?(tag?.label||groupText('favorites')):groupText('title'))}</h2><span>${escHtml(isOpen?countLabel(members.length):groupText(accountSyncProjectionReady()?'synced':'local'))}</span></div>

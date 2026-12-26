@@ -77,6 +77,33 @@ async function fixture(page){
     document.getElementById('login-pg').style.display='none';document.getElementById('app').style.display='flex';switchTab('find',{render:false});setTrainerDiscoveryMode('favorites');document.querySelector('.favorite-groups-disclosure').open=true;renderTrainerQuickLists();
   });
 }
+test('group overview uses fresh matching snapshots for overlapping tags',async({page})=>{
+  await fixture(page);
+  const result=await page.evaluate(async()=>{
+    const store=ensureTrainerHistoryStore(),first=store.createTag('First'),second=store.createTag('Second');
+    store.setFavoriteTags('Alice',[first.id,second.id]);
+    store.setFavoriteTags('Bob',[second.id]);
+    store.setFavoriteTags('Old',[first.id]);
+    await openTrainerGroup('favorites');
+    markTrainerWantsChecked();
+    window.__extraWants={Eevee:'L'};
+    await openTrainerGroup('favorites');
+    await openTrainerGroup('');
+    const labels=()=>[...document.querySelectorAll('.group-row')].map(row=>row.querySelector('.group-update')?.textContent||'');
+    const current=labels(),reads=__reads.length;
+    const cache=ensureFavoriteShareSessionCache(),peek=cache.peek;
+    let changes={targetUid:'different-user'};
+    ensureFavoriteShareSessionCache=()=>({...cache,peek:member=>member.displayName==='Alice'?{...peek(member),...changes}:peek(member)});
+    renderTrainerGroups();
+    const mismatch=labels();
+    changes={fetchedAt:Date.now()-300001};
+    renderTrainerGroups();
+    const expired=labels();
+    return {current,mismatch,expired,reads:__reads.length-reads};
+  });
+  expect(result).toEqual({current:['1 updated','1 updated','1 updated'],mismatch:['','',''],expired:['','',''],reads:0});
+});
+
 test('group CRUD and membership reuse private favorites; aggregate and copy only fresh permitted wants',async({page})=>{
   await fixture(page);await page.locator('.group-new > summary').click();await page.getByLabel('New group name',{exact:true}).fill('NYC trades');await page.getByRole('button',{name:'Create group',exact:true}).click();
   await expect(page.locator('.group-empty')).toHaveText('No members in this group.');
