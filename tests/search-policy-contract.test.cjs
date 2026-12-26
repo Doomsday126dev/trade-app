@@ -94,6 +94,26 @@ test('named identities fail closed when canonical dependencies are unavailable',
   assert.deepEqual(plain(search.contextualSearchPlan([{no:157}],{locale:'en'}).parts),[EXPECTED.en.protected.replace('25,150','157')]);
 });
 
+test('search plans validate named species without decorating each catalog row',()=>{
+  const {PogoDomain:domain}=loadIdentityAware();
+  const {searchStrings:search,pokemonCatalog:catalog}=domain;
+  const named={name:'Pikachu',no:25};
+  const expected=search.contextualEntryIdentity(named);
+  let calls=0;
+  domain.pokemonCatalog=Object.freeze({...catalog,decorateCatalogEntry(entry){
+    calls++;
+    return catalog.decorateCatalogEntry(entry);
+  }});
+  const plan=search.contextualSearchPlan([named,{...named,no:150},{name:'Unknown',no:25}]);
+  assert.equal(plan.unresolved,2);
+  assert.deepEqual(plain(plan.parts),[EXPECTED.en.protected.replace('25,150','25')]);
+  assert.equal(calls,0);
+  assert.deepEqual(plain(search.contextualEntryIdentity(named)),plain(expected));
+  assert.equal(calls,1);
+  const invalid={toString(){throw new Error('invalid metadata');}};
+  assert.throws(()=>search.contextualSearchPlan([{...named,maxType:invalid}]),/invalid metadata/);
+});
+
 test('hyphenated Pumpkaboo form retains policy and species across all interface labels',()=>{
   const search=loadIdentityAware().PogoDomain.searchStrings;
   const canonical={name:'Pumpkaboo - Super',no:710};
