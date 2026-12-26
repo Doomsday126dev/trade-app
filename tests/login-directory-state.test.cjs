@@ -79,6 +79,62 @@ test('legacy approved records remain discoverable and ready',()=>{
   assert.equal(domain.readyRecord(directory.Pending),false);
 });
 
+function loadRankingDomains(){
+  const window={};
+  const context=vm.createContext({window});
+  for(const file of ['username','loginDirectory']){
+    vm.runInContext(readFileSync(path.join(root,'js/domain',file+'.js'),'utf8'),context);
+  }
+  return window.PogoDomain;
+}
+
+test('ordered login suggestions preserve locale ties, ranking and fallback comparators',()=>{
+  const {loginDirectory:domain,username:{alphaCompare}}=loadRankingDomains();
+  const state=domain.createLoginDirectoryState();
+  const directory={Alex:true,alex:{approved:true},Älex:{},ALEX:{ready:true},Alex10:true,Alex2:true,TrainerAlex:{},Ignored:false};
+  const token=state.begin();
+  state.succeed(token,directory);
+  const options={compare:alphaCompare};
+  const first=state.suggestions('',options);
+  first[0].name='edited';
+  first[0].ready=false;
+  directory.Alex=false;
+  const snapshot=state.snapshot();
+  snapshot.directory.Alex=false;
+  const expected=state.snapshot().directory;
+  for(const query of ['','alex','ALEX','lex','2','missing']){
+    for(const choice of [
+      options,{compare:alphaCompare,limit:2},{compare:alphaCompare,limit:-1},
+      {compare:alphaCompare,limit:13},{compare:(a,b)=>alphaCompare(b,a)},{}
+    ]){
+      assert.deepEqual(plain(state.suggestions(query,choice)),plain(domain.rankSuggestions(expected,query,choice)));
+    }
+  }
+});
+
+test('login suggestions track replacement, stale callbacks and offline recovery',()=>{
+  const {loginDirectory:domain,username:{alphaCompare}}=loadRankingDomains();
+  const state=domain.createLoginDirectoryState();
+  const options={compare:alphaCompare};
+  const names=()=>plain(state.suggestions('',options).map(item=>item.name));
+  const old=state.begin();
+  state.succeed(old,{Old:true});
+  assert.deepEqual(names(),['Old']);
+  const current=state.begin();
+  assert.deepEqual(names(),[]);
+  state.succeed(current,{Current:true});
+  assert.deepEqual(names(),['Current']);
+  state.succeed(old,{Stale:true});
+  state.fail(old,{code:'offline'});
+  assert.deepEqual(names(),['Current']);
+  state.succeed(current,{Replacement:true});
+  assert.deepEqual(names(),['Replacement']);
+  state.fail(current,{code:'offline'});
+  assert.deepEqual(names(),[]);
+  state.succeed(state.begin(),{Restored:true});
+  assert.deepEqual(names(),['Restored']);
+});
+
 test('desktop and mobile queries use the same deterministic case-insensitive ranking',()=>{
   const domain=load();
   const directory={ScoopskiPotat0:{authReady:true},OtherScoo:{authReady:true}};
