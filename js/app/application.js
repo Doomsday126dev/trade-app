@@ -17801,8 +17801,8 @@ function eventsSourceHtml(){
 function eventWantedIds(){
   return new Set(cur?productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean):[]);
 }
-function eventWantsHtml(event,wantedIds){
-  const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>wantedIds.has(id));
+function eventWantsHtml(event,getWantedIds){
+  const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>getWantedIds().has(id));
   if(!ids.length)return '';
   return '<span class="event-wanted">'+escHtml(i18nCore.t('prep.mine')+' · '+ids.map(no=>pokemonNamesI18n.speciesName({no},i18nCore.getLocale())||'#'+no).join(', '))+'</span>';
 }
@@ -17828,7 +17828,7 @@ function openEventBrief(eventId,returnFocus=null){
       <p class="event-detail-date">${uiIconMarkup('calendar')}${escHtml(timing.dateLabel)}</p>
       ${schedule?`<p class="event-detail-hours${timing.timeLabel&&timing.multiDay&&timing.endTimeLabel?' split-hours':''}">${schedule}</p>`:''}
       <p class="event-time-basis">${escHtml(eventTimeBasisLabel(event))}</p>
-      ${eventWantsHtml(event,eventWantedIds())}
+      ${eventWantsHtml(event,eventWantedIds)}
     </div>
     ${link?`<a class="btn btn-primary event-source-action" href="${escAttr(link)}" target="_blank" rel="noopener noreferrer">${escHtml(i18nCore.t('events.sourceDetails'))}</a>`:''}
     ${hasBonuses?eventBonusesHtml(event,{full:true,linkedSource:link}):''}
@@ -17895,7 +17895,8 @@ function renderEventsOnly(){
     out.innerHTML=renderEventsLayout(filterHtml+dateContext+message,allEvents);
     restoreInteraction();return;
   }
-  const wantedIds=eventWantedIds();
+  let wanted;
+  const wantedIds=()=>wanted??=eventWantedIds();
   const timeline=`${filterHtml}${dateContext}${sections.map(section=>`<section class="event-group" data-group="${section.group}" aria-labelledby="event-group-${section.group}"><div class="event-group-heading"><h2 class="event-group-title" id="event-group-${section.group}">${escHtml(section.group==='day'?i18nCore.t('apri.dayView'):eventGroupLabel(section.group))}</h2><span class="event-group-count" aria-label="${escAttr(i18nCore.t('events.eventCount',{count:i18nCore.formatNumber(section.events.length)}))}">${escHtml(i18nCore.formatNumber(section.events.length))}</span></div><div class="event-card-grid">${section.events.map(event=>{
     const locale=i18nCore.getLocale(),timing=eventPresentationDomain.eventTiming(event,{locale}),relative=eventRelativeLabel(timing);
     const localized=eventLabelsI18n.localizeEvent(event,locale),title=localized.localizedTitle||i18nCore.t('events.title');
