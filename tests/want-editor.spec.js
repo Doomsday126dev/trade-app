@@ -1,6 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 const {install,settled,addDialog,edit,priority,entities}=require('./helpers/want-editor-application.cjs');
+const {expectReachable}=require('./helpers/field-focus.cjs');
 test.use({serviceWorkers:'block'});
 const modal='#combined-editor-modal';
 async function save(page){await page.locator('#combined-save').click();await expect(page.locator(modal)).toBeHidden();await settled(page);}
@@ -158,14 +159,79 @@ test('a completed journal write cannot close or reset a subsequently opened edit
   await page.keyboard.press('Escape');await expect(page.locator('.wants-add-form [type=submit]')).toBeFocused();await expect(page.locator('#app')).not.toHaveAttribute('inert','');
 });
 
+test('cards and rows keep the exact form, priority color and action targets while editing a note',async({page})=>{
+  const data=require('./helpers/special-trades.cjs').original();
+  data.costumes.LocalTrainer={Garden:'H',Jungle:'M',Ocean:'L'};
+  await page.setViewportSize({width:320,height:568});
+  await install(page,data);
+  const before=await entities(page);
+  for(const [theme,control] of [['dark','.myrow-name'],['light','.myrow-edit']]){
+    await page.evaluate(t=>applyTheme(t),theme);
+    if(control==='.myrow-edit')await page.locator('#wants-layout').click();
+    const row=page.locator('.wants-row[data-name="Garden"]');
+    await row.locator(control).click();
+    const art=page.locator('#combined-identity-art');
+    await expect(art.locator('img')).toHaveAttribute('src','assets/sprites/go/vivillon-garden.png');
+    await expect(page.locator('#combined-identity-name')).toHaveText('Vivillon (Garden)');
+    await expect(page.locator('#wants-remove')).toHaveAccessibleName('Remove Vivillon (Garden)');
+    const tint=el=>getComputedStyle(el).getPropertyValue('--type-color');
+    const expected=await row.evaluate(tint);
+    expect(expected).toBeTruthy();
+    expect(await art.evaluate(tint)).toBe(expected);
+    for(const rank of ['M','L','H']){
+      await priority(page,rank);
+      const label=page.locator('[data-wants-section="'+rank+'"] .wants-section-title').first();
+      await expect(page.locator('#combined-priorities input:checked+span')).toHaveCSS('color',await label.evaluate(el=>getComputedStyle(el).color));
+    }
+    await openPreferences(page);
+    const note=page.locator('#combined-note');
+    await note.fill('Please hold the Garden form.');
+    await expectReachable(note);
+    await expect(note).toHaveAccessibleDescription('Notes are visible when you publish your list.');
+    for(const id of ['combined-identity-name','combined-note-help','wants-remove','combined-close','combined-save']){
+      await expect(page.locator('#'+id)).toBeInViewport({ratio:1});
+    }
+    await page.locator('#combined-close').click();
+    await expect(page.locator(modal)).toBeHidden();
+    expect(await entities(page)).toEqual(before);
+  }
+});
+
+test('changing a Normal type refreshes the tile and session reset clears the last identity',async({page})=>{
+  await install(page);
+  await addDialog(page,'Eevee');
+  const art=page.locator('#combined-identity-art');
+  const tint=el=>getComputedStyle(el).getPropertyValue('--tint');
+  const normal=await art.evaluate(tint);
+  await page.locator('#combined-change').click();
+  await expect(page.locator('#combined-identity-name')).toBeHidden();
+  await expect(page.locator('#combined-editor-title')).toBeVisible();
+  await page.locator('#combined-name').fill('Squirtle');
+  await page.locator('#combined-name').press('Enter');
+  await expect(page.locator('#combined-identity-name')).toHaveText('Squirtle');
+  expect(await art.evaluate(tint)).not.toBe(normal);
+  await page.locator('#combined-close').click();
+  await edit(page,'Pikachu');
+  await expect(page.locator('#wants-remove')).toHaveAccessibleName('Remove Pikachu');
+  await page.evaluate(()=>resetSessionTransientUi('editor-test'));
+  await expect(art).toBeEmpty();
+  await expect(art).not.toHaveAttribute('data-dex');
+  await expect(page.locator('#combined-identity-name')).toBeEmpty();
+  await expect(page.locator('#wants-remove')).not.toHaveAttribute('aria-label',/Pikachu/);
+});
+
 test('keyboard stays contained, native radio and checkbox selection work, Escape restores the trigger',async({page})=>{
   await install(page);await page.setViewportSize({width:390,height:520});
   const trigger=page.locator('.wants-row[data-name="Rotom"] .wants-name');await trigger.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
   const visited=[];
   for(let i=0;i<16;i++){visited.push(await page.evaluate(()=>document.activeElement.id||(document.activeElement.name==='combined-size'?'size:'+document.activeElement.value:document.activeElement.tagName)));await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.querySelector('#combined-editor-modal').contains(document.activeElement)),`visited=${visited.join(',')} active=${await page.evaluate(()=>document.activeElement.outerHTML.slice(0,250))}`).toBe(true);}
   expect(visited).toEqual(expect.arrayContaining(['combined-close','combined-shiny','size:','SUMMARY','combined-save','wants-remove']));
-  await page.locator('#combined-priorities input:checked').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-priority')).toHaveValue('L');await page.keyboard.press('Tab');await page.keyboard.press('Space');await expect(page.locator('#combined-shiny')).toBeChecked();
-  await page.locator('input[name="combined-size"]:checked').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-xxl')).toBeChecked();await expect(page.locator('#combined-xxs')).not.toBeChecked();await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-xxs')).toBeChecked();await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await page.locator('#combined-priorities input:checked').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-priority')).toHaveValue('L');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('input[name="combined-size"]:checked')).toBeFocused();
+  await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-xxl')).toBeChecked();await expect(page.locator('#combined-xxs')).not.toBeChecked();await page.keyboard.press('ArrowRight');await expect(page.locator('#combined-xxs')).toBeChecked();await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await page.keyboard.press('Tab');await expect(page.locator('#combined-shiny')).toBeFocused();
+  await page.keyboard.press('Space');await expect(page.locator('#combined-shiny')).toBeChecked();
   await page.locator('#combined-preferences summary').focus();await page.keyboard.press('Enter');await page.keyboard.press('Tab');await expect(page.locator('#combined-lucky')).toBeFocused();await page.keyboard.press('Space');await expect(page.locator('#combined-lucky')).toBeChecked();await page.keyboard.press('Tab');await expect(page.locator('#combined-mod')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('#combined-gender')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('#combined-note')).toBeFocused();await page.keyboard.type('Keyboard draft');
   await page.keyboard.press('Escape');await expect(trigger).toBeFocused();await expect(page.locator('#app')).not.toHaveAttribute('inert','');
   await trigger.press('Enter');await expect(page.locator('#combined-note')).toHaveValue('');await expect(page.locator('#combined-shiny')).not.toBeChecked();

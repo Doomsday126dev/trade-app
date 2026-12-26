@@ -1579,7 +1579,7 @@ function renderWantContext(){
   const labels=[];
   if(document.querySelector('#combined-gender option[data-conflict]:checked'))labels.push(i18nCore.t('want.genderMismatch'));
   if(document.querySelector('.combined-priority-field').hidden)labels.push(i18nCore.t('order.special'));
-  if(document.getElementById('combined-note').value.trim())labels.push(i18nCore.t('want.hasNote'));
+  if(!document.getElementById('combined-preferences').open&&document.getElementById('combined-note').value.trim())labels.push(i18nCore.t('want.hasNote'));
   context.textContent=labels.join(' · ');context.hidden=!labels.length;
 }
 const combinedArtwork=new WeakMap();
@@ -1599,12 +1599,10 @@ function renderCombinedPokemonSummary(){
   const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
   if(none){
     none.hidden=!!entry&&!combinedEditor?.entries?.length&&!window.PogoDomain.priorityValues.isSpecialTradeWant({...entry,shiny:document.getElementById('combined-shiny').checked})&&!['lucky','xxl','xxs'].some(flag=>document.getElementById('combined-'+flag).checked);
-    none.parentElement.classList.toggle('allow-none',!none.hidden);
     // Removing the last qualifying flag must not leave an invisible invalid None selected.
     if(none.hidden&&document.getElementById('combined-priority').value===''){setCombinedPriority('H');combinedEditor.priorityChosen=false;}
   }
-  host.hidden=!show;field.hidden=show;
-  document.querySelector('.add-flow-search')?.classList.toggle('has-choice',show);
+  host.classList.toggle('choosing',!show);field.hidden=show;
   if(!show)return;
   const name=input.value,gender=document.getElementById('combined-gender').value,shiny=document.getElementById('combined-shiny').checked;
   document.getElementById('combined-identity-name').textContent=maxPresentationName(pokemonDisplayName(entry)||name);
@@ -1615,6 +1613,11 @@ function renderCombinedPokemonSummary(){
   const key=JSON.stringify([entry.no,entry.catalogId,name,gender,display,shiny,savedCategory,i18nCore.getLocale()]);
   const prior=combinedArtwork.get(combinedEditor);
   if(prior?.key!==key||prior.image!==artwork.firstElementChild){
+    // The same tile is reused across searches, including Normal and unknown types.
+    artwork.dataset.dex=entry.no||'';
+    artwork.style.removeProperty('--card-type');
+    artwork.style.removeProperty('--type-color');
+    applyTypeColorToElement(artwork);
     artwork.innerHTML=entry.no?spriteImg(entry.no,60,'combined-identity-sprite',name,gender,display,{shiny,catalogId:entry.catalogId,category:savedCategory}):'';
     const image=artwork.querySelector('img');
     if(image){
@@ -1632,8 +1635,8 @@ function renderCombinedPokemonSummary(){
 }
 function changeCombinedPokemon(){
   if(combinedEditor?.entries?.length)return;
-  const field=document.getElementById('combined-name-field');field.dataset.editing='true';field.hidden=false;document.querySelector('.add-flow-search')?.classList.remove('has-choice');
-  document.getElementById('combined-identity').hidden=true;
+  const field=document.getElementById('combined-name-field');field.dataset.editing='true';field.hidden=false;
+  document.getElementById('combined-identity').classList.add('choosing');
   const input=document.getElementById('combined-name');input.focus();input.select();
 }
 function submitCombinedEditor(){
@@ -1695,100 +1698,146 @@ function ensureAddFlowStyles(){
   style.textContent=`/* One editor layout for both new and saved wants. */
 #combined-editor-modal .combined-editor{
   display:flex;flex-direction:column;overflow:hidden;
-  width:min(470px,100%);max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);
-  padding:20px;border-radius:var(--radius-lg);
+  width:min(460px,100%);max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);
+  padding:22px;border-radius:var(--radius-lg);
 }
-#combined-editor-modal #combined-editor-title{flex:none;font:710 var(--type-section);margin:0 0 12px}
 #combined-editor-modal .add-flow-layout{
   min-height:0;overflow:auto;flex:1 1 auto;overscroll-behavior:contain;
-  padding:3px 4px;margin:-3px -4px;scroll-padding-block:10px;scrollbar-width:thin;
+  padding:0 5px 5px;margin:0 -5px -5px;scrollbar-width:thin;
+  scroll-padding-block:calc(var(--pinned-height,0px) + 6px) 8px;
 }
-.add-flow-search.has-choice,.editing-existing .add-flow-search{display:none}
+#combined-identity:not(.choosing)~.add-flow-search,.editing-existing .add-flow-search,
+#combined-identity.choosing>:not(.combined-identity-copy),
+#combined-identity.choosing .combined-identity-copy>:not(h3){display:none!important}
 .add-flow-search #combined-name-field{position:relative}
-.add-flow-search:not(.has-choice)+.add-flow-preferences{margin-top:16px}
-.add-flow-intro{font:var(--type-body);margin:0 0 8px;color:var(--muted)}
+.add-flow-search{margin-bottom:16px}
+.add-flow-intro{font:14px/1.4 var(--font);margin:0 0 8px;color:var(--muted)}
 #combined-editor-modal #combined-error{flex:none}
 #combined-editor-modal #combined-error:empty{display:none}
 #combined-editor-modal #combined-error:not(:empty){
   margin:8px 0 0;padding:8px 10px;color:var(--danger);background:var(--Hbg);
-  border-radius:var(--radius-md);max-height:22dvh;overflow:auto;font:var(--type-meta);
+  border-radius:var(--radius-md);max-height:min(36dvh,185px);overflow:auto;font:var(--type-meta);line-height:1.42;
 }
 #combined-editor-modal #combined-identity{
-  padding:8px 10px;gap:12px;margin:0 0 14px;border:1px solid var(--border);
-  border-radius:var(--radius-md);background:var(--bg2);
+  padding:0 0 16px;margin:0 0 16px;background:var(--card);flex-wrap:wrap;gap:8px 14px;
 }
-#combined-editor-modal .combined-identity-art{flex-basis:52px;width:52px;height:52px;border-radius:12px;background:var(--card) center/cover}
-#combined-editor-modal .combined-identity-art img{width:40px;height:40px}
+#combined-editor-modal #combined-identity.pinned{position:sticky;top:0;z-index:3}
+#combined-editor-modal #combined-editor-title{font:580 13px/1.4 var(--font);color:var(--muted);margin:0 0 2px;letter-spacing:0}
+#combined-editor-modal .choosing #combined-editor-title{font:710 18px/1.35 var(--font);color:var(--text);margin:0}
+#combined-editor-modal .combined-identity-copy{flex:1 1 5rem;max-width:100%;overflow-wrap:anywhere}
+#combined-editor-modal .combined-identity-copy strong{display:block;font:700 20px/1.23 var(--font);letter-spacing:-.025em}
+#combined-editor-modal .combined-identity-art{flex-basis:56px;width:56px;height:56px;border-radius:16px;background:var(--bg2) center/cover}
+#combined-editor-modal #combined-identity-art{
+  --tint:var(--card-type,var(--type-color,var(--muted)));
+  background-color:color-mix(in srgb,var(--tint) 14%,var(--card));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 26%,transparent);
+}
+#combined-editor-modal .combined-identity-art img{width:85%;height:85%;min-width:0;min-height:0}
 #combined-editor-modal .combined-identity-art .pc-sprite-placeholder{max-width:40px;max-height:40px;font:var(--type-card);border:none;background:transparent}
-#combined-editor-modal .combined-identity-copy strong{font:680 var(--type-card);letter-spacing:-.015em}
 #combined-editor-modal :is(.combined-priority-field,.combined-size-field){
-  margin:0;padding:0;min-width:0;border:0;
+  margin:0 0 16px;padding:0;min-width:0;border:0;
 }
-#combined-editor-modal legend{font:620 var(--type-meta);color:var(--muted);margin:0;padding:0}
+#combined-editor-modal .combined-size-field{margin-bottom:8px}
+#combined-editor-modal legend{font:610 14px/1.4 var(--font);color:var(--text);margin:0;padding:0}
 #combined-editor-modal .combined-priorities{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
-  padding:3px;margin-top:6px;border:1px solid var(--border);border-radius:12px;background:var(--bg);
+  display:flex;flex-wrap:wrap;gap:3px;
+  padding:4px;margin-top:6px;border-radius:12px;background:var(--bg);
 }
-#combined-editor-modal #combined-priorities.allow-none{grid-template-columns:1fr 1fr 1.28fr 1fr}
 #combined-editor-modal .combined-priorities label{
-  display:grid;min-height:44px;position:relative;
-  min-width:0;padding:0;margin:0;border-radius:8px;font:630 var(--type-meta);
+  flex:1 1 3.5rem;display:grid;min-height:44px;position:relative;
+  min-width:0;padding:0;margin:0;border-radius:8px;font:580 13px/1.35 var(--font);
   text-align:center;overflow-wrap:anywhere;cursor:pointer;color:var(--muted);
 }
-#combined-editor-modal .combined-priorities label>span{display:grid;place-items:center;padding:4px 2px;border-radius:inherit;min-width:0}
+#combined-editor-modal .combined-priorities label>span{display:grid;place-items:center;padding:4px 2px;border-radius:inherit;min-width:0;line-height:1.35}
 #combined-editor-modal .combined-priorities input[type=radio]{position:absolute;z-index:1;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-#combined-editor-modal .combined-priorities label:hover{background:var(--surface-hover);color:var(--text)}
-#combined-editor-modal .combined-priorities input:checked+span{background:var(--selected);color:var(--ac2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac2) 48%,transparent)}
-#combined-editor-modal .combined-priorities input:focus+span{outline:2px solid var(--ac2);outline-offset:-2px}
+@media(hover:hover){
+  #combined-editor-modal .combined-priorities label:hover{background:var(--surface-hover);color:var(--text)}
+}
+#combined-priorities input[value="H"]+span{--choice:var(--H);--wash:var(--Hbg)}
+#combined-priorities input[value="M"]+span{--choice:var(--M);--wash:var(--Mbg)}
+#combined-priorities input[value="L"]+span{--choice:var(--L);--wash:var(--Lbg)}
+#combined-editor-modal .combined-priorities input:checked+span{
+  color:var(--choice,var(--text));font-weight:710;
+  box-shadow:inset 0 0 0 1px var(--border),var(--shadow-low);
+  background:linear-gradient(var(--wash,transparent),var(--wash,transparent)),var(--card);
+}
+#combined-editor-modal .combined-priorities input:checked+span::after{
+  content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:20px;height:3px;border-radius:3px 3px 0 0;background:currentColor;
+}
+#combined-editor-modal .radio-keys .combined-priorities input:focus+span,
+#combined-editor-modal .combined-priorities input:focus-visible+span{outline:2px solid var(--ac2);outline-offset:-2px}
 #combined-editor-modal .combined-priority-field+.share-privacy-note{display:none}
-#combined-editor-modal .wants-special-fields{border:0;padding:0;margin:6px 0;min-width:0}
+#combined-editor-modal .wants-special-fields{border:0;padding:0;margin:0;min-width:0}
 #combined-editor-modal .wants-special-fields legend{position:absolute;clip-path:inset(50%);width:auto;max-width:100%;height:1px;overflow:hidden}
 #combined-editor-modal .combined-checks{display:block}
-#combined-editor-modal .wants-special-fields .combined-checks label{margin:0}
-#combined-editor-modal .combined-editor .combined-checks>label{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;border:0;background:none;cursor:pointer;padding:0 6px 0 0;margin:0;font-size:14px}
-#combined-editor-modal .combined-checks input{appearance:none;-webkit-appearance:none;order:1;position:relative;flex:none;width:42px;height:24px;min-height:0;padding:0;margin:0;border-radius:20px;border:1px solid var(--control-border);background:var(--bg);cursor:pointer}
+#combined-editor-modal .combined-checks>label{
+  display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin:0;
+  border:0;background:none;cursor:pointer;padding:0 6px 0 0;font:580 14px/1.4 var(--font);overflow-wrap:anywhere
+}
+#combined-editor-modal .combined-checks .ui-icon{color:var(--muted)}
+#combined-editor-modal .combined-checks input{appearance:none;-webkit-appearance:none;order:1;position:relative;flex:none;width:42px;height:24px;min-height:0;padding:0;margin:0 0 0 auto;border-radius:20px;border:1px solid var(--control-border);background:var(--bg);cursor:pointer}
 #combined-editor-modal .combined-checks input::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted)}
 #combined-editor-modal .combined-checks input:checked{background:var(--accent);border-color:transparent}
 #combined-editor-modal .combined-checks input:checked::after{transform:translateX(18px);background:var(--action-text)}
 #combined-editor-modal .combined-checks input:focus-visible{outline:3px solid var(--ac2);outline-offset:3px}
 #combined-editor-modal .combined-checks input:disabled{opacity:.5;cursor:default}
-
-#combined-editor-modal #combined-preferences{margin-top:14px;padding-top:2px}
+#combined-editor-modal #combined-preferences{margin-top:4px;padding:0;border:0}
 #combined-editor-modal #combined-preferences>summary{
-  padding:6px 3px;gap:10px;justify-content:space-between;font:640 var(--type-meta);color:var(--text);
+  padding:8px 0;gap:10px;justify-content:space-between;font:600 14px/1.4 var(--font);color:var(--text);
 }
+#combined-editor-modal #combined-preferences>summary small{display:block;margin-top:1px;font:var(--type-utility);color:var(--muted)}
 #combined-editor-modal #combined-preferences>summary::before{display:none}
-#combined-preferences>summary::after{
-  content:"";width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 2px 2px 0;
-  transform:rotate(45deg);margin:0 5px 4px 0;
+#combined-preferences>summary .ui-icon{margin:0 6px;color:var(--muted)}
+#combined-preferences[open]>summary .ui-icon{transform:rotate(180deg)}
+#combined-editor-modal #combined-preferences[open]>summary small{display:none}
+#combined-editor-modal #combined-preferences[open]>summary{border-bottom:1px solid var(--border)}
+@media(hover:none){
+  #combined-editor-modal select.field-control:hover:not(:focus){border-color:var(--control-border)}
 }
-#combined-preferences[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
-#combined-editor-modal #combined-preferences .field-control{margin-top:5px}
-#combined-editor-modal #combined-preferences .share-privacy-note{font:var(--type-meta);color:var(--muted);margin-top:0}
+#combined-editor-modal #combined-preferences>label{margin:14px 0 0;font:580 14px/1.4 var(--font)}
+#combined-editor-modal #combined-preferences .field-control{margin-top:5px;background-color:var(--bg2)}
+#combined-editor-modal #combined-preferences .share-privacy-note{font:var(--type-meta);color:var(--muted);margin-top:4px}
 #combined-editor-modal .combined-editor .mact{
-  position:static;display:flex;flex:none;align-items:center;flex-wrap:wrap;
-  margin:6px 0 0;padding:12px 0 0;gap:8px;background:var(--card);border-top:1px solid var(--border);
+  position:static;display:flex;flex:none;align-items:stretch;flex-wrap:wrap;
+  margin:12px 0 0;padding:16px 0 0;gap:10px;background:var(--card);border-top:1px solid var(--border);
 }
 #combined-editor-modal .combined-editor .mact button{
   flex:1 1 auto;min-width:44px;min-height:48px;max-width:100%;width:auto;
-  padding:8px 14px;overflow-wrap:anywhere;white-space:normal;font:650 var(--type-meta);
+  padding:8px 12px;overflow-wrap:anywhere;white-space:normal;font:650 14px/1.4 var(--font);
 }
-#combined-editor-modal .combined-editor .mact #combined-save{flex:2 1 55%;color:var(--action-text);background:var(--action-bg)}
-#combined-editor-modal .editing-existing .mact #combined-save{flex:1 1 auto}
-#combined-editor-modal .editing-existing #wants-remove{flex:0 1 auto;margin-right:auto;color:var(--danger);background:none;border-color:transparent;padding-inline:4px}
-#combined-editor-modal .editing-existing #combined-close{background:none;border-color:transparent;padding-inline:6px}
+#combined-editor-modal .combined-editor .mact #combined-save{flex:2 1 min-content;overflow-wrap:break-word;color:var(--action-text);background:var(--action-bg)}
+#combined-editor-modal .editing-existing .mact #wants-remove{flex:0 0 auto;margin-right:6px;color:var(--danger);background:none;border-color:transparent;padding-inline:4px;gap:6px}
+#combined-editor-modal .combined-editor .mact #combined-close{background:var(--bg2);border-color:var(--border2)}
 #combined-editor-modal .editing-existing .mact #wants-remove:hover{background:var(--Hbg)}
-@media(max-width:420px){
-  #combined-editor-modal .combined-editor{padding:16px}
-  #combined-editor-modal .combined-editor .mact{gap:6px}
-  #combined-editor-modal .combined-editor .mact button{padding-inline:9px}
+#combined-editor-modal .combined-editor .mact #combined-close:hover{border-color:var(--control-border)}
+@media(max-width:520px){
+  #combined-editor-modal .combined-editor{padding:18px}
+  #combined-editor-modal .combined-editor .mact{gap:8px}
+  #combined-editor-modal .combined-editor .mact button{padding-inline:8px}
+  #combined-editor-modal .editing-existing .mact #wants-remove{width:46px;margin-right:4px;background:var(--Hbg)}
+  #combined-editor-modal #wants-remove span{display:none}
 }
-@media(max-width:359px),(max-height:650px){
+@media(max-width:379px),(max-height:650px){
   #combined-editor-modal .combined-editor{padding:14px;max-height:calc(100dvh - 24px)}
-  #combined-editor-modal #combined-identity{padding:5px 6px;gap:8px;margin-bottom:10px}
-  #combined-editor-modal .combined-editor .mact{margin-top:3px;padding-top:8px;gap:4px}
-  #combined-editor-modal .combined-editor .mact button{padding-inline:6px}
+  #combined-editor-modal #combined-identity{gap:6px 10px;padding-bottom:12px;margin-bottom:12px}
+  #combined-editor-modal .combined-identity-copy{flex:1 1 5rem;max-width:100%;overflow-wrap:anywhere}
+#combined-editor-modal .combined-identity-copy strong{font-size:18px}
+  #combined-editor-modal .combined-editor .mact{margin-top:8px;padding-top:10px;gap:6px}
+  #combined-editor-modal .combined-editor .mact button{font-size:13px;padding-inline:6px}
   #combined-editor-modal .combined-priorities label{font-size:12px}
+  #combined-editor-modal #combined-priorities{gap:2px}
+  #combined-editor-modal #combined-priorities label>span{padding-inline:0}
+}
+@media(min-width:540px) and (max-height:440px){
+  #combined-editor-modal #combined-identity{padding-bottom:5px;margin-bottom:6px}
+  #combined-editor-modal .combined-priorities{margin-top:3px;padding-block:3px}
+  #combined-editor-modal .combined-checks>label{min-height:44px}
+  #combined-editor-modal #combined-preferences{margin-top:0}
+  #combined-editor-modal #combined-preferences>summary{padding-block:3px}
+  #combined-editor-modal .combined-choices{display:grid;grid-template-columns:1.3fr 1fr;column-gap:12px}
+  #combined-editor-modal :is(.combined-priority-field,.combined-size-field){margin-bottom:4px}
+  #combined-editor-modal .combined-priority-field[hidden]~.combined-size-field{grid-column:1/-1}
 }
 #combined-editor-modal .combined-editor.checking-want>:not(#want-decision){display:none!important}
 #want-decision{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere;padding:4px;margin:-4px}
@@ -1815,20 +1864,16 @@ function ensureAddFlowStyles(){
 #combined-editor-modal #review-earlier-want{
   display:block;margin-top:10px;width:100%;white-space:normal;line-height:1.35;
 }
-#combined-editor-modal form.holding-want .add-flow-preferences>:not(#combined-error,#combined-identity),
+#combined-editor-modal form.holding-want .add-flow-layout>:not(#combined-error,#combined-identity),
 #combined-editor-modal form.holding-want .mact>:not(#want-resume-draft){display:none!important}
 #combined-editor-modal .mact #want-resume-draft{flex:1;white-space:normal;line-height:1.35}
 #combined-editor-modal .combined-editor .mact #combined-save.awaiting-review{
   background:var(--card);color:var(--text);border-color:var(--control-border);
 }
-#combined-editor-modal #combined-error:not(:empty){max-height:min(36dvh,185px);line-height:1.42}
 #combined-editor-modal #combined-error.want-notice:not(:empty){background:var(--bg2);color:var(--text)}
 #combined-editor-modal .want-context{display:block;margin-top:3px;overflow-wrap:anywhere}
 @media(max-width:379px){
   #want-decision .decision-actions button{flex-basis:100%}
-  #combined-editor-modal .editing-existing .mact #combined-save{flex:1 0 100%}
-  #combined-editor-modal .editing-existing .mact #combined-close{flex:none;padding-inline:10px}
-  #combined-editor-modal .editing-existing .mact #wants-remove{padding-inline:10px}
 }
 @media(max-height:440px){
   #combined-editor-modal{padding:8px 12px}
@@ -1837,7 +1882,6 @@ function ensureAddFlowStyles(){
   #want-decision{gap:8px}
   #want-decision .want-difference{padding:8px 10px;gap:4px 10px}
   #want-decision .decision-actions{padding-top:6px}
-  #combined-editor-modal #combined-editor-title{margin-bottom:6px}
   #combined-editor-modal .combined-editor .mact{padding-top:6px}
   #combined-editor-modal #combined-error:not(:empty){max-height:28dvh}
 }
@@ -1849,25 +1893,49 @@ function ensureAddFlowStyles(){
 `;
   document.head.appendChild(style);
   const pane=document.querySelector('#combined-editor-modal .add-flow-layout');
+  document.getElementById('wants-remove').prepend(uiIconNode('trash'));
+  document.getElementById('combined-shiny').parentElement.prepend(uiIconNode('sparkles'));
+  document.querySelector('#combined-preferences>summary').append(uiIconNode('chevron-down'));
   const context=document.createElement('small');context.className='want-context';
   document.querySelector('.combined-identity-copy').append(context);
-  document.getElementById('combined-note').addEventListener('input',renderWantContext);
-  keepPaneFocusVisible(pane);
+  document.getElementById('combined-preferences').addEventListener('toggle',renderWantContext);
+  // WebKit can move a radio with the arrow keys without matching
+  // :focus-visible after a touch or click. Keep the keyboard ring visible.
+  pane.addEventListener('keydown',event=>{
+    if(event.key.startsWith('Arrow')&&event.target.type==='radio')pane.classList.add('radio-keys');
+  });
+  pane.addEventListener('pointerdown',()=>pane.classList.remove('radio-keys'));
+  const header=document.getElementById('combined-identity');
+  // A long localized name or a short keyboard viewport can leave too
+  // little room to edit. Let the heading scroll away in that case.
+  const fitHeader=new ResizeObserver(()=>{
+    const height=header.offsetHeight,pin=height>0&&pane.clientHeight-height>=120;
+    header.classList.toggle('pinned',pin);
+    pane.style.setProperty('--pinned-height',(pin?height:0)+'px');
+  });
+  fitHeader.observe(header);
+  fitHeader.observe(pane);
+  keepPaneFocusVisible(pane,null,header);
 }
 // WebKit can focus a field below the fold. Keep the field clear of the
 // keyboard and scroll only its own pane so the dialog actions stay put.
-function keepPaneFocusVisible(pane,selector){
+function keepPaneFocusVisible(pane,selector,header){
   const viewport=window.visualViewport;
   function reveal(target){
     if(selector&&!target.matches(selector))return;
     requestAnimationFrame(()=>{
       if(document.activeElement!==target||!pane.contains(target)||viewport&&viewport.scale!==1)return;
       const box=target.getBoundingClientRect(),view=pane.getBoundingClientRect();
-      const top=Math.max(view.top,viewport?.offsetTop||0);
+      const covered=header?.classList.contains('pinned')&&!header.contains(target)?header.offsetHeight:0;
+      const top=Math.max(view.top+covered,viewport?.offsetTop||0);
       const bottom=Math.min(view.bottom,viewport?viewport.offsetTop+viewport.height:window.innerHeight);
       if(bottom<=top||!box.height)return;
       if(box.top<top+4)pane.scrollTop+=box.top-top-10;
-      else if(box.bottom>bottom-4)pane.scrollTop+=Math.min(box.top-top-10,box.bottom-bottom+10);
+      else{
+        const help=target.id==='combined-note'?document.getElementById('combined-note-help'):null;
+        const end=help?.getBoundingClientRect().bottom||box.bottom;
+        if(end>bottom-4)pane.scrollTop+=Math.min(box.top-top-10,end-bottom+10);
+      }
     });
   }
   pane.addEventListener('focusin',({target})=>reveal(target));
@@ -2069,7 +2137,7 @@ const wantDecision=(()=>{
     const status=field('combined-error');
     // Field and save errors belong above the actions. Only a held change
     // belongs with the identity of the entry that needs review.
-    if(status.parentElement.classList.contains('add-flow-preferences')){
+    if(status.parentElement.classList.contains('add-flow-layout')){
       field('combined-save').closest('.mact').before(status);
     }
     status.classList.toggle('want-notice',!problem);
@@ -4268,10 +4336,12 @@ function resetSessionTransientUi(reason='session_boundary'){
   for(const id of ['combined-note','combined-mod','combined-name','fc-inp','prof-bio','prof-discord','prof-av-input']){
     const input=document.getElementById(id);if(input)input.value='';
   }
-  document.getElementById('combined-identity-art')?.style.removeProperty('background-image');
+  const art=document.getElementById('combined-identity-art');
+  if(art){delete art.dataset.dex;art.removeAttribute('style');}
+  document.getElementById('wants-remove')?.removeAttribute('aria-label');
   const options=document.getElementById('combined-background-options');
   if(options){options.replaceChildren();delete options.dataset.signature;}
-  for(const id of ['combined-identity-name','combined-identity-art','combined-background','combined-error','variant-clarification-panel','share-search-output','event-detail-body'])
+  for(const id of ['combined-identity-name','combined-identity-art','combined-identity-form','combined-identity-release','combined-background','combined-error','variant-clarification-panel','share-search-output','event-detail-body'])
     document.getElementById(id)?.replaceChildren();
   clearSettingsPinDraft();
   if(document.getElementById('settings-modal')?.classList.contains('open'))setSettingsUnderlyingContentInert(false);
@@ -15055,7 +15125,10 @@ function openModal(id,options={}){
   _modalActiveId=id;
   m.classList.add('open');
   // This pane is reused for Add and Edit. Reset before the initial field receives focus.
-  if(!alreadyOpen&&id==='combined-editor-modal')m.querySelector('.add-flow-layout').scrollTop=0;
+  if(!alreadyOpen&&id==='combined-editor-modal'){
+    const pane=m.querySelector('.add-flow-layout');
+    pane.scrollTop=0;pane.classList.remove('radio-keys');
+  }
   if(!alreadyOpen)draftRecovery.opened(id,options);
   if(id==='shortcuts-modal'){
     m.querySelector('.shortcut-grid').scrollTop=0;

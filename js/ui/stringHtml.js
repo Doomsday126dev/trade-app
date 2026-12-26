@@ -1060,11 +1060,6 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 @media(min-width:701px){
   html{scroll-padding-block:calc(var(--topbar-h) + 62px) 16px}
 }
-@media(max-width:380px){
-  #combined-editor-modal #combined-priorities.allow-none{grid-template-columns:1fr 1fr 1.32fr 1fr;gap:2px}
-  #combined-editor-modal #combined-priorities label{font-size:12px}
-  #combined-editor-modal #combined-priorities label>span{padding-inline:0}
-}
 `;
     document.head.append(style);
   }
