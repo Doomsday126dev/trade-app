@@ -10106,6 +10106,37 @@ async function resolveBackgroundPublicRows(snapshot){
 }
 
 function backgroundChoiceValue(choice){return BackgroundEditorAdapter.intrinsicBinding(choice.catalogId)?choice.id+'|'+choice.catalogId:choice.id;}
+function createShareBackgroundIndex(){
+  const recordsById=new Map();
+  for(const record of backgroundExportCatalog.records){
+    const baseId=BackgroundEditorAdapter.intrinsicBinding(record.catalogId)?.baseCatalogId;
+    // Preserve catalogue order even when a base form also accepts intrinsic art.
+    for(const id of new Set([record.catalogId,baseId])){
+      if(!id)continue;
+      if(!recordsById.has(id))recordsById.set(id,[]);
+      recordsById.get(id).push(record);
+    }
+  }
+  return {recordsById,namesByLane:new Map()};
+}
+const shareArtLookups=new WeakMap();
+function shareArtRecords(catalogId){
+  const records=backgroundExportCatalog.records;
+  if(!Array.isArray(records)||!Object.isFrozen(records))return records;
+  let lookup=shareArtLookups.get(records);
+  if(!lookup){
+    lookup={count:0,recordsById:null};
+    shareArtLookups.set(records,lookup);
+  }
+  if(!lookup.recordsById){
+    // Short-lived selections are cheaper to scan than to index.
+    if(++lookup.count!==4)return records;
+    if(!records.every(record=>record&&Object.isFrozen(record)&&
+      typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string'))return records;
+    lookup.recordsById=createShareBackgroundIndex().recordsById;
+  }
+  return lookup.recordsById.get(catalogId)||[];
+}
 function productShareBackgroundChoices(entry){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
@@ -10120,7 +10151,8 @@ function productShareBackgroundChoices(entry){
   }
   if(!catalogId)return[];
   const gender=entry.gender||'';
-  return backgroundExportCatalog.records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
+  const records=entry.isBackgroundV2===true?shareArtRecords(catalogId):backgroundExportCatalog.records;
+  return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
     (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
 }
 function selectProductShareBackground(index,value){
