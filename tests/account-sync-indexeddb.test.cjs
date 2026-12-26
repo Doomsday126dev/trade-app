@@ -244,12 +244,29 @@ test('the real IndexedDB journal commits operation batches and optimistic entiti
     const model=window.PogoDomain.accountSyncModel,merge=window.PogoDomain.accountSyncMerge,journal=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-owner',databaseName});
     const make=async(catalogId,operationId)=>{const identity={surface:'my-list',lane:'wishlist',catalogId},entityId=model.tradeEntryId(identity),operation=(await model.createOperation({operationId,ownerUid:'uid-owner',entityType:'tradeEntry',entityId,identity,kind:'add',baseGeneration:0,generation:1,baseFieldRevisions:{priority:0},patch:{priority:'H'},clientAt:10})).value;return{operation,entity:merge.mergeOperation(null,operation,{acceptedAt:10}).value};};
     const a=await make('pokemon:380:base','op_0000000000002001'),b=await make('pokemon:381:base','op_0000000000002002');
-    await journal.enqueueOperations([a.operation,b.operation],[a.entity,b.entity]);const snapshot=await journal.snapshot();await journal.close();
+    await journal.enqueueOperations([a.operation,b.operation],[a.entity,b.entity]);
+    const other=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-other',databaseName});
+    await other.putEntity({...a.entity,ownerUid:'uid-other'});
+    const getAll=IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll=function(...args){
+      if(this.objectStore.name==='entities')throw Error('Snapshots must count entities without loading their values');
+      return getAll.apply(this,args);
+    };
+    let snapshot,otherSnapshot;
+    try{
+      journal.retireWrites();
+      snapshot=await journal.snapshot();
+      otherSnapshot=await other.snapshot();
+    }finally{
+      IDBIndex.prototype.getAll=getAll;
+      await other.close();await journal.close();
+    }
     const reopened=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-owner',databaseName}),operations=await reopened.listOperations({statuses:['pending']}),entities=await reopened.listEntities();await reopened.close();
     await new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(databaseName);request.onsuccess=resolve;request.onerror=()=>reject(request.error);request.onblocked=resolve;});
-    return{snapshot,operationCount:operations.length,entityCount:entities.length};
+    return{snapshot,otherSnapshot,operationCount:operations.length,entityCount:entities.length};
   },databaseName);
   assert.equal(result.snapshot.pendingCount,2);assert.equal(result.snapshot.entityCount,2);assert.equal(result.operationCount,2);assert.equal(result.entityCount,2);
+  assert.equal(result.otherSnapshot.pendingCount,0);assert.equal(result.otherSnapshot.entityCount,1);
 });
 
 test('a pre-.70 committed-entity acknowledgement block survives reload and reconciles idempotently under current source',async t=>{
