@@ -2300,7 +2300,13 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 }
 #tab-mylist.wants-selecting #combined-list .myrow.wants-selected{background:var(--selected)}
 @media(max-width:700px){
+  #tab-mylist.wants-selecting .list-controls{gap:6px;padding-bottom:6px;margin-bottom:0}
+  #tab-mylist.wants-selecting .list-controls .my-hdr{display:none}
   #tab-mylist.wants-selecting .list-controls .order-tools{grid-template-columns:minmax(0,1fr) auto}
+  #tab-mylist.wants-selecting #wants-result:not([hidden]){margin-block:0}
+  #tab-mylist.wants-selecting #wants-selection-tools:not([hidden]){margin:0;padding:6px 0}
+  #tab-mylist.wants-selecting #wants-selection-tools #wants-selection-share{color:var(--action-text);background:var(--action-bg);border-color:transparent}
+  #tab-mylist.wants-selecting #wants-selection-tools :is([data-i18n="workflow.clear"],#wants-remove-selected){background:transparent;border-color:transparent}
   #tab-mylist.wants-selecting #combined-list .mctrl .myrow-remove{display:none}
   #tab-mylist.wants-selecting .list-controls .wants-add-form:invalid:not(:focus-within){display:none}
 }

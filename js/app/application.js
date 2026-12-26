@@ -788,11 +788,11 @@ function revealSavedWant(){
   row?.querySelector('.wants-name')?.focus({preventScroll:true});
   row?.scrollIntoView({block:'center'});
 }
-function focusWantRow(row){
+function focusWantRow(row,block='center'){
   if(!row)return;
   const control=row.querySelector(wantsSelectionMode?'.wants-select':'.wants-name');
   control.focus({preventScroll:true});
-  row.scrollIntoView({block:'center',inline:'nearest'});
+  row.scrollIntoView({block,inline:'nearest'});
 }
 function onWantsSearchKey(event){
   if(event.isComposing||event.keyCode===229)return;
@@ -1025,7 +1025,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
     const label=stringHtmlUi.pokemonLabelHtml(display);
     const attrKey=escAttr(key),description=productShareDescription(e);
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
-      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
+      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked,this)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
       ${compact?'':`<div class="mctrl"><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
@@ -1231,7 +1231,8 @@ function refreshCombinedSearch(model=productDeclarations()){
   document.getElementById('wants-remove-selected').hidden=!selected.length;
   document.getElementById('tab-mylist').classList.toggle('wants-selecting',wantsSelectionMode||selected.length>0);
   const selectedHost=document.getElementById('combined-search');selectedHost.hidden=!selected.length;
-  if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'));else selectedHost.replaceChildren();
+  if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'),{copyLabel:i18nCore.t('selection.copySearch')});
+  else selectedHost.replaceChildren();
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
   const allSections=window.PogoDomain.priorityValues.tradeSections(model.entries);
@@ -1277,20 +1278,26 @@ document.addEventListener('click',event=>{
 function toggleWantsCustomScope(key){if(wantsCustomScopes.has(key))wantsCustomScopes.delete(key);else wantsCustomScopes.add(key);refreshCombinedSearch();}
 function startWantsSelection(){
   wantsSelectionMode=true;renderMyList();
-  document.querySelector('#wants-selection-tools [data-i18n="removal.selectMatching"]')?.focus();
+  const first=document.querySelector('#combined-list .wants-row');
+  // Start on a single choice. Space must not select an entire large list by default.
+  if(first)focusWantRow(first,'nearest');
+  else document.querySelector('#wants-selection-tools [data-i18n="workflow.clear"]')?.focus();
 }
 function clearWantsSelection(){
   combinedSelection.clear();wantsSelectionMode=false;renderMyList();
   document.getElementById('wants-select-toggle').focus();
 }
 function shareWantsSelection(){openProductShare('image',combinedSelection,document.getElementById('wants-selection-share'));}
-function selectCombinedGroup(index,selected){
+function selectCombinedGroup(index,selected,checkbox){
   const model=productDeclarations(),groups=combinedGroups(model);
   const group=typeof index==='string'?groups.find(g=>combinedKey(g[0])===index):groups[index];
   for(const entry of group||[]){const key=productSelectionKey(entry);if(selected)combinedSelection.add(key);else combinedSelection.delete(key);}
   wantsSelectionMode=true;
   document.querySelectorAll('#combined-list .wants-row').forEach(row=>{const input=row.querySelector('input');if(input.dataset.group===(typeof index==='string'?index:combinedKey(group?.[0]||{})))input.checked=selected;row.classList.toggle('wants-selected',input.checked);});
   refreshCombinedSearch(model);
+  // The action bar and hidden-items notice can each add a line above a checked row.
+  // Keep its controls clear of either fixed navigation bar without moving focus.
+  checkbox?.closest('.wants-row')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
 }
 let wantsPickerItems=[],wantsPickerLocale='';
 function showWantsPickerEmpty(input,show){
