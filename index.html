@@ -1226,6 +1226,10 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   }
   async function loadFeatureScripts(){
     const sources=featureAssetSources();
+    preloadScripts(sources);
+    for(const src of sources)await loadScript(src,{ordered:true});
+  }
+  function preloadScripts(sources){
     // Fetch ahead without executing dependants after a failed prerequisite.
     for(const src of sources){
       const absolute=absoluteScriptUrl(src);
@@ -1233,7 +1237,6 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       const hint=document.createElement('link');hint.rel='preload';hint.as='script';hint.href=absolute;
       document.head.appendChild(hint);preloadedScripts.add(absolute);
     }
-    for(const src of sources)await loadScript(src,{ordered:true});
   }
   async function confirmFullAppReady(){
     const ready=window.__pogoAppReadyPromise;
@@ -1243,7 +1246,6 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     return true;
   }
   async function loadPublicShareScripts(){
-    loadScript(`js/domain/pokemonPrimaryTypes.js?v=${RELEASE_ID}`).catch(()=>{});
     const publicPaths=[
       'js/domain/priorityValues.js',
       'js/domain/pokemonKeys.js','js/domain/publicPokemonDex.js',
@@ -1258,16 +1260,29 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       ...(providerCapabilities().providerPublicReadSupport?['js/services/providerPublicShareGateway.js']:[]),
       'js/app/publicShareApp.js'
     ];
-    for(const path of publicPaths)await loadScript(`${path}?v=${RELEASE_ID}`,{ordered:true});
+    const sources=publicPaths.map(path=>`${path}?v=${RELEASE_ID}`);
+    const ready=Promise.all([ensureLocale(),new Promise(resolve=>{
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});
+      else resolve();
+    })]);
+    preloadScripts(sources);
+    await ready;
+    loadScript(`js/domain/pokemonPrimaryTypes.js?v=${RELEASE_ID}`).catch(()=>{});
+    for(const src of sources){
+      try{await loadScript(src,{ordered:true});}
+      catch(error){
+        // A failed preload can be reused by the script. Retry once with
+        // loadScript's fresh URL before reporting a public startup failure.
+        if(error.code!=='startup/script-load-failed')throw error;
+        await loadScript(src,{ordered:true});
+      }
+    }
   }
   function ensurePublicShareApp(){
     if(publicShareLoadPromise)return publicShareLoadPromise;
     window.__pogoStartup.featureLoadStartedAt=performance.now();
     window.__pogoStartup.protectedRequestedAt=window.__pogoStartup.featureLoadStartedAt;
-    publicShareLoadPromise=Promise.all([ensureLocale(),new Promise(resolve=>{
-      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});
-      else resolve();
-    })]).then(loadPublicShareScripts).then(()=>{
+    publicShareLoadPromise=loadPublicShareScripts().then(()=>{
       window.__pogoStartup.featureScriptsReadyAt=performance.now();
       const start=window.__pogoStartPublicShare;
       if(typeof start!=='function')throw Object.assign(new Error('Public share app is unavailable'),{code:'startup/public-share-unavailable'});
