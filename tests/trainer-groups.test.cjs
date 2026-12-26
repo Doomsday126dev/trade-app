@@ -72,6 +72,38 @@ test('Favorite history stays bounded and quota failures cannot acknowledge unsee
   assert.equal(store.rememberChecked('T4',{lists:{}},{seenAt:now+10}).ok,false);
   assert.equal(JSON.stringify(store.snapshotFor('T4')),before);
 });
+test('snapshot byte limit survives a partial UTF-8 count and encoder failure',()=>{
+  const historySource=fs.readFileSync('js/data/trainerHistoryStore.js','utf8');
+  const limits=fs.readFileSync('js/domain/productLimits.js','utf8');
+  const cap=512*1024;
+  const note='a'.repeat(4086)+'😀'+'あ'.repeat(150000);
+  const padding=cap-Buffer.byteLength(JSON.stringify({note}));
+  const snapshot={note:note+'x'.repeat(padding)};
+  assert.equal(Buffer.byteLength(JSON.stringify(snapshot)),cap);
+  for(const failure of ['none','throw','stall']){
+    let calls=0;
+    class Encoder extends TextEncoder{
+      encodeInto(value,buffer){
+        calls++;
+        if(calls===2&&failure==='throw')throw new Error('encoder failed');
+        if(calls===2&&failure==='stall')return{read:0,written:0};
+        return super.encodeInto(value,buffer);
+      }
+    }
+    const window={},storage=new Map();
+    vm.runInNewContext(limits+'\n'+historySource,{window,TextEncoder:Encoder});
+    const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({
+      identity:{uid:'owner',username:'Owner'},
+      storage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
+    });
+    store.saveFavoriteOrganization('A');
+    assert.equal(store.rememberChecked('A',snapshot,{seenAt:now}).ok,true);
+    assert.ok(calls>=2);
+    calls=0;
+    assert.equal(store.rememberChecked('A',{note:snapshot.note+'x'},{seenAt:now+1}).ok,false);
+    assert.equal(store.snapshotFor('A').seenAt,now);
+  }
+});
 test('empty scopes and source data remain unchanged',()=>{
   const data=[member('A',{entries:[entry({p:'L'})]})],before=JSON.stringify(data);
   assert.equal(groupWants(data,{now,scope:'top'}).entries.length,0);assert.equal(JSON.stringify(data),before);

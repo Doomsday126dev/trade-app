@@ -23,8 +23,28 @@
   function labelIdentity(value){return normalizeLabel(value).toLocaleLowerCase('en-US');}
   function codePointLength(value){return Array.from(String(value||'')).length;}
   function utf8ByteLength(value){
+    const text=String(value);
+    if(!/[^\x00-\x7f]/.test(text))return text.length;
+    // Count bytes in bounded chunks without keeping a copy of the snapshot.
+    // encodeInto reports the UTF-16 units consumed, including complete pairs.
+    try{
+      if(typeof TextEncoder==='function'&&typeof TextEncoder.prototype.encodeInto==='function'){
+        const encoder=new TextEncoder(),buffer=new Uint8Array(4096);
+        let offset=0,bytes=0;
+        while(offset<text.length){
+          const {read,written}=encoder.encodeInto(text.slice(offset),buffer);
+          if(!Number.isInteger(read)||read<=0||read>text.length-offset||
+            !Number.isInteger(written)||written<read||written>buffer.length)break;
+          offset+=read;
+          bytes+=written;
+        }
+        if(offset===text.length)return bytes;
+      }
+    }catch{
+      // Restart the count when the native encoder fails partway through.
+    }
     let length=0;
-    for(const character of String(value)){
+    for(const character of text){
       const point=character.codePointAt(0);
       length+=point<=0x7f?1:point<=0x7ff?2:point<=0xffff?3:4;
     }
