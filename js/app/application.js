@@ -5330,7 +5330,8 @@ function publicLinkPublicationState(ignoreBusy=false){
 }
 function refreshPublicLinkAction(){
   const button=document.getElementById('share-link-action');if(!button)return;
-  const state=publicLinkPublicationState(),feedbackState=publicLinkBusy?publicLinkPublicationState(true):state,feedback=publicLinkFeedback;
+  const state=publicLinkPublicationState(),feedback=publicLinkFeedback;
+  const feedbackState=publicLinkBusy&&feedback?publicLinkPublicationState(true):state;
   if(feedback&&(feedback.token!==activePublicShareHydrationToken||feedback.uid!==auth?.currentUser?.uid||feedback.username!==cur||feedback.contentKey!==feedbackState.contentKey||feedback.scope!==productShareScope||feedback.listType!==myListType))clearPublicLinkFeedback();
   const keys={current:'share.copyLink',changed:'share.updateCopyLink',first:'product.publishCopy',pending:'share.syncPending',publishing:'product.publishing',copying:'share.copyingLink',invalid:'share.checkListDetails',unavailable:'share.linkUnavailable',failed:'share.retryCopyLink'};
   button.dataset.publicationState=state.kind;button.dataset.i18n=keys[state.kind];button.textContent=i18nCore.t(keys[state.kind]);button.disabled=!!state.disabled||productShareScope!=='full';
