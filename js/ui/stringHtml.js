@@ -1060,11 +1060,6 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 @media(min-width:701px){
   html{scroll-padding-block:calc(var(--topbar-h) + 62px) 16px}
 }
-@media(max-width:380px){
-  #combined-editor-modal #combined-priorities.allow-none{grid-template-columns:1fr 1fr 1.32fr 1fr;gap:2px}
-  #combined-editor-modal #combined-priorities label{font-size:12px}
-  #combined-editor-modal #combined-priorities label>span{padding-inline:0}
-}
 `;
     document.head.append(style);
   }
@@ -1279,7 +1274,7 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 #combined-list.compact-wants .mygrid,.share-want-section .share-pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:4px 0;border:0}
 #combined-list.compact-wants .myrow,.share-want-section .share-pcard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;text-align:center;background:var(--bg2);border-radius:10px;border:1px solid var(--border);padding:0 0 8px;overflow:hidden;overflow-wrap:anywhere}
 #combined-list.compact-wants .myrow-copy{flex:none;display:block;align-self:center;min-height:32px}
-#combined-list.compact-wants .myrow{min-height:0;--tint:var(--card-type,var(--type-color,var(--border)))}
+#combined-list.compact-wants .myrow{min-height:0}
 #combined-list.compact-wants .myrow-copy,.share-want-section .share-pcard-info{width:100%;padding:0 4px;position:static}
 #combined-list.compact-wants .wants-name,.share-want-section .share-pcard-name{display:block;position:static;text-align:center;white-space:normal;font-size:13px;font-weight:600;line-height:1.22;padding:0;width:100%;min-height:0;overflow-wrap:anywhere}
 #combined-list.compact-wants .wants-name:after{content:'';position:absolute;inset:0;z-index:3}
@@ -1709,15 +1704,6 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 .demand-matrix thead th:first-child{background:var(--bg)}
 @media(min-width:761px){.demand-matrix thead th:first-child{text-align:left;padding-inline-start:55px}}
 #combined-list.compact-wants .myrow .myrow-copy .myrow-active-traits .myrow-trait{font-size:12px;line-height:1.2}
-#combined-list.compact-wants{gap:12px}
-#combined-list.compact-wants .wants-section{margin-block:0;padding-block:0}
-#combined-list.compact-wants .mylist-priority-heading{border-left:none}
-#combined-list.compact-wants .H{--section-ink:var(--H)}
-#combined-list.compact-wants .M{--section-ink:var(--M)}
-#combined-list.compact-wants .L{--section-ink:var(--L)}
-#combined-list.compact-wants .mylist-priority-toggle{display:flex;flex-wrap:wrap;gap:2px 7px;padding:4px 0;color:var(--section-ink,var(--text))}
-#combined-list.compact-wants .wants-section-title{border-inline-start:3px solid var(--section-ink,var(--muted));padding-inline-start:7px;font-size:15px}
-#combined-list.compact-wants .priority-count{font-size:12px}
 @media(max-width:460px){
  #tab-mylist .wants-priority-filter button{flex-direction:column}
  #combined-list.compact-wants .myrow-copy{padding-inline:2px}
@@ -1989,18 +1975,25 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
   overflow:hidden;flex-basis:62px;height:62px;
   background:radial-gradient(ellipse 38% 61% at 50% 54%,color-mix(in srgb,var(--tint) 16%,transparent),transparent);
 }
-/* Type is decorative. Priority and selection retain their own indicators. */
-#combined-list.compact-wants .myrow .myrow-sprite-wrap::before{
+/* Use the same type mark in Cards, Rows and Select. Only tint the sprite
+   in a row so the full-width highlight still belongs to selection. */
+#combined-list .myrow{--tint:var(--card-type,var(--type-color,var(--border)))}
+#combined-list .myrow-sprite-wrap::before{
   content:"";position:absolute;top:0;background:var(--tint);
-  height:3px;left:36%;right:36%;border-radius:0 0 6px 6px;opacity:.8
+  height:3px;inset-inline:36%;border-radius:0 0 6px 6px;opacity:.8
 }
+#combined-list:not(.compact-wants) .myrow-sprite-wrap{
+  padding:4px;border-radius:11px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tint) 14%,var(--card)),var(--card));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 23%,var(--border))
+}
+#combined-list:not(.compact-wants) .myrow-sprite-wrap::before{inset-inline:30%}
 #combined-list.compact-wants .myrow .myrow-copy .wants-name,#share-view #share-list-out .share-pcard-name{
   font-size:clamp(12px,3.1vw,14px);font-weight:650;line-height:1.3;letter-spacing:-.018em;
   word-break:normal;overflow-wrap:anywhere;text-wrap:balance;
 }
 #combined-list.compact-wants .myrow .wants-form{font-size:12px;line-height:1.25;color:var(--muted)}
 #combined-list .wants-section-search .contextual-copy-actions .btn{font-size:13px;min-height:44px}
-#combined-list .mylist-priority-toggle{min-height:44px;align-items:center;gap:6px}
 #combined-list .wants-section-search.show-scope{display:contents}
 #combined-list .other-copy-note{margin:22px 0 4px;font-size:13px;line-height:1.45;color:var(--muted);max-width:67ch}
 #combined-list .other-copy-note ~ section{margin-block:4px}
@@ -2008,9 +2001,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #combined-list .wants-search-scope{grid-column:1/-1;line-height:1.4;margin:0 0 8px}
 #combined-list .wants-section-header .wants-compact-search{min-width:0;justify-self:end;max-width:min(290px,56vw)}
 #login-err:empty{display:none}
-#combined-list .mylist-priority-heading .wants-section-title{font-size:16px}
-#combined-list .mylist-priority-heading .priority-count{font-weight:500;color:var(--muted);font-size:13px}
-#combined-list:not(.compact-wants) .myrow{padding:8px 4px}
 #combined-list:not(.compact-wants) .myrow:hover{background-color:var(--surface-hover)}
 @media(max-width:520px){
   #combined-list.compact-wants .myrow .myrow-sprite-wrap{height:54px;flex-basis:54px}
@@ -2018,11 +2008,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
   #combined-list.compact-wants .myrow .myrow-copy .wants-name,#share-view #share-list-out .share-pcard-name{font-size:12px}
   #combined-list.compact-wants .myrow,#share-view #share-list-out .share-pcard.card-row{border-radius:11px;padding-bottom:8px}
   #combined-list .wants-section-search .contextual-copy-actions .btn{font-size:12px;padding-inline:4px}
-  #combined-list .mylist-priority-heading .priority-count{font-size:12px}
-  #combined-list .mylist-priority-heading .wants-section-title{font-size:15px}
-}
-@media(max-width:360px){
-  #combined-list .mylist-priority-heading .priority-count{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 @media(max-width:700px){
   #combined-list [data-wants-section="SHINY"]>.wants-section-header{grid-template-columns:auto minmax(0,1fr);row-gap:0;margin-bottom:6px}

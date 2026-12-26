@@ -155,6 +155,42 @@ for(const width of [320,1440])test('a distant match comes first, reveal works fr
  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(initial);
 });
 
+test('the match count stays under the pointer through filtering and releases to the latest result',async({page})=>{
+ await page.setViewportSize({width:1440,height:750});
+ const {installPriorityReviewFixture,PRIORITY_REVIEW_NOW}=require('./helpers/my-list-priority-fixture.cjs');
+ await installPriorityReviewFixture(page,{large:true});
+ await page.locator('#fold-wants').click();
+ await page.locator('#wants-list-tools summary').click();
+ await page.locator('#wants-list-tools button[onclick*="setWantsFindOpen"]').click();
+ const input=page.locator('#combined-filter'),jump=page.locator('#wants-result [data-jump-match]');
+ const match=name=>page.locator('#combined-list .wants-row[data-name="'+name+'"] .wants-name');
+ await input.fill('Squirtle');await input.press('Enter');
+ await expect(match('Squirtle')).toBeFocused();
+ await input.fill('Psyduck');await input.press('Enter');
+ await expect(match('Psyduck')).toBeFocused();
+
+ // Make the debounce expire between a real pointer press and release.
+ await page.clock.install({time:new Date(PRIORITY_REVIEW_NOW)});
+ await page.clock.pauseAt(new Date(PRIORITY_REVIEW_NOW+60000));
+ async function pressDuringSearch(value){
+  await input.fill(value);
+  const box=await jump.boundingBox();
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.clock.runFor(180);
+  expect(await jump.evaluate((button,{x,y})=>button.contains(document.elementFromPoint(x,y)),{x,y})).toBe(true);
+ }
+ await pressDuringSearch('Squirtle');await page.mouse.up();
+ await expect(match('Squirtle')).toBeFocused();
+ // A drag away must still finish filtering, without activating the shortcut.
+ await pressDuringSearch('Psyduck');await page.mouse.move(2,2);await page.mouse.up();
+ await page.clock.runFor(180);
+ await expect(match('Psyduck')).toBeVisible();
+ await expect(match('Psyduck')).not.toBeFocused();
+ await expect(match('Squirtle')).toHaveCount(0);
+ expect(await page.evaluate(()=>JSON.stringify(allData)===__priorityReviewData)).toBe(true);
+});
+
 for(const selecting of [false,true])test('Show more focuses the first new card even on the last page'+(selecting?' in selection mode':''),async({page})=>{
  await page.setViewportSize({width:390,height:840});
  await require('./helpers/my-list-priority-fixture.cjs').installPriorityReviewFixture(page,{large:true});

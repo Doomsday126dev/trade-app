@@ -173,7 +173,9 @@ test('cards, priority, status, and empty-state primitives preserve semantic stru
   assert.match(html,/share-pcard card-row/);
   assert.match(css,/\.share-section-hdr\{[^}]*display:flex/);
   assert.match(css,/\.share-pcard\.card-row\{padding:7px 9px/);
-  assert.match(css,/\.mylist-priority-section\.H \.mylist-priority-heading\{[^}]*border-left-color:var\(--H\)/);
+  assert.match(css,/\.mylist-priority-section\.H\{[^}]*--section-ink:var\(--H\)/);
+  assert.match(css,/\.mylist-priority-toggle\{[^}]*color:var\(--section-ink,var\(--text\)\)/);
+  assert.match(css,/\.mylist-priority-heading \.wants-section-title\{[^}]*border-inline-start:3px solid var\(--section-ink,var\(--muted\)\)/);
   assert.doesNotMatch(css,/\.mylist-priority-section\.[HML]\{[^}]*border-top-color/);
   assert.match(emptyState,/class="empty empty-state"/);
   assert.match(emptyState,/class="ui-state card-status/);

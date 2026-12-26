@@ -1041,7 +1041,7 @@
     ,"workflow.priorityFilter":"Filter list by priority or section"
     ,"workflow.priorityEmpty":"No Pokémon with {priority} priority."
     ,"workflow.selectedOtherPriorities":"{count} selected in other priorities; included when sharing selection."
-    ,"wantEditor.options":"Options","wantEditor.listPriority":"List priority","wantEditor.change":"Change","wantEditor.noPriority":"None","wantEditor.preferences":"Preferences","wantEditor.optional":"Optional","wantEditor.morePreferences":"More preferences","wantEditor.genderPreference":"Gender preference","wantEditor.anyGender":"Any gender","wantEditor.genderless":"Not applicable","wantEditor.edit":"Edit Pokémon","wantEditor.addAction":"Add to list","wantEditor.saveChanges":"Save changes","wantEditor.releasedGender":"Released form: {gender}",
+    ,"wantEditor.options":"Options","wantEditor.listPriority":"List priority","wantEditor.change":"Change","wantEditor.noPriority":"None","wantEditor.preferences":"Preferences","wantEditor.optional":"Optional","wantEditor.morePreferences":"More preferences","wantEditor.genderPreference":"Gender preference","wantEditor.anyGender":"Any gender","wantEditor.genderless":"Genderless","wantEditor.edit":"Edit Pokémon","wantEditor.addAction":"Add to list","wantEditor.saveChanges":"Save changes","wantEditor.releasedGender":"Released form: {gender}",
 "share.markdownFormat":"Markdown",
 "share.csvFormat":"CSV",
 "share.copyPlainText":"Copy plain text",
