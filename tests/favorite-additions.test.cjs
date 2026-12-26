@@ -3,6 +3,23 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 function load(){const window={crypto:webcrypto,btoa:v=>Buffer.from(v,'binary').toString('base64'),navigator:{onLine:true}};const context=vm.createContext({window,Uint8Array,unescape,encodeURIComponent,decodeURIComponent,queueMicrotask,structuredClone,console,setTimeout,clearTimeout,AbortController});for(const name of['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncController.js','js/testing/accountSyncHarness.js','js/data/favoriteAdditions.js','js/services/favoriteResolverClient.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),context);return window;}
 async function fixture({resolver:provided,online=true,state}={}){const w=load(),h=w.PogoTesting.accountSyncHarness.createMultiDeviceHarness(),device=h.createDevice('one',{online,...(state?{state}:{})});await device.start();let current=true,calls=[];const resolver=provided||{resolve:async handles=>{calls.push([...handles]);return handles.map(handle=>({handle,status:'resolved',targetUid:'uid-'+handle,canonicalHandle:handle}));}};const additions=w.PogoData.favoriteAdditions.createFavoriteAdditions({ownerUid:h.ownerUid,journal:device.journal,controller:device.controller,resolver,sessionCurrent:()=>current,now:h.clock});return{w,h,device,resolver,additions,calls,switchAccount(){current=false;additions.close();}};}
 const last=(value,handle)=>[...value.rows].reverse().find(row=>row.handle===handle);
+test('empty intent refresh skips operation history but subsequent intents and actions still require it',async()=>{
+ const f=await fixture(),journal=f.device.journal,updates=[];
+ const additions=f.w.PogoData.favoriteAdditions.createFavoriteAdditions({
+  ownerUid:f.h.ownerUid,controller:f.device.controller,resolver:f.resolver,sessionCurrent:()=>true,
+  journal:{...journal,async listOperations(){throw Error('operation history unavailable');}},
+  onChange:value=>updates.push(value)
+ });
+ const refresh=additions.refresh();
+ assert.equal(refresh,additions.refresh());
+ const empty=await refresh;
+ assert.equal(empty.rows.length,0);assert.equal(empty.remaining,100);assert.equal(updates.length,1);
+ await assert.rejects(additions.ensure(['Target']),/operation history unavailable/);
+ assert.equal(f.device.state.meta.size,0);assert.equal(f.calls.length,0);
+ await f.additions.ensure(['Target']);
+ await assert.rejects(additions.refresh(),/operation history unavailable/);
+ assert.equal(updates.length,1);
+});
 test('ensure repeated on an existing Favorite preserves tags and never toggles or creates another operation',async()=>{
  const f=await fixture();await f.additions.ensure(['Target']);await f.h.settle();const saved=f.h.server.snapshot().favorites['uid-Target'];
  await f.device.controller.patchEntity({entityType:'favorite',entityId:'uid-Target',patch:{'tagIds/tag_group':true}});await f.h.settle();const tagged=JSON.stringify(f.h.server.snapshot().favorites['uid-Target']),operations=f.device.state.operations.size;
