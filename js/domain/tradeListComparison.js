@@ -98,6 +98,8 @@
   }
 
   function wantsChanges(current=[],previous=null,options={}){
+    // A first visit establishes no changes. A saved empty list is a baseline.
+    if(previous===null)return{first:true,added:[],newTop:[],changed:[],removed:0,updated:false};
     const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
     const unique=(rows=[])=>{
@@ -112,32 +114,36 @@
     const beforeExact=new Set(beforeEntries.map(item=>JSON.stringify([item.id,item.semantic])));
     const beforeIds=new Set(beforeEntries.map(item=>item.id));
     const beforeTopIds=new Set(beforeEntries.filter(item=>item.entry.p==='H').map(item=>item.id));
-    const added=previous===null?[]:entries.filter(item=>!beforeIds.has(item.id)).map(item=>item.entry);
-    const newTop=previous===null?[]:entries.filter(item=>item.entry.p==='H'&&!beforeTopIds.has(item.id)).map(item=>item.entry);
-    const changed=previous===null?[]:entries.filter(item=>!beforeExact.has(JSON.stringify([item.id,item.semantic]))).map(item=>item.entry);
+    const added=entries.filter(item=>!beforeIds.has(item.id)).map(item=>item.entry);
+    const newTop=entries.filter(item=>item.entry.p==='H'&&!beforeTopIds.has(item.id)).map(item=>item.entry);
+    const changed=entries.filter(item=>!beforeExact.has(JSON.stringify([item.id,item.semantic]))).map(item=>item.entry);
     let removed=0;
-    if(previous!==null){
-      const currentById=new Map();
-      for(const item of entries){if(!currentById.has(item.id))currentById.set(item.id,new Set());currentById.get(item.id).add(item.semantic);}
-      const beforeById=new Map();
-      for(const item of beforeEntries){if(!beforeById.has(item.id))beforeById.set(item.id,new Set());beforeById.get(item.id).add(item.semantic);}
-      for(const[id,signatures]of beforeById){
-        const currentSignatures=currentById.get(id)||new Set();
-        const beforeUnmatched=[...signatures].filter(value=>!currentSignatures.has(value)).length;
-        const currentUnmatched=[...currentSignatures].filter(value=>!signatures.has(value)).length;
-        removed+=Math.max(0,beforeUnmatched-currentUnmatched);
-      }
+    const currentById=new Map();
+    for(const item of entries){if(!currentById.has(item.id))currentById.set(item.id,new Set());currentById.get(item.id).add(item.semantic);}
+    const beforeById=new Map();
+    for(const item of beforeEntries){if(!beforeById.has(item.id))beforeById.set(item.id,new Set());beforeById.get(item.id).add(item.semantic);}
+    for(const[id,signatures]of beforeById){
+      const currentSignatures=currentById.get(id)||new Set();
+      const beforeUnmatched=[...signatures].filter(value=>!currentSignatures.has(value)).length;
+      const currentUnmatched=[...currentSignatures].filter(value=>!signatures.has(value)).length;
+      removed+=Math.max(0,beforeUnmatched-currentUnmatched);
     }
-    return{first:previous===null,added,newTop,changed,removed,updated:changed.length>0||removed>0};
+    return{first:false,added,newTop,changed,removed,updated:changed.length>0||removed>0};
+  }
+  function isFreshPublication(member,now){
+    const fresh=Number(member.fetchedAt)>0&&member.fetchedAt<=now&&now-member.fetchedAt<=300000;
+    return ['published','published_empty'].includes(member.status)&&fresh;
   }
   function groupWants(members=[],{scope='all',now=Date.now(),...options}={}){
     const rows=new Map();
     const states=members.map(member=>{
-      const fresh=Number(member.fetchedAt)>0&&member.fetchedAt<=now&&now-member.fetchedAt<=300000;
+      const available=isFreshPublication(member,now);
       const aged=!(Number(member.updatedAt)>0&&member.updatedAt<=now)||now-member.updatedAt>30*86400000;
-      const available=['published','published_empty'].includes(member.status)&&fresh;
       const status=available?'available':['published','published_empty'].includes(member.status)?'stale':member.status==='loading'?'loading':'unavailable';
-      const changes=wantsChanges(member.entries,member.previous??null,options);
+      // Only the trainer view opts in with already projected rows. Other
+      // callers keep the existing validation and comparison callbacks.
+      const changes=!available&&options.skipUnavailableChanges===true
+        ?null:wantsChanges(member.entries,member.previous??null,options);
       if(available)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;
@@ -176,17 +182,35 @@
   }
   function differences(before,after,identity){
     if(!before)return [];
-    const unique=rows=>new Map(rows.filter(e=>e.intent==='lf').map(e=>[JSON.stringify([identity(e),e.p,e.note||'']),e]));
+    const unique=rows=>{
+      const entries=new Map();
+      for(const entry of rows){
+        if(entry.intent!=='lf')continue;
+        const id=identity(entry);
+        entries.set(JSON.stringify([id,entry.p,entry.note||'']),{id,entry});
+      }
+      return entries;
+    };
     const old=unique(before),next=unique(after);
     for(const k of next.keys())if(old.delete(k))next.delete(k);
+    // Only pair changes when exactly one unmatched row remains on each side.
+    const unmatchedKeys=entries=>{
+      const keys=new Map();
+      for(const [key,{id}] of entries){
+        if(!Number.isNaN(id))keys.set(id,keys.has(id)?null:key);
+      }
+      return keys;
+    };
+    const priorKeys=unmatchedKeys(old),currentKeys=unmatchedKeys(next);
     const changes=[];
-    for(const [k,e] of next){
-      const prior=[...old].filter(([,p])=>identity(p)===identity(e));
-      if(prior.length===1&&[...next.values()].filter(p=>identity(p)===identity(e)).length===1){
-        changes.push([prior[0][1],e]);old.delete(prior[0][0]);
-      }else changes.push([null,e]);
+    for(const {id,entry} of next.values()){
+      const priorKey=priorKeys.get(id);
+      if(priorKey&&currentKeys.get(id)){
+        changes.push([old.get(priorKey).entry,entry]);
+        old.delete(priorKey);
+      }else changes.push([null,entry]);
     }
-    for(const e of old.values())changes.push([e,null]);
+    for(const {entry} of old.values())changes.push([entry,null]);
     return changes;
   }
   const normalize=s=>s.normalize('NFKC').toLowerCase().trim();
@@ -208,5 +232,5 @@
     }
     return {ids:[...ids],unknown};
   }
-  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,groupWants,whoWants});
+  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,isFreshPublication,groupWants,whoWants});
 })(window);

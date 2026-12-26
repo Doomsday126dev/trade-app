@@ -23,8 +23,28 @@
   function labelIdentity(value){return normalizeLabel(value).toLocaleLowerCase('en-US');}
   function codePointLength(value){return Array.from(String(value||'')).length;}
   function utf8ByteLength(value){
+    const text=String(value);
+    if(!/[^\x00-\x7f]/.test(text))return text.length;
+    // Count bytes in bounded chunks without keeping a copy of the snapshot.
+    // encodeInto reports the UTF-16 units consumed, including complete pairs.
+    try{
+      if(typeof TextEncoder==='function'&&typeof TextEncoder.prototype.encodeInto==='function'){
+        const encoder=new TextEncoder(),buffer=new Uint8Array(4096);
+        let offset=0,bytes=0;
+        while(offset<text.length){
+          const {read,written}=encoder.encodeInto(text.slice(offset),buffer);
+          if(!Number.isInteger(read)||read<=0||read>text.length-offset||
+            !Number.isInteger(written)||written<read||written>buffer.length)break;
+          offset+=read;
+          bytes+=written;
+        }
+        if(offset===text.length)return bytes;
+      }
+    }catch{
+      // Restart the count when the native encoder fails partway through.
+    }
     let length=0;
-    for(const character of String(value)){
+    for(const character of text){
       const point=character.codePointAt(0);
       length+=point<=0x7f?1:point<=0x7ff?2:point<=0xffff?3:4;
     }
@@ -33,6 +53,24 @@
   function timestamp(value,fallback=0){const parsed=Number(value);return Number.isFinite(parsed)&&parsed>=0?parsed:fallback;}
   function plainObject(value){return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
   function empty(identity){return{version:VERSION,schemaVersion:VERSION,migrationVersion:VERSION,owner:{uid:String(identity.uid),username:String(identity.username)},favorites:[],recent:[],snapshots:{},tags:{},syncState:'local-only',migration:{skippedFavorites:0,skippedRecents:0}};}
+  function sortFavorites(favorites){
+    if(favorites.length<2)return favorites;
+    // Trainer references already contain normalized string names and keys.
+    let compareNames;
+    if(typeof Intl!=='undefined'&&typeof Intl?.Collator==='function'){
+      try{
+        compareNames=new Intl.Collator('en',{sensitivity:'base'}).compare;
+      }catch{
+        // A runtime can expose the constructor but refuse this locale.
+      }
+    }
+    return favorites.sort((a,b)=>{
+      const byName=compareNames
+        ?compareNames(a.displayName,b.displayName)
+        :a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'});
+      return byName||a.key.localeCompare(b.key);
+    });
+  }
   function createTrainerHistoryStore({storage,identity,maxFavorites=MAX_FAVORITES,maxRecent=6,maxTags=MAX_TAGS,now=()=>Date.now()}={}){
     if(!storage)throw new TypeError('trainer history requires storage');
     const key=ownerKey(identity);
@@ -57,10 +95,12 @@
     function cleanSnapshot(value){
       const seenAt=timestamp(value?.seenAt,-1),snapshot=plainObject(value?.snapshot);
       if(seenAt<0||!Object.keys(snapshot).length)return null;
-      try{if(utf8ByteLength(JSON.stringify(snapshot))>MAX_SNAPSHOT_BYTES)return null;}catch{return null;}
-      return{seenAt,snapshot,targetUid:String(value?.targetUid||'')};
+      let payloadBytes;
+      try{payloadBytes=utf8ByteLength(JSON.stringify(snapshot));}catch{return null;}
+      if(payloadBytes>MAX_SNAPSHOT_BYTES)return null;
+      return{record:{seenAt,snapshot,targetUid:String(value?.targetUid||'')},payloadBytes};
     }
-    function normalize(value){
+    function normalize(value,{parsed=false,organizationOnly=false}={}){
       const state=empty(identity),source=value&&typeof value==='object'?value:{};
       const sameOwner=source.owner?.uid===identity.uid&&source.owner?.username===identity.username;
       if(!sameOwner)return state;
@@ -68,9 +108,7 @@
       for(const raw of Array.isArray(source.favorites)?source.favorites:[]){
         const item=cleanFavorite(raw);if(!item||seen.has(item.key)){state.migration.skippedFavorites++;continue;}seen.add(item.key);state.favorites.push(item);
       }
-      state.favorites=state.favorites
-        .sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key))
-        .slice(0,maxFavorites);
+      state.favorites=sortFavorites(state.favorites).slice(0,maxFavorites);
       const recentSeen=new Set();
       for(const raw of Array.isArray(source.recent)?source.recent:[]){
         const item=cleanRecent(raw);if(!item||recentSeen.has(item.key)){state.migration.skippedRecents++;continue;}recentSeen.add(item.key);state.recent.push(item);
@@ -82,55 +120,92 @@
       }
       const activeIds=new Set(Object.keys(state.tags));
       state.favorites=state.favorites.map(item=>({...item,tagIds:item.tagIds.filter(id=>activeIds.has(id))}));
+      // Full normalization handles legacy writes and malformed snapshot metadata.
+      // Current organization reads only need favorites and tags.
+      if(organizationOnly&&Object.values(plainObject(source.snapshots)).every(item=>
+        item&&typeof item==='object'&&typeof item.seenAt==='number'&&typeof item.targetUid==='string'&&!Object.prototype.hasOwnProperty.call(item,'key')
+      ))return state;
       let historyBytes=0;
       const retained=new Set([...state.favorites,...state.recent].map(item=>item.key));
       for(const item of Object.entries(plainObject(source.snapshots)).filter(([key])=>retained.has(key)).map(([key,value])=>({key,...value})).sort((a,b)=>b.seenAt-a.seenAt)){
-        const snapshot=cleanSnapshot(plainObject(source.snapshots)[item.key]);
-        if(snapshot){const bytes=utf8ByteLength(JSON.stringify(snapshot));if(historyBytes+bytes<=MAX_HISTORY_BYTES){state.snapshots[item.key]=snapshot;historyBytes+=bytes;}}
+        const clean=cleanSnapshot(plainObject(source.snapshots)[item.key]);
+        if(!clean)continue;
+        const {record,payloadBytes}=clean;
+        // Only parsed JSON has stable payload bytes. Live inputs may have
+        // getters or toJSON hooks, so writes still serialize the whole record.
+        const bytes=parsed
+          ?payloadBytes+utf8ByteLength(JSON.stringify({...record,snapshot:null}))-'null'.length
+          :utf8ByteLength(JSON.stringify(record));
+        if(historyBytes+bytes<=MAX_HISTORY_BYTES){state.snapshots[item.key]=record;historyBytes+=bytes;}
       }
       return state;
     }
     function write(value){const clean=normalize({...value,version:VERSION,owner:{uid:identity.uid,username:identity.username}});storage.setItem(key,JSON.stringify(clean));return clean;}
-    function read(){
+    function readState(organizationOnly){
       try{
         const raw=JSON.parse(storage.getItem(key)||'null');
         const versions=[raw?.version,raw?.schemaVersion,raw?.migrationVersion].filter(value=>Number.isFinite(Number(value))).map(Number);
         if(versions.some(version=>version>VERSION))return empty(identity);
-        const state=normalize(raw);
         const migrationNeeded=raw&&raw.owner?.uid===identity.uid&&raw.owner?.username===identity.username&&(raw.version!==VERSION||raw.schemaVersion!==VERSION||raw.migrationVersion!==VERSION);
+        const state=normalize(raw,{parsed:true,organizationOnly:organizationOnly&&!migrationNeeded});
         if(migrationNeeded){try{storage.setItem(key,JSON.stringify(state));}catch{} }
         return state;
       }catch{return empty(identity);}
     }
+    function read(){return readState(false);}
+    function readOrganization(){
+      const {favorites,tags}=readState(true);
+      return{favorites,tags};
+    }
     function favoriteFor(username){const item=trainerRef(username);return read().favorites.find(value=>value.key===item.key)||null;}
+    function rememberCheckedBatch(checks){
+      if(!checks.length)return{ok:true};
+      const state=read(),favorites=new Map(state.favorites.map(item=>[item.key,item]));
+      const pending=new Map();
+      let ok=true;
+      for(const {username,snapshot,seenAt=Number(now()),targetUid=''} of checks){
+        const {key}=trainerRef(username),favorite=favorites.get(key);
+        if(!favorite||String(favorite.targetUid||'')!==String(targetUid)||state.snapshots[key]?.seenAt>seenAt||!cleanSnapshot({seenAt,snapshot})){
+          ok=false;continue;
+        }
+        state.snapshots[key]={seenAt,snapshot,targetUid};
+        pending.set(key,seenAt);
+      }
+      if(!pending.size)return{ok:false};
+      try{
+        write(state);
+        // The history size cap can evict some of the checked snapshots.
+        const saved=read().snapshots;
+        for(const [key,seenAt] of pending)if(saved[key]?.seenAt!==seenAt)ok=false;
+        return{ok};
+      }catch{return{ok:false};}
+    }
     function uniqueTagId(state){let suffix=Number(now()).toString(36),id=`tag_${suffix}`,index=1;while(state.tags[id])id=`tag_${suffix}_${index++}`;return id;}
     return Object.freeze({
-      key,retainedKey,read,favoriteFor,
+      key,retainedKey,read,readOrganization,favoriteFor,
       isFavorite:username=>!!favoriteFor(username),
       toggleFavorite(username,{targetUid=''}={}){
         const state=read(),item=trainerRef(username),index=state.favorites.findIndex(value=>value.key===item.key),timestamp=Number(now());
         if(index>=0)state.favorites.splice(index,1);
         else state.favorites.push({...item,...(String(targetUid).trim()?{targetUid:String(targetUid).trim()}:{}),tagIds:[],createdAt:timestamp,updatedAt:timestamp});
-        state.favorites.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key));
+        sortFavorites(state.favorites);
         write(state);return{ok:true,favorite:index<0,state:read()};
       },
       updateCanonicalName(username){
         const state=read(),item=trainerRef(username),current=state.favorites.find(value=>value.key===item.key);
         if(current&&current.displayName!==item.displayName){current.displayName=item.displayName;current.updatedAt=Number(now());write(state);return true;}return false;
       },
-      rememberOpened(username,snapshot,openedAt=Number(now())){
+      rememberOpened(username,snapshot,openedAt=Number(now()),options){
         const state=read(),item={...trainerRef(username),openedAt};
         state.recent=[item,...state.recent.filter(value=>value.key!==item.key)].slice(0,maxRecent);
         // Favorite baselines advance only through the explicit checked action.
         if(!state.favorites.some(favorite=>favorite.key===item.key))state.snapshots[item.key]={seenAt:openedAt,snapshot};
-        write(state);return read();
+        write(state);
+        return options?.readBack===false?undefined:read();
       },
-      rememberChecked(username,snapshot,{seenAt=Number(now()),targetUid=''}={}){
-        const state=read(),item=trainerRef(username),favorite=state.favorites.find(value=>value.key===item.key);
-        if(!favorite||String(favorite.targetUid||'')!==String(targetUid)||!cleanSnapshot({seenAt,snapshot}))return{ok:false};
-        if(state.snapshots[item.key]?.seenAt>seenAt)return{ok:false};
-        state.snapshots[item.key]={seenAt,snapshot,targetUid};
-        try{write(state);return{ok:read().snapshots[item.key]?.seenAt===seenAt};}catch{return{ok:false};}
+      rememberCheckedBatch,
+      rememberChecked(username,snapshot,{seenAt,targetUid}={}){
+        return rememberCheckedBatch([{username,snapshot,seenAt,targetUid}]);
       },
       snapshotFor:username=>read().snapshots[trainerRef(username).key]||null,
       createTag(label){
@@ -185,7 +260,7 @@
           const timestamp=Number(now());item={...ref,...(String(targetUid).trim()?{targetUid:String(targetUid).trim()}:{}),tagIds:[],createdAt:timestamp,updatedAt:timestamp};state.favorites.push(item);created=true;
         }
         item.displayName=ref.displayName;if(String(targetUid).trim())item.targetUid=String(targetUid).trim();item.tagIds=ids;
-        item.updatedAt=Number(now());state.favorites.sort((a,b)=>a.displayName.localeCompare(b.displayName,'en',{sensitivity:'base'})||a.key.localeCompare(b.key));
+        item.updatedAt=Number(now());sortFavorites(state.favorites);
         write(state);return{ok:true,created,state:read()};
       },
       replaceSyncedOrganization({favorites=[],tags={}}={}){
@@ -203,8 +278,9 @@
         state.favorites=canonical;
         return{ok:true,state:write(state)};
       },
-      filterFavorites({query='',tagIds=[]}={}){
-        const state=read(),needle=labelIdentity(query),selected=[...new Set(tagIds.map(String))];
+      filterFavorites({query='',tagIds=[]}={},history){
+        const state=history?.owner?.uid===identity.uid&&history.owner.username===identity.username?history:read();
+        const needle=labelIdentity(query),selected=[...new Set(tagIds.map(String))];
         return state.favorites.filter(item=>{
           const tagLabels=item.tagIds.map(id=>state.tags[id]?.label||'');
           const text=labelIdentity([item.displayName,...tagLabels].join(' '));

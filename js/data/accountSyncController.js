@@ -184,9 +184,13 @@
     async function applyRemote(value,epoch){
       if(!active||epoch!==lifecycleEpoch)return;
       const accepted=acceptedSnapshot(value);
-      for(const entity of accepted.values()){
-        await journal.putEntity(entity);
-        if(!active||epoch!==lifecycleEpoch)return;
+      if(typeof journal.putEntities==='function'){
+        await journal.putEntities([...accepted.values()]);
+      }else{
+        for(const entity of accepted.values()){
+          await journal.putEntity(entity);
+          if(!active||epoch!==lifecycleEpoch)return;
+        }
       }
       if(!active||epoch!==lifecycleEpoch)return;
       acceptedEntities.clear();for(const [entityKey,entity] of accepted)acceptedEntities.set(entityKey,entity);
@@ -338,17 +342,29 @@
     }
     async function mutationReviewDecision(mutations,{freshFavoriteAddition=false}={}){
       const candidates=await journal.listRecoveryCandidates();
+      let tradeIds;
       for(const candidate of candidates){
         if(candidate.ownerUid!==owner||candidate.schemaVersion!==model.SCHEMA_VERSION||!['tradeEntry','favorite','tag'].includes(candidate.entityType))return model.failure('account-sync/recovery-evidence-invalid','Preserved evidence needs review');
+        if(candidate.entityType==='tradeEntry'){
+          // Index only this batch's ordinary trade edits. Validate each preserved
+          // identity once, in evidence order, even when its ID looks unrelated.
+          if(!tradeIds){
+            tradeIds=new Set();
+            for(const mutation of mutations)if(mutation.migration!==true&&mutation.entityType==='tradeEntry')tradeIds.add(mutation.entityId);
+          }
+          if(!tradeIds.size)continue;
+          let overlaps=tradeIds.has(candidate.entityId);
+          // Unmapped catalog evidence cannot prove independence within trades.
+          try{overlaps||=model.tradeEntryId(candidate.identity)!==candidate.entityId;}
+          catch{overlaps=true;}
+          if(overlaps)return model.failure('account-sync/entity-review-required','This item has a preserved change to review before editing');
+          continue;
+        }
         for(const mutation of mutations){
           if(mutation.migration===true)continue;
           if(mutation.entityType!==candidate.entityType)continue;
           let overlaps=mutation.entityId===candidate.entityId;
-          if(candidate.entityType==='tradeEntry'){
-            // Unmapped catalog evidence cannot prove independence within trades.
-            try{overlaps||=model.tradeEntryId(candidate.identity)!==candidate.entityId;}
-            catch{overlaps=true;}
-          }else if(candidate.entityType==='favorite'){
+          if(candidate.entityType==='favorite'){
             // A securely resolved, explicit current addition does not resolve,
             // delete or replay preserved legacy evidence. Other Favorite edits
             // still require review when they overlap that evidence.
@@ -546,7 +562,9 @@
       if(listenerState!=='healthy')return retryFailure('account-sync/listener-not-ready','The live account sync listener is not ready');
       let retried=0,firstError='';
       for(const requested of records){
-        const record=(await journal.listOperations({statuses:['blocked']})).find(item=>item.operationId===requested.operationId);
+        const record=typeof journal.getBlockedOperation==='function'
+          ?await journal.getBlockedOperation(requested.operationId,requested.key)
+          :(await journal.listOperations({statuses:['blocked']})).find(item=>item.operationId===requested.operationId);
         if(!record||!model.blockedRetryEligible(record))continue;
         const result=await dispatch(record,lifecycleEpoch,{manual:true});if(result.called)retried++;
         if(!result.ok){firstError=firstError||result.errorCode||'account-sync/network-failed';if(listenerState!=='healthy')break;}

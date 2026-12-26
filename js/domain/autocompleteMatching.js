@@ -4,6 +4,42 @@
   if(!normalizeAcText)throw new Error('Autocomplete text helpers failed to load');
 
   const AC_RESULT_LIMIT=200;
+  // Keep normalized strings only while the row is live. Picker labels and
+  // aliases can change in place when the catalog or locale changes.
+  const rowLabels=new WeakMap();
+  function normalizedDisplay(row,value){
+    if(typeof value!=='string')return normalizeAcText(value);
+    const cached=rowLabels.get(row);
+    if(cached?.value===value)return cached.display;
+    const display=normalizeAcText(value);
+    if(typeof row==='object'||typeof row==='function')rowLabels.set(row,{value,display});
+    return display;
+  }
+  function normalizedAliases(row,labels){
+    if(!labels.length)return labels;
+    const cached=rowLabels.get(row);
+    // A single alias is common. Avoid retaining two arrays for it.
+    if(labels.length===1&&typeof labels[0]==='string'){
+      const label=labels[0];
+      if(cached?.value===label)return cached.display?[cached.display]:[];
+      if(cached?.alias===label)return cached.normalizedAlias?[cached.normalizedAlias]:[];
+      const normalized=normalizeAcText(label);
+      if(cached){
+        cached.alias=label;
+        cached.normalizedAlias=normalized;
+      }
+      return normalized?[normalized]:[];
+    }
+    if(cached?.labels?.length===labels.length&&labels.every((label,index)=>label===cached.labels[index])){
+      return cached.aliases;
+    }
+    const aliases=labels.map(normalizeAcText).filter(Boolean);
+    if(cached&&labels.every(label=>typeof label==='string')){
+      cached.labels=labels;
+      cached.aliases=aliases;
+    }
+    return aliases;
+  }
   function acItemSearchText(e){
     let aliases='';
     if(/\(\?\)/.test(e.name))aliases+=' question questionmark question-mark';
@@ -41,10 +77,9 @@
         return (e.search||acItemSearchText(e)).includes(number)?50:-1;
       }
       const {query,tokens,numbers}=no===pairedNo?named:all;
-      const display=normalizeAcText(e.dn||e.displayName||e.name)||e.search||acItemSearchText(e);
+      const display=normalizedDisplay(e,e.dn||e.displayName||e.name)||e.search||acItemSearchText(e);
       if(display===query)return 1;
-      const aliases=[...(e.legacyAliases||[]),...(e.searchAliases||[]),...(e.aliases||[])]
-        .map(normalizeAcText).filter(Boolean);
+      const aliases=normalizedAliases(e,[...(e.legacyAliases||[]),...(e.searchAliases||[]),...(e.aliases||[])]);
       if(aliases.includes(query))return 2;
       if(display.startsWith(query))return 3;
       if(aliases.some(alias=>alias.startsWith(query)))return 4;

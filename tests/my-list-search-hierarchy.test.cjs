@@ -100,6 +100,42 @@ test('advanced combined scopes are explicit pressed controls and remain collapse
   assert.match(html,/else result\.innerHTML=.*workflow\.chooseScopes/);
 });
 
+test('custom search scopes preserve priority, special and compound membership and prune absent choices',()=>{
+  vm.runInNewContext(readFileSync(path.join(root,'js/domain/priorityValues.js'),'utf8'),sandbox);
+  const selected=new Set(['M','SHINY','XXL','XXS']);
+  const nodes=new Map(),result={},rendered=[];
+  const document={getElementById(id){
+    if(!nodes.has(id))nodes.set(id,{classList:{toggle(){}},replaceChildren(){this.innerHTML='';}});
+    return nodes.get(id);
+  }};
+  const panel=document.getElementById('wants-custom-search');
+  panel.querySelector=()=>result;
+  panel.querySelectorAll=()=>[];
+  const details=document.getElementById('wants-combine');
+  details.open=true;
+  const context={document,window:sandbox.window,priorityValueDomain:sandbox.window.PogoDomain.priorityValues,
+    combinedSelection:new Set(),wantsSelectionMode:false,wantsPriorityFilter:'ALL',wantsCustomScopes:selected,
+    i18nCore:{t,getLocale:()=>'en'},escHtml:String,escAttr:String,wantSectionLabel:section=>section.key,
+    updateWantsSearch(host,entries){assert.equal(host,result);rendered.push(entries.map(row=>row.name));}};
+  const source=html.slice(html.indexOf('function refreshCombinedSearch('),html.indexOf('function closeWantsListTools('));
+  vm.runInNewContext(source,context);
+  const controls=()=>[...panel.innerHTML.matchAll(/data-wants-scope="([^"]+)" aria-pressed="([^"]+)"/g)]
+    .map(([,key,pressed])=>pressed==='true'?key+'*':key);
+  const rows=[{name:'legacy'},{name:'compound',lucky:true,xxl:true},{name:'priority',p:'M',xxs:true},
+    {name:'special',p:'H',backgroundId:'art'},{name:'priority2',p:'L',xxs:true}];
+  context.refreshCombinedSearch({entries:rows});
+  assert.deepEqual(controls(),['M*','L','LUCKY','SHINY*','XXL*']);
+  assert.deepEqual([...selected],['M','SHINY','XXL']);
+  assert.deepEqual(rendered,[['compound','priority','special']]);
+  context.refreshCombinedSearch({entries:[rows[0],rows[4]]});
+  assert.deepEqual(controls(),['L']);
+  assert.equal(selected.size,0);
+  assert.match(result.innerHTML,/workflow.chooseScopes/);
+  details.open=false;
+  context.refreshCombinedSearch({entries:rows});
+  assert.equal(panel.innerHTML,'');
+});
+
 test('split and omitted searches explain exceptions without exposing raw syntax by default',()=>{
   const split=searchMarkup(['25','133']);assert.match(split,/<details class="contextual-details wants-search-details">/);assert.doesNotMatch(split,/<details[^>]* open/);
   assert.match(split,/workflow\.splitSearch/);assert.equal((split.match(/data-contextual-copy=/g)||[]).length,2);

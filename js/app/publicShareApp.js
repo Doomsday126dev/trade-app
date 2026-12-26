@@ -12,7 +12,7 @@
   let backgroundCatalogPromise=null;
   const spriteOptical=(()=>{
     const CACHE_KEY='pogoPublicSpriteOptical_v1',TARGET_FILL=0.78,MAX_SCALE=2.8,MAX_CACHE_ENTRIES=500,CONCURRENCY=2;
-    const queue=[],inflight=new Map();let active=0,cache={};
+    const queue=[],inflight=new Map();let active=0,cache={},saveTimer=null,unsaved=0;
     try{cache=JSON.parse(global.localStorage?.getItem(CACHE_KEY)||'{}')||{};}catch{}
 
     function fallbackScale(url){
@@ -22,6 +22,8 @@
       return 1.2;
     }
     function save(){
+      if(!unsaved)return;
+      clearTimeout(saveTimer);saveTimer=null;unsaved=0;
       try{
         const keys=Object.keys(cache);
         if(keys.length>MAX_CACHE_ENTRIES){
@@ -31,6 +33,16 @@
         global.localStorage?.setItem(CACHE_KEY,JSON.stringify(cache));
       }catch{}
     }
+    // Keep probe results available immediately, but bound pending writes by
+    // both batch size and elapsed time when a long queue is still loading.
+    function remember(url,entry){
+      cache[url]=entry;
+      unsaved++;
+      if(unsaved>=64||(!queue.length&&active===1))save();
+      else if(saveTimer===null)saveTimer=setTimeout(save,250);
+    }
+    global.addEventListener('pagehide',save);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
     function apply(img,entry){
       if(!img||!entry)return;
       const scale=Math.max(1,Math.min(MAX_SCALE,Number(entry.scale)||1));
@@ -69,7 +81,7 @@
     function drain(){
       while(active<CONCURRENCY&&queue.length){
         const task=queue.shift();active++;
-        analyze(task.url).then(entry=>{cache[task.url]=entry;save();task.resolve(entry);})
+        analyze(task.url).then(entry=>{remember(task.url,entry);task.resolve(entry);})
           .finally(()=>{active--;inflight.delete(task.url);drain();});
       }
     }
@@ -162,14 +174,25 @@
       if(!response.ok)throw Error('background-catalogue-unavailable');
       const catalog=global.BackgroundEditorAdapter.readCatalogue(await response.json(),{resolveEntry:id=>backgroundName(id)?{name:backgroundName(id)}:null});
       if(!catalog.loaded||catalog.releaseScope!=='verified-subset')throw Error('background-catalogue-unavailable');
-      return catalog;
+      // Index the validated catalogue once for both validation and rendering,
+      // retaining the original order of gender-specific and neutral records.
+      const recordsById=new Map();
+      for(const record of catalog.records){
+        if(!recordsById.has(record.catalogId))recordsById.set(record.catalogId,[]);
+        recordsById.get(record.catalogId).push(record);
+      }
+      return recordsById;
     })().catch(error=>{backgroundCatalogPromise=null;throw error;});
     return backgroundCatalogPromise;
   }
   async function resolveBackgroundRows(snapshot,databaseSdk,database){
     if(snapshot.version!==3)return[];
-    const catalog=await backgroundCatalog();
-    const matches=row=>catalog.records.filter(record=>record.id===row.backgroundId&&record.catalogId===row.catalogId&&record.shiny===row.shiny&&record.category===(row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist')&&(!record.gender||record.gender===row.gender));
+    const recordsById=await backgroundCatalog();
+    const matches=row=>{
+      const category=row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist';
+      return (recordsById.get(row.catalogId)||[]).filter(record=>record.id===row.backgroundId&&
+        record.shiny===row.shiny&&record.category===category&&(!record.gender||record.gender===row.gender));
+    };
     const protocol=global.BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:row=>matches(row).length>0});
     const rows=await global.BackgroundEditorAdapter.readV3({snapshot,validateEntries:protocol.validate,readPublic:async path=>{
       diagnostics.events.push('read:current-public-background');

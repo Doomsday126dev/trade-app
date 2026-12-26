@@ -209,14 +209,40 @@
     }
     const serialize=ids=>syntax.serializeQuery(syntax.safeTransferQuery(ids),gameLocale);
     const groups=[];let pending=[];
-    for(const id of qualified.candidateSpecies){
-      if(pending.length&&serialize([...pending,id]).length>budget){groups.push(pending);pending=[];}
-      pending.push(id);
-      if(serialize(pending).length>budget)return failure('character_budget_too_small',{speciesId:id,characterBudget:budget});
+    // Evaluated candidates are sorted, unique species IDs. Only the new ID
+    // and its separator change the length of a partially built command.
+    const ids=qualified.candidateSpecies;
+    const canMeasure=syntax===root.pokemonGoSearchSyntax&&Array.isArray(ids)&&
+      ids.every((id,i)=>speciesId(id)===id&&(!i||id>ids[i-1]));
+    if(canMeasure){
+      const prefixLength=syntax.queryPrefix(syntax.safeTransferQuery([]),gameLocale).length;
+      const separatorLength=syntax.OPERATORS.list.length;
+      let length=prefixLength;
+      for(const id of ids){
+        const digits=String(id).length;
+        if(pending.length&&length+separatorLength+digits>budget){
+          groups.push(pending);pending=[];length=prefixLength;
+        }
+        length+=digits+(pending.length?separatorLength:0);
+        if(length>budget)return failure('character_budget_too_small',{speciesId:id,characterBudget:budget});
+        pending.push(id);
+      }
+    }else{
+      // Custom serializers and noncanonical inputs can change earlier tokens.
+      for(const id of ids){
+        if(pending.length&&serialize([...pending,id]).length>budget){groups.push(pending);pending=[];}
+        pending.push(id);
+        if(serialize(pending).length>budget)return failure('character_budget_too_small',{speciesId:id,characterBudget:budget});
+      }
     }
     if(pending.length)groups.push(pending);
-    const commands=Object.freeze(groups.map((ids,index)=>Object.freeze({index,species:Object.freeze([...ids]),value:serialize(ids)})));
-    return Object.freeze({...qualified,binding,bindingFingerprint,status:'ready',gameLocale,characterBudget:budget,commands,executable:true});
+    const commands=[];
+    for(const species of groups){
+      const value=serialize(species);
+      if(value.length>budget)return failure('character_budget_too_small',{speciesId:species[species.length-1],characterBudget:budget});
+      commands.push(Object.freeze({index:commands.length,species:Object.freeze(species),value}));
+    }
+    return Object.freeze({...qualified,binding,bindingFingerprint,status:'ready',gameLocale,characterBudget:budget,commands:Object.freeze(commands),executable:true});
   }
 
   function bindingMatches(expected,current){

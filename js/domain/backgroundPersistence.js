@@ -69,6 +69,12 @@ function createProtocol({db,token,isEligible,bounded=false}){
  },
  async resume(expectedRevision,entries){validate(entries);if(bounded){const r=await this.save(expectedRevision,entries,'',true);return{...r,status:r.ok?200:409};}const revision=expectedRevision+1;return db('PATCH',path,{mode:'active',head:revision,['snapshots/r'+revision]:{entriesJson:JSON.stringify(entries)}});},
  async receipt(revision){const r=await db('GET',path+'/snapshots/'+revision);return r.status===200?r.value:null;},
+ ...(bounded?{
+  async receiptId(revision){
+   const r=await db('GET',path+'/snapshots/'+revision+'/opId');
+   return r.status===200?r.value:null;
+  }
+ }:{}),
  async publish(revision){return db('PUT',path+'/published/'+revision,true);},
  async read(revision){const r=await db('GET',path+'/snapshots/'+revision);if(r.status!==200)throw Error('snapshot-unavailable');const entries=JSON.parse(r.value.entriesJson);return validate(entries);}
  });
@@ -104,7 +110,19 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
   const op=copy(state.pending);
   // Save intent is durable before dispatch. Failed/uncertain outcomes retain it.
   const remote=await readHead();check();
-  if(remote===op.base+1){const rows=await protocol.read('r'+remote);const receipt=protocol.receipt?await protocol.receipt('r'+remote):null;check();if((!op.opId||receipt?.opId===op.opId)&&JSON.stringify(rows)===JSON.stringify(op.entries)){state={head:remote,entries:rows,pending:null};persist();return{ok:true,recovered:true};}}
+  if(remote===op.base+1){
+   const revision='r'+remote;
+   const rows=await protocol.read(revision);
+   // A newer write can retire this revision after the rows were read.
+   // Keep the second observation, fetching only the operation ID when supported.
+   const receiptId=op.opId&&typeof protocol.receiptId==='function'
+    ?await protocol.receiptId(revision)
+    :(await protocol.receipt?.(revision))?.opId;
+   check();
+   if((!op.opId||receiptId===op.opId)&&JSON.stringify(rows)===JSON.stringify(op.entries)){
+    state={head:remote,entries:rows,pending:null};persist();return{ok:true,recovered:true};
+   }
+  }
   if(remote!==op.base)return{ok:false,code:'conflict',pending:true};
   let result;try{result=await protocol.save(op.base,op.entries,op.opId);}catch(error){return{ok:false,code:'transport-unknown',pending:true};}check();
   if(!result.ok)return{ok:false,code:result.code,pending:true};state={head:op.base+1,entries:op.entries,pending:null};persist();return{ok:true};
@@ -198,12 +216,13 @@ function createEditorAdapter({repository,uid,catalogForId,currentUid}){
    check(owner);const s=repository.snapshot();
    if(s.pending)throw Error('pending-intent');
    if(!Array.isArray(targets)||!targets.length)throw Error('invalid-records');
+   const keys=s.entries.map(key),available=new Set(keys);
    const ids=new Set();
    for(const target of targets){
-    if(!target||target.revision!==s.head||!s.entries.some(r=>key(r)===target.key))throw Error('stale-entry');
+    if(!target||target.revision!==s.head||!available.has(target.key))throw Error('stale-entry');
     ids.add(target.key);
    }
-   accept(await repository.replace(s.entries.filter(r=>!ids.has(key(r)))));
+   accept(await repository.replace(s.entries.filter((_,index)=>!ids.has(keys[index]))));
    check(owner);return{removed:ids.size};
   },
   async remove(owner,id,revision){check(owner);const s=repository.snapshot();if(s.head!==revision||!s.entries.some(r=>key(r)===id))throw Error('stale-entry');accept(await repository.replace(s.entries.filter(r=>key(r)!==id)));check(owner);},

@@ -788,11 +788,11 @@ function revealSavedWant(){
   row?.querySelector('.wants-name')?.focus({preventScroll:true});
   row?.scrollIntoView({block:'center'});
 }
-function focusWantRow(row){
+function focusWantRow(row,block='center'){
   if(!row)return;
   const control=row.querySelector(wantsSelectionMode?'.wants-select':'.wants-name');
   control.focus({preventScroll:true});
-  row.scrollIntoView({block:'center',inline:'nearest'});
+  row.scrollIntoView({block,inline:'nearest'});
 }
 function onWantsSearchKey(event){
   if(event.isComposing||event.keyCode===229)return;
@@ -1025,7 +1025,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
     const label=stringHtmlUi.pokemonLabelHtml(display);
     const attrKey=escAttr(key),description=productShareDescription(e);
     template.innerHTML=`<article class="myrow wants-row${selected?' wants-selected':''}" data-dex="${dex||''}" data-name="${escAttr(e.name)}" data-priority="${priority}" data-wants-section="${escAttr(section.key)}">
-      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
+      <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked,this)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
       ${compact?'':`<div class="mctrl"><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
@@ -1215,6 +1215,7 @@ function refreshCombinedSearch(model=productDeclarations()){
   const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
+  if(!toolbar.hidden)watchSelectionTools(toolbar);
   toolbar.classList.toggle('has-selection',selected.length>0);
   document.getElementById('wants-select-toggle').hidden=wantsSelectionMode||selected.length>0;
   document.getElementById('combined-selected-count').textContent=selected.length?i18nCore.t('workflow.selected',{count:selected.length}):i18nCore.t('workflow.select');
@@ -1231,11 +1232,18 @@ function refreshCombinedSearch(model=productDeclarations()){
   document.getElementById('wants-remove-selected').hidden=!selected.length;
   document.getElementById('tab-mylist').classList.toggle('wants-selecting',wantsSelectionMode||selected.length>0);
   const selectedHost=document.getElementById('combined-search');selectedHost.hidden=!selected.length;
-  if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'));else selectedHost.replaceChildren();
+  if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'),{copyLabel:i18nCore.t('selection.copySearch')});
+  else selectedHost.replaceChildren();
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
-  const allSections=window.PogoDomain.priorityValues.tradeSections(model.entries);
-  const scopes=['H','M','L','LUCKY','SHINY','XXL','XXS'].filter(key=>allSections.some(section=>section.key===key||(!section.priority&&section.flags.includes(key.toLowerCase()))));
+  // Only scope membership matters here. A compound section can enable multiple controls.
+  const sectionKeys=new Set();
+  for(const entry of model.entries)sectionKeys.add(priorityValueDomain.tradeSectionKey(entry));
+  const available=new Set();
+  for(const key of sectionKeys){
+    for(const scope of key.split('+'))available.add(scope);
+  }
+  const scopes=['H','M','L','LUCKY','SHINY','XXL','XXS'].filter(key=>available.has(key));
   for(const key of wantsCustomScopes)if(!scopes.includes(key))wantsCustomScopes.delete(key);
   const signature=JSON.stringify([i18nCore.getLocale(),scopes]);
   if(advanced._scopeSignature!==signature||!advanced.childElementCount){
@@ -1275,22 +1283,53 @@ document.addEventListener('click',event=>{
   if(tools?.open&&!tools.contains(event.target))closeWantsListTools();
 });
 function toggleWantsCustomScope(key){if(wantsCustomScopes.has(key))wantsCustomScopes.delete(key);else wantsCustomScopes.add(key);refreshCombinedSearch();}
+// Keep actions in reach on long lists. At large text sizes, split copy strings
+// or a short visual viewport can make the toolbar too tall to pin safely.
+function watchSelectionTools(toolbar){
+  if(toolbar.dataset.watching||typeof ResizeObserver!=='function')return;
+  const page=document.getElementById('tab-mylist'),tabs=document.querySelector('#app > .tabs');
+  const viewport=window.visualViewport;
+  function fit(){
+    const height=toolbar.offsetHeight;
+    if(!height){document.body.classList.remove('selection-pinned');return;}
+    const nav=getComputedStyle(tabs);
+    const top=nav.position==='sticky'?parseFloat(nav.top)+tabs.offsetHeight:0;
+    const available=(viewport?.height||innerHeight)-top-(nav.position==='fixed'?tabs.offsetHeight:0);
+    const pin=height<=available/3&&available-height>=240&&(!viewport||viewport.scale===1);
+    document.body.classList.toggle('selection-pinned',pin);
+    if(!pin)return;
+    const padded=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+    page.style.setProperty('--selection-top',top+'px');
+    page.style.setProperty('--selection-clearance',Math.max(12,top+height-padded+12)+'px');
+  }
+  toolbar.dataset.watching='true';
+  const observer=new ResizeObserver(fit);
+  observer.observe(toolbar);
+  observer.observe(tabs);
+  (viewport||window).addEventListener('resize',fit);
+}
 function startWantsSelection(){
   wantsSelectionMode=true;renderMyList();
-  document.querySelector('#wants-selection-tools [data-i18n="removal.selectMatching"]')?.focus();
+  const first=document.querySelector('#combined-list .wants-row');
+  // Start on a single choice. Space must not select an entire large list by default.
+  if(first)focusWantRow(first,'nearest');
+  else document.querySelector('#wants-selection-tools [data-i18n="workflow.clear"]')?.focus();
 }
 function clearWantsSelection(){
   combinedSelection.clear();wantsSelectionMode=false;renderMyList();
   document.getElementById('wants-select-toggle').focus();
 }
-function shareWantsSelection(){openProductShare('image',combinedSelection);}
-function selectCombinedGroup(index,selected){
+function shareWantsSelection(){openProductShare('image',combinedSelection,document.getElementById('wants-selection-share'));}
+function selectCombinedGroup(index,selected,checkbox){
   const model=productDeclarations(),groups=combinedGroups(model);
   const group=typeof index==='string'?groups.find(g=>combinedKey(g[0])===index):groups[index];
   for(const entry of group||[]){const key=productSelectionKey(entry);if(selected)combinedSelection.add(key);else combinedSelection.delete(key);}
   wantsSelectionMode=true;
   document.querySelectorAll('#combined-list .wants-row').forEach(row=>{const input=row.querySelector('input');if(input.dataset.group===(typeof index==='string'?index:combinedKey(group?.[0]||{})))input.checked=selected;row.classList.toggle('wants-selected',input.checked);});
   refreshCombinedSearch(model);
+  // The action bar and hidden-items notice can each add a line above a checked row.
+  // Keep its controls clear of either fixed navigation bar without moving focus.
+  checkbox?.closest('.wants-row')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
 }
 let wantsPickerItems=[],wantsPickerLocale='';
 function showWantsPickerEmpty(input,show){
@@ -1456,6 +1495,7 @@ function combinedBackgroundBatchRows(){
 function renderCombinedBackgroundBatch(){
   const draft=combinedEditor,toggle=document.getElementById('combined-background-batch-toggle'),panel=document.getElementById('combined-background-batch');
   if(!draft||!toggle||!panel)return;
+  document.getElementById('combined-open-saved').disabled=!!draft.saving;
   const rows=combinedBackgroundBatchRows(),canBatch=!draft.entries.length&&(rows.length>1||draft.backgroundBatch);
   if(!canBatch)draft.backgroundBatch=false;
   const active=!!draft.backgroundBatch,busy=!!draft.saving,paused=!!(BACKGROUND_ROLLOUT.enabled&&backgroundOwnerRuntime?.paused);
@@ -1548,6 +1588,7 @@ function combinedAllowedGenders(name){
 function refreshCombinedGenderOptions(savedValue){
   refreshCombinedShinyAvailability();
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
+  const previousGender=select.value;
   const allowed=combinedAllowedGenders(name);
   const value=savedValue===undefined?select.value:savedValue,conflict=value&&!allowed.includes(value);
   const preserve=conflict&&combinedEditor?.entries?.length>0;
@@ -1563,7 +1604,8 @@ function refreshCombinedGenderOptions(savedValue){
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
   renderCombinedPokemonSummary();
-  refreshCombinedBackgroundChoices();
+  // Shiny availability already refreshed the choices for the previous gender.
+  if(select.value!==previousGender)refreshCombinedBackgroundChoices();
   if(preserve&&select.closest('details'))select.closest('details').open=true;
 }
 
@@ -1581,6 +1623,49 @@ function renderWantContext(){
   if(document.querySelector('.combined-priority-field').hidden)labels.push(i18nCore.t('order.special'));
   if(!document.getElementById('combined-preferences').open&&document.getElementById('combined-note').value.trim())labels.push(i18nCore.t('want.hasNote'));
   context.textContent=labels.join(' · ');context.hidden=!labels.length;
+}
+// Only a plain want for this exact catalog ID can block a plain Add.
+// Old list and board lanes can also carry genuinely different requests.
+function existingPlainWant(uid,catalogId,values){
+  const rows=accountSyncCanonicalEntities.filter(e=>!e.deleted&&e.ownerUid===uid&&e.identity?.catalogId===catalogId&&
+    (e.identity.surface==='my-list'&&accountSyncProduct.MY_LIST_LANES.includes(e.identity.lane)||
+     ['my-list','special-board'].includes(e.identity.surface)&&e.identity.lane==='looking-for'));
+  const managed=rows.find(e=>e.identity.surface==='my-list'&&e.identity.lane==='looking-for');
+  if(managed)return managed;
+  if(!values)return rows.length===1?rows[0]:null;
+  return rows.find(e=>Object.entries(values).every(([key,value])=>key==='sortOrder'||e.values[key]===value));
+}
+function showSavedWant(name,match){
+  const draft=combinedEditor,notice=document.getElementById('combined-existing');
+  const id=name&&!draft?.entries.length&&!draft?.backgroundAddOrigin&&!draft?.backgroundBatch&&
+    draft?.reviewedName===name&&!document.getElementById('combined-background').value&&accountSyncProjectionReady()&&
+    accountSyncCatalogIdentity('wishlist',name)?.catalogId;
+  const saved=id&&(match||existingPlainWant(draft.uid,id));
+  notice.hidden=!saved;
+  if(draft)draft.savedWant=saved||null;
+  const error=document.getElementById('combined-error');
+  if(!saved&&error.dataset.duplicate)wantDecision.inform('',true);
+}
+function editSavedWant(){
+  const draft=combinedEditor,source=draft?.savedWant,values=draftRecovery.editorState();
+  if(!source||!values||draft.saving||draft.entries.length||draft.backgroundAddOrigin||draft.backgroundBatch||
+    values.background||!values.reviewed||values.name!==draft.reviewedName||_modalActiveId!=='combined-editor-modal')return;
+  const changed=()=>wantDecision.inform(i18nCore.t('phase2.changed'),true);
+  if(!accountSyncProjectionReady()||draft.sessionGeneration!==_sessionTransientGeneration||
+    source.ownerUid!==draft.uid||source.identity.catalogId!==accountSyncCatalogIdentity('wishlist',values.name)?.catalogId)return changed();
+  const live=managedAccountSyncRuntime.controller.getEntity('tradeEntry',source.entityId);
+  if(!live||accountSyncModel.canonicalJson(live)!==accountSyncModel.canonicalJson(source))return changed();
+  const model=productDeclarations();
+  if(draft.before!==JSON.stringify(model.entries))return changed();
+  const group=combinedGroups(model).find(rows=>rows.some(entry=>entry.name===values.name&&!entry.isBackgroundV2&&
+    [entry,...entry.aliases||[]].some(row=>combinedSourceEntity(row)?.entityId===source.entityId)));
+  if(!group)return changed();
+  // Switch explicitly. Never apply the attempted Add over the saved entry.
+  const preserveDraft=values.chosen||!!values.note||!!values.mod||!!values.gender||values.shiny||values.lucky||values.xxl||values.xxs;
+  const returnFocus=_modalPrevFocus;
+  closeModal('combined-editor-modal',{preserveDraft});
+  openCombinedEditor(combinedKey(group[0]),{returnFocus});
+  if(preserveDraft)wantDecision.inform(i18nCore.t('addFlow.draftKept'));
 }
 const combinedArtwork=new WeakMap();
 function renderCombinedPokemonSummary(){
@@ -1603,6 +1688,7 @@ function renderCombinedPokemonSummary(){
     if(none.hidden&&document.getElementById('combined-priority').value===''){setCombinedPriority('H');combinedEditor.priorityChosen=false;}
   }
   host.classList.toggle('choosing',!show);field.hidden=show;
+  showSavedWant(show?input.value:'');
   if(!show)return;
   const name=input.value,gender=document.getElementById('combined-gender').value,shiny=document.getElementById('combined-shiny').checked;
   document.getElementById('combined-identity-name').textContent=maxPresentationName(pokemonDisplayName(entry)||name);
@@ -1636,7 +1722,7 @@ function renderCombinedPokemonSummary(){
 function changeCombinedPokemon(){
   if(combinedEditor?.entries?.length)return;
   const field=document.getElementById('combined-name-field');field.dataset.editing='true';field.hidden=false;
-  document.getElementById('combined-identity').classList.add('choosing');
+  document.getElementById('combined-identity').classList.add('choosing');showSavedWant('');
   const input=document.getElementById('combined-name');input.focus();input.select();
 }
 function submitCombinedEditor(){
@@ -1712,6 +1798,22 @@ function ensureAddFlowStyles(){
 .add-flow-search #combined-name-field{position:relative}
 .add-flow-search{margin-bottom:16px}
 .add-flow-intro{font:14px/1.4 var(--font);margin:0 0 8px;color:var(--muted)}
+#combined-existing{
+  display:flex;align-items:center;gap:0 4px;background:var(--accent-soft);margin-bottom:12px;
+  border-radius:var(--radius-md);color:var(--text);font:var(--type-meta);
+}
+#combined-editor-modal #combined-existing #combined-error[data-duplicate]{
+  margin:0;padding:8px 0 8px 12px;background:none;color:inherit;overflow-wrap:anywhere;
+  flex:1.4;min-width:0;max-height:none;
+}
+#combined-existing #combined-error+#combined-open-saved span{display:none}
+#combined-open-saved{
+  display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;
+  min-height:44px;padding:8px 12px;border:0;border-radius:var(--radius-md);overflow-wrap:anywhere;
+  background:none;color:inherit;font:inherit;cursor:pointer;text-align:start;
+}
+#combined-open-saved strong{text-align:end;font-weight:680;color:var(--ac2);margin-inline-start:auto}
+#combined-open-saved:is(:hover,:focus-visible) strong{text-decoration:underline}
 #combined-editor-modal #combined-error{flex:none}
 #combined-editor-modal #combined-error:empty{display:none}
 #combined-editor-modal #combined-error:not(:empty){
@@ -1906,6 +2008,9 @@ function ensureAddFlowStyles(){
     if(event.key.startsWith('Arrow')&&event.target.type==='radio')pane.classList.add('radio-keys');
   });
   pane.addEventListener('pointerdown',()=>pane.classList.remove('radio-keys'));
+  pane.addEventListener('input',()=>{
+    if(document.getElementById('combined-error').dataset.duplicate)wantDecision.inform('',true);
+  });
   const header=document.getElementById('combined-identity');
   // Keep at least half the pane for the fields. A multi-line heading
   // can otherwise hide the focused disclosure at enlarged text sizes.
@@ -1953,9 +2058,15 @@ function openCombinedEditor(index,options={}){
   }))return;
   wantDecision.clear();wantDecision.inform('',true);
   ensureAddFlowStyles();
-  const entries=typeof index==='string'?combinedGroups().find(g=>combinedKey(g[0])===index):Number.isInteger(index)?combinedGroups()[index]:[];
+  // Resolve the clicked rows and capture their draft baseline from one model.
+  const model=productDeclarations();
+  let entries=[];
+  if(typeof index==='string'){
+    entries=model.entries.filter(entry=>combinedKey(entry)===index);
+    if(!entries.length)return;
+  }else if(Number.isInteger(index))entries=combinedGroups(model)[index];
   if(index!==undefined&&!entries)return;
-  combinedEditor={owner:cur,uid:auth?.currentUser?.uid,sessionGeneration:_sessionTransientGeneration,entries:accountSyncClone(entries||[]),backgroundBatch:false,backgroundSelection:[],saving:false,before:JSON.stringify(productDeclarations().entries)};
+  combinedEditor={owner:cur,uid:auth?.currentUser?.uid,sessionGeneration:_sessionTransientGeneration,entries:accountSyncClone(entries||[]),backgroundBatch:false,backgroundSelection:[],saving:false,before:JSON.stringify(model.entries)};
   ensureCombinedBackgroundBatchControls();
   combinedEditor.sourceEntities=accountSyncClone([...new Map((entries||[]).flatMap(e=>[e,...e.aliases||[]]).filter(e=>!e.isBackgroundV2&&e.ref?.surface!=='background-prototype').map(combinedSourceEntity).filter(Boolean).map(e=>[e.entityId,e])).values()]);
   combinedEditor.baseVersion=draftRecovery.version(entries);
@@ -2139,9 +2250,10 @@ const wantDecision=(()=>{
     const status=field('combined-error');
     // Field and save errors belong above the actions. Only a held change
     // belongs with the identity of the entry that needs review.
-    if(status.parentElement.classList.contains('add-flow-layout')){
+    if(status.parentElement.classList.contains('add-flow-layout')||status.dataset.duplicate){
       field('combined-save').closest('.mact').before(status);
     }
+    delete status.dataset.duplicate;
     status.classList.toggle('want-notice',!problem);
     status.textContent=message;status.scrollTop=0;
   }
@@ -2362,11 +2474,17 @@ async function saveCombinedEditor(remove=false){
   // A same-owner session restart can leave this exact form open. Surface
   // its stale-state error, but require sessionCurrent() for every commit.
   const current=()=>draft===combinedEditor&&draft.owner===cur&&draft.uid===auth?.currentUser?.uid;
-  const fail=key=>{
+  const fail=(key,duplicate)=>{
     if(!current())return;
     if(key==='accountSync.editReview'&&draft.sourceEntities?.length)wantDecision.blocked();
     else wantDecision.inform(i18nCore.t(key),true);
     draft.saving=false;button.disabled=false;renderCombinedBackgroundBatch();
+    if(duplicate){
+      showSavedWant(name,duplicate);
+      const notice=document.getElementById('combined-existing');
+      if(!notice.hidden){error.dataset.duplicate='true';notice.prepend(error);}
+      document.querySelector('#combined-editor-modal .add-flow-layout').scrollTop=0;
+    }
     if(!error.querySelector('#review-earlier-want')){
       error.scrollIntoView({block:'nearest'});error.focus({preventScroll:true});
     }
@@ -2496,8 +2614,11 @@ async function saveCombinedEditor(remove=false){
         }
       }else if(sides.includes(side)){
         const identity={surface:'my-list',lane:side==='lf'?'looking-for':'for-trade',catalogId:catalog.catalogId},entityId=accountSyncModel.tradeEntryId(identity);
-        if(accountSyncCanonicalEntities.some(e=>e.entityId===entityId&&!e.deleted))return fail('addFlow.duplicate');
-        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values:accountSyncProduct.tradeValues({...changes,sortOrder:newRank??0,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''})});
+        const values=accountSyncProduct.tradeValues({...changes,sortOrder:newRank??0,p:side==='lf'&&priority!=='mixed'?priority:'',gender:changes.gender||_nameToSpriteEntry(name).gender||''});
+        const duplicate=existingPlainWant(draft.uid,catalog.catalogId,values);
+        if(duplicate)return fail('addFlow.duplicate',duplicate);
+        if(accountSyncCanonicalEntities.some(e=>e.entityId===entityId&&!e.deleted))return fail('phase2.changed');
+        mutations.push({kind:'add',entityType:'tradeEntry',entityId,identity,values});
       }
     }
     if(!mutations.length){closeModal('combined-editor-modal');return;}
@@ -5221,7 +5342,8 @@ function publicLinkPublicationState(ignoreBusy=false){
 }
 function refreshPublicLinkAction(){
   const button=document.getElementById('share-link-action');if(!button)return;
-  const state=publicLinkPublicationState(),feedbackState=publicLinkBusy?publicLinkPublicationState(true):state,feedback=publicLinkFeedback;
+  const state=publicLinkPublicationState(),feedback=publicLinkFeedback;
+  const feedbackState=publicLinkBusy&&feedback?publicLinkPublicationState(true):state;
   if(feedback&&(feedback.token!==activePublicShareHydrationToken||feedback.uid!==auth?.currentUser?.uid||feedback.username!==cur||feedback.contentKey!==feedbackState.contentKey||feedback.scope!==productShareScope||feedback.listType!==myListType))clearPublicLinkFeedback();
   const keys={current:'share.copyLink',changed:'share.updateCopyLink',first:'product.publishCopy',pending:'share.syncPending',publishing:'product.publishing',copying:'share.copyingLink',invalid:'share.checkListDetails',unavailable:'share.linkUnavailable',failed:'share.retryCopyLink'};
   button.dataset.publicationState=state.kind;button.dataset.i18n=keys[state.kind];button.textContent=i18nCore.t(keys[state.kind]);button.disabled=!!state.disabled||productShareScope!=='full';
@@ -6485,7 +6607,7 @@ async function writeListItem(type,u,name,value){
 }
 function refreshAddPokemonChoices(type,u){
   if(type!==myListType||u!==cur)return;
-  buildAcItems();
+  if(document.getElementById('ac-input'))buildAcItems();
   renderAddTray();
   const input=document.getElementById('ac-input');
   const dd=document.getElementById('ac-dropdown');
@@ -7699,9 +7821,9 @@ function renderLoginUserSuggestions(open=true){
   const box=document.getElementById('login-user-suggestions');
   if(!input||!box)return;
   const q=String(input.value||'').trim().toLowerCase();
-  const directoryState=managedLoginDirectory.snapshot(),states=loginDirectoryDomain.STATES;
-  const failed=directoryState.status===states.ERROR;
-  const loading=directoryState.status===states.LOADING||directoryState.status===states.IDLE;
+  const directoryStatus=managedLoginDirectory.status(),states=loginDirectoryDomain.STATES;
+  const failed=directoryStatus===states.ERROR;
+  const loading=directoryStatus===states.LOADING||directoryStatus===states.IDLE;
   if(!loading&&document.getElementById('login-err')?.dataset.i18n==='login.directoryLoading')loginFeedback();
   const recovery=document.getElementById('login-directory-recovery');
   if(failed){
@@ -7715,7 +7837,7 @@ function renderLoginUserSuggestions(open=true){
   recovery.hidden=!failed;
   const hint=document.getElementById('login-user-hint');
   if(!open){hint.hidden=true;hideLoginUserSuggestions();return;}
-  const scored=directoryState.status===states.LOADED
+  const scored=directoryStatus===states.LOADED
     ?managedLoginDirectory.suggestions(q,{limit:12,compare:alphaCompare})
     :[];
   loginUserFiltered=scored.map(item=>item.name);
@@ -7838,7 +7960,10 @@ async function changeInterfaceLocale(locale){
   if(cur){
     const active=activeTabName();
     updateAvatarPreview(document.getElementById('prof-av-input')?.value||'');
-    if(active==='mylist'){buildAcItems();renderMyList();}
+    if(active==='mylist'){
+      if(document.getElementById('ac-input'))buildAcItems();
+      renderMyList();
+    }
     else if(active==='find')renderFindTrainer();
     else if(active==='updates')renderUpdates();
     else if(active==='schedule')renderEventsOnly();
@@ -7887,10 +8012,10 @@ function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
 }
-function renderTrainerGroups(){
+function renderTrainerGroups(history){
   const host=document.getElementById('trainer-groups'),store=ensureTrainerHistoryStore();
   if(!host||!store)return;
-  const state=store.read();
+  const state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:store.read();
   if(trainerDiscoveryMode==='compare'){
     // Preserve the actual controls when a shared list closes or a shell
     // render repeats. Invalidate them on a new fetch, account or membership.
@@ -7927,15 +8052,27 @@ function renderTrainerGroups(){
   const members=state.favorites.filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
   for(const el of document.querySelectorAll('#favorite-trainers'))el.hidden=isOpen;
   const countLabel=count=>groupText('memberCount',{count:i18nCore.formatNumber(count)});
-  const groupRow=item=>{
-    const favorites=state.favorites.filter(member=>item.id==='favorites'||member.tagIds.includes(item.id));
+  // A favorite can belong to several groups. Resolve its update once for
+  // this overview, using the same freshness and identity checks for every tag.
+  const updatedKeys=new Set();
+  if(!isOpen){
     const cache=ensureFavoriteShareSessionCache();
-    const model=tradeListComparisonDomain.groupWants(favorites.map(member=>{
+    const model=tradeListComparisonDomain.groupWants(state.favorites.map(member=>{
       const record=cache?.peek?.(member),bound=record?.targetUid===(member.targetUid||'');
       const baseline=state.snapshots[member.key],sameTarget=baseline&&baseline.targetUid===(member.targetUid||'');
-      return {...member,...(bound?record:{status:'unavailable'}),entries:bound&&record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],previous:sameTarget?groupSnapshotEntries(member.displayName,baseline.snapshot):null};
+      // An update needs a published share and a previous check for this trainer.
+      if(!bound||!sameTarget||!['published','published_empty'].includes(record.status))return {...member,status:'unavailable'};
+      return {...member,...record,
+        entries:record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],
+        previous:groupSnapshotEntries(member.displayName,baseline.snapshot)};
     }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
-    const updated=model.members.filter(member=>member.status==='available'&&member.changes?.updated&&!member.changes.first).length;
+    for(const member of model.members){
+      if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
+    }
+  }
+  const groupRow=item=>{
+    const favorites=state.favorites.filter(member=>item.id==='favorites'||member.tagIds.includes(item.id));
+    const updated=favorites.filter(member=>updatedKeys.has(member.key)).length;
     return `<button type="button" class="group-row" data-group-open-id="${escAttr(item.id)}"><span class="group-row-copy"><strong>${escHtml(item.label)}</strong><span>${escHtml(countLabel(favorites.length))}${updated?` · <span class="group-update">${escHtml(groupText('updatedTrainers',{count:updated}))}</span>`:''}</span></span>${uiIconMarkup('chevron-down','ui-icon group-open-icon')}</button>`;
   };
   host.innerHTML=`<div class="trainer-section-heading"><h2 id="trainer-groups-title">${escHtml(isOpen?(tag?.label||groupText('favorites')):groupText('title'))}</h2><span>${escHtml(isOpen?countLabel(members.length):groupText(accountSyncProjectionReady()?'synced':'local'))}</span></div>
@@ -7953,14 +8090,19 @@ function renderTrainerGroups(){
   else if(focusMember)[...host.querySelectorAll('[data-group-member]')].find(input=>input.dataset.groupMember===focusMember)?.focus({preventScroll:true});
   else if(focusForm){const input=host.querySelector(`[data-group-form="${focusForm}"] input`);input?.focus({preventScroll:true});if(selection)input?.setSelectionRange(...selection);}
 }
+function trainerGroupMembers(state){
+  return (state?.favorites||[]).filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
+}
+function trainerGroupRecord(item){
+  return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
+}
 function trainerGroupModel(scope=trainerGroupState.scope){
   const state=ensureTrainerHistoryStore()?.read();
-  const members=(state?.favorites||[]).filter(item=>trainerGroupState.id==='favorites'||item.tagIds.includes(trainerGroupState.id));
-  return tradeListComparisonDomain.groupWants(members.map(item=>{
-    const record=trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
+  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+    const record=trainerGroupRecord(item);
     const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
     return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
-  }),{scope,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
 }
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
@@ -7973,10 +8115,22 @@ function groupChangeLabel(member){
   return changes.updated?groupText('updated',{count:changes.added.length,top:changes.newTop.length}):groupText('unchanged');
 }
 function groupAgeLabel(member){return groupText(Number(member.updatedAt)>0&&member.updatedAt<=Date.now()?'aged':'dateUnknown');}
-function groupMemberStatus(member){
+function groupMemberStatus(member,dates){
   const parts=[groupChangeLabel(member)];
   if(member.status==='available'&&member.aged)parts.push(groupAgeLabel(member));
-  if(member.updatedAt)parts.push(i18nCore.formatDate(new Date(member.updatedAt),{dateStyle:'medium'}));
+  if(member.updatedAt){
+    const date=new Date(member.updatedAt);
+    if(!dates)parts.push(i18nCore.formatDate(date,{dateStyle:'medium'}));
+    else if(Number.isNaN(date.getTime()))parts.push('');
+    else{
+      const locale=i18nCore.getLocale();
+      if(!dates.formatter||dates.locale!==locale){
+        dates.formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
+        dates.locale=locale;
+      }
+      parts.push(dates.formatter.format(date));
+    }
+  }
   return parts.join(' · ');
 }
 function groupUpdateCount(model){
@@ -7992,12 +8146,12 @@ function markTrainerWantsChecked(username=''){
   if(!view||!store||trainerGroupState.busy||view.review!==trainerGroupReviewSignature(model)){
     renderTrainerGroupResults();return;
   }
-  let failed=false;
+  const checks=[];
   for(const member of model.members){
     if(member.status!=='available'||username&&username!==member.displayName)continue;
-    const result=store.rememberChecked(member.displayName,member.listSnapshot,{seenAt:member.fetchedAt,targetUid:member.targetUid||''});
-    if(!result.ok)failed=true;
+    checks.push({username:member.displayName,snapshot:member.listSnapshot,seenAt:member.fetchedAt,targetUid:member.targetUid||''});
   }
+  const failed=!store.rememberCheckedBatch(checks).ok;
   // Checking advances local history only. Keep the live matrix, filters,
   // disclosures and focus if the same public snapshots are still current.
   const next=view.refresh&&trainerDiscoveryMode==='compare'&&trainerGroupModel('all');
@@ -8034,7 +8188,12 @@ function renderTrainerGroupResults({expired=false}={}){
   if(trainerGroupState.busy){
     document.getElementById('trainer-group-status').textContent=i18nCore.t('prep.loading');
     if(!comparing){
-      const pending=trainerGroupModel().members.filter(member=>member.status==='loading');
+      // The pending list only needs names and bindings, before history is compared.
+      const pending=[];
+      for(const item of trainerGroupMembers(ensureTrainerHistoryStore()?.read())){
+        const record=trainerGroupRecord(item);
+        if(!record||record.status==='loading')pending.push({...item,...record});
+      }
       const open=host.querySelector('.group-review')?.open;
       host.innerHTML=pending.length?`<details class="group-review"${open?' open':''}><summary>${escHtml(groupText('review'))}</summary>
         <ul class="group-availability group-pending">${pending.map(member=>
@@ -8050,10 +8209,11 @@ function renderTrainerGroupResults({expired=false}={}){
   const view={review:trainerGroupReviewSignature(model),expired,prior};
   trainerGroupViews.set(host,view);
   const reviewOpen=host.querySelector('.group-review')?.open,searchOpen=host.querySelector('.contextual-details')?.open;
+  const reviewDates={};
   const review=model.members.length?`<details class="group-review"${reviewOpen?' open':''}><summary>${escHtml(groupText('review'))}<span class="type-meta">${escHtml(groupUpdateCount(model))}</span></summary>
     <p class="type-meta">${escHtml(groupText('historyLocal'))}</p>
     ${model.members.some(member=>member.status==='available')?`<div class="group-review-tools"><button type="button" class="btn btn-secondary" data-group-action="checked">${escHtml(groupText('checkedAll'))}</button></div>`:''}
-    <ul class="group-availability">${model.members.map(member=>`<li><button type="button" class="btn btn-ghost" data-group-open-trainer="${escAttr(member.displayName)}">${escHtml(member.displayName)}</button><span>${escHtml(groupMemberStatus(member))}</span>${member.status==='available'?`<button type="button" class="btn btn-secondary" data-group-checked-trainer="${escAttr(member.displayName)}" aria-label="${escAttr(groupText('checked')+' · '+member.displayName)}">${escHtml(groupText('checked'))}</button>`:''}</li>`).join('')}</ul>
+    <ul class="group-availability">${model.members.map(member=>`<li><button type="button" class="btn btn-ghost" data-group-open-trainer="${escAttr(member.displayName)}">${escHtml(member.displayName)}</button><span>${escHtml(groupMemberStatus(member,reviewDates))}</span>${member.status==='available'?`<button type="button" class="btn btn-secondary" data-group-checked-trainer="${escAttr(member.displayName)}" aria-label="${escAttr(groupText('checked')+' · '+member.displayName)}">${escHtml(groupText('checked'))}</button>`:''}</li>`).join('')}</ul>
     <p class="type-meta">${escHtml(groupText('freshness'))}</p></details>`:'';
   // Compare has its own summary and Quick Copy. Avoid building a second,
   // hidden list and an unused search string for the same trainer records.
@@ -8294,9 +8454,11 @@ function renderFindTrainer(){
   }
   const status=document.getElementById('find-trainer-status');
   if(!document.getElementById('find-trainer-input')?.value.trim()){setTrainerRecovery(false);if(status)status.textContent='';}
-  renderFavoriteBrowseResults();
-  renderTrainerQuickLists();
+  // The Pokémon mode renders its results after the quick lists. Other modes
+  // still need the initial browse state, even when the lists are unavailable.
+  renderTrainerQuickLists({renderBrowse:false});
   setTrainerDiscoveryMode(trainerDiscoveryMode);
+  if(trainerDiscoveryMode!=='pokemon'||!trainerModes.length)renderFavoriteBrowseResults();
 }
 function deferSuggestionClose(input,close){
   // Allow a suggestion click to settle, but keep a fresh set of results
@@ -8330,7 +8492,9 @@ function renderTrainerDiscoveryHeading(){
   setText('find-trainer-title',copy[0]);
   setText('find-trainer-description',copy[1]);
   const copyButton=document.getElementById('quick-launch');
-  copyButton.hidden=!ensureTrainerHistoryStore()?.read()?.favorites?.length;
+  const store=ensureTrainerHistoryStore();
+  const history=store?.readOrganization?.()??store?.read();
+  copyButton.hidden=!history?.favorites?.length;
   copyButton.setAttribute('aria-expanded',String(trainerDiscoveryMode==='compare'&&!!document.querySelector('#trainer-group-results .prep-panel[open]')));
 }
 const trainerModes=[...document.querySelectorAll('.trainer-discovery-modes [data-discovery-mode]')];
@@ -8475,25 +8639,28 @@ async function ensureProviderTrainerDirectory(value){
   const results=await Promise.allSettled([...new Set(['',prefix,folded])].map(query=>loadProviderTrainerDirectoryQuery(query)));
   if(results.length&&results.every(result=>result.status==='rejected'))throw results[0].reason;
 }
-function combinedTrainerDirectoryNames(){
+function combinedTrainerDirectoryNames(state=ensureTrainerHistoryStore()?.read?.()??null){
   const names=new Map();
   Object.keys(allData.loginDirectory||{}).forEach(name=>names.set(trainerDiscoveryDomain.fold(name),name));
   providerTrainerDirectory.forEach((name,key)=>names.set(key,name));
-  const state=ensureTrainerHistoryStore()?.read?.();
   [...(state?.favorites||[]),...(state?.recent||[])].forEach(item=>{const name=String(item?.displayName||'').trim();if(name)names.set(trainerDiscoveryDomain.fold(name),name);});
   return[...names.values()];
 }
-function trainerSuggestionOptions(){
-  const store=ensureTrainerHistoryStore(),state=store?.read?.();
+function trainerSuggestionOptions(state=ensureTrainerHistoryStore()?.read?.()??null){
   return{
     minLength:2,limit:8,
     favoriteNames:(state?.favorites||[]).map(item=>item.displayName),
     recentNames:(state?.recent||[]).map(item=>item.displayName)
   };
 }
+function trainerRankingOptions(state){
+  // A failed history read also returns an empty state. Keep the second chance to load preferences.
+  return state?.favorites?.length||state?.recent?.length?trainerSuggestionOptions(state):trainerSuggestionOptions();
+}
 function rankedTrainerSuggestions(value){
   if(!requireCompatibleTrainerSearch())return[];
-  return trainerDiscoveryDomain.trainerSuggestions(combinedTrainerDirectoryNames(),value,trainerSuggestionOptions());
+  const state=ensureTrainerHistoryStore()?.read?.()??null;
+  return trainerDiscoveryDomain.trainerSuggestions(combinedTrainerDirectoryNames(state),value,trainerRankingOptions(state));
 }
 function trainerSuggestionHtml(item,index){
   const highlighted=item.matchStart>=0?`${escHtml(item.name.slice(0,item.matchStart))}<mark>${escHtml(item.name.slice(item.matchStart,item.matchStart+item.matchLength))}</mark>${escHtml(item.name.slice(item.matchStart+item.matchLength))}`:escHtml(item.name);
@@ -8576,11 +8743,6 @@ function trainerViewedText(value,now=Date.now()){
   const date=i18nCore.formatDate(recency.timestamp,{year:'numeric',month:'short',day:'numeric'});
   return i18nCore.t('trainer.viewedDate',{date});
 }
-function canonicalTrainerName(username){
-  const store=ensureTrainerHistoryStore(),key=favoritePokemonBrowseDomain.trainerKey(username);
-  if(typeof store?.favoriteFor==='function')return store.favoriteFor(username)?.displayName||String(username||'').trim();
-  return store?.read?.().favorites?.find(item=>favoritePokemonBrowseDomain.trainerKey(item.displayName)===key)?.displayName||String(username||'').trim();
-}
 function favoriteTagChips(item,state){
   return(item.tagIds||[]).map(id=>state.tags[id]).filter(Boolean).map(tag=>`<span class="favorite-card-tag chip chip-metadata">${escHtml(tag.label)}</span>`).join('');
 }
@@ -8662,15 +8824,29 @@ function favoriteLookupName(entry){
   return entry.name;
 }
 function favoriteLookupModel(){
-  const store=ensureTrainerHistoryStore(),state=store?.read(),cache=ensureFavoriteShareSessionCache();
+  const store=ensureTrainerHistoryStore(),state=store?.readOrganization(),cache=ensureFavoriteShareSessionCache();
   if(!state||!cache)return{members:[],entries:[],variants:[]};
   cache.syncFavorites(state.favorites);
   const favorites=state.favorites.filter(item=>!favoriteLookupScope||item.tagIds.includes(favoriteLookupScope));
-  const aggregate=tradeListComparisonDomain.groupWants(favorites.map(item=>{
-    const record=cache.peek(item),bound=record?.targetUid===(item.targetUid||'');
-    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),entries:bound&&record.listSnapshot?groupSnapshotEntries(item.displayName,record.listSnapshot):[]};
-  }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
   const selected=favoriteBrowseState.selected,nameKey=pokemonCatalogDomain.catalogKey;
+  const dex=Number(selected?.no);
+  const projectMembers=now=>favorites.map(item=>{
+    const record=cache.peek(item),bound=record?.targetUid===(item.targetUid||'');
+    // Grouping checks freshness again after projection. A future timestamp
+    // can become current during this pass, so only skip settled exclusions.
+    const project=bound&&record.listSnapshot&&(tradeListComparisonDomain.isFreshPublication(record,now)||record.fetchedAt>now);
+    const entries=project?groupSnapshotEntries(item.displayName,record.listSnapshot):[];
+    // Project the whole list first so aliases and special trade order stay intact.
+    // Only the selected species can contribute variants to this lookup.
+    return{...item,...(bound?record:{status:'unavailable'}),groups:item.tagIds.map(id=>state.tags[id]?.label).filter(Boolean),
+      entries:dex>0?entries.filter(entry=>Number(entry.no)===dex):entries};
+  });
+  const startedAt=Date.now(),members=projectMembers(startedAt);
+  const now=Date.now();
+  // A backwards clock adjustment can revive a skipped list mid-render.
+  const aggregate=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
+    now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+  });
   const species=selected&&pokemonNamesI18n.speciesName(selected,'en');
   const key=selected&&nameKey(selected.name);
   const form=!!species&&nameKey(species)!==key;
@@ -8687,7 +8863,7 @@ function favoriteVariantDetail(entry,title){
   return [form===title?'':form,...traits].filter(Boolean).join(' · ');
 }
 function favoriteLookupControls(){
-  const scope=document.getElementById('favorite-lookup-scope'),state=ensureTrainerHistoryStore()?.read();if(!scope||!state)return;
+  const scope=document.getElementById('favorite-lookup-scope'),state=ensureTrainerHistoryStore()?.readOrganization();if(!scope||!state)return;
   const hasGroups=Object.keys(state.tags).length>0||!!favoriteLookupScope;
   scope.closest('label').hidden=!hasGroups;
   const defaultScope=document.getElementById('favorite-lookup-default');if(defaultScope)defaultScope.hidden=hasGroups;
@@ -9014,20 +9190,29 @@ function scheduleFavoritePublicationOrder(){
     const cards=[...grid.querySelectorAll(':scope > .favorite-card-shell')],state=cache?.snapshot();
     if(state?.activeReads||state?.queuedReads)return;
     if(grid.contains(document.activeElement)||grid.querySelector('.menu-open,.swipe-open')||favoriteSwipeGesture||favoritePointerHover&&cards.some(card=>card.matches(':hover')))return;
-    const favorites=ensureTrainerHistoryStore()?.read().favorites||[],byName=new Map(favorites.map(item=>[canonicalTrainerName(item.displayName),item])),ranks=new Map(favorites.map((item,index)=>[canonicalTrainerName(item.displayName),index]));
-    const sorted=cards.map((card,index)=>({card,index,rank:ranks.get(card.dataset.trainer)??index,stamp:favoritePublicationTimestamp(byName.get(card.dataset.trainer)||{})})).sort((a,b)=>b.stamp-a.stamp||a.rank-b.rank||a.index-b.index).map(row=>row.card);
+    const favorites=ensureTrainerHistoryStore()?.read().favorites||[];
+    const byName=new Map(favorites.map((item,rank)=>[item.displayName,{item,rank}]));
+    const sorted=cards.map((card,index)=>{
+      const favorite=byName.get(card.dataset.trainer);
+      return {card,index,rank:favorite?.rank??index,stamp:favoritePublicationTimestamp(favorite?.item||{})};
+    }).sort((a,b)=>b.stamp-a.stamp||a.rank-b.rank||a.index-b.index).map(row=>row.card);
     favoritePublicationSortPending=false;
     if(sorted.some((card,index)=>card!==cards[index]))grid.append(...sorted);
   },120);
 }
 // Display and order use the same already-loaded public publication timestamp.
-function favoritePublicationHtml(favorite){
+function favoritePublicationHtml(favorite,formatters={}){
   const record=favoriteShareSessionCache?.peek(favorite),stamp=favoritePublicationTimestamp(favorite),locale=i18nCore.getLocale();
   const valid=stamp>0;
   const failed=record?.status==='transport_error';
   const explanation=i18nCore.t(valid?'apri.publicationHelp':'apri.publicationMissing');
-  const date=valid?new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',year:'numeric'}).format(stamp):failed?i18nCore.t('groups.unavailable'):'—';
-  const time=valid?new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit'}).format(stamp):'';
+  if(valid&&(!formatters.date||formatters.locale!==locale)){
+    formatters.date=new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',year:'numeric'});
+    formatters.time=new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit'});
+    formatters.locale=locale;
+  }
+  const date=valid?formatters.date.format(stamp):failed?i18nCore.t('groups.unavailable'):'—';
+  const time=valid?formatters.time.format(stamp):'';
   return`<span class="favorite-publication" role="group"${valid||failed?' tabindex="0"':' hidden'} title="${escAttr(explanation)}" aria-label="${escAttr(`${i18nCore.t('apri.lastUpdated')}: ${date}${time?' · '+time:''}. ${explanation}`)}"><span class="favorite-publication-label">${escHtml(i18nCore.t('apri.lastUpdated'))}</span>${valid?`<time datetime="${new Date(stamp).toISOString()}"><span>${escHtml(date)}</span><span class="favorite-publication-time">${escHtml(time)}</span></time>`:`<span>${escHtml(date)}</span>`}</span>`;
 }
 // Rows can gain or lose an update time after a delayed public read.
@@ -9045,12 +9230,14 @@ function observeFavoritePublications(){
   const cache=ensureFavoriteShareSessionCache(),store=ensureTrainerHistoryStore(),user=auth?.currentUser,username=cur;
   if(!cache||!store||!user)return;
   const favorites=store.read().favorites;cache.syncFavorites(favorites);
+  // The history store already normalizes display names and deduplicates favorites.
+  const byName=new Map(favorites.map(item=>[item.displayName,item]));
   const current=()=>auth?.currentUser===user&&cur===username&&cache===favoriteShareSessionCache&&trainerDiscoveryMode==='favorites'&&activeTabName()==='find';
   const load=async card=>{
-    const favorite=favorites.find(item=>canonicalTrainerName(item.displayName)===card.dataset.trainer);
+    const favorite=byName.get(card.dataset.trainer);
     if(!favorite)return;
     const retries=favoritePublicationRetries.get(cache)||new Set();favoritePublicationRetries.set(cache,retries);
-    const previous=cache.peek(favorite),key=canonicalTrainerName(favorite.displayName);
+    const previous=cache.peek(favorite),key=favorite.displayName;
     const retry=previous?.retryable===true&&!retries.has(key)&&!/(?:rate-limited|busy)/.test(previous.error?.code||'');
     // Rejoining an outstanding request does not spend the one fresh-read retry.
     if(retry&&!cache.hasPhysicalRead(favorite))retries.add(key);
@@ -9077,7 +9264,7 @@ function trainerInitial(name){
   const initial=Array.from(String(name).trim())[0]||'?';
   return `<span class="trainer-initial" aria-hidden="true" data-tone="${initial.codePointAt(0)%4}">${escHtml(initial.toUpperCase())}</span>`;
 }
-async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId=''}={}){
+async function renderTrainerQuickLists({preserveFavoriteControls=false,favoritesOnly=false,favoriteGroupFocusId='',renderBrowse=true}={}){
   const store=ensureTrainerHistoryStore(),favoritesEl=document.getElementById('favorite-trainers'),favoritesControlsEl=document.getElementById('favorite-trainers-controls'),favoritesListEl=document.getElementById('favorite-trainers-list'),previewEl=document.getElementById('trainer-favorites-preview'),recentEl=document.getElementById('recent-trainers'),noteEl=document.getElementById('trainer-history-note');
   if(!favoritesEl||!favoritesControlsEl||!favoritesListEl||!previewEl||!recentEl)return;
   if(!store||accountSyncOrganizationHydrating()){
@@ -9093,15 +9280,15 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   const requestedTagIds=Array.isArray(trainerOrganizerState.tagIds)?trainerOrganizerState.tagIds:[];
   trainerOrganizerState.tagIds=requestedTagIds.length===1&&state.tags?.[requestedTagIds[0]]?[requestedTagIds[0]]:[];
   if(noteEl){noteEl.style.display='none';noteEl.textContent='';}
-  renderTrainerGroups();
+  renderTrainerGroups(state);
   const activeTags=Object.values(state.tags||{}).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
-  const filtered=store.filterFavorites({query:trainerOrganizerState.query,tagIds:trainerOrganizerState.tagIds});
+  const filtered=store.filterFavorites({query:trainerOrganizerState.query,tagIds:trainerOrganizerState.tagIds},state);
   const selectedTagIds=trainerOrganizerState.tagIds;
   const groupWantsLabel=i18nCore.t(selectedTagIds.length?'organizer.viewGroupWants':'organizer.viewAllWants');
   const groupChips=activeTags.length?`<span class="favorite-filter-label">${escHtml(i18nCore.t('organizer.tags'))}</span><div class="favorite-group-access-list"><button class="favorite-filter-chip chip chip-filter" aria-pressed="${!selectedTagIds.length}" data-favorite-action="clear-groups"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selectedTagIds.length?'':'✓'}</span>${escHtml(groupText('favorites'))}<span class="favorite-filter-count">${state.favorites.length}</span></span></button>${activeTags.map(tag=>{const selected=selectedTagIds.includes(tag.id);return`<button class="favorite-filter-chip chip chip-filter" aria-pressed="${selected}" data-favorite-action="toggle-tag" data-favorite-tag-id="${escAttr(tag.id)}"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selected?'✓':''}</span>${escHtml(tag.label)}<span class="favorite-filter-count">${state.favorites.filter(item=>item.tagIds.includes(tag.id)).length}</span></span></button>`;}).join('')}</div>`:'';
   const toolbar=state.favorites.length?`<div class="favorite-group-access${activeTags.length?'':' wants-only'}" role="group" aria-label="${escAttr(i18nCore.t('organizer.favoriteScope'))}"><button type="button" class="btn btn-ghost favorite-group-wants-action" data-favorite-action="view-group-wants">${uiIconMarkup('search','ui-icon ui-icon-sm')} ${escHtml(groupWantsLabel)}</button>${groupChips}</div>`:'';
   const favoritesHeading=(label='trainer.favoritesTitle')=>`<div class="trainer-section-heading"><span class="trainer-section-title"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t(label))}</h2><span class="trainer-section-count">${state.favorites.length}</span></span>${label==='organizer.savedTrainers'?`<button type="button" class="btn btn-secondary favorite-manage-groups" data-favorite-action="manage-groups" aria-controls="favorite-groups">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}${escHtml(i18nCore.t('organizer.manageTags'))}</button>`:''}</div>`;
-  const items=orderFavoritesByPublication(filtered).map(item=>{const canonical=canonicalTrainerName(item.displayName);if(canonical!==item.displayName&&!accountSyncProjectionReady())store.updateCanonicalName(canonical);return{...item,displayName:canonical};});
+  const items=orderFavoritesByPublication(filtered);
   syncFavoriteSearchControl();if(!preserveFavoriteControls)favoritesControlsEl.innerHTML=`${favoritesHeading('organizer.savedTrainers')}${toolbar}`;
   if(favoriteGroupFocusId){
     const chip=[...favoritesControlsEl.querySelectorAll('[data-favorite-tag-id]')].find(button=>button.dataset.favoriteTagId===favoriteGroupFocusId);
@@ -9110,10 +9297,12 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   // The visible View list label activates the trainer's own native button.
   // This keeps the name and action aligned without a duplicate tab stop.
   const headings=`<div class="favorite-list-head" aria-hidden="true"><span>${escHtml(i18nCore.t('settings.profileGroupTrainer'))}</span><span>${escHtml(i18nCore.t('apri.lastUpdated'))}</span></div>`;
+  // Share formatters only across this synchronous card render.
+  const timestampFormatters={};
   favoritesListEl.innerHTML=items.length?`${headings}<div class="trainer-quick-grid">${items.map((item,index)=>{
     const openId='favorite-list-'+index;
     const trainer=escAttr(item.displayName),hasTags=!!item.tagIds?.length,editLabel=i18nCore.t(hasTags?'organizer.editTagsFor':'organizer.addTagsFor',{trainer:item.displayName});
-    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" id="${openId}" aria-label="${trainer} · ${escAttr(i18nCore.t('trainer.openAction'))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item)}<div class="favorite-card-footer"><label class="favorite-card-open btn btn-ghost" for="${openId}">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</label><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
+    return`<article class="favorite-card-shell card-interactive" data-trainer="${trainer}"><div class="favorite-card-rail" aria-hidden="true"><button type="button" tabindex="-1" data-trainer-action="organize">+ ${escHtml(i18nCore.t('organizer.tags'))}</button><button type="button" tabindex="-1" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-surface"><button type="button" class="trainer-quick-main favorite-card-primary" data-trainer-action="open" id="${openId}" aria-label="${trainer} · ${escAttr(i18nCore.t('trainer.openAction'))}">${trainerInitial(item.displayName)}<span class="favorite-card-primary-copy"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span>${hasTags?`<span class="favorite-card-tags">${favoriteTagChips(item,state)}</span>`:''}</span><span class="recent-trainer-chevron favorite-card-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>${favoritePublicationHtml(item,timestampFormatters)}<div class="favorite-card-footer"><label class="favorite-card-open btn btn-ghost" for="${openId}">${escHtml(i18nCore.t('trainer.openAction'))}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</label><button type="button" class="favorite-card-add-tag btn btn-secondary" data-trainer-action="organize" aria-label="${escAttr(editLabel)}"><span aria-hidden="true">+</span> ${escHtml(i18nCore.t('organizer.tagAction'))}</button><button type="button" class="favorite-card-more btn btn-icon" aria-haspopup="menu" aria-label="${escAttr(i18nCore.t('organizer.moreActionsFor',{trainer:item.displayName}))}" data-favorite-action="toggle-menu">⋯</button></div><div class="favorite-card-menu" role="menu" hidden><button type="button" role="menuitem" data-trainer-action="organize-menu">${escHtml(i18nCore.t('organizer.editTags'))}</button><button type="button" role="menuitem" class="danger" data-trainer-action="remove">${escHtml(i18nCore.t('organizer.removeFavorite'))}</button></div></div></article>`;
   }).join('')}</div>`:emptyHtml(i18nCore.t(state.favorites.length?'organizer.noMatches':'organizer.noFavorites'),i18nCore.t(state.favorites.length?'organizer.noMatchesHelp':'organizer.noFavoritesHelp'),state.favorites.length?'search':'users');
   const empty=favoritesListEl.querySelector('.empty-state');
   if(empty){
@@ -9134,7 +9323,7 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   previewEl.innerHTML=previewItems.length?`${favoritesHeading()}<div class="trainer-favorites-preview-list">${previewItems.map(item=>`<button type="button" class="trainer-favorites-preview-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name type-card">${trainerNameHtml(item.displayName)}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div><button type="button" class="trainer-favorites-preview-action" data-favorite-action="show-favorites">${escHtml(i18nCore.t('trainer.viewAllFavorites'))}</button>`:'';
   const recentHeading=`<div class="trainer-section-heading"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t('trainer.recentTitle'))}</h2>${state.recent.length?`<span class="trainer-section-count">${state.recent.length}</span>`:''}</div>`;
   recentEl.innerHTML=`${recentHeading}${state.recent.length?`<div class="recent-trainer-list">${state.recent.map(item=>`<button type="button" class="recent-trainer-row card-row" data-trainer="${escAttr(item.displayName)}" data-trainer-action="open" aria-label="${escAttr(i18nCore.t('trainer.openTrainerNamed',{trainer:item.displayName}))}">${trainerInitial(item.displayName)}<span class="trainer-quick-main"><span class="trainer-quick-name recent-trainer-name type-card">${trainerNameHtml(item.displayName)}</span><span class="trainer-quick-meta recent-trainer-recency type-meta">${escHtml(trainerViewedText(item.openedAt))}</span></span><span class="recent-trainer-chevron" aria-hidden="true">${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</span></button>`).join('')}</div>`:`${emptyHtml(i18nCore.t('trainer.noRecents'),i18nCore.t('trainer.noRecentsHelp'),'activity')}`}`;
-  renderFavoriteBrowseResults();
+  if(renderBrowse)renderFavoriteBrowseResults();
 }
 async function accountSyncFavoriteIdentity(username){
   const expected=accountSyncProduct.exactFavoriteTargetUid(username,{users:allData.users||{},authIndex:allData.authIndex||{}})||'';
@@ -9284,8 +9473,13 @@ async function trainerOrganizerChanged(){
   if(result?.ok){renderFavoriteBrowseResults();renderTrainerQuickLists();}
 }
 function renderTrainerOrganizer(){
-  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(trainerOrganizerState.username);if(!store||!favorite)return closeTrainerOrganizer(true);
-  const state=store.read(),tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
+  const store=ensureTrainerHistoryStore();
+  if(!store)return closeTrainerOrganizer(true);
+  const key=favoritePokemonBrowseDomain.trainerKey(trainerOrganizerState.username);
+  const state=store.read();
+  const favorite=state.favorites.find(item=>item.key===key);
+  if(!favorite)return closeTrainerOrganizer(true);
+  const tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
   document.getElementById('organizer-trainer-name').textContent=favorite.displayName;
   document.getElementById('organizer-trainer-av').textContent=favorite.displayName.slice(0,2).toUpperCase();
   const assignment=document.getElementById('organizer-tag-assignment');
@@ -9384,7 +9578,7 @@ async function deleteLocalTrainerTag(id){
 function rememberTrainerOpened(username){
   const store=ensureTrainerHistoryStore();
   const snapshot=selectedTrainerRuntime.username===username?selectedTrainerRuntime.publicData?publicShareSnapshotFromRuntime(username):null:null;
-  if(store&&snapshot)store.rememberOpened(username,snapshot);
+  if(store&&snapshot)store.rememberOpened(username,snapshot,undefined,{readBack:false});
 }
 function publicShareSnapshotFromRuntime(username){
   const data=selectedTrainerRuntime.publicData;if(!data?.users?.[username])return null;
@@ -9411,7 +9605,8 @@ function resolvedTrainerSearchValue(value){
   if(!requireCompatibleTrainerSearch())return'';
   const raw=String(value||'').trim();if(!raw)return raw;
   try{const url=new URL(raw,location.href);if(url.searchParams.get('view'))return raw;}catch{}
-  return trainerDiscoveryDomain.bestTrainerSuggestion(combinedTrainerDirectoryNames(),raw,trainerSuggestionOptions())?.name||raw;
+  const state=ensureTrainerHistoryStore()?.read?.()??null;
+  return trainerDiscoveryDomain.bestTrainerSuggestion(combinedTrainerDirectoryNames(state),raw,trainerRankingOptions(state))?.name||raw;
 }
 // History contains only an opaque session-local key and a surface name.
 // Never store another trainer's publication, search text or account data there.
@@ -9573,18 +9768,16 @@ async function openTrainerPublicShare(value,replay=null,trigger=null){
 }
 function renderSettings(){renderInterimProductLabels();configureSettingsPanel(_settingsContext);}
 function refreshOwnedAvatarChrome(){
-  // Set avatars with optional custom Pokemon
   const ud=allData.users?.[cur]||{};
   const ini=cur.slice(0,2).toUpperCase();
+  let img;
   ['top-av','my-av','account-menu-av','settings-account-av','more-profile-avatar'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
-    if(ud.avatarPokemon){
-      const found=avatarEntryForName(ud.avatarPokemon);
-      if(found?.no){
-        const img=_avatarImgHtml(found.no,found.name,found.catalogId);
-        if(img){el.innerHTML=img;el.style.overflow='hidden';return;}
-      }
+    if(img===undefined){
+      const found=ud.avatarPokemon&&avatarEntryForName(ud.avatarPokemon);
+      img=found?.no?_avatarImgHtml(found.no,found.name,found.catalogId):'';
     }
+    if(img){el.innerHTML=img;el.style.overflow='hidden';return;}
     el.textContent=ini;el.style.overflow='';
   });
 }
@@ -9680,7 +9873,8 @@ function showApp(){
   window.scrollTo(0,0);
   updateFcDisplay();
   draftRecovery.start();
-  buildAcItems();
+  // The current wants picker prepares its own catalog on focus.
+  if(document.getElementById('ac-input'))buildAcItems();
   window.__pogoStartup.catalogsReadyAt=performance.now();
   window.__pogoStartup.signedInReadyAt=performance.now();
   try{performance.mark('pogo:signed-in-ready')}catch{}
@@ -9802,7 +9996,7 @@ async function loadReviewedBackgroundCatalogue(){
 }
 let backgroundOwnerRuntime=null,backgroundRuntimeLoading=null;
 function backgroundSession(){return{uid:auth?.currentUser?.uid||'',generation:_sessionTransientGeneration};}
-function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
+function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
 async function ensureBackgroundOwnerRuntime(){
   if(BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();
   if(!BACKGROUND_ROLLOUT.enabled||!backgroundCatalogueReady()||!auth?.currentUser?.uid||!db)return null;
@@ -10106,21 +10300,66 @@ async function resolveBackgroundPublicRows(snapshot){
 }
 
 function backgroundChoiceValue(choice){return BackgroundEditorAdapter.intrinsicBinding(choice.catalogId)?choice.id+'|'+choice.catalogId:choice.id;}
-function productShareBackgroundChoices(entry){
+function createShareBackgroundIndex(){
+  const recordsById=new Map();
+  for(const record of backgroundExportCatalog.records){
+    const baseId=BackgroundEditorAdapter.intrinsicBinding(record.catalogId)?.baseCatalogId;
+    // Preserve catalogue order even when a base form also accepts intrinsic art.
+    for(const id of new Set([record.catalogId,baseId])){
+      if(!id)continue;
+      if(!recordsById.has(id))recordsById.set(id,[]);
+      recordsById.get(id).push(record);
+    }
+  }
+  return {recordsById,namesByLane:new Map()};
+}
+function shareBackgroundNames(lane){
+  const names=new Map();
+  for(const raw of listSource(lane)||[]){
+    const candidate=pokemonCatalogDomain.decorateCatalogEntry(raw);
+    for(const name of [candidate.name,candidate.displayName,...(candidate.legacyAliases||[])]){
+      const key=pokemonCatalogDomain.normalizeCatalogKey(name);
+      if(!names.has(key))names.set(key,candidate.catalogId);
+      else if(names.get(key)!==candidate.catalogId)names.set(key,null);
+    }
+  }
+  return names;
+}
+const shareArtLookups=new WeakMap();
+function shareArtRecords(catalogId){
+  const records=backgroundExportCatalog.records;
+  if(!Array.isArray(records)||!Object.isFrozen(records))return records;
+  let lookup=shareArtLookups.get(records);
+  if(!lookup){
+    lookup={count:0,recordsById:null};
+    shareArtLookups.set(records,lookup);
+  }
+  if(!lookup.recordsById){
+    // Short-lived selections are cheaper to scan than to index.
+    if(++lookup.count!==4)return records;
+    if(!records.every(record=>record&&Object.isFrozen(record)&&
+      typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string'))return records;
+    lookup.recordsById=createShareBackgroundIndex().recordsById;
+  }
+  return lookup.recordsById.get(catalogId)||[];
+}
+function productShareBackgroundChoices(entry,index){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
   if(!catalogId){
-    const key=pokemonCatalogDomain.normalizeCatalogKey(entry.name),ids=new Set();
-    for(const raw of listSource(lane)||[]){
-      const candidate=pokemonCatalogDomain.decorateCatalogEntry(raw);
-      if([candidate.name,candidate.displayName,...(candidate.legacyAliases||[])].some(name=>pokemonCatalogDomain.normalizeCatalogKey(name)===key))ids.add(candidate.catalogId);
+    let names=index?.namesByLane.get(lane);
+    if(!names){
+      names=shareBackgroundNames(lane);
+      index?.namesByLane.set(lane,names);
     }
-    if(ids.size===1)catalogId=[...ids][0];
+    catalogId=names.get(pokemonCatalogDomain.normalizeCatalogKey(entry.name));
   }
   if(!catalogId)return[];
   const gender=entry.gender||'';
-  return backgroundExportCatalog.records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
+  const records=index?index.recordsById.get(catalogId)||[]:
+    entry.isBackgroundV2===true?shareArtRecords(catalogId):backgroundExportCatalog.records;
+  return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
     (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
 }
 function selectProductShareBackground(index,value){
@@ -10132,7 +10371,13 @@ function selectProductShareBackground(index,value){
 }
 function renderProductShareBackgroundChoices(){
   const host=document.getElementById('share-background-choices');if(!host)return;
-  const entries=productShareSnapshot.map((entry,index)=>({entry,index,choices:productShareBackgroundChoices(entry)})).filter(row=>!row.entry.isBackgroundV2&&row.choices.length);
+  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()?createShareBackgroundIndex():null;
+  const entries=[];
+  productShareSnapshot.forEach((entry,index)=>{
+    if(entry.isBackgroundV2)return;
+    const choices=productShareBackgroundChoices(entry,lookup);
+    if(choices.length)entries.push({entry,index,choices});
+  });
   host.hidden=!entries.length;
   host.parentElement.classList.toggle('with-choices',!host.hidden);
   host.innerHTML=entries.length?`<summary>${escHtml(i18nCore.t('share.backgrounds'))}</summary>${entries.map(({entry,index,choices})=>{
@@ -10143,6 +10388,7 @@ function renderProductShareBackgroundChoices(){
 
 function productSelectionKey(entry){return JSON.stringify([entry.key,entry.name,entry.ref?.surface,entry.ref?.type,entry.ref?.side,entry.ref?.index]);}
 function productScopeEntries(scope=productShareScope){
+  if(scope==='selected'&&!(productShareSelection??combinedSelection).size)return [];
   const entries=productDeclarations().entries;
   return scope==='top'?entries.filter(e=>e.intent==='lf'&&priorityValueDomain.tradeFilter(e,'H')):scope==='selected'?entries.filter(e=>(productShareSelection??combinedSelection).has(productSelectionKey(e))):entries;
 }
@@ -10160,8 +10406,16 @@ function sharePreviewBoundary(event){
     :preview.scrollTop+(event.key==='PageUp'?-step:step);
   preview.scrollTo({top,behavior:'instant'});
 }
-function openProductShare(mode='link',selected=null){
-  const returnFocus=mode==='link'&&activeTabName()==='mylist'?document.querySelector('.wants-list-toolbar [onclick*="openProductShare"]'):null;
+function openProductShare(mode,selected=null,returnFocus=null){
+  const listShare=(mode===undefined||mode==='link')&&activeTabName()==='mylist';
+  if(listShare&&!returnFocus)returnFocus=document.querySelector('.wants-list-toolbar [onclick*="openProductShare"]');
+  // Both Share buttons follow selection mode, even when the search hides
+  // a checked row or the selection is empty. Full list remains opt-in.
+  if(mode===undefined&&listShare&&wantsSelectionMode&&selected===null){
+    mode='image';
+    selected=combinedSelection;
+  }
+  mode??='link';
   // A board preview must neither replace nor depend on the live My List selection.
   productShareSelection=selected===null?null:new Set(selected);
   productShareScope=productShareSelection?'selected':'full';productShareOwner=cur;productShareOwnerUid=auth?.currentUser?.uid||'';productShareBackgroundSelections.clear();
@@ -12954,7 +13208,7 @@ function restoreAdminRowFocus(previous,section){
 }
 function adminRosterNotice(){
   if(!adminSources.size)return '';
-  const states=[...adminSources.values(),managedLoginDirectory.snapshot().status];
+  const states=[...adminSources.values(),managedLoginDirectory.status()];
   if(states.includes('error'))return 'admin.partialRecords';
   return states.every(state=>state==='loaded')?'':'admin.loadingRecords';
 }
@@ -14678,7 +14932,7 @@ function openSettingsTool(tool){
     else if(tool==='import'){
       if(launch.navigation===importNavigation&&!_modalActiveId)openImport(launch);
     }
-    else if(tool==='export'){switchTab('mylist');openProductShare();}
+    else if(tool==='export'){switchTab('mylist');openProductShare('link');}
     else if(tool==='safe-transfer')openSafeTransferModal();
     else if(tool==='backup'&&protectedOwnerSession())exportData();
   },0);
@@ -15247,7 +15501,10 @@ function closeModal(id){
   }
   if(id==='settings-modal'&&returnFocus?.id==='google-invite-action'&&!returnFocus.getClientRects().length)
     returnFocus=document.getElementById('account-trigger');
-  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'?{preventScroll:true}:undefined);
+  // Releasing the dialog scroll lock briefly unpins the selection tools.
+  // Focusing their original position would scroll back to the first row.
+  const pinnedShare=returnFocus?.id==='wants-selection-share'&&document.body.classList.contains('selection-pinned');
+  if(returnFocus?.isConnected&&!returnFocus.disabled)returnFocus.focus(id==='settings-modal'||id==='import-modal'||pinnedShare?{preventScroll:true}:undefined);
   if(id==='settings-modal')restoreAndClearSettingsScrollSnapshot();
 }
 function announceFeedback(message){
@@ -15416,14 +15673,25 @@ function trainerTradeListsAvailable(them){
 function computeTradeMatchSummary(them){
   const availability={wants:!!cur&&cur!==them&&ownTradeListsAvailable()&&trainerTradeListsAvailable(them)};
   if(!availability.wants)return{both:[],onlyMine:[],onlyTheirs:[],availability};
+  // Comparison and annotation revisit the same names and qualifiers. Reuse
+  // primitive lookups only for this summary, preserving object coercion.
+  const memoize=transform=>{
+    const results=new Map();
+    return value=>{
+      if(typeof value!=='string'&&value!=null)return transform(value);
+      if(!results.has(value))results.set(value,transform(value));
+      return results.get(value);
+    };
+  };
+  const genderFor=memoize(entryGender),modifierFor=memoize(tradeIntentFreeform);
   // The other side must be the actual published projection, never a local
   // profile, a stale cache of another session, or even an admin's wider view.
   const read=rows=>rows.filter(entry=>entry.intent==='lf').map(entry=>({
-    ...entry,gender:entry.gender||entryGender(entry.mod),mod:tradeIntentFreeform(entry.mod)
+    ...entry,gender:entry.gender||genderFor(entry.mod),mod:modifierFor(entry.mod)
   }));
   const mine=read(productDeclarations(cur).entries);
   const theirs=read(productDeclarations(them,selectedTrainerRuntime.publicData).entries);
-  const options={nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier};
+  const options={nameKey:memoize(pokemonCatalogDomain.catalogKey),normalizeQualifier:memoize(normalizeTradeQualifier)};
   const {both,onlyMine,onlyTheirs}=tradeListComparisonDomain.compareDeclarations({mine,theirs},options);
   // Metadata is deliberately outside identity. Two distinct notes on an
   // identical request must not create two wants or silently overwrite either.
@@ -15828,10 +16096,35 @@ function _safeTransferPrefilterEnabled(){return true;}
 function _safeTransferCatalogEntries(){
   return pokemonCatalogDomain.canonicalizeEntries(uniqueEntries(DB.wishlist,DB.dynamax,DB.gmax,allCostumeEntries(),LEGENDARY_AVATAR_ENTRIES));
 }
+// Every freshness check needs the current universe. Reuse only the derived
+// catalog, never the selection, identity, public reads or qualified plan.
+let safeTransferUniverseCache=null;
+function safeTransferCatalogUnchanged(rows,previous){
+  if(rows.length!==previous.length)return false;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],saved=previous[i];
+    if(!row||!saved||row.name!==saved.name||row.no!==saved.no||row.speciesId!==saved.speciesId||
+      row.displayName!==saved.displayName||row.dn!==saved.dn||row.maxType!==saved.maxType)return false;
+  }
+  return true;
+}
 function _safeTransferUniverse(){
+  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
+    pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
+  const locale=i18nCore.getLocale(),cache=safeTransferUniverseCache;
+  if(cache?.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
+    cache.mythical.length===UNTRADEABLE_MYTHICAL_NAMES.size&&cache.mythical.every(name=>UNTRADEABLE_MYTHICAL_NAMES.has(name))&&
+    sources.every((rows,i)=>safeTransferCatalogUnchanged(rows,cache.sources[i])))return cache.universe;
   const reviewed=_safeTransferCatalogEntries(),candidates=listSource('wishlist');
   const version=`catalog:${safeTransferRestorationDomain.fingerprint(reviewed.map(item=>[item.catalogId,item.speciesId||item.no]))}`;
-  return safeTransferRestorationDomain.createReviewedUniverse({version,reviewedEntries:reviewed,candidateEntries:candidates});
+  const universe=safeTransferRestorationDomain.createReviewedUniverse({version,reviewedEntries:reviewed,candidateEntries:candidates});
+  // Copy the inputs that affect identity, trade eligibility and ordering.
+  // Reference equality alone would miss edits to an existing catalog row.
+  const snapshot=sources.map(rows=>rows.map(row=>row&&({
+    name:row.name,no:row.no,speciesId:row.speciesId,displayName:row.displayName,dn:row.dn,maxType:row.maxType
+  })));
+  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe};
+  return universe;
 }
 function _safeTransferScope(model=_safeTransferScopeModel(),selected=_safeTransferSelectedMembers(model)){
   const selection=selected.map(item=>({id:item.id,label:item.displayName}));
@@ -15897,6 +16190,7 @@ function _ensureSafeTransferController(){
 }
 async function _refreshSafeTransferCandidate(){
   if(!SAFE_TRANSFER_GENERATION_ENABLED)return null;
+  if(!_safeTransferSelected?.size){_safeTransferController?.invalidate('explicit_scope_required');return null;}
   const request=_safeTransferOwnerRequest();
   if(!request.account||!request.universe||!request.selection.length){_safeTransferController?.invalidate('explicit_scope_required');return null;}
   _safeTransferLiveSourceVersions={};return _ensureSafeTransferController().start(request);
@@ -17601,9 +17895,10 @@ function renderEventCalendar(events,{variant='desktop'}={}){
   const locale=i18nCore.getLocale(),calendar=eventPresentationDomain.calendarMonth(events,{year:selectedDay.getFullYear(),month:selectedDay.getMonth(),weekStartsOn:1});
   const heading=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(calendar.year,calendar.month,1));
   const weekday=new Intl.DateTimeFormat(locale,{weekday:'short'});
+  const longDate=new Intl.DateTimeFormat(locale,{dateStyle:'long'});
   const weekdays=calendar.cells.slice(0,7).map(cell=>weekday.format(new Date(cell.key+'T12:00:00')));
   const days=calendar.cells.map(cell=>{
-    const selected=cell.key===selectedDate,label=i18nCore.t('events.plannerDate',{date:new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(`${cell.key}T12:00:00`)),count:i18nCore.formatNumber(cell.timedCount)});
+    const selected=cell.key===selectedDate,label=i18nCore.t('events.plannerDate',{date:longDate.format(new Date(`${cell.key}T12:00:00`)),count:i18nCore.formatNumber(cell.timedCount)});
     return`<button type="button" class="event-calendar-day${cell.inMonth?'':' outside'}${cell.today?' today':''}${selected?' selected':''}${cell.timedCount?' has-timed-events':''}" data-event-action="date" data-date="${cell.key}" role="gridcell" tabindex="${selected?0:-1}" aria-selected="${selected}" aria-label="${escAttr(label)}"><span>${cell.day}</span>${cell.timedCount?`<small class="event-calendar-count" aria-hidden="true">${escHtml(i18nCore.formatNumber(cell.timedCount))}</small>`:''}</button>`;
   });
   const weeks=[];
@@ -17661,10 +17956,11 @@ function renderEventWeek(events){
     month.formatRange?.(monday,sunday)||[month.format(monday),month.format(sunday)].join(' – ');
   const today=isoDate(new Date()),label=escAttr(i18nCore.t('events.dayPlanner'));
   const weekday=new Intl.DateTimeFormat(locale,{weekday:'short'}),full=new Intl.DateTimeFormat(locale,{dateStyle:'full'});
+  const markerDates=eventPresentationDomain.markerDates(events);
   const days=Array.from({length:7},(_,i)=>{
     const d=new Date(monday);d.setDate(monday.getDate()+i);
-    const key=isoDate(d),count=eventPresentationDomain.markerEventsOnDate(events,key).length;
-    return `<button type="button" class="event-week-day${count?' has-start':''}" data-event-action="date" data-date="${key}"
+    const key=isoDate(d);
+    return `<button type="button" class="event-week-day${markerDates.has(key)?' has-start':''}" data-event-action="date" data-date="${key}"
       aria-pressed="${!eventAllSchedule&&key===selected}"${key===today?' aria-current="date"':''} aria-label="${escAttr(full.format(d))}">
       <span>${escHtml(weekday.format(d))}</span><strong>${escHtml(i18nCore.formatNumber(d.getDate()))}</strong>
     </button>`;
@@ -17705,19 +18001,26 @@ function eventSelectedDayHours(event,timing){
   return i18nCore.t('apri.ongoing');
 }
 function syncEventFilterScrollState(row,reveal=false){
-  if(!row)return;
-  if(reveal&&row.clientWidth){
-    // WebKit can retain the far edge of a previously non-scrolling strip
-    // after rotation. Keep focus or the selection visible without moving
-    // the page. Normal swipes should never snap back to the selection.
-    const target=row.querySelector('.event-filter:focus')||row.querySelector('[aria-pressed="true"]');
-    if(target){
-      const bounds=row.getBoundingClientRect(),rect=target.getBoundingClientRect();
-      if(rect.left<bounds.left)row.scrollLeft+=rect.left-bounds.left;
-      else if(rect.right>bounds.right)row.scrollLeft+=rect.right-bounds.right;
-    }
-  }
-  row.parentElement?.classList.toggle('is-at-end',row.scrollLeft+row.clientWidth>=row.scrollWidth-2);
+  if(!row?.clientWidth)return;
+  // Measure the chips themselves. Reserving space for arrows must never
+  // create overflow in a row that fits without them.
+  const track=row.parentElement,first=row.firstElementChild,last=row.lastElementChild;
+  const fits=!first||last.offsetLeft+last.offsetWidth-first.offsetLeft<=track.clientWidth+1;
+  const edges=()=>{
+    const start=fits||row.scrollLeft<=1;
+    track.classList.toggle('is-at-start',start);
+    track.classList.toggle('is-at-end',fits||!start&&row.scrollLeft+row.clientWidth>=row.scrollWidth-2);
+  };
+  edges();
+  // Restore focus after the buttons are rebuilt, including Home and End.
+  // Normal scrolling updates the arrows without pulling back to selection.
+  const target=reveal&&(row.querySelector('.event-filter:focus')||row.querySelector('[aria-pressed="true"]'));
+  if(!target||fits)return;
+  const bounds=row.getBoundingClientRect(),rect=target.getBoundingClientRect();
+  if(rect.left<bounds.left-1)row.scrollLeft+=rect.left-bounds.left;
+  else if(rect.right>bounds.right+1)row.scrollLeft+=rect.right-bounds.right;
+  else return;
+  edges();
 }
 async function retryEvents(){
   if(_eventInflight)return;_eventLoadState=_eventData?.events?.length?'refreshing':'loading';renderEventsOnly();await fetchPogoEvents(true);renderEventsOnly();
@@ -17761,9 +18064,9 @@ function eventBonusGroups(bonuses){
 function eventBonusesHtml(event,{full=false,linkedSource=''}={}){
   const facts=eventPresentationDomain.eventFacts(event,{locale:i18nCore.getLocale()}),bonuses=facts.bonuses.length?facts.bonuses:localizedEventBonuses(event);
   const source=facts.bonusSource,sourceUrl=eventPresentationDomain.safeHttpsUrl(source?.url);
-  const date=source?.checkedAt?new Intl.DateTimeFormat(i18nCore.getLocale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(source.checkedAt)):'';
   const notes=[];
   if(full&&sourceUrl){
+    const date=source?.checkedAt?new Intl.DateTimeFormat(i18nCore.getLocale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(source.checkedAt)):'';
     if(sourceUrl!==linkedSource){
       const official=['https://pokemongo.com','https://www.pokemongo.com'].includes(new URL(sourceUrl).origin);
       notes.push(`<a href="${escAttr(sourceUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(i18nCore.t(official?'events.officialNews':'events.sourceDetails'))}</a>`);
@@ -17801,8 +18104,8 @@ function eventsSourceHtml(){
 function eventWantedIds(){
   return new Set(cur?productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean):[]);
 }
-function eventWantsHtml(event,wantedIds){
-  const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>wantedIds.has(id));
+function eventWantsHtml(event,getWantedIds){
+  const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>getWantedIds().has(id));
   if(!ids.length)return '';
   return '<span class="event-wanted">'+escHtml(i18nCore.t('prep.mine')+' · '+ids.map(no=>pokemonNamesI18n.speciesName({no},i18nCore.getLocale())||'#'+no).join(', '))+'</span>';
 }
@@ -17828,7 +18131,7 @@ function openEventBrief(eventId,returnFocus=null){
       <p class="event-detail-date">${uiIconMarkup('calendar')}${escHtml(timing.dateLabel)}</p>
       ${schedule?`<p class="event-detail-hours${timing.timeLabel&&timing.multiDay&&timing.endTimeLabel?' split-hours':''}">${schedule}</p>`:''}
       <p class="event-time-basis">${escHtml(eventTimeBasisLabel(event))}</p>
-      ${eventWantsHtml(event,eventWantedIds())}
+      ${eventWantsHtml(event,eventWantedIds)}
     </div>
     ${link?`<a class="btn btn-primary event-source-action" href="${escAttr(link)}" target="_blank" rel="noopener noreferrer">${escHtml(i18nCore.t('events.sourceDetails'))}</a>`:''}
     ${hasBonuses?eventBonusesHtml(event,{full:true,linkedSource:link}):''}
@@ -17856,17 +18159,22 @@ function renderEventsOnly(){
   if(anyOpenModal())return;
   eventPresentationDomain.resetDateFormatters();
   const out=document.getElementById('events-out');if(!out)return;
-  const filterPosition=out.querySelector('.event-filter-row')?.scrollLeft||0;
+  const oldFilters=out.querySelector('.event-filter-row');
+  const filterPosition=oldFilters?.scrollLeft||0;
+  const changed=oldFilters?.querySelector('[aria-pressed="true"]')?.dataset.type!==eventTypeFilter;
   const disclosureState=new Map([...out.querySelectorAll('[data-event-disclosure]')].map(node=>[node.dataset.eventDisclosure,node.open]));
   const focused=document.activeElement?.closest?.('[data-event-action]'),activeDisclosure=document.activeElement?.tagName==='SUMMARY'?document.activeElement.parentElement?.dataset.eventDisclosure:null;
   const focusKey=focused?{action:focused.dataset.eventAction,id:focused.dataset.eventId,date:focused.dataset.date,type:focused.dataset.type,delta:focused.dataset.eventMonthDelta,weekDelta:focused.dataset.eventWeekDelta,calendar:focused.closest('.event-calendar')?.className}:null;
   const restoreInteraction=()=>{
     const filterRow=out.querySelector('.event-filter-row');
-    if(filterPosition&&eventTypeFilter!=='all')filterRow.scrollLeft=filterPosition;
-    syncEventFilterScrollState(filterRow);
+    if(filterPosition&&(!changed||eventTypeFilter!=='all'))filterRow.scrollLeft=filterPosition;
+    syncEventFilterScrollState(filterRow,changed);
     out.querySelectorAll('[data-event-disclosure]').forEach(node=>{if(disclosureState.has(node.dataset.eventDisclosure))node.open=disclosureState.get(node.dataset.eventDisclosure);});
     if(activeDisclosure){[...out.querySelectorAll('[data-event-disclosure]')].find(node=>node.dataset.eventDisclosure===activeDisclosure)?.querySelector('summary')?.focus({preventScroll:true});return;}
     if(!focusKey)return;
+    // A reset can leave the previous category focused until this render.
+    // Restoring that stale button scrolls the new selection out of view.
+    if(changed&&focusKey.action==='filter')focusKey.type=eventTypeFilter;
     const next=[...out.querySelectorAll('[data-event-action]')].find(node=>node.getClientRects().length&&node.dataset.eventAction===focusKey.action&&node.dataset.eventId===focusKey.id&&node.dataset.date===focusKey.date&&node.dataset.type===focusKey.type&&node.dataset.eventMonthDelta===focusKey.delta&&node.dataset.eventWeekDelta===focusKey.weekDelta&&node.closest('.event-calendar')?.className===focusKey.calendar);
     next?.focus({preventScroll:true});
   };
@@ -17879,9 +18187,10 @@ function renderEventsOnly(){
   page.classList.add('show-week');
   const allEvents=_eventData.events||[],sections=eventAllSchedule?eventPresentationDomain.prepareEvents(allEvents,{filter:eventTypeFilter}):eventSelectedDaySections(allEvents);
   const filters=[['all','events.filterAll'],['spotlight','events.filterSpotlight'],['raids','events.filterRaids'],['max','events.filterMax'],['gbl','events.filterGbl'],['research','events.filterResearch'],['general','events.filterGeneral']];
-  const moreFilters=i18nCore.t('workflow.showSection',{section:i18nCore.t('events.filtersLabel')});
-  const filterHtml=`<div class="event-filter-scroll"><div class="event-filter-row" role="group" aria-label="${escAttr(i18nCore.t('events.filtersLabel'))}" tabindex="0">${filters.map(([type,key])=>`<button class="event-filter chip chip-filter" data-event-action="filter" data-type="${type}" aria-pressed="${eventTypeFilter===type}">${escHtml(i18nCore.t(key))}</button>`).join('')}</div>
-    <button type="button" class="event-filter-more" data-event-action="more-filters" aria-label="${escAttr(moreFilters)}">${uiIconMarkup('chevron-right','ui-icon')}</button>
+  const filterHtml=`<div class="event-filter-scroll is-at-start">
+    <button type="button" class="event-filter-before" data-event-action="previous-filters" aria-label="${escAttr(i18nCore.t('events.previousTypes'))}">${uiIconMarkup('chevron-left','ui-icon')}</button>
+    <div class="event-filter-row" role="group" aria-label="${escAttr(i18nCore.t('events.filtersLabel'))}" tabindex="0">${filters.map(([type,key])=>`<button class="event-filter chip chip-filter" data-event-action="filter" data-type="${type}" aria-pressed="${eventTypeFilter===type}">${escHtml(i18nCore.t(key))}</button>`).join('')}</div>
+    <button type="button" class="event-filter-more" data-event-action="more-filters" aria-label="${escAttr(i18nCore.t('events.moreTypes'))}">${uiIconMarkup('chevron-right','ui-icon')}</button>
   </div>`;
   const dayLabel=new Intl.DateTimeFormat(i18nCore.getLocale(),{weekday:'long',month:'long',day:'numeric'}).format(new Date(eventAgendaDate()+'T12:00:00'));
   const dateContext=!eventAllSchedule?`<h2 class="event-agenda-title">${escHtml(dayLabel)}</h2>`:'';
@@ -17895,7 +18204,8 @@ function renderEventsOnly(){
     out.innerHTML=renderEventsLayout(filterHtml+dateContext+message,allEvents);
     restoreInteraction();return;
   }
-  const wantedIds=eventWantedIds();
+  let wanted;
+  const wantedIds=()=>wanted??=eventWantedIds();
   const timeline=`${filterHtml}${dateContext}${sections.map(section=>`<section class="event-group" data-group="${section.group}" aria-labelledby="event-group-${section.group}"><div class="event-group-heading"><h2 class="event-group-title" id="event-group-${section.group}">${escHtml(section.group==='day'?i18nCore.t('apri.dayView'):eventGroupLabel(section.group))}</h2><span class="event-group-count" aria-label="${escAttr(i18nCore.t('events.eventCount',{count:i18nCore.formatNumber(section.events.length)}))}">${escHtml(i18nCore.formatNumber(section.events.length))}</span></div><div class="event-card-grid">${section.events.map(event=>{
     const locale=i18nCore.getLocale(),timing=eventPresentationDomain.eventTiming(event,{locale}),relative=eventRelativeLabel(timing);
     const localized=eventLabelsI18n.localizeEvent(event,locale),title=localized.localizedTitle||i18nCore.t('events.title');
@@ -17952,12 +18262,16 @@ function eventsAction(event){
   }
   if(action==='details'){openEventBrief(control.dataset.eventId,control);return;}
   if(action==='filter'){setEventTypeFilter(control.dataset.type||'all');return;}
-  if(action==='more-filters'){
-    const row=control.previousElementSibling;
-    const edge=row.getBoundingClientRect().right;
-    const next=[...row.children].find(button=>button.getBoundingClientRect().right>edge+1);
-    next?.focus({preventScroll:true});
-    next?.scrollIntoView({block:'nearest',inline:'start'});
+  if(action==='previous-filters'||action==='more-filters'){
+    const row=control.parentElement.querySelector('.event-filter-row'),bounds=row.getBoundingClientRect();
+    const back=action==='previous-filters',buttons=[...row.children];
+    const next=back?buttons.reverse().find(b=>b.getBoundingClientRect().left<bounds.left-1):
+      buttons.find(b=>b.getBoundingClientRect().right>bounds.right+1);
+    if(next){
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest',inline:back?'end':'start',behavior:'instant'});
+      syncEventFilterScrollState(row,true);
+    }
     return;
   }
   if(action==='clear-date'){eventAllSchedule=true;eventCalendarDate='';renderEventsOnly();return;}
@@ -17983,6 +18297,9 @@ function eventsScroll(event){
 document.addEventListener('visibilitychange',()=>{clearTimeout(eventClockTimer);if(!document.hidden&&activeTabName()==='schedule')renderEventsOnly();});
 document.getElementById('events-out')?.addEventListener('click',eventsAction);
 document.getElementById('events-out')?.addEventListener('keydown',eventsKeydown);
+document.getElementById('events-out')?.addEventListener('focusin',event=>{
+  if(event.target.matches('.event-filter'))syncEventFilterScrollState(event.target.closest('.event-filter-row'),true);
+});
 document.getElementById('events-out')?.addEventListener('scroll',eventsScroll,true);
 window.addEventListener('resize',()=>syncEventFilterScrollState(document.querySelector('#events-out .event-filter-row'),true));
 function renderSchedule(){
@@ -19257,8 +19574,14 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
 .import-preview-row.skip{color:var(--muted);cursor:default}
 .import-previous,.import-flags{display:block;font:500 var(--type-utility);color:var(--muted);margin-top:2px}
 #import-empty{padding:12px;color:var(--muted);font:var(--type-meta)}
-#import-search{margin-top:10px}
+#import-search:not([hidden]){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;margin-top:10px}
+#import-scope{width:100%;min-width:0;height:48px;padding:6px 26px 6px 10px;background-position:right 7px center;text-overflow:ellipsis;font-size:16px}
 #import-filter{font-size:16px;padding-right:46px;height:48px}
+#import-filter:placeholder-shown{padding-right:8px}
+@media(max-width:400px){
+  #import-search .app-search-icon{display:none}
+  #import-modal #import-filter{padding-left:10px}
+}
 #import-filter-clear:not([hidden]){display:grid;place-items:center}
 #import-filter-clear:hover{color:var(--text)}
 .import-art{display:grid;place-items:center;overflow:hidden;width:38px;height:38px;pointer-events:none}
@@ -19288,20 +19611,24 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
   document.head.appendChild(style);
   host.innerHTML=String.raw`
   <div class="modal import-modal">
-    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
+    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import Pokémon</span></h3>
 
     <div class="import-step active" id="import-step1">
-      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
-      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
+      <label class="group-picker"><span data-i18n="import.destination">Add to</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
+      <div class="import-input-heading">
+        <label for="import-str-input" data-i18n="import.numbers">Pokédex numbers</label>
+        <button type="button" id="import-help" aria-expanded="false" aria-controls="import-guide" data-i18n="import.formats">Examples</button>
       </div>
-      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
+      <div class="type-meta" id="import-guide" data-i18n="import.description" hidden></div>
+      <textarea class="import-textarea" id="import-str-input" aria-describedby="import-hint"
         data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
+      <div class="type-meta" id="import-hint" data-i18n="import.hint">Separate numbers with commas. Choose forms next.</div>
       <div class="err" id="import-err" role="alert"></div>
-      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
-      <div class="import-pri-row">
-        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
-        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
-        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')">L – <span data-i18n="priority.low">Low</span></button>
+      <div class="import-priority-label" id="import-priority" data-i18n="import.priority">Priority</div>
+      <div class="import-pri-row" role="group" aria-labelledby="import-priority">
+        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')"><span data-i18n="priority.high">High</span></button>
+        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')"><span data-i18n="priority.medium">Medium</span></button>
+        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')"><span data-i18n="priority.low">Low</span></button>
       </div>
       <div class="mact">
         <button class="bghost" onclick="closeModal('import-modal')" data-i18n="common.cancel">Cancel</button>
@@ -19313,14 +19640,17 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
       <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
       <div id="import-warn-box"></div>
       <div id="import-save-error" role="alert"></div>
-      <div id="import-search" class="app-search-shell search-filter" hidden>
-        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
-        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
-          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
-          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
-        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
-        </button>
+      <div id="import-search" hidden>
+        <select class="field-control" id="import-scope" data-i18n-aria-label="import.scope" aria-label="Show by number or selection" aria-controls="import-preview-list"></select>
+        <div class="app-search-shell search-filter">
+          <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
+          <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
+            autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.findForm" placeholder="Find a form"
+            data-i18n-aria-label="import.filter" aria-label="Name, form or number">
+          <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
+            <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
+          </button>
+        </div>
       </div>
       <div class="import-preview" id="import-preview-list"></div>
       <div class="mact">
@@ -19379,6 +19709,9 @@ function leaveImportOnNavigation(){
 function clearImportReview(){
   importOwner='';importUid='';importMatches=[];importReview=null;
   importScan?.reset();
+  document.getElementById('import-scope').replaceChildren();
+  document.getElementById('import-help').setAttribute('aria-expanded','false');
+  document.getElementById('import-guide').hidden=true;
   document.getElementById('import-str-input').value='';
   document.getElementById('import-filter').value='';
   for(const id of ['import-preview-list','import-warn-box','import-summary','import-err','import-save-error']){
@@ -19399,7 +19732,7 @@ function openImport(launch=null){
 
 function setImportPri(p){
   importPri=p;
-  document.querySelectorAll('.import-pri-btn').forEach(b=>{
+  document.querySelectorAll('#import-step1 .import-pri-btn').forEach(b=>{
     b.classList.remove('sel','H','M','L');
     b.setAttribute('aria-pressed',String(b.dataset.pri===p));
     if(b.dataset.pri===p)b.classList.add('sel',p);
@@ -19480,7 +19813,20 @@ function parseImportString(previous=importReviewSnapshot()){
       '<span class="import-name">'+escHtml(e.dn)+(detail?'<span class="import-flags">'+escHtml(detail)+'</span>':'')+already+'</span>'+
       '</label>';
   }).join('');
+  // Scope is transient. Do not persist species, queries or visibility in the
+  // draft or use display names as keys. Several requested forms share a number.
+  const scope=document.getElementById('import-scope');
+  scope.replaceChildren();
   document.getElementById('import-search').hidden=matched.length<=8;
+  if(matched.length>8){
+    scope.add(new Option(i18nCore.t('import.allNumbers'),''));
+    scope.add(new Option(i18nCore.t('import.selected'),'selected'));
+    const numbers=new Set(matched.map(row=>row.dex));
+    if(numbers.size>1)for(const no of numbers){
+      const species=pokemonNamesI18n.speciesName({no},i18nCore.getLocale());
+      scope.add(new Option(('#'+no+' '+(species||'')).trim(),String(no)));
+    }
+  }
   document.getElementById('import-filter').value='';
   document.getElementById('import-filter-clear').hidden=true;
   const list=document.getElementById('import-preview-list');
@@ -19495,17 +19841,19 @@ function parseImportString(previous=importReviewSnapshot()){
 
 // Filtering changes the visible rows and the scope of the master checkbox.
 // Only explicit selections enter the draft. A new preview always shows them all.
-function filterImportRows(){
+function filterImportRows({keepPosition=false}={}){
+  const scope=document.getElementById('import-scope').value;
   const value=document.getElementById('import-filter').value;
   const query=value.trim(),dex=autocompleteMatchingDomain.acDexNumber(normalizeAcText(query));
   const score=autocompleteMatchingDomain.autocompleteScorer(query);
   importMatches.forEach((row,i)=>{
-    const hidden=!!query&&(dex?String(row.dex)!==dex:score(row)<0);
+    const inScope=!scope||(scope==='selected'?row.checked:String(row.dex)===scope);
+    const hidden=!inScope||!!query&&(dex?String(row.dex)!==dex:score(row)<0);
     if(hidden===!!row.hidden)return;
     row.hidden=hidden;
     document.getElementById('import-row-'+i).hidden=hidden;
   });
-  document.getElementById('import-preview-list').scrollTop=0;
+  if(!keepPosition)document.getElementById('import-preview-list').scrollTop=0;
   document.getElementById('import-filter-clear').hidden=!value;
   updateImportCount();
 }
@@ -19521,8 +19869,7 @@ function setImportRowChecked(i,checked){
 }
 function toggleImportRow(i){
   setImportRowChecked(i,document.getElementById('import-chk-'+i).checked);
-  document.getElementById('import-conflict').textContent='';
-  updateImportCount();
+  afterImportSelection(i);
 }
 function toggleSelectAll(){
   const checked=document.getElementById('select-all-chk').checked;
@@ -19530,11 +19877,27 @@ function toggleSelectAll(){
     if(row.hidden||row.alreadyListed)return;
     setImportRowChecked(i,checked);
   });
-  document.getElementById('import-conflict').textContent='';
-  updateImportCount();
+  afterImportSelection();
+}
+function afterImportSelection(index){
+  clearImportConflicts();
+  const scope=document.getElementById('import-scope');
+  if(scope.value!=='selected')return updateImportCount();
+  // Deselecting here removes the control itself. Continue at the nearest
+  // remaining item or the chooser instead of dropping focus behind the dialog.
+  filterImportRows({keepPosition:true});
+  let next=-1;
+  for(let i=0;i<importMatches.length;i++){
+    if(importMatches[i].hidden)continue;
+    next=i;
+    if(i>index)break;
+  }
+  if(next<0)scope.focus();
+  else focusImportChoice(next);
 }
 function updateImportCount(){
-  const filtered=!!document.getElementById('import-filter').value.trim();
+  const scope=document.getElementById('import-scope').value;
+  const filtered=scope||document.getElementById('import-filter').value.trim();
   let visible=0,eligible=0,selected=0,outside=0;
   for(const row of importMatches){
     if(row.hidden){if(row.checked)outside++;continue;}
@@ -19548,7 +19911,9 @@ function updateImportCount(){
   all.checked=selected===eligible&&selected>0;
   all.indeterminate=selected>0&&selected<eligible;
   all.nextElementSibling.textContent=i18nCore.t(filtered?'import.selectShown':'import.selectAllCount',{count:i18nCore.formatNumber(eligible)});
-  document.getElementById('import-empty').hidden=!!visible;
+  const empty=document.getElementById('import-empty');
+  empty.hidden=!!visible;
+  if(!visible)empty.textContent=i18nCore.t(scope==='selected'&&!outside?'import.noneSelected':'import.empty');
   const count=selected+outside;
   setImportAction(count);
   const summary=i18nCore.t('import.summary',{found:i18nCore.formatNumber(importMatches.length),selected:i18nCore.formatNumber(count),priority:wantSectionLabel({priority:importPri})});
@@ -19559,18 +19924,54 @@ function backToStep1(){
   showImportPreview(false);
   document.getElementById('import-str-input').focus();
 }
+function focusImportChoice(index){
+  const target=document.getElementById('import-chk-'+index);
+  target.focus({preventScroll:true});
+  target.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function clearImportConflicts(){
+  const warning=document.getElementById('import-conflict');
+  if(!warning.textContent)return;
+  warning.textContent='';
+  for(const box of document.querySelectorAll('#import-preview-list input[aria-invalid]')){
+    box.parentElement.classList.remove('is-conflict');
+    box.removeAttribute('aria-invalid');
+    box.removeAttribute('aria-describedby');
+  }
+}
+function revealImportConflicts(conflicts){
+  // A name filter can hide both sides of a clash. Keep the actual choices,
+  // surface the selected variants and put the first problem under the cursor.
+  document.getElementById('import-filter').value='';
+  const scope=document.getElementById('import-scope');
+  if(scope.options.length)scope.value='selected';
+  filterImportRows();
+  const warning=document.getElementById('import-conflict');
+  let first=-1;
+  importMatches.forEach((entry,i)=>{
+    if(!entry.checked||!conflicts.has(entry.name))return;
+    if(first===-1)first=i;
+    const box=document.getElementById('import-chk-'+i);
+    box.parentElement.classList.add('is-conflict');
+    box.setAttribute('aria-invalid','true');
+    box.setAttribute('aria-describedby',warning.id);
+  });
+  warning.textContent=i18nCore.t('import.conflicting',{name:importMatches[first].dn});
+  warning.parentElement.scrollTop=0;
+  focusImportChoice(first);
+}
 async function confirmImport(){
   if(importSaving||cur!==importOwner||auth?.currentUser?.uid!==importUid){toast(i18nCore.t('product.editSyncRequired'));return;}
   const session=importSession;
   const existingNames=listedImportNames(importCategory);
   const toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
   if(!toAdd.length){parseImportString();document.getElementById('import-save-error').textContent=i18nCore.t('import.nothingSelected');return;}
-  if(new Set(toAdd.map(e=>e.name)).size!==toAdd.length){
-    const conflict=document.getElementById('import-conflict');
-    conflict.textContent=i18nCore.t('import.conflicting');
-    conflict.parentElement.scrollTop=0;
-    return;
+  const names=new Set(),conflicts=new Set();
+  for(const {name} of toAdd){
+    if(names.has(name))conflicts.add(name);
+    names.add(name);
   }
+  if(conflicts.size)return revealImportConflicts(conflicts);
   const previousList=allData[importCategory]?.[cur]||{},list={...previousList};
   toAdd.forEach(function(e){list[e.name]=importPri+['shiny','lucky','xxl','xxs'].filter(f=>e[f]).map(f=>'['+f+']').join('')+(e.mod?'('+e.mod+')':'');});
   const current=()=>session===importSession&&cur===importOwner&&auth?.currentUser?.uid===importUid&&_modalActiveId==='import-modal';
@@ -19777,14 +20178,25 @@ function bootPogoApp(){
     if(document.visibilityState==='visible'){bumpLastSeen();checkForUpdate();}
   });
   window.addEventListener('focus',()=>{bumpLastSeen();checkForUpdate();});
+  const importHelp=document.getElementById('import-help');
+  importHelp.addEventListener('click',()=>{
+    const guide=document.getElementById('import-guide');
+    guide.hidden=!guide.hidden;
+    importHelp.setAttribute('aria-expanded',String(!guide.hidden));
+  });
   const importFilter=document.getElementById('import-filter');
-  importFilter.addEventListener('input',filterImportRows);
+  document.getElementById('import-scope').addEventListener('change',()=>{
+    importFilter.value='';
+    filterImportRows();
+  });
+  importFilter.addEventListener('input',()=>filterImportRows());
   importFilter.addEventListener('keydown',event=>{
     if(event.isComposing)return;
     if(event.key==='Escape'&&importFilter.value){event.preventDefault();clearImportFilter();}
     if(event.key==='Enter'){
       event.preventDefault();
-      document.querySelector('.import-preview-row:not([hidden]) input:enabled')?.focus();
+      const first=importMatches.findIndex(row=>!row.hidden&&!row.alreadyListed);
+      if(first>=0)focusImportChoice(first);
     }
   });
   document.getElementById('import-filter-clear').addEventListener('click',clearImportFilter);
@@ -20079,7 +20491,21 @@ async function previewPreservedFavorites(candidateIds){
       if(!compare){roster.hidden=true;choose.setAttribute('aria-expanded','false');}
       mode.setAttribute('aria-pressed',String(compare));summary.setAttribute('aria-pressed',String(!compare));draw(anchor);
     }
-    const mode=button(label('compare'),()=>change(true)),summary=button(label('summary'),()=>change(false));
+    const mode=button(label('compare'),()=>{
+      if(compare)return;
+      change(true);
+      // On short screens the controls can fill the entire viewport. Bring
+      // the first results into view while keeping the mode switch reachable.
+      const frame=list.querySelector('.matrix-scroll');
+      if(!frame)return;
+      const {top,bottom}=appContentBounds();
+      const rows=frame.querySelector('table').rows;
+      const last=rows[2]||rows[1];
+      if(!last)return;
+      const end=last.getBoundingClientRect().bottom;
+      const shift=Math.min(tools.getBoundingClientRect().top-top,Math.min(end,frame.getBoundingClientRect().bottom)-bottom);
+      if(shift>0)window.scrollBy({top:shift,behavior:'instant'});
+    }),summary=button(label('summary'),()=>{if(compare)change(false);});
     mode.disabled=members.length<2;
     const choose=button(label('pick'),()=>{
       roster.hidden=!roster.hidden;choose.setAttribute('aria-expanded',String(!roster.hidden));
@@ -20224,9 +20650,11 @@ async function previewPreservedFavorites(candidateIds){
       }else if(b.rows[0].note)detail.append(element('p',b.rows[0].note,'type-meta'));
       detail.append(matches,more);row.append(detail);switchForm(b.rows[0]);
     }
-    function draw(anchor){
+    function draw(anchor=firstVisible){
       const q=normalizeAcText(search.value),columns=members.filter(m=>selected.has(m.key));
-      matrixObserver?.disconnect();firstVisible=null;
+      // Preserve the trainer across searches, including a temporary empty
+      // result or Summary. A different roster explicitly passes null.
+      matrixObserver?.disconnect();firstVisible=anchor;
       selection.textContent=i18nCore.formatNumber(selected.size)+' / '+i18nCore.formatNumber(members.length);
       all.disabled=selected.size===members.length;
       checks.querySelectorAll('input').forEach(box=>{
@@ -20275,10 +20703,29 @@ async function previewPreservedFavorites(candidateIds){
         }
         scroll.append(table);
         const nav=element('div','','matrix-nav'),range=element('span','','matrix-range');
-        range.setAttribute('role','status');
+        range.setAttribute('role','status');range.id='matrix-current-range';
+        const position=element('label','','matrix-jump'),jump=element('select','');
+        jump.title=label('jump');jump.setAttribute('aria-label',jump.title);jump.setAttribute('aria-describedby',range.id);
+        for(const [index,member] of columns.entries())jump.add(new Option(member.displayName,String(index)));
+        position.append(element('span',jump.title,'matrix-prompt'),range,uiIconNode('chevron-down'),jump);
+        let target=null;
+        function mark(index){
+          target?.classList.remove('matrix-target');
+          target=index===null?null:header.cells[index+1];
+          target?.classList.add('matrix-target');
+        }
+        jump.onchange=()=>{
+          const index=jump.selectedIndex;
+          if(index<0)return;
+          // Changing columns is a local scroll, never a trainer read. Leave
+          // the chosen option selected so arrow keys can reach the last one.
+          scroll.scrollLeft=index*header.cells[1].getBoundingClientRect().width;
+          mark(index);updateRange();revealMatrix(jump);
+        };
         const arrow=(direction,key,icon)=>{
           const control=button('',()=>{
             if(control.getAttribute('aria-disabled')==='true')return;
+            mark(null);
             const step=header.cells[1].getBoundingClientRect().width;
             const start=direction>0?Math.floor((scroll.scrollLeft+1)/step):Math.ceil((scroll.scrollLeft-1)/step);
             scroll.scrollLeft=(start+direction)*step;updateRange();
@@ -20289,23 +20736,38 @@ async function previewPreservedFavorites(candidateIds){
           return control;
         };
         const prev=arrow(-1,'previous','chevron-left'),next=arrow(1,'next','chevron-right');
-        nav.append(prev,range,next);list.append(nav,scroll);
+        nav.append(position,prev,next);list.append(nav,scroll);
         let capacity=1,fitWidth=0,fitHeight=0,fitBottom=0,lastLeft=0,lastTop=0;
-        let resizeAnchor=0,reading=null;
-        // A portrait layout can add several lines per form. Keep the row under
-        // the pinned header as its height changes.
-        function readingPosition(){
-          if(scroll.scrollTop<=0)return null;
-          if(scroll.scrollTop>=scroll.scrollHeight-scroll.clientHeight-1)return 'bottom';
-          const rows=table.rows,edge=header.cells[0].getBoundingClientRect().bottom;
-          let low=1,high=rows.length-1;
-          while(low<high){
-            const mid=Math.floor((low+high)/2);
-            if(rows[mid].getBoundingClientRect().bottom<=edge)low=mid+1;
-            else high=mid;
+        let resizeAnchor=0,reading=null,layout=[];
+        // Resize can overtake a pending scroll event. At that point the new
+        // CSS already applies, so recover the row from the last fitted layout.
+        function measureRows(){
+          const rows=table.rows,origin=rows[1]?.getBoundingClientRect().top;
+          const positions=[];
+          for(let i=1;i<rows.length;i++){
+            const rect=rows[i].getBoundingClientRect();
+            positions.push({top:rect.top-origin,height:rect.height});
           }
-          const row=rows[low],rect=row?.getBoundingClientRect();
-          return rect?.height?{row,fraction:(edge-rect.top)/rect.height}:null;
+          return positions;
+        }
+        function rememberPosition(){
+          const offset=scroll.scrollTop;
+          if(offset===lastTop||!layout.length)return;
+          const edge=scroll.scrollHeight-scroll.clientHeight;
+          // A smaller document can clamp the old position before resize.
+          if(lastTop>edge&&Math.abs(offset-edge)<=1)return;
+          if(offset<=0)reading=null;
+          else if(offset>=Math.min(fitBottom,edge)-1)reading='bottom';
+          else{
+            let lo=0,hi=layout.length-1;
+            while(lo<hi){
+              const mid=Math.floor((lo+hi)/2);
+              if(layout[mid].top+layout[mid].height<=offset)lo=mid+1;
+              else hi=mid;
+            }
+            const row=layout[lo];
+            reading=row.height?{index:lo,fraction:(offset-row.top)/row.height}:null;
+          }
         }
         function atEdge(control,blocked){
           // A native disabled transition drops keyboard focus on the last step.
@@ -20316,8 +20778,8 @@ async function previewPreservedFavorites(candidateIds){
           // During a resize the browser can clamp scrollLeft before the new columns fit.
           if(scroll.clientWidth!==fitWidth||scroll.clientHeight!==fitHeight)return;
           if(lastTop!==scroll.scrollTop){
+            rememberPosition();
             lastTop=scroll.scrollTop;
-            reading=readingPosition();
           }
           const width=header.cells[1].getBoundingClientRect().width;
           if(!width)return;
@@ -20326,6 +20788,8 @@ async function previewPreservedFavorites(candidateIds){
           nav.hidden=max<=1;
           const index=Math.max(0,Math.min(columns.length-capacity,Math.round(scroll.scrollLeft/width)));
           firstVisible=columns[index];
+          if(target&&(target.cellIndex<=index||target.cellIndex>index+capacity))mark(null);
+          if(!target)jump.selectedIndex=index;
           if(lastLeft!==scroll.scrollLeft){
             lastLeft=scroll.scrollLeft;
             resizeAnchor=max>1&&lastLeft>=max-1?columns.length-1:index;
@@ -20374,9 +20838,7 @@ async function previewPreservedFavorites(candidateIds){
         });
         function fitColumns(){
           const resized=fitWidth>0&&(fitWidth!==scroll.clientWidth||fitHeight!==scroll.clientHeight);
-          // A rotation can overtake the last scroll event. Recognize the
-          // old bottom before fitting the rows to their new width.
-          if(resized&&fitBottom>1&&Math.abs(scroll.scrollTop-fitBottom)<=1)reading='bottom';
+          rememberPosition();
           const species=header.cells[0].getBoundingClientRect().width;
           fitWidth=scroll.clientWidth;
           const room=fitWidth-species;
@@ -20387,10 +20849,11 @@ async function previewPreservedFavorites(candidateIds){
           table.style.width=(species+columns.length*room/capacity)+'px';
           fitHeight=scroll.clientHeight;
           fitBottom=scroll.scrollHeight-fitHeight;
+          layout=measureRows();
           if(reading==='bottom')scroll.scrollTop=fitBottom;
           else if(reading){
-            const row=reading.row.getBoundingClientRect();
-            scroll.scrollTop+=row.top+reading.fraction*row.height-header.cells[0].getBoundingClientRect().bottom;
+            const row=layout[reading.index];
+            if(row)scroll.scrollTop=row.top+reading.fraction*row.height;
           }
           lastTop=scroll.scrollTop;
           alignHeaders(true);
@@ -20614,7 +21077,7 @@ async function previewPreservedFavorites(candidateIds){
   // artifact contains no OCR engine. Pasted names always work offline.
   const localScan=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('localOcr')==='1';
   const panel=disclosure('');
-  input.before(panel);
+  document.getElementById('import-err').after(panel);
   const image=element('input',''),text=element('textarea','','import-textarea'),status=element('p','','type-meta');
   const help=element('p','','type-meta'),review=element('button','','btn btn-secondary');
   image.type='file';image.accept='image/png,image/jpeg,image/webp';image.hidden=!localScan;

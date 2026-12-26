@@ -23,7 +23,7 @@ function fixture({entries=[],head=entries.length?1:0,isEligible=()=>true}={}){
   const store={head,snapshots:head?{['r'+head]:{entriesJson:JSON.stringify(entries)}}:{},snapshotSlots:head?{a:'r'+head}:{},published:{}};
   const journal=new Map(),journalWrites=[],requests=[];
   const session={uid:'owner',generation:1};
-  const controls={patch:'success',releaseDenied:false,beforePatch:null,afterPatch:null};
+  const controls={patch:'success',releaseDenied:false,beforePatch:null,afterPatch:null,beforeGet:null};
   let replaceCalls=0;
   journal.set(journalKey,JSON.stringify({head,entries,pending:null}));
   const storage={getItem:key=>journal.get(key)||null,setItem:(key,data)=>{journalWrites.push(JSON.parse(data));journal.set(key,data);}};
@@ -33,7 +33,10 @@ function fixture({entries=[],head=entries.length?1:0,isEligible=()=>true}={}){
     assert.ok(target.startsWith(root+'/')||target===root);
     requests.push({method,target,data:clone(data)});
     const relative=target.slice(root.length+1);
-    if(method==='GET')return{status:200,value:clone(read(relative))};
+    if(method==='GET'){
+      const status=controls.beforeGet?.(relative);
+      return{status:status??200,value:clone(read(relative))};
+    }
     if(method==='DELETE'){if(controls.releaseDenied)return{status:403};put(relative,null);return{status:200};}
     assert.equal(method,'PATCH');assert.equal(target,root);
     if(controls.beforePatch)await controls.beforePatch();
@@ -45,8 +48,8 @@ function fixture({entries=[],head=entries.length?1:0,isEligible=()=>true}={}){
     return{status:200};
   };
   const protocol=createProtocol({token,db,bounded:true,isEligible});
-  const open=()=>{
-    const repository=createRepository({uid:'owner',token,protocol,readHead:async()=>store.head,storage,currentSession:()=>({...session})});
+  const open=(activeProtocol=protocol)=>{
+    const repository=createRepository({uid:'owner',token,protocol:activeProtocol,readHead:async()=>store.head,storage,currentSession:()=>({...session})});
     const observed={...repository,replace:async(...args)=>{replaceCalls++;return repository.replace(...args);}};
     const adapter=createEditorAdapter({repository:observed,uid:'owner',currentUid:()=>session.uid,catalogForId:id=>({name:id===catalogId?'Pikachu':'Other',category:'wishlist'})});
     return{repository,adapter};
@@ -185,7 +188,10 @@ test('uncertain commit is recovered by the exact receipt after restart without a
   await assert.rejects(f.adapter.addMany('owner',three()),error=>error.code==='transport-unknown');
   assert.equal(f.store.head,1);assert.equal(f.remoteRows().length,3);assert.equal(f.repository.snapshot().entries.length,0);
   const pending=f.repository.snapshot().pending;assert.equal(pending.entries.length,3);
-  f.controls.patch='success';const reopened=f.open();assert.deepEqual(result(await reopened.repository.flush()),{ok:true,recovered:true});
+  f.controls.patch='success';const reopened=f.open();const start=f.requests.length;
+  const retries=await Promise.all([reopened.repository.flush(),reopened.repository.flush()]);
+  assert.deepEqual(result(retries),[{ok:true,recovered:true},{ok:true,recovered:true}]);
+  assert.deepEqual(f.requests.slice(start).map(r=>r.target),[root+'/snapshots/r1',root+'/snapshots/r1/opId']);
   assert.equal(f.patches().length,1);assert.equal(reopened.repository.snapshot().pending,null);
   assert.deepEqual(result(await reopened.adapter.addMany('owner',three())),{added:0,skipped:3});
   assert.equal(f.patches().length,1);assert.equal(f.store.head,1);
@@ -196,6 +202,60 @@ test('an identical remote collection with another operation receipt remains a co
   const pending=f.repository.snapshot().pending;f.store.snapshots.r1.opId='another-operation';
   const reopened=f.open();assert.deepEqual(result(await reopened.repository.flush()),{ok:false,code:'conflict',pending:true});
   assert.deepEqual(reopened.repository.snapshot().pending,pending);assert.equal(f.patches().length,1);
+});
+
+test('a matching operation ID cannot recover different or invalid remote rows',async()=>{
+  const f=fixture();f.controls.patch='lost-response';
+  await assert.rejects(f.adapter.addMany('owner',three()),/transport-unknown/);
+  const reopened=f.open(),pending=reopened.repository.snapshot().pending;
+  f.store.snapshots.r1.entriesJson='[]';
+  assert.deepEqual(result(await reopened.repository.flush()),{ok:false,code:'conflict',pending:true});
+  f.store.snapshots.r1.entriesJson='[{}]';
+  await assert.rejects(reopened.repository.flush(),/invalid-record$/);
+  assert.deepEqual(reopened.repository.snapshot().pending,pending);
+  assert.equal(f.patches().length,1);
+});
+
+test('the second receipt read preserves pending work on retirement, denial, disconnection or session loss',async()=>{
+  for(const mode of ['retired','missing','denied','offline','session']){
+    const f=fixture();f.controls.patch='lost-response';
+    await assert.rejects(f.adapter.addMany('owner',three()),/transport-unknown/);
+    const reopened=f.open(),pending=reopened.repository.snapshot().pending,start=f.requests.length;
+    f.controls.beforeGet=path=>{
+      if(path!=='snapshots/r1/opId')return;
+      if(mode==='retired')delete f.store.snapshots.r1;
+      if(mode==='missing')delete f.store.snapshots.r1.opId;
+      if(mode==='denied')return 403;
+      if(mode==='offline')throw Error('offline');
+      if(mode==='session')f.session.generation++;
+    };
+    if(mode==='offline'||mode==='session'){
+      await assert.rejects(reopened.repository.flush(),mode==='offline'?/offline/:/session-changed/);
+    }else{
+      assert.deepEqual(result(await reopened.repository.flush()),{ok:false,code:'conflict',pending:true});
+    }
+    assert.deepEqual(f.requests.slice(start).map(r=>r.target),[root+'/snapshots/r1',root+'/snapshots/r1/opId']);
+    assert.deepEqual(reopened.repository.snapshot().pending,pending);
+    assert.equal(f.patches().length,1);
+  }
+});
+
+test('older journals and custom protocols retain the full receipt read',async()=>{
+  for(const mode of ['legacy','custom']){
+    const f=fixture();f.controls.patch='lost-response';
+    await assert.rejects(f.adapter.addMany('owner',three()),/transport-unknown/);
+    const protocol={...f.protocol};
+    if(mode==='custom')delete protocol.receiptId;
+    if(mode==='legacy'){
+      const saved=JSON.parse(f.journal.get(journalKey));
+      delete saved.pending.opId;
+      f.journal.set(journalKey,JSON.stringify(saved));
+      delete f.store.snapshots.r1.opId;
+    }
+    const start=f.requests.length;
+    assert.deepEqual(result(await f.open(protocol).repository.flush()),{ok:true,recovered:true});
+    assert.deepEqual(f.requests.slice(start).map(r=>r.target),[root+'/snapshots/r1',root+'/snapshots/r1']);
+  }
 });
 
 test('a stale collection retains the whole batch for review without overwriting remote entries',async()=>{
@@ -266,6 +326,14 @@ test('removeMany removes only exact keys in one revision and preserves unrelated
  assert.deepEqual(result(await f.adapter.removeMany('owner',entries.slice(0,2))),{removed:2});
  assert.equal(f.replaceCalls(),1);assert.equal(f.store.head,2);
  assert.deepEqual(f.remoteRows(),[row('a',{shiny:true,note:'Keep shiny',quantity:3})]);
+});
+test('removeMany counts repeated targets once and keeps survivors in their original order',async()=>{
+ const rows=Array.from({length:100},(_,index)=>row('bg-'+index));
+ const f=fixture({entries:rows}),entries=f.adapter.list('owner');
+ const targets=entries.filter((_,index)=>index%3!==0).reverse();
+ assert.deepEqual(result(await f.adapter.removeMany('owner',[...targets,targets[0]])),{removed:targets.length});
+ assert.equal(f.replaceCalls(),1);
+ assert.deepEqual(f.remoteRows(),rows.filter((_,index)=>index%3===0));
 });
 test('removeMany rejects stale revisions, missing keys, and wrong owner before writing',async()=>{
  const f=fixture({entries:[row('a'),row('b')]});const entries=f.adapter.list('owner');

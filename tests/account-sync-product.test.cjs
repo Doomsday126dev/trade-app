@@ -96,6 +96,22 @@ test('trade mutation planning patches fields independently and treats lane or id
   assert.deepEqual(Array.from(lifecycle,item=>item.kind).sort(),['add','delete']);
 });
 
+test('trade field comparison preserves canonical equality and observable serialization order',()=>{
+  const {changedFields}=load().PogoDomain.accountSyncProduct;
+  const before={priority:'H',quantity:1,mirror:false,note:{b:2,a:1},sortOrder:-0};
+  const after={...before,note:{a:1,b:2},sortOrder:0,quantity:2};
+  assert.deepEqual({...changedFields(before,after)},{quantity:2});
+  const removed=changedFields({note:'old'},{note:undefined});
+  assert.equal(Object.hasOwn(removed,'note'),true);
+  assert.equal(removed.note,undefined);
+  const shared={toJSON(){throw new Error('serialization failure');}};
+  assert.throws(()=>changedFields({note:shared},{note:shared}),/serialization failure/);
+  const next={note:'before'};
+  const previous={note:{toJSON(){next.note='after';return 'after';}}};
+  assert.deepEqual({...changedFields(previous,next)},{});
+  assert.throws(()=>changedFields({quantity:1n},{quantity:1n}),{name:'TypeError'});
+});
+
 test('lane-scoped trade planning cannot add or delete entries outside its scope',()=>{
   const window=load(),api=window.PogoDomain.accountSyncProduct,model=window.PogoDomain.accountSyncModel;
   const wishlistIdentity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:25:base'};

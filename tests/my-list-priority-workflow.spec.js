@@ -158,6 +158,150 @@ test('Combine searches combinations are explicit independent scopes, without rep
   await expect(page.locator('[data-wants-scope="LUCKY"]')).toHaveAttribute('aria-pressed','true');
 });
 
+test('keyboard selection of one want is separate from selecting all matches across pages',async({page})=>{
+  await installPriorityReviewFixture(page,{large:true});
+  const size=()=>page.evaluate(()=>combinedSelection.size);
+  const total=await page.evaluate(()=>productDeclarations().entries.length);
+  expect(total).toBeGreaterThan(1000);
+  expect(await page.locator('#combined-list .wants-row').count()).toBeLessThan(total);
+  const original=await page.evaluate(()=>JSON.stringify(allData));
+  await page.locator('#wants-select-toggle').press('Enter');
+  await expect(page.locator('#combined-list .wants-select').first()).toBeFocused();
+  await page.keyboard.press('Space');
+  expect(await size()).toBe(1);
+  await expect(page.locator('#combined-list .wants-select:checked')).toHaveCount(1);
+  await page.locator('#wants-selection-tools [data-i18n="removal.selectMatching"]').click();
+  expect(await size()).toBe(total);
+  await page.locator('#wants-selection-tools [data-i18n="workflow.clear"]').click();
+  expect(await size()).toBe(0);
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
+});
+
+test('tablet selection keeps the count and five actions in balanced rows across filters',async({page})=>{
+  await page.setViewportSize({width:768,height:960});
+  await installPriorityReviewFixture(page,{large:true});
+  const original=await page.evaluate(()=>JSON.stringify(allData));
+  await page.locator('#wants-select-toggle').click();
+  const picks=section(page,'H').locator('.wants-select');
+  await picks.first().check();
+  await picks.nth(1).check();
+  const tools=page.locator('#wants-selection-tools');
+  const layout=()=>tools.evaluate(bar=>{
+    const cells=[bar.querySelector('#combined-selected-count'),...bar.querySelectorAll('button')].filter(el=>el.getClientRects().length);
+    const rows=[],blocked=[];
+    for(const el of cells){
+      const b=el.getBoundingClientRect(),y=b.y+b.height/2;
+      const row=rows.find(r=>Math.abs(r.y-y)<3);
+      if(row)row.count++;
+      else rows.push({y,count:1});
+      if(b.left<0||b.right>innerWidth+1||el.scrollWidth>el.clientWidth+1||
+        (el.matches('button')&&(b.height<44||b.width<44||!el.contains(document.elementFromPoint(b.x+b.width/2,y))))){
+        blocked.push(el.textContent);
+      }
+    }
+    const note=bar.querySelector('#wants-selection-filter-note');
+    const noteBelow=!note.hidden&&cells.every(el=>el.getBoundingClientRect().bottom<=note.getBoundingClientRect().top);
+    return {rows:rows.map(r=>r.count),blocked,noteBelow};
+  });
+  await expect.poll(layout).toEqual({rows:[6],blocked:[],noteBelow:false});
+  await page.locator('[data-wants-priority-filter="L"]').click();
+  await expect(page.locator('#wants-selection-filter-note')).toBeVisible();
+  await page.evaluate(()=>changeInterfaceLocale('es'));
+  await expect(tools.locator('#wants-selection-share')).toHaveText('Compartir selección');
+  for(const width of [600,700,701,768,920,1001,1024]){
+    await page.setViewportSize({width,height:960});
+    await expect.poll(layout,{message:'Selected actions at '+width+' px'}).toEqual({
+      rows:width<=700?[3,3]:[6],blocked:[],noteBelow:true
+    });
+  }
+  await tools.locator('[data-i18n="workflow.clear"]').click();
+  await expect(tools).toBeHidden();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
+});
+
+test('long-list selection actions stay reachable and Share returns to the same position',async({page})=>{
+  const width=page.viewportSize().width<=600?320:1440;
+  const height=width===320?568:900;
+  await page.setViewportSize({width,height});
+  await installPriorityReviewFixture(page,{large:true});
+  const original=await page.evaluate(()=>JSON.stringify(allData));
+  await page.locator('#wants-select-toggle').click();
+  const checks=page.locator('#combined-list .wants-row .wants-select');
+  await checks.first().check();
+  const deep=checks.nth(90);
+  await deep.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await deep.check();
+  await expect(page.locator('#combined-selected-count')).toHaveText('2 selected');
+  const tools=page.locator('#wants-selection-tools');
+  const reachable=()=>tools.locator('button:visible').evaluateAll(buttons=>buttons.filter(el=>{
+    const b=el.getBoundingClientRect();
+    return b.y>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&
+      el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+  }).length);
+  await expect.poll(reachable).toBe(5);
+  const scrolled=await page.evaluate(()=>scrollY);
+  expect(scrolled).toBeGreaterThan(height);
+  const share=page.locator('#wants-selection-share');
+  // Use the on-screen target without Playwright scrolling it into view.
+  const box=await share.boundingBox();
+  await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  await expect(page.locator('#product-share-format')).toBeFocused();
+  await expect(page.locator('#product-share-scope')).toHaveValue('selected');
+  await expect(page.locator('#product-share-preview li')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await expect.poll(reachable).toBe(5);
+  await expect(deep).toBeInViewport({ratio:1});
+  expect(await page.evaluate(()=>scrollY)).toBe(scrolled);
+  await page.setViewportSize({width,height:272});
+  await expect(tools).not.toBeInViewport();
+  await page.setViewportSize({width,height});
+  await expect.poll(reachable).toBe(5);
+  await tools.locator('[data-i18n="workflow.clear"]').click();
+  await expect(tools).toBeHidden();
+  await expect(page.locator('#wants-select-toggle')).toBeFocused();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
+});
+
+test('Select starts at one match and keeps it above navigation as the selection tools grow',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await installPriorityReviewFixture(page,{large:true});
+  await page.locator('[data-wants-priority-filter="L"]').click();
+  await page.locator('#wants-list-tools > summary').click();
+  await page.locator('#wants-list-tools [data-i18n="workflow.findInList"]').click();
+  const search=page.locator('#combined-filter');
+  await search.fill('Lapras');
+  const row=section(page,'L').locator('.wants-row[data-name="Lapras"]');
+  const check=row.locator('.wants-select');
+  await expect(page.locator('#combined-list .wants-row')).toHaveCount(1);
+  const toggle=page.locator('#wants-select-toggle');
+  await toggle.press('Enter');
+  const fullyVisible=()=>row.evaluate(el=>{
+    const box=el.getBoundingClientRect(),bar=document.querySelector('#app > .tabs').getBoundingClientRect();
+    const bottom=bar.top>innerHeight/2?bar.top:innerHeight;
+    return box.y>=0&&box.bottom<=bottom+1&&box.left>=0&&box.right<=innerWidth+1;
+  });
+  await expect(check).toBeFocused();
+  await expect(check).not.toBeChecked();
+  await expect.poll(fullyVisible).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(check).toBeChecked();
+  await expect(check).toBeFocused();
+  await expect.poll(fullyVisible).toBe(true);
+  await expect(page.locator('#combined-selected-count')).toHaveText('1 selected');
+  const chosen=page.locator('#combined-search [data-contextual-copy]');
+  const whole=section(page,'L').locator('[data-contextual-copy]').first();
+  await expect(chosen).toHaveAccessibleName('Copy selected search');
+  expect(await chosen.getAttribute('data-contextual-copy')).not.toEqual(await whole.getAttribute('data-contextual-copy'));
+  await expect(whole).toHaveAccessibleDescription(/whole Low section/);
+  await page.locator('#wants-selection-tools [data-i18n="workflow.clear"]').click();
+  await expect(toggle).toBeFocused();
+  await search.fill('No matching rows');
+  await expect(page.locator('#combined-list .wants-row')).toHaveCount(0);
+  await toggle.click();
+  await expect(page.locator('#wants-selection-tools [data-i18n="workflow.clear"]')).toBeFocused();
+});
+
 test('selection is contextual, survives filters, and copies/shares only selected declarations',async({page})=>{
   await fixture(page);
   await page.locator('#wants-select-toggle').click();

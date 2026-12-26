@@ -63,6 +63,17 @@ test('trainer ranking is stable across duplicate input order and normalized equi
   assert.equal(JSON.stringify(b),JSON.stringify(['zetaone','alphaone']));
 });
 
+test('trainer ranking keeps accent ties, token boundaries and fuzzy offsets across mixed Unicode names',()=>{
+  const names=['Café','Cafe','Team－ＣＡＦＥ','myCafe','Cfae','CaFe','CafeOne'];
+  const results=discovery.rankTrainerResults(names,'cafe');
+  assert.deepEqual(Array.from(results,item=>[item.name,item.matchType,item.matchStart,item.matchLength]),[
+    ['Cafe','exact',0,4],['CafeOne','prefix',0,4],['Team－ＣＡＦＥ','token_prefix',5,4],
+    ['myCafe','substring',2,4],['Café','fuzzy',-1,0],['Cfae','fuzzy',-1,0]
+  ]);
+  const tied=discovery.rankTrainerResults(['AlphaÉ','AlphaE'],'alpha');
+  assert.deepEqual(Array.from(tied,item=>item.name),['AlphaE','AlphaÉ']);
+});
+
 test('desktop and mobile suggestion inputs produce identical stable results',()=>{
   const names=['ScoopskiPotat0','PotatoFan','The Potato'];
   const desktop=discovery.trainerSuggestions(names,'POT',{favoriteNames:['The Potato']});
@@ -108,6 +119,39 @@ test('trainer history is partitioned by UID and username and marks opened snapsh
   assert.equal(mismatch.read().favorites.length,0);
 });
 
+test('history counts the complete UTF-8 record at the aggregate limit',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  const favorites=['A','B','C','D'].map(displayName=>({displayName}));
+  const snapshots={};
+  for(const [i,{displayName}] of favorites.entries()){
+    const record={seenAt:10-i,snapshot:{text:'é🚲\ud800'},targetUid:'人"\\'};
+    record.snapshot.text+='x'.repeat(512*1024-Buffer.byteLength(JSON.stringify(record)));
+    snapshots[displayName.toLowerCase()]=record;
+  }
+  const seed=()=>storage.setItem(store.key,JSON.stringify({version:3,schemaVersion:3,migrationVersion:3,owner:identity,favorites,snapshots}));
+  seed();
+  assert.deepEqual(Object.keys(store.read().snapshots),['a','b','c','d']);
+  snapshots.d.targetUid+='x';
+  seed();
+  assert.deepEqual(Object.keys(store.read().snapshots),['a','b','c']);
+});
+
+test('live snapshot serializers are rechecked before writing history',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  store.toggleFavorite('Trainer');
+  const before=storage.getItem(store.key);
+  let calls=0;
+  const snapshot={toJSON(){
+    if(++calls===3)throw Error('serialization changed during write');
+    return{lists:{wishlist:{Pikachu:'H'}}};
+  }};
+  assert.equal(store.rememberChecked('Trainer',snapshot,{seenAt:10}).ok,false);
+  assert.equal(calls,3);
+  assert.equal(storage.getItem(store.key),before);
+});
+
 test('reading favorites and history never marks a stored snapshot as seen',()=>{
   const storage=memoryStorage(),store=history.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'Alice'}});
   store.rememberOpened('TrainerOne',{lists:{wishlist:{Pikachu:'H'}}},123);
@@ -126,6 +170,27 @@ test('legacy local favorites migrate once into the existing account partition',(
   assert.equal(first.syncState,'local-only');
   store.read();
   assert.equal(storage.getItem(store.key),persisted);
+});
+
+test('organization reads preserve saved snapshots during migration and reject malformed owner history',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  const snapshot={seenAt:12,targetUid:'uid-b',snapshot:{lists:{wishlist:{Pikachu:'H'}}}};
+  storage.setItem(store.key,JSON.stringify({version:1,owner:identity,
+    favorites:[{displayName:'Bob',targetUid:'uid-b',tagIds:['tag_raid']}],
+    tags:{tag_raid:{label:'Raid'}},snapshots:{bob:snapshot}}));
+  const organization=store.readOrganization();
+  assert.equal(organization.favorites[0].displayName,'Bob');
+  assert.equal(organization.tags.tag_raid.label,'Raid');
+  assert.deepEqual(JSON.parse(storage.getItem(store.key)).snapshots.bob,snapshot);
+  const persisted=storage.getItem(store.key);
+  assert.equal(JSON.stringify(store.readOrganization()),JSON.stringify(organization));
+  assert.equal(storage.getItem(store.key),persisted);
+  const malformed=JSON.parse(persisted);
+  malformed.snapshots.bob.targetUid={toString:null};
+  storage.setItem(store.key,JSON.stringify(malformed));
+  assert.equal(store.readOrganization().favorites.length,0);
+  assert.equal(store.read().favorites.length,0);
 });
 
 test('empty, absent, and interrupted local migrations are safe and repeatable',()=>{
@@ -183,6 +248,31 @@ test('private tags remain bounded, searchable, and account isolated',()=>{
   assert.equal(alice.filterFavorites({query:'travel',tagIds:[travel.id]}).length,1);
   const bob=history.createTrainerHistoryStore({storage,identity:{uid:'uid-b',username:'Bob'}});
   assert.equal(bob.read().favorites.length,0);assert.equal(Object.keys(bob.read().tags).length,0);
+});
+
+test('history keeps saved favorites when the name collator cannot be constructed',()=>{
+  let attempts=0;
+  const window={};
+  const context=vm.createContext({window,Intl:{Collator:class {
+    constructor(){attempts++;throw new Error('locale unavailable');}
+  }}});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity});
+  const seed=names=>storage.setItem(store.key,JSON.stringify({
+    owner:identity,version:3,schemaVersion:3,migrationVersion:3,
+    favorites:names.map(displayName=>({displayName}))
+  }));
+  seed(['One']);
+  assert.equal(store.read().favorites.length,1);
+  assert.equal(attempts,0);
+  seed(['Zulu','Béa','Alex']);
+  assert.deepEqual(Array.from(store.read().favorites,item=>item.displayName),['Alex','Béa','Zulu']);
+  assert.equal(attempts,1);
+  store.toggleFavorite('Carol');
+  assert.deepEqual(Array.from(store.read().favorites,item=>item.displayName),['Alex','Béa','Carol','Zulu']);
 });
 
 test('favorite organization saves tags immediately',()=>{

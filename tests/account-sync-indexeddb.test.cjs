@@ -7,6 +7,91 @@ const {chromium,webkit}=require('playwright');
 const root=path.join(__dirname,'..');
 const browserType=process.env.POGO_ACCOUNT_SYNC_BROWSER==='webkit'?webkit:chromium;
 
+test('listener snapshot writes reconcile shared journal data atomically',async t=>{
+  const server=http.createServer((_request,response)=>response.end('<!doctype html>'));
+  let browser;
+  t.after(async()=>{try{await browser?.close();}finally{if(server.listening)await new Promise(resolve=>server.close(resolve));}});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  browser=await browserType.launch({headless:true});
+  const page=await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  for(const file of ['js/domain/accountSyncModel.js','js/data/accountSyncJournal.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const ownerUid='uid-owner',databaseName=crypto.randomUUID(),api=window.PogoData.accountSyncJournal;
+    const journal=api.createAccountSyncJournal({ownerUid,databaseName}),peer=api.createAccountSyncJournal({ownerUid,databaseName});
+    const rows=['a','b'].map(entityId=>({ownerUid,entityId,entityType:'favorite',revision:1,values:{displayName:entityId}}));
+    const original=IDBObjectStore.prototype.put;
+    let puts=0,retire=false;
+    IDBObjectStore.prototype.put=function(...args){
+      const request=original.apply(this,args);
+      if(this.name==='entities'){puts++;if(retire)journal.retireWrites();}
+      return request;
+    };
+    try{
+      await journal.putEntities(rows);
+      puts=0;
+      await journal.putEntities(rows);
+      const repeated=puts;
+      await peer.putEntity({...rows[0],values:{displayName:'optimistic'}});
+      puts=0;
+      await journal.putEntities(rows);
+      const reconciled=puts;
+      const changed={...rows[0],revision:2};
+      const rejected=await journal.putEntities([changed,{...rows[1],ownerUid:'other'}]).catch(error=>error.code);
+      const failed=await journal.putEntities([changed,{...rows[1],values:{bad:()=>{}}}]).catch(error=>error.name);
+      retire=true;
+      const aborted=await journal.putEntities([changed]).then(()=>false,()=>true);
+      return{repeated,reconciled,rejected,failed,aborted,stored:await peer.getEntity('favorite','a')};
+    }finally{IDBObjectStore.prototype.put=original;await journal.close();await peer.close();}
+  });
+  assert.deepEqual(result,{
+    repeated:0,reconciled:1,rejected:'account-sync/owner-mismatch',failed:'DataCloneError',aborted:true,
+    stored:{ownerUid:'uid-owner',entityId:'a',entityType:'favorite',revision:1,values:{displayName:'a'}}
+  });
+});
+
+test('favorite intents read ordered owner tombstones again after another writer deletes a favorite',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/data/accountSyncJournal.js','js/data/favoriteAdditions.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const {accountSyncJournal,favoriteAdditions}=window.PogoData;
+    const ownerUid='owner',databaseName=crypto.randomUUID();
+    const open=ownerUid=>accountSyncJournal.createAccountSyncJournal({ownerUid,databaseName});
+    const journal=open(ownerUid),writer=open(ownerUid),other=open('owner|favorite');
+    const favorite=(entityId,displayName,generation,deleted=true)=>({ownerUid,entityType:'favorite',entityId,values:{displayName},generation,deleted});
+    await journal.putEntity({ownerUid,entityType:'tradeEntry',entityId:'entry'});
+    await journal.putEntity(favorite('z','First',5));
+    await journal.putEntity(favorite('a','First',2));
+    await journal.putEntity(favorite('\uffffend','Second',1,false));
+    await other.putEntity({...favorite('foreign','Third',9),ownerUid:other.ownerUid});
+    const ordered=(await journal.listEntities({entityType:'favorite'})).map(entity=>entity.entityId);
+    const calls=[];
+    const additions=favoriteAdditions.createFavoriteAdditions({
+      ownerUid,sessionCurrent:()=>true,
+      journal:{...journal,async setMeta(name,row){
+        await journal.setMeta(name,row);
+        if(row.handle==='First'&&row.state==='selected')await writer.putEntity(favorite('\uffffend','Second',3));
+      }},
+      controller:{activeEntities:()=>[],getEntity:()=>null,async ensureFavorite({targetUid,expectedGeneration}){
+        calls.push([targetUid,expectedGeneration]);return{ok:true,status:'queued'};
+      }},
+      resolver:{async resolve(handles){
+        return handles.map((handle,index)=>({handle,canonicalHandle:handle,status:'resolved',targetUid:['a','\uffffend','new'][index]}));
+      }}
+    });
+    await additions.ensure(['First','Second','Third']);
+    additions.close();
+    await Promise.all([journal.close(),writer.close(),other.close()]);
+    return{ordered,calls};
+  });
+  assert.deepEqual(result.ordered,['a','z','\uffffend']);
+  assert.deepEqual(result.calls,[['a',2],['\uffffend',3],['new',0]]);
+});
+
 test('retired IndexedDB writers cannot overwrite replacement acknowledgements or commit pending transactions',async t=>{
   const server=http.createServer((_request,response)=>{response.writeHead(200,{'content-type':'text/html'});response.end('<!doctype html><title>Retired journal fixture</title>');});
   let browser;
@@ -201,12 +286,29 @@ test('the real IndexedDB journal commits operation batches and optimistic entiti
     const model=window.PogoDomain.accountSyncModel,merge=window.PogoDomain.accountSyncMerge,journal=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-owner',databaseName});
     const make=async(catalogId,operationId)=>{const identity={surface:'my-list',lane:'wishlist',catalogId},entityId=model.tradeEntryId(identity),operation=(await model.createOperation({operationId,ownerUid:'uid-owner',entityType:'tradeEntry',entityId,identity,kind:'add',baseGeneration:0,generation:1,baseFieldRevisions:{priority:0},patch:{priority:'H'},clientAt:10})).value;return{operation,entity:merge.mergeOperation(null,operation,{acceptedAt:10}).value};};
     const a=await make('pokemon:380:base','op_0000000000002001'),b=await make('pokemon:381:base','op_0000000000002002');
-    await journal.enqueueOperations([a.operation,b.operation],[a.entity,b.entity]);const snapshot=await journal.snapshot();await journal.close();
+    await journal.enqueueOperations([a.operation,b.operation],[a.entity,b.entity]);
+    const other=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-other',databaseName});
+    await other.putEntity({...a.entity,ownerUid:'uid-other'});
+    const getAll=IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll=function(...args){
+      if(this.objectStore.name==='entities')throw Error('Snapshots must count entities without loading their values');
+      return getAll.apply(this,args);
+    };
+    let snapshot,otherSnapshot;
+    try{
+      journal.retireWrites();
+      snapshot=await journal.snapshot();
+      otherSnapshot=await other.snapshot();
+    }finally{
+      IDBIndex.prototype.getAll=getAll;
+      await other.close();await journal.close();
+    }
     const reopened=window.PogoData.accountSyncJournal.createAccountSyncJournal({ownerUid:'uid-owner',databaseName}),operations=await reopened.listOperations({statuses:['pending']}),entities=await reopened.listEntities();await reopened.close();
     await new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(databaseName);request.onsuccess=resolve;request.onerror=()=>reject(request.error);request.onblocked=resolve;});
-    return{snapshot,operationCount:operations.length,entityCount:entities.length};
+    return{snapshot,otherSnapshot,operationCount:operations.length,entityCount:entities.length};
   },databaseName);
   assert.equal(result.snapshot.pendingCount,2);assert.equal(result.snapshot.entityCount,2);assert.equal(result.operationCount,2);assert.equal(result.entityCount,2);
+  assert.equal(result.otherSnapshot.pendingCount,0);assert.equal(result.otherSnapshot.entityCount,1);
 });
 
 test('a pre-.70 committed-entity acknowledgement block survives reload and reconciles idempotently under current source',async t=>{
@@ -354,6 +456,58 @@ test('the real IndexedDB journal classifies mixed blocked codes and preserves un
   assert.equal(result.safeRetried,true);assert.equal(result.unsafeRetried,false);assert.equal(result.unsafeAfter,result.unsafeBefore);assert.equal(result.afterSnapshot.pendingCount,1);assert.equal(result.afterSnapshot.blockedCount,1);assert.equal(result.afterSnapshot.unsafeBlockedCount,1);
 });
 
+test('manual retry rechecks each blocked operation by key and skips stale or mismatched evidence',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncJournal.js','js/data/accountSyncController.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const ownerUid='uid-owner',databaseName='manual-retry-'+crypto.randomUUID();
+    const model=PogoDomain.accountSyncModel,api=PogoData.accountSyncJournal;
+    const journal=api.createAccountSyncJournal({ownerUid,databaseName,now:()=>10});
+    const other=api.createAccountSyncJournal({ownerUid:ownerUid+'|a',databaseName});
+    const ids=['a|part','b','c','d','e','f'];
+    for(const operationId of ids){
+      const identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:'+ids.indexOf(operationId)};
+      const operation=(await model.createOperation({operationId,ownerUid,entityType:'tradeEntry',entityId:model.tradeEntryId(identity),identity,kind:'add',patch:{priority:'H'},baseGeneration:0,generation:1,baseFieldRevisions:{priority:0},clientAt:10})).value;
+      await journal.enqueueOperation(operation);
+      await journal.markAttempt(operationId,{retryable:false,errorCode:'account-sync/network-failed'});
+    }
+    const [first,stale,unsafe,foreign,wrongId]=await journal.listOperations({statuses:['blocked']});
+    const collision=await other.getBlockedOperation('part',first.key);
+    const calls=[];
+    const repository={ownerUid,listenAccount({onData}){queueMicrotask(()=>onData({}));return()=>{};},async applyOperation(operation){
+      calls.push(operation.operationId);
+      if(calls.length===1){
+        await journal.acknowledge(stale.operationId,{revision:1});
+        await journal.retainBlocked(unsafe.operationId,{errorCode:'account-sync/owner-mismatch'});
+        const db=await new Promise((resolve,reject)=>{
+          const request=indexedDB.open(databaseName);
+          request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+        });
+        const tx=db.transaction('operations','readwrite'),store=tx.objectStore('operations');
+        store.put({...foreign,operation:{...foreign.operation,ownerUid:'other'}});
+        store.put({...wrongId,operation:{...wrongId.operation,operationId:'different'}});
+        await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+        db.close();
+      }
+      throw Object.assign(new Error('network unavailable'),{code:'account-sync/network-failed'});
+    }};
+    const controller=PogoData.accountSyncController.createAccountSyncController({journal,repository,ownerUid,enabled:true,writesEnabled:true,allowlistedUids:[ownerUid],online:()=>true});
+    await controller.activate();await controller.waitForListenerReady();
+    const retry=await controller.retryBlocked(),blocked=await controller.retryBlocked();
+    await controller.deactivate();await journal.close();await other.close();
+    return{collision,calls,retry,blocked};
+  });
+  assert.equal(result.collision,null);
+  assert.deepEqual(result.calls,['a|part','f']);
+  assert.equal(result.retry.retried,2);
+  assert.equal(result.retry.error.code,'account-sync/network-failed');
+  assert.equal(result.blocked.error.code,'account-sync/retry-unsafe');
+});
+
 test('provider profile pending evidence survives a real IndexedDB reopen and stays owner-partitioned',async t=>{
   const server=http.createServer((_request,response)=>{response.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});response.end('<!doctype html><title>Provider profile pending persistence</title>');});
   let browser;
@@ -379,4 +533,70 @@ test('guarded source revision persists through real IndexedDB close/reopen with 
  const server=http.createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/html'});res.end('<title>Guarded journal fixture</title>');});let browser;t.after(async()=>{await browser?.close();if(server.listening)await new Promise(r=>server.close(r));});await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await browserType.launch({headless:true});const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/');for(const f of ['js/domain/accountSyncModel.js','js/data/accountSyncJournal.js'])await page.addScriptTag({path:path.join(root,f)});
  const result=await page.evaluate(async()=>{const m=PogoDomain.accountSyncModel,api=PogoData.accountSyncJournal,ownerUid='guarded-owner',databaseName='guarded-'+crypto.randomUUID(),identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:25:base'},entityId=m.tradeEntryId(identity);const created=await m.createOperation({ownerUid,entityType:'tradeEntry',entityId,kind:'delete',baseGeneration:1,generation:2,expectedRevision:7,patch:{},baseFieldRevisions:{},clientAt:10});const first=api.createAccountSyncJournal({ownerUid,databaseName});await first.enqueueOperation(created.value);await first.close();const reopened=api.createAccountSyncJournal({ownerUid,databaseName}),other=api.createAccountSyncJournal({ownerUid:'other-owner',databaseName});const records=await reopened.listOperations({statuses:['pending']}),others=await other.listOperations({statuses:['pending']});const operation=records[0].operation,verified=await m.verifyOperation(operation),stripped=await m.verifyOperation({...operation,expectedRevision:undefined});await reopened.close();await other.close();return{count:records.length,expectedRevision:operation.expectedRevision,hash:operation.inputHash===created.value.inputHash,verified:verified.ok,stripped:stripped.ok,other:others.length};});
  assert.deepEqual(result,{count:1,expectedRevision:7,hash:true,verified:true,stripped:false,other:0});
+});
+
+test('favorite refresh reads only its metadata range and preserves owner and session checks',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/data/accountSyncJournal.js','js/data/favoriteAdditions.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const {accountSyncJournal,favoriteAdditions}=window.PogoData;
+    const ownerUid='owner',databaseName=crypto.randomUUID(),prefix=favoriteAdditions.PREFIX;
+    const open=ownerUid=>accountSyncJournal.createAccountSyncJournal({ownerUid,databaseName});
+    const journal=open(ownerUid),other=open(ownerUid+'|'+prefix+'nested');
+    const intent=(id,createdAt)=>({version:1,ownerUid,handle:'Trainer'+id,operationId:'op_'+String(id).padStart(16,'0'),createdAt,expectedGeneration:0,state:'selected',code:''});
+    await journal.setMeta('legacy-source:test',{wishlist:{Pikachu:'H'}});
+    await other.setMeta(prefix+'foreign',null);
+    for(const row of [intent(2,1),intent(1,2)])await journal.setMeta(prefix+row.operationId,row);
+    let active=true,notifications=0;
+    const additions=favoriteAdditions.createFavoriteAdditions({
+      ownerUid,journal,controller:{activeEntities:()=>[],ensureFavorite(){}},resolver:{resolve(){}},
+      sessionCurrent:()=>active,onChange:()=>notifications++
+    });
+    const getAll=IDBObjectStore.prototype.getAll;
+    let bounds=null,drop=false,retire=false;
+    IDBObjectStore.prototype.getAll=function(range){
+      const request=getAll.call(this,range);
+      if(this.name==='meta'){
+        bounds=[range.lower,range.upper,range.lowerOpen,range.upperOpen];
+        if(drop)this.transaction.abort();
+        if(retire)active=false;
+      }
+      return request;
+    };
+    try{
+      const refreshed=await additions.refresh();
+      const range=bounds;
+      drop=true;
+      const dropped=await additions.refresh().then(()=>false,()=>true);
+      drop=false;retire=true;
+      const retired=await additions.refresh().catch(error=>error.code);
+      retire=false;active=true;
+      await journal.setMeta(prefix,null);
+      await journal.setMeta(prefix+'\uffffsuffix',null);
+      await journal.setMeta(prefix.slice(0,-1)+';',null);
+      const names=(await journal.listMeta(prefix,{canonicalKeys:true})).map(entry=>entry.name);
+      const full=(await journal.listMeta(prefix)).map(entry=>entry.name);
+      const invalid=await additions.refresh().catch(error=>error.code);
+      const otherNames=(await journal.listMeta('legacy-source:')).map(entry=>entry.name);
+      return{prefix,range,handles:refreshed.rows.map(row=>row.handle),names,full,otherNames,dropped,retired,invalid,notifications};
+    }finally{
+      IDBObjectStore.prototype.getAll=getAll;
+      additions.close();
+      await Promise.all([journal.close(),other.close()]);
+    }
+  });
+  const {prefix}=result;
+  assert.deepEqual(result.range,['owner|'+prefix,'owner|'+prefix.slice(0,-1)+';',false,true]);
+  assert.deepEqual(result.handles,['Trainer2','Trainer1']);
+  assert.deepEqual(result.names,[prefix,prefix+'op_0000000000000001',prefix+'op_0000000000000002',prefix+'\uffffsuffix']);
+  assert.deepEqual(result.full,result.names);
+  assert.deepEqual(result.otherNames,['legacy-source:test']);
+  assert.equal(result.dropped,true);
+  assert.equal(result.retired,'favorite/session-changed');
+  assert.equal(result.invalid,'favorite/intent-invalid');
+  assert.equal(result.notifications,1);
 });
