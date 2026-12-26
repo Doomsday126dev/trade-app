@@ -102,7 +102,8 @@
         if(!row){
           // Capture the generation before awaiting identity resolution. A later
           // removal cannot turn this intent into an implicit resurrection.
-          const stored=(await journal.listEntities()).find(entity=>entity.entityType==='favorite'&&entity.values.displayName===handle);current();
+          const favorites=await journal.listEntities({entityType:'favorite'});current();
+          const stored=favorites.find(entity=>entity.entityType==='favorite'&&entity.values.displayName===handle);
           row={version:1,ownerUid:owner,handle,operationId:model.operationId(),createdAt:now(),expectedUid:stored?.entityId||'',expectedGeneration:stored?.generation||0,state:'selected',code:''};await save(row);
         }
         rows.push(row);
