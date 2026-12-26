@@ -1582,6 +1582,7 @@ function combinedAllowedGenders(name){
 function refreshCombinedGenderOptions(savedValue){
   refreshCombinedShinyAvailability();
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
+  const previousGender=select.value;
   const allowed=combinedAllowedGenders(name);
   const value=savedValue===undefined?select.value:savedValue,conflict=value&&!allowed.includes(value);
   const preserve=conflict&&combinedEditor?.entries?.length>0;
@@ -1597,7 +1598,8 @@ function refreshCombinedGenderOptions(savedValue){
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
   renderCombinedPokemonSummary();
-  refreshCombinedBackgroundChoices();
+  // Shiny availability already refreshed the choices for the previous gender.
+  if(select.value!==previousGender)refreshCombinedBackgroundChoices();
   if(preserve&&select.closest('details'))select.closest('details').open=true;
 }
 
