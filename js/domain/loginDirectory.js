@@ -48,7 +48,8 @@
       state={status:STATES.ERROR,directory:{},errorCode:String(error?.code||'login-directory/read-failed'),generation};
       return{ok:true,status:STATES.ERROR,errorCode:state.errorCode};
     }
-    return Object.freeze({begin,succeed,fail,snapshot,suggestions:(query,options)=>rankSuggestions(state.directory,query,options)});
+    return Object.freeze({begin,succeed,fail,snapshot,status:()=>state.status,
+      suggestions:(query,options)=>rankSuggestions(state.directory,query,options)});
   }
 
   root.loginDirectory=Object.freeze({STATES,discoverableRecord,readyRecord,usernames,rankSuggestions,createLoginDirectoryState});

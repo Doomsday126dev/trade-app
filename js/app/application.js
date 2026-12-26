@@ -7699,9 +7699,9 @@ function renderLoginUserSuggestions(open=true){
   const box=document.getElementById('login-user-suggestions');
   if(!input||!box)return;
   const q=String(input.value||'').trim().toLowerCase();
-  const directoryState=managedLoginDirectory.snapshot(),states=loginDirectoryDomain.STATES;
-  const failed=directoryState.status===states.ERROR;
-  const loading=directoryState.status===states.LOADING||directoryState.status===states.IDLE;
+  const directoryStatus=managedLoginDirectory.status(),states=loginDirectoryDomain.STATES;
+  const failed=directoryStatus===states.ERROR;
+  const loading=directoryStatus===states.LOADING||directoryStatus===states.IDLE;
   if(!loading&&document.getElementById('login-err')?.dataset.i18n==='login.directoryLoading')loginFeedback();
   const recovery=document.getElementById('login-directory-recovery');
   if(failed){
@@ -7715,7 +7715,7 @@ function renderLoginUserSuggestions(open=true){
   recovery.hidden=!failed;
   const hint=document.getElementById('login-user-hint');
   if(!open){hint.hidden=true;hideLoginUserSuggestions();return;}
-  const scored=directoryState.status===states.LOADED
+  const scored=directoryStatus===states.LOADED
     ?managedLoginDirectory.suggestions(q,{limit:12,compare:alphaCompare})
     :[];
   loginUserFiltered=scored.map(item=>item.name);
