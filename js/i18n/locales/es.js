@@ -382,6 +382,7 @@
     "tradeView.compare":"Lado a lado",
     "tradeView.open":"Abrir lista de entrenador",
     "tradeView.choose":"Entrenadores visibles",
+    "tradeView.jump":"Ir a un Entrenador",
     "tradeView.previous":"Entrenador anterior",
     "tradeView.next":"Entrenador siguiente",
     "tradeView.more":"Ver más",

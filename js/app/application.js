@@ -20248,7 +20248,21 @@ async function previewPreservedFavorites(candidateIds){
       if(!compare){roster.hidden=true;choose.setAttribute('aria-expanded','false');}
       mode.setAttribute('aria-pressed',String(compare));summary.setAttribute('aria-pressed',String(!compare));draw(anchor);
     }
-    const mode=button(label('compare'),()=>change(true)),summary=button(label('summary'),()=>change(false));
+    const mode=button(label('compare'),()=>{
+      if(compare)return;
+      change(true);
+      // On short screens the controls can fill the entire viewport. Bring
+      // the first results into view while keeping the mode switch reachable.
+      const frame=list.querySelector('.matrix-scroll');
+      if(!frame)return;
+      const {top,bottom}=appContentBounds();
+      const rows=frame.querySelector('table').rows;
+      const last=rows[2]||rows[1];
+      if(!last)return;
+      const end=last.getBoundingClientRect().bottom;
+      const shift=Math.min(tools.getBoundingClientRect().top-top,Math.min(end,frame.getBoundingClientRect().bottom)-bottom);
+      if(shift>0)window.scrollBy({top:shift,behavior:'instant'});
+    }),summary=button(label('summary'),()=>{if(compare)change(false);});
     mode.disabled=members.length<2;
     const choose=button(label('pick'),()=>{
       roster.hidden=!roster.hidden;choose.setAttribute('aria-expanded',String(!roster.hidden));
@@ -20393,9 +20407,11 @@ async function previewPreservedFavorites(candidateIds){
       }else if(b.rows[0].note)detail.append(element('p',b.rows[0].note,'type-meta'));
       detail.append(matches,more);row.append(detail);switchForm(b.rows[0]);
     }
-    function draw(anchor){
+    function draw(anchor=firstVisible){
       const q=normalizeAcText(search.value),columns=members.filter(m=>selected.has(m.key));
-      matrixObserver?.disconnect();firstVisible=null;
+      // Preserve the trainer across searches, including a temporary empty
+      // result or Summary. A different roster explicitly passes null.
+      matrixObserver?.disconnect();firstVisible=anchor;
       selection.textContent=i18nCore.formatNumber(selected.size)+' / '+i18nCore.formatNumber(members.length);
       all.disabled=selected.size===members.length;
       checks.querySelectorAll('input').forEach(box=>{
@@ -20444,10 +20460,29 @@ async function previewPreservedFavorites(candidateIds){
         }
         scroll.append(table);
         const nav=element('div','','matrix-nav'),range=element('span','','matrix-range');
-        range.setAttribute('role','status');
+        range.setAttribute('role','status');range.id='matrix-current-range';
+        const position=element('label','','matrix-jump'),jump=element('select','');
+        jump.title=label('jump');jump.setAttribute('aria-label',jump.title);jump.setAttribute('aria-describedby',range.id);
+        for(const [index,member] of columns.entries())jump.add(new Option(member.displayName,String(index)));
+        position.append(element('span',jump.title,'matrix-prompt'),range,uiIconNode('chevron-down'),jump);
+        let target=null;
+        function mark(index){
+          target?.classList.remove('matrix-target');
+          target=index===null?null:header.cells[index+1];
+          target?.classList.add('matrix-target');
+        }
+        jump.onchange=()=>{
+          const index=jump.selectedIndex;
+          if(index<0)return;
+          // Changing columns is a local scroll, never a trainer read. Leave
+          // the chosen option selected so arrow keys can reach the last one.
+          scroll.scrollLeft=index*header.cells[1].getBoundingClientRect().width;
+          mark(index);updateRange();revealMatrix(jump);
+        };
         const arrow=(direction,key,icon)=>{
           const control=button('',()=>{
             if(control.getAttribute('aria-disabled')==='true')return;
+            mark(null);
             const step=header.cells[1].getBoundingClientRect().width;
             const start=direction>0?Math.floor((scroll.scrollLeft+1)/step):Math.ceil((scroll.scrollLeft-1)/step);
             scroll.scrollLeft=(start+direction)*step;updateRange();
@@ -20458,7 +20493,7 @@ async function previewPreservedFavorites(candidateIds){
           return control;
         };
         const prev=arrow(-1,'previous','chevron-left'),next=arrow(1,'next','chevron-right');
-        nav.append(prev,range,next);list.append(nav,scroll);
+        nav.append(position,prev,next);list.append(nav,scroll);
         let capacity=1,fitWidth=0,fitHeight=0,fitBottom=0,lastLeft=0,lastTop=0;
         let resizeAnchor=0,reading=null;
         // A portrait layout can add several lines per form. Keep the row under
@@ -20495,6 +20530,8 @@ async function previewPreservedFavorites(candidateIds){
           nav.hidden=max<=1;
           const index=Math.max(0,Math.min(columns.length-capacity,Math.round(scroll.scrollLeft/width)));
           firstVisible=columns[index];
+          if(target&&(target.cellIndex<=index||target.cellIndex>index+capacity))mark(null);
+          if(!target)jump.selectedIndex=index;
           if(lastLeft!==scroll.scrollLeft){
             lastLeft=scroll.scrollLeft;
             resizeAnchor=max>1&&lastLeft>=max-1?columns.length-1:index;

@@ -368,6 +368,7 @@
     "tradeView.compare":"Je Trainer",
     "tradeView.open":"Trainerliste öffnen",
     "tradeView.choose":"Sichtbare Trainer",
+    "tradeView.jump":"Zum Trainer springen",
     "tradeView.previous":"Vorheriger Trainer",
     "tradeView.next":"Nächster Trainer",
     "tradeView.more":"Mehr anzeigen",

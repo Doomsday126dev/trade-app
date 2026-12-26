@@ -1483,6 +1483,17 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
 #trainer-group-results .demand-trainer{font-size:13px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:6px 10px;background:var(--bg2);border-radius:10px}
 .matrix-nav{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 8px}
 .matrix-nav[hidden]{display:none}
+.matrix-jump{
+  display:flex;align-items:center;justify-content:center;gap:10px;position:relative;min-width:0;min-height:var(--control-min);
+  border:1px solid var(--border);padding:4px 10px;border-radius:var(--radius-md);background:var(--card);color:var(--ac2)
+}
+.matrix-prompt{font-size:13px;font-weight:600}
+@media(max-width:760px){.matrix-prompt{display:none}}
+.matrix-jump select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+.matrix-jump .ui-icon{width:16px;height:16px;flex:none}
+.matrix-jump:hover{border-color:var(--ac2)}
+.matrix-jump:focus-within{outline:2px solid var(--ac2);outline-offset:1px}
+.demand-matrix .matrix-target{box-shadow:inset 0 -3px var(--ac2)}
 .matrix-range{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
 #trainer-group-results .matrix-nav .btn{display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--ac2)}
 #trainer-group-results .matrix-nav .btn[aria-disabled=true]{opacity:.45;cursor:default}
@@ -1588,7 +1599,8 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
  .demand-matrix thead th:first-child{padding-inline-start:3px;text-align:center}
  .demand-matrix :is(th,td){padding:5px 3px}
  .demand-matrix{--species:clamp(94px,29vw,124px);--trainer-width:85px}
- .matrix-nav{justify-content:space-between}
+ .matrix-nav{gap:6px;justify-content:space-between}
+ .matrix-jump{flex:1;gap:5px;padding-inline:5px}
  .matrix-nav .btn{flex:none}
  .demand-matrix .compare-species{flex-direction:column;align-items:center;text-align:center;gap:6px}
  .demand-matrix .compare-species strong,.demand-matrix .compare-species small{font-size:12px}

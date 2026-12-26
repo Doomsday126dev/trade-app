@@ -1093,6 +1093,85 @@ async function largeMatrix(page,width=320,height=640,additional=[]){
   return matrix;
 }
 
+test('Side by side shows the first results on a short phone without hiding the mode switch',async({page})=>{
+  const grid=await largeMatrix(page,320,568);
+  const mode=page.locator('.compare-segments button').last();
+  const firstRows=()=>expect.poll(()=>grid.evaluate(el=>{
+    const {top,bottom}=appContentBounds();
+    const heading=el.querySelector('thead th').getBoundingClientRect();
+    const visible=Math.min(el.getBoundingClientRect().bottom,bottom);
+    return heading.top>=top-1&&[...el.querySelectorAll('tbody tr')].slice(0,2).every(row=>{
+      const rect=row.getBoundingClientRect();
+      return rect.top>=heading.bottom-1&&rect.bottom<=visible+1;
+    });
+  })).toBe(true);
+  // Pointer activation does not necessarily focus a button in WebKit.
+  await expect(mode).toBeInViewport({ratio:1});
+  await firstRows();
+  await page.locator('.compare-segments button').first().click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await mode.focus();
+  await mode.press('Enter');
+  await expectReachable(mode);
+  await firstRows();
+});
+
+test('Jump to trainer uses only visible columns and keeps the same species and cached public reads',async({page})=>{
+  const grid=await largeMatrix(page,390,844,['Iris','Rowan','Reese','June']);
+  const jump=page.getByRole('combobox',{name:'Jump to trainer'});
+  const names=()=>grid.locator('thead button').evaluateAll(buttons=>buttons.map(b=>b.title));
+  const options=()=>jump.locator('option').allTextContents();
+  const people=await names();
+  const reads=()=>page.evaluate(()=>__reviewPublicReads.length);
+  const before=await reads();
+  expect(await options()).toEqual(people);
+  const top=await grid.evaluate(el=>{el.scrollTop=238;return el.scrollTop;});
+  expect(top).toBeGreaterThan(0);
+  await jump.focus();
+  await jump.selectOption({label:people.at(-1)});
+  await expect(jump).toBeFocused();
+  await expect(grid.locator('.matrix-target button')).toHaveAccessibleName(people.at(-1));
+  await expect(page.getByRole('button',{name:'Next trainer'})).toBeDisabled();
+  await expect.poll(()=>grid.evaluate(el=>el.scrollTop)).toBe(top);
+  await jump.selectOption({label:people[3]});
+  await expect.poll(()=>grid.evaluate(el=>{
+    const rect=el.querySelector('.matrix-target').getBoundingClientRect();
+    const first=el.querySelector('thead th').getBoundingClientRect();
+    return Math.abs(rect.left-first.right);
+  })).toBeLessThanOrEqual(1);
+  await expect.poll(()=>grid.evaluate(el=>el.scrollTop)).toBe(top);
+  const picker=page.getByRole('button',{name:'Columns',exact:true});
+  await picker.click();
+  await page.locator('.demand-roster input').first().uncheck();
+  await picker.click();
+  expect(await options()).toEqual(people.slice(1));
+  await jump.selectOption({label:people.at(-1)});
+  await expect(grid.locator('.matrix-target button')).toHaveAccessibleName(people.at(-1));
+  expect(await reads()).toBe(before);
+});
+
+test('the last trainer range survives typing, empty results, priority and a Summary round trip',async({page})=>{
+  const grid=await largeMatrix(page,320,640);
+  const range=page.locator('.matrix-range'),find=page.locator('.compare-find input');
+  const same=async()=>{
+    await expect(range).toHaveText('Trainers 4–5 / 5');
+    await expect(page.getByRole('button',{name:'Next trainer'})).toBeDisabled();
+    await expect.poll(()=>grid.evaluate(el=>el.scrollWidth-el.clientWidth-el.scrollLeft)).toBeLessThanOrEqual(1);
+  };
+  for(let i=0;i<3;i++)await page.getByRole('button',{name:'Next trainer'}).click();
+  await same();
+  const name=await grid.locator('tbody .compare-species strong').first().innerText();
+  await find.fill(name);await same();
+  await find.fill('NoSuchSpecies');await expect(grid).toHaveCount(0);
+  await find.fill('');await same();
+  await page.locator('.compare-priority').selectOption('M');await same();
+  await page.locator('.compare-segments button').first().click();
+  await expect(page.locator('.demand-row').first()).toBeVisible();
+  await page.locator('.compare-segments button').last().click();
+  await same();
+  await expect(page.locator('.compare-priority')).toHaveValue('M');
+});
+
 test('Compare keeps the keyboard on the final arrow and announces the current range',async({page})=>{
   const matrix=await largeMatrix(page);
   const next=page.getByRole('button',{name:'Next trainer'}),prev=page.getByRole('button',{name:'Previous trainer'});

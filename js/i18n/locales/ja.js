@@ -382,6 +382,7 @@
     "tradeView.compare":"並べて比較",
     "tradeView.open":"トレーナーのリストを開く",
     "tradeView.choose":"表示するトレーナー",
+    "tradeView.jump":"トレーナーの列に移動",
     "tradeView.previous":"前のトレーナー",
     "tradeView.next":"次のトレーナー",
     "tradeView.more":"もっと見る",

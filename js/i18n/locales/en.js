@@ -300,6 +300,7 @@
     "tradeView.compare":"Side by side",
     "tradeView.open":"Open trainer list",
     "tradeView.choose":"Visible trainers",
+    "tradeView.jump":"Jump to trainer",
     "tradeView.previous":"Previous trainer",
     "tradeView.next":"Next trainer",
     "tradeView.more":"Show more",
