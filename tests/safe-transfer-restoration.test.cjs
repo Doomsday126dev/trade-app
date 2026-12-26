@@ -191,6 +191,35 @@ test('split commands retain the complete protection prefix and represent exactly
   assert.deepEqual(plain(result.commands.flatMap(part=>part.species)),universe);
 });
 
+test('command boundaries use the localized protection prefix and exact dex digit lengths',()=>{
+  const species=[1,9,10,99,100,999,1000,9999];
+  const qualified=evaluate(snapshot([source()],{universe:{version:'boundary',policy:'fixture',species,excludedSpecies:[]}}));
+  for(const locale of syntax.SUPPORTED_LOCALES){
+    const serialize=ids=>syntax.serializeQuery(syntax.safeTransferQuery(ids),locale);
+    const exact=serialize(species).length;
+    const result=safe.commandPlan(qualified,{syntax,locale,characterBudget:exact});
+    assert.deepEqual(plain(result.commands),[{index:0,species,value:serialize(species)}]);
+    const split=safe.commandPlan(qualified,{syntax,locale,characterBudget:exact-1});
+    const groups=[species.slice(0,-1),[9999]];
+    assert.deepEqual(plain(split.commands),groups.map((ids,index)=>({index,species:ids,value:serialize(ids)})));
+    const tooSmall=safe.commandPlan(qualified,{syntax,locale,characterBudget:serialize([9999]).length-1});
+    assert.equal(tooSmall.error.code,'character_budget_too_small');
+    assert.equal(tooSmall.error.speciesId,1000);
+    assert.equal(tooSmall.executable,false);
+    assert.equal(tooSmall.commands.length,0);
+  }
+});
+
+test('a serializer without prefix metadata still measures each candidate command',()=>{
+  const qualified=evaluate(snapshot());
+  const custom={safeTransferQuery:syntax.safeTransferQuery,serializeQuery:syntax.serializeQuery};
+  const characterBudget=syntax.serializeQuery(syntax.safeTransferQuery([1,4]),'en').length;
+  assert.deepEqual(
+    plain(safe.commandPlan(qualified,{syntax:custom,characterBudget})),
+    plain(safe.commandPlan(qualified,{syntax,characterBudget}))
+  );
+});
+
 test('set invariants hold for added wants, aliases, delivery order and duplicates',()=>{
   const base=[{intent:'lf',category:'wishlist',name:'Pikachu'}];
   const baseCandidates=new Set(plain(evaluate(snapshot([source('trainer-a',base)])).candidateSpecies));
