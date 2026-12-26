@@ -283,7 +283,13 @@ test('Legal and actual Privacy retain readable themes, focus and public-only loa
     const dialog=page.locator('#legal-dialog');await expect(dialog).toBeVisible();
     await expect(page.locator('#legal-dialog-title')).toBeFocused();
     const box=await dialog.boundingBox();expect(Math.abs(box.x+(box.width/2)-width/2)).toBeLessThan(1);
-    for(let i=0;i<4;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);}
+    const close=dialog.getByRole('button',{name:'Close',exact:true});
+    const done=dialog.getByRole('button',{name:'Done',exact:true});
+    for(const [key,target] of [['Shift+Tab',done],['Tab',close],['Tab',done],['Tab',close],['Tab',done],['Shift+Tab',close],['Shift+Tab',done]]){
+      await page.keyboard.press(key);
+      expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+      await expect(target).toBeFocused();
+    }
     await expect(dialog.getByRole('button',{name:'Done',exact:true})).toBeInViewport();
     await capture(page,`legal-${theme}-${width}`);
     await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(page.locator('#account-trigger')).toBeFocused();

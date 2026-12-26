@@ -1356,11 +1356,15 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
       dialog.showModal();
       document.getElementById('legal-dialog-title').focus({preventScroll:true});
       const containFocus=event=>{
-        if(event.key!=='Tab')return;
-        const controls=[...dialog.querySelectorAll('button,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
-        const first=controls[0],last=controls[controls.length-1];
-        if(event.shiftKey&&(document.activeElement===first||document.activeElement===document.getElementById('legal-dialog-title'))){event.preventDefault();last?.focus();}
-        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+        if(event.key!=='Tab'||event.altKey||event.metaKey||event.ctrlKey||event.defaultPrevented)return;
+        // Some WebKit configurations skip buttons when tabbing from the title.
+        // Step through the actual controls, including that first Tab.
+        const controls=[...dialog.querySelectorAll('button:enabled,a[href]')].filter(el=>el.tabIndex>=0&&el.getClientRects().length);
+        if(!controls.length)return;
+        const at=controls.indexOf(document.activeElement);
+        const next=event.shiftKey?(at<=0?controls.length-1:at-1):(at+1)%controls.length;
+        event.preventDefault();
+        controls[next].focus();
       };
       dialog.addEventListener('keydown',containFocus);
       dialog.addEventListener('close',()=>{
