@@ -11226,8 +11226,15 @@ function currentListEntries(type=myListType,filterVal='',model=productDeclaratio
 function scheduleMyListFilter(value){
   const generation=++myListFilterGeneration;
   clearTimeout(myListFilterTimer);
-  myListFilterTimer=setTimeout(()=>{
+  myListFilterTimer=setTimeout(function applyFilter(){
     if(generation!==myListFilterGeneration)return;
+    // Reordering the sections can scroll a pressed result out from under
+    // the pointer in WebKit. A click flushes the latest query immediately.
+    // If the user drags away, the pending filter still runs on release.
+    if(document.querySelector('#wants-result [data-jump-match]:active')){
+      myListFilterTimer=setTimeout(applyFilter,MY_LIST_FILTER_DELAY_MS);
+      return;
+    }
     myListFilterTimer=0;
     renderMyList(value,{reason:'filter'});
   },MY_LIST_FILTER_DELAY_MS);
