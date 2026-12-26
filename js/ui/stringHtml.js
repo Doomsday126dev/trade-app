@@ -981,14 +981,10 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 .prep-row>div{flex:1;min-width:95px;overflow-wrap:anywhere}
 .prep-row .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .prep-filters{gap:6px;margin-block:8px 14px}
-.prep-chip,.prep-done{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
+.prep-chip{font:inherit;background:transparent;color:inherit;border:1px solid var(--border);border-radius:12px;cursor:pointer;min-height:44px;padding:0 8px;font-size:13px;font-weight:650}
 .prep-chip{flex:1;min-width:44px;padding:6px 3px;overflow-wrap:anywhere;background:var(--card)}
 .prep-chip[aria-pressed=true]{background:var(--action-bg);color:var(--action-text);border-color:transparent}
 .prep-copy{min-width:min(100%,98px);min-height:44px}
-#combined-list .prep-wait{opacity:.6}
-#prep-pending:not([hidden]){pointer-events:auto;flex:none;width:min(440px,100%);display:flex;align-items:center;gap:10px;border-radius:16px;background:var(--card);color:var(--text);border:1px solid var(--border2);box-shadow:0 8px 26px #0003;padding:12px}
-#prep-pending span{flex:1;overflow-wrap:anywhere;max-height:24vh;overflow:auto}
-#prep-pending .btn{background:var(--action-bg);color:var(--action-text)}
 .prep-panel>.type-meta{margin:10px 0;line-height:1.5}
 .prep-panel .prep-filters+p{color:var(--danger)}
 .prep-summary>summary{cursor:pointer;padding:12px 0;font-weight:700}
@@ -1021,9 +1017,6 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 #combined-list .wants-row .myrow-name{font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere;text-align:start}
 #combined-list .wants-row .mctrl{gap:0}
 #combined-list .wants-row .mctrl button{width:44px;min-width:44px;min-height:44px;border-radius:var(--radius-md)}
-#combined-list .wants-row .mctrl .prep-done{width:auto;border:0;padding:0 2px;color:var(--ac2);font-size:13px}
-#combined-list .prep-done span{display:inline-block;padding:5px 7px;border-radius:8px;background:var(--accent-soft)}
-#combined-list .prep-done:hover span{background:var(--action-bg);color:var(--action-text)}
 #combined-list .wants-row .myrow-remove:is(:hover,:focus-visible){color:var(--danger)}
 :is(.ui-state-empty,.ui-state-offline,.ui-state-unavailable) .ui-state-icon .state-svg{visibility:hidden}
 .ui-state .ui-state-skeleton span{background:var(--selected)}
@@ -2282,7 +2275,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #tab-mylist.wants-selecting #combined-list .myrow.wants-selected{background:var(--selected)}
 @media(max-width:700px){
   #tab-mylist.wants-selecting .list-controls .order-tools{grid-template-columns:minmax(0,1fr) auto}
-  #tab-mylist.wants-selecting #combined-list .mctrl :is(.myrow-remove,.prep-done){display:none}
+  #tab-mylist.wants-selecting #combined-list .mctrl .myrow-remove{display:none}
   #tab-mylist.wants-selecting .list-controls .wants-add-form:invalid:not(:focus-within){display:none}
 }
 @media(forced-colors:active){

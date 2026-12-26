@@ -194,7 +194,7 @@ test('long real catalog labels, selection, order, focus and zoom retain usable r
   const row=page.locator('#combined-list .wants-row').first();
   const tab=browserName==='webkit'?'Alt+Tab':'Tab';
   await row.locator('.wants-name').focus();
-  await page.keyboard.press(tab);await expect(row.locator('.prep-done')).toBeFocused();
+  await expect(row.locator('.prep-done')).toHaveCount(0);
   await page.keyboard.press(tab);await expect(row.locator('.myrow-edit')).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('#wants-remove')).toBeVisible();await page.keyboard.press('Escape');await expect(row.locator('.myrow-edit')).toBeFocused();
   expect(await page.evaluate(()=>{

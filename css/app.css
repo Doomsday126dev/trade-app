@@ -3027,7 +3027,7 @@ html[data-theme="light"] :is(#favorite-trainer-search,#product-share-modal .fiel
 body :is(button,summary,a)[aria-disabled=true]{cursor:default}
 @media(prefers-reduced-motion:no-preference){
   :where(button,.btn,summary,.tab-icon-slot,.field-control){transition:background-color var(--transition-fast),color var(--transition-fast),border-color var(--transition-fast),scale 90ms ease}
-  :is(.btn,.prep-chip,.prep-done,.myrow-edit,.myrow-remove,.bpri,.bsave):enabled:not([aria-disabled=true]):active{scale:.97}
+  :is(.btn,.prep-chip,.myrow-edit,.myrow-remove,.bpri,.bsave):enabled:not([aria-disabled=true]):active{scale:.97}
   .tab:active .tab-icon-slot{scale:.94}
 }
 @media(pointer:coarse){

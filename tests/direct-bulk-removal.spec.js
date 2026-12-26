@@ -47,40 +47,57 @@ test('list change during authority check aborts deletion rather than deleting ch
  page.once('dialog',dialog=>dialog.accept());await row(page,'Pikachu').locator('.wants-remove-direct').click();await expect(page.locator('#wants-removal-status')).toContainText(/Your list changed|could not finish/);await expect(row(page,'Pikachu')).toHaveCount(1);expect(await page.evaluate(()=>window.__staleOutcome)).toMatchObject({ok:true,value:{values:{note:'Changed on another device'}}});
 });
 
-test('Done can be cancelled before committing a single exact want',async({page})=>{
+test('Rows only offer edit and confirmed removal even after layout changes and the former delay',async({page})=>{
  await setup(page);
  const pika=row(page,'Pikachu');
- await pika.locator('.prep-done').click();
- await page.locator('#prep-pending button').click();
- await expect(pika).toHaveCount(1);
- await page.screenshot({path:test.info().outputPath('done-'+page.viewportSize().width+'.png')});
- await pika.locator('.prep-done').click();
- await expect(pika).toHaveCount(0,{timeout:11000});
- await expect(row(page,'Rotom')).toHaveCount(1);
-});
-
-test('Done never commits after an account switch during the grace period',async({page})=>{
- await setup(page);
+ const controls=pika.locator('.mctrl button');
+ await expect(controls).toHaveCount(2);
+ await expect(controls.first()).toHaveClass(/myrow-edit/);
+ await expect(controls.last()).toHaveClass(/wants-remove-direct/);
  const now=Date.now();
  await page.clock.install({time:new Date(now)});
  await page.clock.pauseAt(new Date(now+60000));
- await row(page,'Pikachu').locator('.prep-done').click();
- await page.clock.fastForward(7900);
- await expect(page.locator('#prep-pending')).toBeVisible();
- await page.evaluate(()=>{window.__attempts=0;removeWantsGroups=()=>{window.__attempts++;};_sessionTransientGeneration++;});
- await page.clock.fastForward(200);
- await expect(page.locator('#prep-pending')).toBeHidden();
+ page.once('dialog',dialog=>dialog.dismiss());
+ await controls.last().click();
+ await page.locator('#wants-layout').click();
+ await expect(pika.locator('.mctrl')).toHaveCount(0);
+ await page.locator('#wants-layout').click();
+ await page.clock.fastForward(11000);
+ await expect(pika).toHaveCount(1);
+ await expect(row(page,'Rotom')).toHaveCount(1);
+ await expect(page.locator('#prep-pending, .prep-done')).toHaveCount(0);
+});
+
+test('switching accounts after confirmation but before the authority check blocks removal',async({page})=>{
+ await setup(page);
+ await page.evaluate(()=>{
+   const inspect=accountSyncMutationAuthority;
+   window.__attempts=0;
+   applyAccountSyncTradeMutations=()=>{window.__attempts++;};
+   accountSyncMutationAuthority=async(...args)=>{
+     const authority=await inspect(...args);
+     _sessionTransientGeneration++;
+     return authority;
+   };
+ });
+ const generation=await page.evaluate(()=>_sessionTransientGeneration);
+ page.once('dialog',dialog=>dialog.accept());
+ await row(page,'Pikachu').locator('.wants-remove-direct').click();
+ await expect.poll(()=>page.evaluate(()=>[_sessionTransientGeneration,wantsRemovalBusy])).toEqual([generation+1,false]);
  expect(await page.evaluate(()=>window.__attempts)).toBe(0);
  await expect(row(page,'Pikachu')).toHaveCount(1);
 });
 
-test('connection feedback cannot cover the pending removal or its undo action',async({page})=>{
+test('connection feedback cannot bypass a confirmation or schedule a delayed deletion',async({page})=>{
  await setup(page);
- await row(page,'Pikachu').locator('.prep-done').click();
  await page.evaluate(()=>toast('Back online.',5000));
  await expect(page.locator('#toast')).toBeVisible();
- const bar=await page.locator('#prep-pending').boundingBox(),notice=await page.locator('#toast').boundingBox();
- expect(notice.y+notice.height).toBeLessThanOrEqual(bar.y);
- await page.locator('#prep-pending button').click();
- await expect(row(page,'Pikachu')).toHaveCount(1);
+ const pika=row(page,'Pikachu');
+ let requests=0;
+ page.on('dialog',dialog=>{requests++;return dialog.dismiss();});
+ await pika.locator('.wants-remove-direct').click();
+ expect(requests).toBe(1);
+ await expect(page.locator('#prep-pending, .prep-wait')).toHaveCount(0);
+ await expect(pika).toHaveCount(1);
+ await expect(pika.locator('.wants-remove-direct')).toBeEnabled();
 });

@@ -1026,7 +1026,7 @@ function renderCombinedList(model=productDeclarations(),pending=false){
       <input type="checkbox" class="wants-select" aria-label="${escAttr(i18nCore.t('phase2.select',{name:e.dn}))}" data-group="${attrKey}" ${selected?'checked':''} onchange="selectCombinedGroup(this.dataset.group,this.checked)">
       <span class="myrow-sprite-wrap sprite-slot-list${Number(dex)===850&&/sizzlipede \(dynamax\)/i.test(e.name)?' sprite-sizzlipede-home':''}">${art?.url?`<img class="order-wall" src="${escAttr(art.url)}" loading="lazy" alt="">`: ''}${hasSprite?spriteImg(dex,34,'myrow-sprite',e.name,e.gender||'',e.dn,{...wantSpriteOptions(e),urlOverride:spriteUrlForEntry,catalogId:spriteSource.catalogId}):''}${maxPresentationMarkup(e)}</span>
       <div class="myrow-copy"${traits?' data-traits':''}><button class="myrow-name wants-name" type="button" aria-haspopup="dialog" onclick="openCombinedEditor(this.closest('.wants-row').dataset.key,{returnFocus:this})">${label}${e.shiny?`<span class="sr-only"> ${escHtml(i18nCore.t('share.flagShiny'))}</span>`:''}</button>${traits?`<div class="myrow-active-traits">${traits}</div>`:''}${e.note?`<span class="wants-note">${escHtml(e.note)}</span>`:''}</div>
-      ${compact?'':`<div class="mctrl"><button type="button" class="prep-done" title="${escAttr(i18nCore.t('prep.done'))}" aria-label="${escAttr(i18nCore.t('prep.done')+' · '+description)}"><span>${escHtml(i18nCore.t('prep.doneShort'))}</span></button><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
+      ${compact?'':`<div class="mctrl"><button type="button" class="myrow-edit" data-group="${attrKey}" onclick="openCombinedEditor(this.dataset.group,{returnFocus:this})" aria-label="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}" title="${escAttr(i18nCore.t('myList.openMoreFor',{name:e.dn}))}">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}</button><button type="button" class="myrow-remove wants-remove-direct" data-group="${attrKey}" onclick="removeWantsGroup(this.dataset.group,this)" aria-label="${escAttr(i18nCore.t('myList.removeEntry',{name:description}))}" title="${escAttr(i18nCore.t('myList.removeEntry',{name:e.dn}))}"></button></div>`}</article>`;
     row=template.content.firstElementChild;row.dataset.key=key;applyTypeColorToElement(row);combinedRowCache.set(key,{row,compact,signature,searchText:combinedSearchText(e,description)});return row;
 
     });
@@ -1091,7 +1091,8 @@ function renderCombinedList(model=productDeclarations(),pending=false){
   if(focusedRowControl&&document.activeElement===document.body){
     if(host.contains(focusedRowControl))focusedRowControl.focus({preventScroll:true});
     else{
-      const refreshed=focusedRowControl.matches('.prep-done')&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector('.prep-done');
+      const selector=['.myrow-edit','.wants-name','.wants-select','.wants-remove-direct'].find(s=>focusedRowControl.matches(s));
+      const refreshed=selector&&combinedRowCache.get(focusedRow.dataset.key)?.row.querySelector(selector);
       const next=neighbours.find(row=>row&&host.contains(row)&&row.getClientRects().length);
       if(refreshed&&host.contains(refreshed)&&refreshed.getClientRects().length)refreshed.focus({preventScroll:true});
       else if(next)focusWantRow(next);
@@ -1155,15 +1156,13 @@ function selectAllMatchingWants(){
   }
   wantsSelectionMode=true;renderMyList();
 }
-async function removeWantsGroups(keys,opener,completion=null){
+async function removeWantsGroups(keys,opener){
   if(wantsRemovalBusy||!keys.length)return;
   const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
-  if(completion){
-    if(groups.length!==1||!completion.matches(groups[0]))return;
-  }else if(!confirm(message))return;
+  if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
   const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
@@ -20014,48 +20013,12 @@ async function previewPreservedFavorites(candidateIds){
   const button=(label,handler,cls='btn btn-secondary')=>{
     const b=element('button',label,cls);b.type='button';b.onclick=handler;return b;
   };
-  let expanded=false,filter='*',marks=new Map(),pending=null;
+  let expanded=false,filter='*',marks=new Map();
   function owner(){
     return JSON.stringify([cur,auth?.currentUser?.uid,_sessionTransientGeneration]);
   }
-  function cancelDone(){
-    clearTimeout(pending?.timer);pending=null;
-    const bar=byId('prep-pending');bar.hidden=true;bar.replaceChildren();
-    document.querySelectorAll('.prep-wait').forEach(row=>row.classList.remove('prep-wait'));
-  }
-  function complete(target){
-    if(wantsRemovalBusy||pending){byId('prep-pending').querySelector('button')?.focus();return;}
-    const key=target.closest('.wants-row')?.dataset.key;
-    const rows=combinedGroups().find(g=>combinedKey(g[0])===key);
-    if(!rows||!cur||!auth?.currentUser?.uid)return;
-    const signature=JSON.stringify(rows),session=owner(),bar=byId('prep-pending');
-    const matches=group=>session===owner()&&JSON.stringify(group)===signature;
-    const undo=button(t('undo'),()=>{
-      cancelDone();
-      if(session!==owner())return;
-      // Sync or a layout change can replace the button during the grace period.
-      const row=combinedRowCache.get(key)?.row;
-      const action=row?.querySelector('.prep-done');
-      if(action?.getClientRects().length)action.focus();
-      else if(row?.getClientRects().length)focusWantRow(row);
-      else byId('wants-add-name')?.focus();
-    });
-    bar.replaceChildren(element('span',t('pending')+' · '+productShareDescription(rows[0])),undo);
-    bar.hidden=false;target.closest('.myrow').classList.add('prep-wait');
-    pending={timer:setTimeout(()=>{
-      cancelDone();
-      if(session!==owner())return;
-      const group=combinedGroups().find(g=>combinedKey(g[0])===key);
-      if(wantsRemovalBusy||!group||!matches(group)){toast(i18nCore.t('removal.changed'));return;}
-      void removeWantsGroups([key],target,{matches});
-    },8000)};
-  }
-  byId('combined-list').addEventListener('click',event=>{
-    const target=event.target.closest('.prep-done');
-    if(target)complete(target);
-  });
   function reset(){
-    cancelDone();expanded=false;filter='*';marks.clear();importScan?.reset();
+    expanded=false;filter='*';marks.clear();importScan?.reset();
   }
   function planFor(member,scope){
     if(member?.status!=='available'||!member.listSnapshot)return null;

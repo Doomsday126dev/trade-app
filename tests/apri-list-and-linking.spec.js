@@ -51,20 +51,21 @@ test('an unlinked trainer can dismiss the prompt for this tab without losing the
   await expect(page.locator('#settings-account-security')).toBeVisible();
 });
 
-test('Rows names the reversible Done action and a trainer’s share shows just one gender symbol',async({page})=>{
+test('Rows omit completion shortcuts and a trainer’s share shows just one gender symbol',async({page})=>{
   await enter(page);
   await page.locator('#trade-scope').selectOption('H');
   await page.locator('#wants-layout').click();
-  const done=page.locator('.wants-row[data-name=Indeedee] .prep-done');
-  await expect(done).toHaveText('Done');
-  await expect(done).toHaveAccessibleName(/Mark done.*Indeedee/);
-  expect(await done.evaluate(el=>['::before','::after'].map(p=>getComputedStyle(el,p).content).join(''))).not.toMatch(/[✔✓☑]/);
-  await done.click();
-  // Switch layouts while Undo is available, replacing the original control.
-  await page.locator('#wants-layout').click();
-  await page.locator('#wants-layout').click();
-  await page.locator('#prep-pending button').click();
-  await expect(done).toBeFocused();
+  const row=page.locator('.wants-row[data-name=Indeedee]');
+  await expect(row.locator('.myrow-edit')).toBeVisible();
+  for(const layout of ['rows','cards','rows']){
+    await expect(page.locator('#combined-list .prep-done, #prep-pending')).toHaveCount(0);
+    await expect(row.getByRole('button',{name:/mark done|^done$/i})).toHaveCount(0);
+    expect(await row.evaluate(el=>[...el.querySelectorAll('button')].some(button=>
+      [button.innerText,...['::before','::after'].map(p=>getComputedStyle(button,p).content)]
+      .some(label=>/[✔✓☑]/.test(label))))).toBe(false);
+    await expect(row.locator('.mctrl button')).toHaveCount(layout==='rows'?2:0);
+    await page.locator('#wants-layout').click();
+  }
   await page.locator('#nav-find').click();
   await page.locator('[data-discovery-mode=trainers]').click();
   await page.locator('#find-trainer-input').fill(other);
