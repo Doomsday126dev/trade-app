@@ -354,6 +354,58 @@ test('the real IndexedDB journal classifies mixed blocked codes and preserves un
   assert.equal(result.safeRetried,true);assert.equal(result.unsafeRetried,false);assert.equal(result.unsafeAfter,result.unsafeBefore);assert.equal(result.afterSnapshot.pendingCount,1);assert.equal(result.afterSnapshot.blockedCount,1);assert.equal(result.afterSnapshot.unsafeBlockedCount,1);
 });
 
+test('manual retry rechecks each blocked operation by key and skips stale or mismatched evidence',async t=>{
+  const browser=await browserType.launch({headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('http://localhost/');
+  for(const file of ['js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncJournal.js','js/data/accountSyncController.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const ownerUid='uid-owner',databaseName='manual-retry-'+crypto.randomUUID();
+    const model=PogoDomain.accountSyncModel,api=PogoData.accountSyncJournal;
+    const journal=api.createAccountSyncJournal({ownerUid,databaseName,now:()=>10});
+    const other=api.createAccountSyncJournal({ownerUid:ownerUid+'|a',databaseName});
+    const ids=['a|part','b','c','d','e','f'];
+    for(const operationId of ids){
+      const identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:'+ids.indexOf(operationId)};
+      const operation=(await model.createOperation({operationId,ownerUid,entityType:'tradeEntry',entityId:model.tradeEntryId(identity),identity,kind:'add',patch:{priority:'H'},baseGeneration:0,generation:1,baseFieldRevisions:{priority:0},clientAt:10})).value;
+      await journal.enqueueOperation(operation);
+      await journal.markAttempt(operationId,{retryable:false,errorCode:'account-sync/network-failed'});
+    }
+    const [first,stale,unsafe,foreign,wrongId]=await journal.listOperations({statuses:['blocked']});
+    const collision=await other.getBlockedOperation('part',first.key);
+    const calls=[];
+    const repository={ownerUid,listenAccount({onData}){queueMicrotask(()=>onData({}));return()=>{};},async applyOperation(operation){
+      calls.push(operation.operationId);
+      if(calls.length===1){
+        await journal.acknowledge(stale.operationId,{revision:1});
+        await journal.retainBlocked(unsafe.operationId,{errorCode:'account-sync/owner-mismatch'});
+        const db=await new Promise((resolve,reject)=>{
+          const request=indexedDB.open(databaseName);
+          request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+        });
+        const tx=db.transaction('operations','readwrite'),store=tx.objectStore('operations');
+        store.put({...foreign,operation:{...foreign.operation,ownerUid:'other'}});
+        store.put({...wrongId,operation:{...wrongId.operation,operationId:'different'}});
+        await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+        db.close();
+      }
+      throw Object.assign(new Error('network unavailable'),{code:'account-sync/network-failed'});
+    }};
+    const controller=PogoData.accountSyncController.createAccountSyncController({journal,repository,ownerUid,enabled:true,writesEnabled:true,allowlistedUids:[ownerUid],online:()=>true});
+    await controller.activate();await controller.waitForListenerReady();
+    const retry=await controller.retryBlocked(),blocked=await controller.retryBlocked();
+    await controller.deactivate();await journal.close();await other.close();
+    return{collision,calls,retry,blocked};
+  });
+  assert.equal(result.collision,null);
+  assert.deepEqual(result.calls,['a|part','f']);
+  assert.equal(result.retry.retried,2);
+  assert.equal(result.retry.error.code,'account-sync/network-failed');
+  assert.equal(result.blocked.error.code,'account-sync/retry-unsafe');
+});
+
 test('provider profile pending evidence survives a real IndexedDB reopen and stays owner-partitioned',async t=>{
   const server=http.createServer((_request,response)=>{response.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});response.end('<!doctype html><title>Provider profile pending persistence</title>');});
   let browser;
