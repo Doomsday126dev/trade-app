@@ -7994,10 +7994,10 @@ function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
 }
-function renderTrainerGroups(){
+function renderTrainerGroups(history){
   const host=document.getElementById('trainer-groups'),store=ensureTrainerHistoryStore();
   if(!host||!store)return;
-  const state=store.read();
+  const state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:store.read();
   if(trainerDiscoveryMode==='compare'){
     // Preserve the actual controls when a shared list closes or a shell
     // render repeats. Invalidate them on a new fetch, account or membership.
@@ -9220,9 +9220,9 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   const requestedTagIds=Array.isArray(trainerOrganizerState.tagIds)?trainerOrganizerState.tagIds:[];
   trainerOrganizerState.tagIds=requestedTagIds.length===1&&state.tags?.[requestedTagIds[0]]?[requestedTagIds[0]]:[];
   if(noteEl){noteEl.style.display='none';noteEl.textContent='';}
-  renderTrainerGroups();
+  renderTrainerGroups(state);
   const activeTags=Object.values(state.tags||{}).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
-  const filtered=store.filterFavorites({query:trainerOrganizerState.query,tagIds:trainerOrganizerState.tagIds});
+  const filtered=store.filterFavorites({query:trainerOrganizerState.query,tagIds:trainerOrganizerState.tagIds},state);
   const selectedTagIds=trainerOrganizerState.tagIds;
   const groupWantsLabel=i18nCore.t(selectedTagIds.length?'organizer.viewGroupWants':'organizer.viewAllWants');
   const groupChips=activeTags.length?`<span class="favorite-filter-label">${escHtml(i18nCore.t('organizer.tags'))}</span><div class="favorite-group-access-list"><button class="favorite-filter-chip chip chip-filter" aria-pressed="${!selectedTagIds.length}" data-favorite-action="clear-groups"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selectedTagIds.length?'':'✓'}</span>${escHtml(groupText('favorites'))}<span class="favorite-filter-count">${state.favorites.length}</span></span></button>${activeTags.map(tag=>{const selected=selectedTagIds.includes(tag.id);return`<button class="favorite-filter-chip chip chip-filter" aria-pressed="${selected}" data-favorite-action="toggle-tag" data-favorite-tag-id="${escAttr(tag.id)}"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selected?'✓':''}</span>${escHtml(tag.label)}<span class="favorite-filter-count">${state.favorites.filter(item=>item.tagIds.includes(tag.id)).length}</span></span></button>`;}).join('')}</div>`:'';
