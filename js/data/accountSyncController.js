@@ -184,9 +184,13 @@
     async function applyRemote(value,epoch){
       if(!active||epoch!==lifecycleEpoch)return;
       const accepted=acceptedSnapshot(value);
-      for(const entity of accepted.values()){
-        await journal.putEntity(entity);
-        if(!active||epoch!==lifecycleEpoch)return;
+      if(typeof journal.putEntities==='function'){
+        await journal.putEntities([...accepted.values()]);
+      }else{
+        for(const entity of accepted.values()){
+          await journal.putEntity(entity);
+          if(!active||epoch!==lifecycleEpoch)return;
+        }
       }
       if(!active||epoch!==lifecycleEpoch)return;
       acceptedEntities.clear();for(const [entityKey,entity] of accepted)acceptedEntities.set(entityKey,entity);
