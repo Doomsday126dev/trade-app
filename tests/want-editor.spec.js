@@ -288,10 +288,54 @@ test('localized Add and populated Edit fit desktop, narrow, short and enlarged-t
   fs.writeFileSync(path.join(out,'geometry.json'),JSON.stringify(measurements,null,2));
 });
 
+function enlargeEditorText(){
+  const sizes=[...document.querySelectorAll('#combined-editor-modal :is(h3,label>span,legend,summary,input,select,textarea,button,strong)')]
+    .map(el=>[el,parseFloat(getComputedStyle(el).fontSize)]);
+  document.documentElement.style.fontSize='200%';
+  for(const [el,size] of sizes)el.style.fontSize=`${size*2}px`;
+}
+
+for(const locale of ['en','de','es','ja'])test('short phone at double text size keeps the form name, Save and gender choice legible in '+locale,async({page})=>{
+  const data=require('./helpers/special-trades.cjs').original();
+  data.costumes.LocalTrainer={Garden:'H'};
+  await page.setViewportSize({width:320,height:568});
+  await install(page,data);
+  await page.evaluate(l=>changeInterfaceLocale(l),locale);
+  await page.evaluate(enlargeEditorText);
+  await edit(page,'Garden');
+  await expectReachable(page.locator('#combined-priorities input:checked'));
+  await expect(page.locator('#combined-identity-name')).toBeInViewport({ratio:1});
+  await expect(page.locator('#combined-editor-title')).toBeInViewport({ratio:1});
+  const lines=await page.locator('#combined-save').evaluate(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map(r=>r.top)).size;
+  });
+  expect(lines).toBeGreaterThan(0);
+  expect(lines).toBeLessThanOrEqual(2);
+  await openPreferences(page);
+  const gender=page.locator('#combined-gender');
+  await gender.focus();
+  await expectReachable(gender);
+  await expect(gender).toHaveValue('');
+  const fits=await gender.evaluate(el=>{
+    // A native select can hide the end of its text even when scrollWidth fits.
+    const st=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=[st.fontWeight,st.fontSize,st.fontFamily].join(' ');
+    const space=el.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);
+    return [el.selectedOptions[0].textContent,i18nCore.t('wantEditor.genderless')].map(s=>ctx.measureText(s).width<=space+1);
+  });
+  expect(fits).toEqual([true,true]);
+  await page.keyboard.press('Escape');
+});
+
 for(const [name,width,height,theme,enlarged]of [['short',390,400,'dark',false],['light',390,900,'light',false],['system',1440,900,'auto',false],['enlarged',320,900,'dark',true]])test(`localized editor ${name} layout remains operable`,async({page},info)=>{
     await install(page);await page.evaluate(()=>changeInterfaceLocale('de'));
     const out=info.outputPath('review');fs.mkdirSync(out,{recursive:true});const measurements=[];
-    await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:'light'});await page.evaluate(({theme,enlarged})=>{applyTheme(theme);if(enlarged){const sizes=[...document.querySelectorAll('#combined-editor-modal :is(h3,label>span,legend,summary,input,select,textarea,button,strong)')].map(el=>[el,parseFloat(getComputedStyle(el).fontSize)]);document.documentElement.style.fontSize='200%';for(const [el,size]of sizes)el.style.fontSize=`${size*2}px`; }},{theme,enlarged});await addDialog(page,'Rotom');
+    await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:'light'});
+    await page.evaluate(t=>applyTheme(t),theme);
+    if(enlarged)await page.evaluate(enlargeEditorText);
+    await addDialog(page,'Rotom');
     await expect(page.locator('#combined-save')).toBeInViewport();await expect(page.locator('#combined-close')).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
     await openPreferences(page);
     const controls=await page.evaluate(()=>{const title=document.querySelector('#combined-editor-title'),header=title.parentElement.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(title);const text=range.getBoundingClientRect(),select=document.querySelector('#combined-gender'),s=getComputedStyle(select);return{titleTop:text.top,headerTop:header.top,titleBottom:text.bottom,headerBottom:header.bottom,selectInner:select.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom),selectLine:parseFloat(s.lineHeight),outerScroll:document.querySelector('.combined-editor').scrollTop};});

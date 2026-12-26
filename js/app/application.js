@@ -1748,7 +1748,7 @@ function ensureAddFlowStyles(){
   min-width:0;padding:0;margin:0;border-radius:8px;font:580 13px/1.35 var(--font);
   text-align:center;overflow-wrap:anywhere;cursor:pointer;color:var(--muted);
 }
-#combined-editor-modal .combined-priorities label>span{display:grid;place-items:center;padding:4px 2px;border-radius:inherit;min-width:0;line-height:1.35}
+#combined-editor-modal .combined-priorities label>span{display:grid;place-items:center;padding:4px 2px 6px;border-radius:inherit;min-width:0;line-height:1.35}
 #combined-editor-modal .combined-priorities input[type=radio]{position:absolute;z-index:1;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 @media(hover:hover){
   #combined-editor-modal .combined-priorities label:hover{background:var(--surface-hover);color:var(--text)}
@@ -1806,7 +1806,8 @@ function ensureAddFlowStyles(){
   flex:1 1 auto;min-width:44px;min-height:48px;max-width:100%;width:auto;
   padding:8px 12px;overflow-wrap:anywhere;white-space:normal;font:650 14px/1.4 var(--font);
 }
-#combined-editor-modal .combined-editor .mact #combined-save{flex:2 1 min-content;overflow-wrap:break-word;color:var(--action-text);background:var(--action-bg)}
+/* At large text sizes, wrap Save to its own row before a CJK label stacks vertically. */
+#combined-editor-modal .combined-editor .mact #combined-save{flex:2 1 min-content;min-width:min(100%,6em);overflow-wrap:break-word;color:var(--action-text);background:var(--action-bg)}
 #combined-editor-modal .editing-existing .mact #wants-remove{flex:0 0 auto;margin-right:6px;color:var(--danger);background:none;border-color:transparent;padding-inline:4px;gap:6px}
 #combined-editor-modal .combined-editor .mact #combined-close{background:var(--bg2);border-color:var(--border2)}
 #combined-editor-modal .editing-existing .mact #wants-remove:hover{background:var(--Hbg)}
@@ -1821,8 +1822,8 @@ function ensureAddFlowStyles(){
 @media(max-width:379px),(max-height:650px){
   #combined-editor-modal .combined-editor{padding:14px;max-height:calc(100dvh - 24px)}
   #combined-editor-modal #combined-identity{gap:6px 10px;padding-bottom:12px;margin-bottom:12px}
-  #combined-editor-modal .combined-identity-copy{flex:1 1 5rem;max-width:100%;overflow-wrap:anywhere}
-#combined-editor-modal .combined-identity-copy strong{font-size:18px}
+  #combined-editor-modal #combined-editor-title{line-height:1.25}
+  #combined-editor-modal .combined-identity-copy strong{font-size:18px}
   #combined-editor-modal .combined-editor .mact{margin-top:8px;padding-top:10px;gap:6px}
   #combined-editor-modal .combined-editor .mact button{font-size:13px;padding-inline:6px}
   #combined-editor-modal .combined-priorities label{font-size:12px}
