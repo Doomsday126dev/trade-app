@@ -267,6 +267,14 @@ test('removeMany removes only exact keys in one revision and preserves unrelated
  assert.equal(f.replaceCalls(),1);assert.equal(f.store.head,2);
  assert.deepEqual(f.remoteRows(),[row('a',{shiny:true,note:'Keep shiny',quantity:3})]);
 });
+test('removeMany counts repeated targets once and keeps survivors in their original order',async()=>{
+ const rows=Array.from({length:100},(_,index)=>row('bg-'+index));
+ const f=fixture({entries:rows}),entries=f.adapter.list('owner');
+ const targets=entries.filter((_,index)=>index%3!==0).reverse();
+ assert.deepEqual(result(await f.adapter.removeMany('owner',[...targets,targets[0]])),{removed:targets.length});
+ assert.equal(f.replaceCalls(),1);
+ assert.deepEqual(f.remoteRows(),rows.filter((_,index)=>index%3===0));
+});
 test('removeMany rejects stale revisions, missing keys, and wrong owner before writing',async()=>{
  const f=fixture({entries:[row('a'),row('b')]});const entries=f.adapter.list('owner');
  await assert.rejects(f.adapter.removeMany('other',entries),/session-changed/);
