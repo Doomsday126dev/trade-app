@@ -62,19 +62,28 @@ test('Favorite Browse skips excluded snapshots and rechecks access before copyin
   const item={key:'trainer',displayName:'Trainer',tagIds:['friends'],targetUid:'uid'};
   const state={favorites:[item],tags:{friends:{label:'Friends'}}};
   const record={...item,status:'published',listSnapshot:{},updatedAt:now-31*86400000};
-  let samples,projections;
+  let samples,projections,organizationReads;
   const context={
     Date:{now:()=>samples.shift()},
-    ensureTrainerHistoryStore:()=>({read:()=>state}),
+    ensureTrainerHistoryStore:()=>({readOrganization(){organizationReads++;return state;}}),
     ensureFavoriteShareSessionCache:()=>({syncFavorites(){},peek:()=>record}),
     favoriteLookupScope:'friends',favoriteLookupVariant:'',
     favoriteBrowseState:{selected:{name:'Pikachu',no:25}},
     pokemonCatalogDomain:{catalogKey:name=>name},pokemonNamesI18n:{speciesName:entry=>entry.name},
     pokemonGoSearchLocale:()=>'en',normalizeTradeQualifier:value=>value,
-    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    tradeListComparisonDomain:{
+      ...window.PogoDomain.tradeListComparison,
+      groupWants(members,options){
+        for(const member of members)for(const entry of member.entries)assert.equal(entry.no,25);
+        return window.PogoDomain.tradeListComparison.groupWants(members,options);
+      }
+    },
     groupSnapshotEntries:()=>{
       projections++;
-      return [{intent:'lf',name:'Pikachu',no:25,type:'wishlist',p:'H'}];
+      return [
+        {intent:'lf',name:'Pikachu',no:25,type:'wishlist',p:'H'},
+        {intent:'lf',name:'Eevee',no:133,type:'wishlist',p:'M'}
+      ];
     }
   };
   vm.runInNewContext(html.slice(html.indexOf('function favoriteLookupModel('),html.indexOf('function favoriteVariantLabel(')),context);
@@ -82,7 +91,9 @@ test('Favorite Browse skips excluded snapshots and rechecks access before copyin
     Object.assign(record,{status,fetchedAt});
     samples=[now,finish];
     projections=0;
+    organizationReads=0;
     const model=context.favoriteLookupModel();
+    assert.equal(organizationReads,1);
     assert.equal(projections,expectedProjections);
     assert.equal(model.members[0].status,expected);
     assert.equal(model.members[0].groups[0],'Friends');
