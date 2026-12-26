@@ -65,10 +65,16 @@
       const db=await database(),transaction=writeTransaction(db,storeName);
       transaction.objectStore(storeName).delete(key);await transactionDone(transaction);
     }
+    function ownerIndex(db,storeName){
+      return db.transaction(storeName,'readonly').objectStore(storeName).index('ownerUid');
+    }
     async function ownerRecords(storeName){
-      const db=await database(),transaction=db.transaction(storeName,'readonly'),index=transaction.objectStore(storeName).index('ownerUid');
+      const index=ownerIndex(await database(),storeName);
       const range=global.IDBKeyRange?.only?global.IDBKeyRange.only(owner):owner;
       return requestResult(index.getAll(range));
+    }
+    async function countEntities(){
+      return requestResult(ownerIndex(await database(),'entities').count(owner));
     }
     function requireOwner(value){if(value?.ownerUid!==owner)throw Object.assign(new Error('Journal owner mismatch'),{code:'account-sync/owner-mismatch'});}
     async function enqueueOperations(operations,optimisticEntities=[]){
@@ -199,12 +205,12 @@
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
     }
     async function snapshot(){
-      const[operations,entities,conflicts,recoveryCandidates]=await Promise.all([ownerRecords('operations'),ownerRecords('entities'),ownerRecords('conflicts'),listRecoveryCandidates()]);
+      const[operations,entityCount,conflicts,recoveryCandidates]=await Promise.all([ownerRecords('operations'),countEntities(),ownerRecords('conflicts'),listRecoveryCandidates()]);
       const blocked=operations.filter(item=>item.status==='blocked'),blockedCodes=[...new Set(blocked.map(item=>String(item.lastErrorCode||'')).filter(code=>/^account-sync\/[a-z0-9-]{1,80}$/.test(code)))];
       const blockedErrorCode=blocked.length?(blockedCodes.length===1?blockedCodes[0]:'account-sync/blocked-operation'):'';
       const recoverableBlocked=blocked.filter(model.blockedRetryEligible),unsafeBlockedCount=blocked.length-recoverableBlocked.length;
       const blockedCategories=[...new Set(blocked.map(item=>model.blockedRetryCategory(item.lastErrorCode)))].sort();
-      return Object.freeze({ownerUid:owner,pendingCount:operations.filter(item=>['pending','sending'].includes(item.status)).length,blockedCount:blocked.length,recoverableBlockedCount:recoverableBlocked.length,unsafeBlockedCount,blockedCategories:Object.freeze(blockedCategories),blockedErrorCode,conflictCount:conflicts.filter(item=>!item.resolved).length,entityCount:entities.length,recoveryCandidateCount:recoveryCandidates.length});
+      return Object.freeze({ownerUid:owner,pendingCount:operations.filter(item=>['pending','sending'].includes(item.status)).length,blockedCount:blocked.length,recoverableBlockedCount:recoverableBlocked.length,unsafeBlockedCount,blockedCategories:Object.freeze(blockedCategories),blockedErrorCode,conflictCount:conflicts.filter(item=>!item.resolved).length,entityCount,recoveryCandidateCount:recoveryCandidates.length});
     }
     async function close(){
       if(closed)return;
