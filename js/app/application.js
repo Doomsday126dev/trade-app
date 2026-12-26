@@ -6607,7 +6607,7 @@ async function writeListItem(type,u,name,value){
 }
 function refreshAddPokemonChoices(type,u){
   if(type!==myListType||u!==cur)return;
-  buildAcItems();
+  if(document.getElementById('ac-input'))buildAcItems();
   renderAddTray();
   const input=document.getElementById('ac-input');
   const dd=document.getElementById('ac-dropdown');
