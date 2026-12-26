@@ -8576,11 +8576,6 @@ function trainerViewedText(value,now=Date.now()){
   const date=i18nCore.formatDate(recency.timestamp,{year:'numeric',month:'short',day:'numeric'});
   return i18nCore.t('trainer.viewedDate',{date});
 }
-function canonicalTrainerName(username){
-  const store=ensureTrainerHistoryStore(),key=favoritePokemonBrowseDomain.trainerKey(username);
-  if(typeof store?.favoriteFor==='function')return store.favoriteFor(username)?.displayName||String(username||'').trim();
-  return store?.read?.().favorites?.find(item=>favoritePokemonBrowseDomain.trainerKey(item.displayName)===key)?.displayName||String(username||'').trim();
-}
 function favoriteTagChips(item,state){
   return(item.tagIds||[]).map(id=>state.tags[id]).filter(Boolean).map(tag=>`<span class="favorite-card-tag chip chip-metadata">${escHtml(tag.label)}</span>`).join('');
 }
@@ -9014,8 +9009,12 @@ function scheduleFavoritePublicationOrder(){
     const cards=[...grid.querySelectorAll(':scope > .favorite-card-shell')],state=cache?.snapshot();
     if(state?.activeReads||state?.queuedReads)return;
     if(grid.contains(document.activeElement)||grid.querySelector('.menu-open,.swipe-open')||favoriteSwipeGesture||favoritePointerHover&&cards.some(card=>card.matches(':hover')))return;
-    const favorites=ensureTrainerHistoryStore()?.read().favorites||[],byName=new Map(favorites.map(item=>[canonicalTrainerName(item.displayName),item])),ranks=new Map(favorites.map((item,index)=>[canonicalTrainerName(item.displayName),index]));
-    const sorted=cards.map((card,index)=>({card,index,rank:ranks.get(card.dataset.trainer)??index,stamp:favoritePublicationTimestamp(byName.get(card.dataset.trainer)||{})})).sort((a,b)=>b.stamp-a.stamp||a.rank-b.rank||a.index-b.index).map(row=>row.card);
+    const favorites=ensureTrainerHistoryStore()?.read().favorites||[];
+    const byName=new Map(favorites.map((item,rank)=>[item.displayName,{item,rank}]));
+    const sorted=cards.map((card,index)=>{
+      const favorite=byName.get(card.dataset.trainer);
+      return {card,index,rank:favorite?.rank??index,stamp:favoritePublicationTimestamp(favorite?.item||{})};
+    }).sort((a,b)=>b.stamp-a.stamp||a.rank-b.rank||a.index-b.index).map(row=>row.card);
     favoritePublicationSortPending=false;
     if(sorted.some((card,index)=>card!==cards[index]))grid.append(...sorted);
   },120);
@@ -9045,12 +9044,14 @@ function observeFavoritePublications(){
   const cache=ensureFavoriteShareSessionCache(),store=ensureTrainerHistoryStore(),user=auth?.currentUser,username=cur;
   if(!cache||!store||!user)return;
   const favorites=store.read().favorites;cache.syncFavorites(favorites);
+  // The history store already normalizes display names and deduplicates favorites.
+  const byName=new Map(favorites.map(item=>[item.displayName,item]));
   const current=()=>auth?.currentUser===user&&cur===username&&cache===favoriteShareSessionCache&&trainerDiscoveryMode==='favorites'&&activeTabName()==='find';
   const load=async card=>{
-    const favorite=favorites.find(item=>canonicalTrainerName(item.displayName)===card.dataset.trainer);
+    const favorite=byName.get(card.dataset.trainer);
     if(!favorite)return;
     const retries=favoritePublicationRetries.get(cache)||new Set();favoritePublicationRetries.set(cache,retries);
-    const previous=cache.peek(favorite),key=canonicalTrainerName(favorite.displayName);
+    const previous=cache.peek(favorite),key=favorite.displayName;
     const retry=previous?.retryable===true&&!retries.has(key)&&!/(?:rate-limited|busy)/.test(previous.error?.code||'');
     // Rejoining an outstanding request does not spend the one fresh-read retry.
     if(retry&&!cache.hasPhysicalRead(favorite))retries.add(key);
@@ -9101,7 +9102,7 @@ async function renderTrainerQuickLists({preserveFavoriteControls=false,favorites
   const groupChips=activeTags.length?`<span class="favorite-filter-label">${escHtml(i18nCore.t('organizer.tags'))}</span><div class="favorite-group-access-list"><button class="favorite-filter-chip chip chip-filter" aria-pressed="${!selectedTagIds.length}" data-favorite-action="clear-groups"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selectedTagIds.length?'':'✓'}</span>${escHtml(groupText('favorites'))}<span class="favorite-filter-count">${state.favorites.length}</span></span></button>${activeTags.map(tag=>{const selected=selectedTagIds.includes(tag.id);return`<button class="favorite-filter-chip chip chip-filter" aria-pressed="${selected}" data-favorite-action="toggle-tag" data-favorite-tag-id="${escAttr(tag.id)}"><span class="favorite-filter-chip-surface"><span class="favorite-filter-check" aria-hidden="true">${selected?'✓':''}</span>${escHtml(tag.label)}<span class="favorite-filter-count">${state.favorites.filter(item=>item.tagIds.includes(tag.id)).length}</span></span></button>`;}).join('')}</div>`:'';
   const toolbar=state.favorites.length?`<div class="favorite-group-access${activeTags.length?'':' wants-only'}" role="group" aria-label="${escAttr(i18nCore.t('organizer.favoriteScope'))}"><button type="button" class="btn btn-ghost favorite-group-wants-action" data-favorite-action="view-group-wants">${uiIconMarkup('search','ui-icon ui-icon-sm')} ${escHtml(groupWantsLabel)}</button>${groupChips}</div>`:'';
   const favoritesHeading=(label='trainer.favoritesTitle')=>`<div class="trainer-section-heading"><span class="trainer-section-title"><h2 class="trainer-quick-heading">${escHtml(i18nCore.t(label))}</h2><span class="trainer-section-count">${state.favorites.length}</span></span>${label==='organizer.savedTrainers'?`<button type="button" class="btn btn-secondary favorite-manage-groups" data-favorite-action="manage-groups" aria-controls="favorite-groups">${uiIconMarkup('sliders','ui-icon ui-icon-sm')}${escHtml(i18nCore.t('organizer.manageTags'))}</button>`:''}</div>`;
-  const items=orderFavoritesByPublication(filtered).map(item=>{const canonical=canonicalTrainerName(item.displayName);if(canonical!==item.displayName&&!accountSyncProjectionReady())store.updateCanonicalName(canonical);return{...item,displayName:canonical};});
+  const items=orderFavoritesByPublication(filtered);
   syncFavoriteSearchControl();if(!preserveFavoriteControls)favoritesControlsEl.innerHTML=`${favoritesHeading('organizer.savedTrainers')}${toolbar}`;
   if(favoriteGroupFocusId){
     const chip=[...favoritesControlsEl.querySelectorAll('[data-favorite-tag-id]')].find(button=>button.dataset.favoriteTagId===favoriteGroupFocusId);
