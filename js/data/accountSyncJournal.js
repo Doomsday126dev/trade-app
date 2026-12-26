@@ -112,6 +112,16 @@
     async function listOperations({statuses=['pending','sending','blocked','conflict']}={}){
       const allowed=new Set(statuses);return(await ownerRecords('operations')).filter(record=>allowed.has(record.status)).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));
     }
+    async function getBlockedOperation(operationId,expectedKey){
+      if(typeof operationId!=='string'||!operationId||model.firebaseKey(operationId,100)!==operationId)return null;
+      const key=recordKey(owner,operationId);
+      if(expectedKey!==key)return null;
+      const record=await read('operations',key);
+      // The separator can occur inside an ID. Check both bindings before dispatch.
+      if(record?.status!=='blocked'||record.ownerUid!==owner||record.operationId!==operationId)return null;
+      if(record.operation?.ownerUid!==owner||record.operation.operationId!==operationId)return null;
+      return record;
+    }
     async function nextOperation({includeBlocked=false}={}){
       const time=Number(now()),statuses=includeBlocked?['pending','sending','blocked']:['pending','sending'];
       return(await listOperations({statuses})).find(record=>includeBlocked||record.nextAttemptAt<=time)||null;
@@ -213,7 +223,7 @@
       const pending=databasePromise;databasePromise=null;
       if(pending)(await pending).close();
     }
-    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
+    return Object.freeze({ownerUid:owner,retireWrites,enqueueOperation,enqueueOperations,listOperations,getBlockedOperation,nextOperation,markAttempt,retainBlocked,acknowledge,markConflict,retryBlocked,putEntity,deleteEntity,getEntity,listEntities,listConflicts,resolveConflict,setMeta,listMeta,getMeta,removeMeta,putRecoveryCandidate,listRecoveryCandidates,resolveRecoveryCandidate,resolveRecoveryCandidates,snapshot,close,_remove:remove});
   }
 
   root.accountSyncJournal=Object.freeze({STORE_NAMES,openDatabase,createAccountSyncJournal});
