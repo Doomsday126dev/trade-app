@@ -1283,7 +1283,7 @@ function clearWantsSelection(){
   combinedSelection.clear();wantsSelectionMode=false;renderMyList();
   document.getElementById('wants-select-toggle').focus();
 }
-function shareWantsSelection(){openProductShare('image',combinedSelection);}
+function shareWantsSelection(){openProductShare('image',combinedSelection,document.getElementById('wants-selection-share'));}
 function selectCombinedGroup(index,selected){
   const model=productDeclarations(),groups=combinedGroups(model);
   const group=typeof index==='string'?groups.find(g=>combinedKey(g[0])===index):groups[index];
@@ -10234,8 +10234,16 @@ function sharePreviewBoundary(event){
     :preview.scrollTop+(event.key==='PageUp'?-step:step);
   preview.scrollTo({top,behavior:'instant'});
 }
-function openProductShare(mode='link',selected=null){
-  const returnFocus=mode==='link'&&activeTabName()==='mylist'?document.querySelector('.wants-list-toolbar [onclick*="openProductShare"]'):null;
+function openProductShare(mode,selected=null,returnFocus=null){
+  const listShare=(mode===undefined||mode==='link')&&activeTabName()==='mylist';
+  if(listShare&&!returnFocus)returnFocus=document.querySelector('.wants-list-toolbar [onclick*="openProductShare"]');
+  // Both Share buttons follow selection mode, even when the search hides
+  // a checked row or the selection is empty. Full list remains opt-in.
+  if(mode===undefined&&listShare&&wantsSelectionMode&&selected===null){
+    mode='image';
+    selected=combinedSelection;
+  }
+  mode??='link';
   // A board preview must neither replace nor depend on the live My List selection.
   productShareSelection=selected===null?null:new Set(selected);
   productShareScope=productShareSelection?'selected':'full';productShareOwner=cur;productShareOwnerUid=auth?.currentUser?.uid||'';productShareBackgroundSelections.clear();
@@ -14752,7 +14760,7 @@ function openSettingsTool(tool){
     else if(tool==='import'){
       if(launch.navigation===importNavigation&&!_modalActiveId)openImport(launch);
     }
-    else if(tool==='export'){switchTab('mylist');openProductShare();}
+    else if(tool==='export'){switchTab('mylist');openProductShare('link');}
     else if(tool==='safe-transfer')openSafeTransferModal();
     else if(tool==='backup'&&protectedOwnerSession())exportData();
   },0);
