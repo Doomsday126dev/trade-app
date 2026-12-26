@@ -177,6 +177,48 @@ test('keyboard selection of one want is separate from selecting all matches acro
   expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
 });
 
+test('tablet selection keeps the count and five actions in balanced rows across filters',async({page})=>{
+  await page.setViewportSize({width:768,height:960});
+  await installPriorityReviewFixture(page,{large:true});
+  const original=await page.evaluate(()=>JSON.stringify(allData));
+  await page.locator('#wants-select-toggle').click();
+  const picks=section(page,'H').locator('.wants-select');
+  await picks.first().check();
+  await picks.nth(1).check();
+  const tools=page.locator('#wants-selection-tools');
+  const layout=()=>tools.evaluate(bar=>{
+    const cells=[bar.querySelector('#combined-selected-count'),...bar.querySelectorAll('button')].filter(el=>el.getClientRects().length);
+    const rows=[],blocked=[];
+    for(const el of cells){
+      const b=el.getBoundingClientRect(),y=b.y+b.height/2;
+      const row=rows.find(r=>Math.abs(r.y-y)<3);
+      if(row)row.count++;
+      else rows.push({y,count:1});
+      if(b.left<0||b.right>innerWidth+1||el.scrollWidth>el.clientWidth+1||
+        (el.matches('button')&&(b.height<44||b.width<44||!el.contains(document.elementFromPoint(b.x+b.width/2,y))))){
+        blocked.push(el.textContent);
+      }
+    }
+    const note=bar.querySelector('#wants-selection-filter-note');
+    const noteBelow=!note.hidden&&cells.every(el=>el.getBoundingClientRect().bottom<=note.getBoundingClientRect().top);
+    return {rows:rows.map(r=>r.count),blocked,noteBelow};
+  });
+  await expect.poll(layout).toEqual({rows:[6],blocked:[],noteBelow:false});
+  await page.locator('[data-wants-priority-filter="L"]').click();
+  await expect(page.locator('#wants-selection-filter-note')).toBeVisible();
+  await page.evaluate(()=>changeInterfaceLocale('es'));
+  await expect(tools.locator('#wants-selection-share')).toHaveText('Compartir selección');
+  for(const width of [600,700,701,768,920,1001,1024]){
+    await page.setViewportSize({width,height:960});
+    await expect.poll(layout,{message:'Selected actions at '+width+' px'}).toEqual({
+      rows:width<=700?[3,3]:[6],blocked:[],noteBelow:true
+    });
+  }
+  await tools.locator('[data-i18n="workflow.clear"]').click();
+  await expect(tools).toBeHidden();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toEqual(original);
+});
+
 test('long-list selection actions stay reachable and Share returns to the same position',async({page})=>{
   const width=page.viewportSize().width<=600?320:1440;
   const height=width===320?568:900;

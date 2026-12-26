@@ -2287,13 +2287,23 @@ body.selection-pinned #tab-mylist.wants-selecting #wants-selection-tools ~ * :is
 @media(max-width:540px){
  #tab-mylist #wants-result:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto}
  #tab-mylist #wants-result button{max-width:32vw;font-size:12px;line-height:1.25;padding:4px;white-space:normal}
- #tab-mylist #wants-selection-tools.has-selection:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.95fr)}
- #tab-mylist #wants-selection-tools #wants-selection-filter-note:not([hidden]){grid-column:1/-1;grid-row:3}
- #tab-mylist #wants-selection-tools :is(#combined-search,.btn,.contextual-search,.contextual-copy-actions){min-width:0;max-width:100%;width:100%;margin:0}
- #tab-mylist #wants-selection-tools .btn{font-size:12px;padding:4px;gap:4px}
- #tab-mylist #wants-selection-tools .btn svg{display:none}
- #tab-mylist #wants-selection-tools #combined-selected-count{font-size:13px;text-align:center}
- #tab-mylist #wants-selection-tools:not(.has-selection) .btn{flex:1 1 80px}
+ #tab-mylist #wants-selection-tools:not(.has-selection) .btn{flex:1 1 80px;min-width:0;max-width:100%;width:100%;margin:0;padding:4px}
+}
+/* Keep the count and five actions together. Filter notices get their own line. */
+#tab-mylist #wants-selection-filter-note{order:1;grid-column:1/-1}
+@media(max-width:1000px){
+ #tab-mylist #wants-selection-tools.has-selection:not([hidden]){
+   display:grid;grid-template-columns:minmax(0,.74fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.16fr) minmax(0,1.1fr) minmax(0,1fr);
+ }
+ #tab-mylist #wants-selection-tools.has-selection :is(#combined-search,.btn,.contextual-search,.contextual-copy-actions){min-width:0;max-width:100%;width:100%;margin:0}
+ #tab-mylist #wants-selection-tools.has-selection .btn{padding:4px;gap:0}
+ #tab-mylist #wants-selection-tools.has-selection .btn svg{display:none}
+ #tab-mylist #wants-selection-tools.has-selection #combined-selected-count{margin:0;text-align:center;overflow-wrap:anywhere}
+}
+@media(max-width:700px){
+ #tab-mylist #wants-selection-tools.has-selection:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.95fr)}
+ #tab-mylist #wants-selection-tools .btn{font-size:12px}
+ #tab-mylist #wants-selection-tools #combined-selected-count{font-size:13px}
 }
 
 /* Selection is a temporary row view. Leave the item name and Edit active. */
