@@ -348,15 +348,29 @@ test('type accents and the editor fit compact cards without splitting the remova
   await expect(worlds).toHaveAccessibleName('Pikachu Worlds 2025');
   await worlds.click();
   const editor=page.locator('#combined-editor-modal');
-  for(const width of [320,390,1280]){
+  const remove=editor.locator('#wants-remove');
+  await expect(remove).toHaveAccessibleName('Remove Pikachu (Worlds 2025)');
+  for(const width of [320,390,520,521,1280]){
     await page.setViewportSize({width,height:720});
+    await expect(remove.locator('svg')).toBeVisible();
+    await expect(remove.locator('span')).toBeVisible({visible:width>520});
+    // A Range over the whole button also counts the SVG and the span box.
+    // Check the actual text line and its placement beside the icon.
+    const content=await remove.evaluate(button=>{
+      const range=document.createRange();range.selectNodeContents(button.querySelector('span'));
+      const lines=range.getClientRects(),icon=button.querySelector('svg').getBoundingClientRect();
+      const rect=button.getBoundingClientRect();
+      const inside=r=>r.left>=rect.left&&r.right<=rect.right&&r.top>=rect.top&&r.bottom<=rect.bottom;
+      const aligned=lines.length===0||lines[0].left>=icon.right&&Math.abs(lines[0].y+lines[0].height/2-icon.y-icon.height/2)<2;
+      return {lines:lines.length,aligned,contained:inside(icon)&&[...lines].every(inside)};
+    });
+    expect(content).toEqual({lines:width>520?1:0,aligned:true,contained:true});
     const fit=await editor.evaluate(el=>{
       const modal=el.querySelector('form').getBoundingClientRect();
-      const remove=el.querySelector('#wants-remove');
-      const range=document.createRange();range.selectNodeContents(remove);
-      return range.getClientRects().length===1&&[...el.querySelectorAll('form > .mact button')].every(button=>{
+      return [...el.querySelectorAll('form > .mact button')].every(button=>{
         const r=button.getBoundingClientRect();
-        return r.left>=modal.left&&r.right<=modal.right&&r.height>=44&&button.scrollWidth<=button.clientWidth+1;
+        return r.left>=modal.left&&r.right<=modal.right&&r.top>=modal.top&&r.bottom<=modal.bottom&&
+          r.width>=44&&r.height>=44&&button.scrollWidth<=button.clientWidth+1;
       });
     });
     expect(fit).toBe(true);
