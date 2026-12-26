@@ -77,7 +77,7 @@ const polishSource='accc9028f211357c998fec9d83f6d232ee970132';
 const syncSource='ba788bad7055521a87d64972df20edf6e1dc4886';
 function releaseContract(sha,marker,base){
   // Local builds share the same 35 reads. Pages requires an exact source and marker pair.
-  if(!sha)return ['2026-12-17.195','2026-12-17.196','2026-12-17.197'].includes(marker)?linkingContract(base):null;
+  if(!sha)return ['2026-12-17.195','2026-12-17.196','2026-12-17.197','2026-12-26.199'].includes(marker)?linkingContract(base):null;
   const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':sha===syncSource?'2026-12-17.197':null;
   if(!expected)return null;
   if(marker!==expected)throw Error('Apri linking source requires its exact release marker');
