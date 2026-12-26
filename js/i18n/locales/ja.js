@@ -606,7 +606,7 @@
     'safeTransfer.title':'博士に送る前に確認','safeTransfer.intro':'明示的に選択したトレーナーの完全な共有希望だけを使用します。転送前に Pokémon GO ですべての一致を確認してください。','safeTransfer.partners':'対象にするトレーナー','safeTransfer.saveDefault':'既定として保存','safeTransfer.saveDefaultHelp':'次回もこの選択を使用','safeTransfer.safetyFilters':'転送禁止の安全フィルターを追加','safeTransfer.placeholder':'範囲を限定した検索を作成するには、トレーナーを1人以上選択してください。','safeTransfer.outputLabel':'選択範囲の転送確認検索','safeTransfer.copy':'範囲限定検索をコピー',
     'profile.title':'プロフィール','profile.avatar':'アバターのポケモン（任意）','profile.avatarPlaceholder':'ポケモンを検索または選択…','profile.friendCode':'フレンドコード','profile.updateFriendCode':'フレンドコードを更新','profile.bio':'自己紹介','profile.bioVisibility':'（任意・他のトレーナーに表示）','profile.bioPlaceholder':'例：活動地域や交換の希望','profile.discordHandle':'Discord ハンドル','profile.discordIdHelp':'（任意・他の人がDMを開けます）','profile.discordHowTo':'確認方法 ▾','profile.discordInstructions':'Discord のユーザー設定にある詳細設定で開発者モードを有効にします。次に自分のプロフィールで「ユーザーIDをコピー」を選び、数字のIDをここに貼り付けます。','profile.wallpaper':'壁紙','profile.wallpaperPrivate':'（自分だけに表示）','profile.newPin':'新しい PIN','profile.newPinPlaceholder':'新しい6桁の PIN','profile.confirmPin':'PIN を確認','profile.confirmPinPlaceholder':'もう一度入力',
     'whatsNew.title':'新着情報','health.title':'ログイン状態の確認','health.description':'ログインとオフライン機能を確認します。レポートにトレーナー名と PIN は含まれません。','health.clearCache':'アプリのファイルを修復して再読み込み','health.copyReport':'レポートをコピー','health.recheck':'再確認',
-    'import.title':"図鑑番号をインポート",'import.description':"番号をカンマで区切って入力（例：25,133）。英語の条件も使用可：25&shiny。除外・範囲・CP条件・ゲームの完全な検索式には非対応です。プレビューで姿を選んでください。",'import.placeholder':"25,133 または 25&shiny",'import.priority':'追加時の優先度：','import.preview':'プレビュー →','import.action':'読み込む',
+    'import.title':"ポケモンをインポート",'import.description':"番号をカンマで区切って入力（例：25,133）。英語の条件も使用可：25&shiny。除外・範囲・CP条件・ゲームの完全な検索式には非対応です。プレビューで姿を選んでください。",'import.placeholder':"25,133 または 25&shiny",'import.priority':"優先度",'import.preview':'プレビュー →','import.action':'読み込む',
     'share.readOnlyBanner':'閲覧専用の共有交換リストです。このリンクを知っている人は閲覧できます。','share.backToApp':'← アプリに戻る',
     'shortcuts.title':'キーボードショートカット','shortcuts.navigation':'移動','shortcuts.findTrainer':'トレーナー検索を開く','shortcuts.myList':'マイリストを開く','shortcuts.searchStrings':'マイリストの検索文字列を開く','shortcuts.inventory':'旧在庫を開く','shortcuts.events':'イベントを開く','shortcuts.actions':'操作','shortcuts.focusAdd':'ポケモン追加欄へ移動','shortcuts.focusSearch':'現在の画面の検索欄へ移動','shortcuts.showHelp':'この一覧を表示','shortcuts.closeDialog':'開いているダイアログを閉じる','shortcuts.rowEditing':'行の編集','shortcuts.click':'クリック','shortcuts.editQuantity':'新しい数量を直接入力','shortcuts.commit':'Enter で保存、Esc でキャンセル','shortcuts.typingDisabled':'入力欄への入力中はショートカットが無効になります。',
     'validation.pinSixDigits':'PIN は6桁の数字で入力してください。','admin.usernameExists':'そのトレーナー名はすでに登録されています。','admin.memberAddFailed':'メンバーを追加できませんでした。アクセス権を確認して再試行してください。','admin.ownerResetOnly':'管理者の PIN をリセットできるのはオーナーだけです。','admin.pinResetSuccess':'{trainer} の PIN をリセットしました。','admin.pinResetFailed':'PIN をリセットできませんでした。アクセス権を確認して再試行してください。','request.nameRequired':'トレーナー名を入力してください。','request.nameTooShort':'トレーナー名は2文字以上で入力してください。','request.invalidCharacters':'改行や制御文字を削除してください。','request.nameRegistered':"そのトレーナーは登録済みです。ご自身のアカウントなら、ログアウトして PIN または連携済みの Google アカウントでログインしてください。",'request.alreadyPending':'そのトレーナー名の申請はすでに保留中です。','request.sendFailed':'申請を送信できませんでした。もう一度お試しください。','admin.enrollInto':'参加先','admin.repair':'修復','admin.approvedNoLogin':'承認済み・ログイン未作成','admin.noNote':'メモなし','admin.createLogin':'ログインを作成','admin.approve':'承認','admin.deny':'却下','admin.loginCreateFailed':'ログインを作成できませんでした。アクセス権を確認して再試行してください。','admin.approvedTrainer':'{trainer} を承認しました','admin.loginSendHelp':'この初回ログイン情報をトレーナーへ非公開で送ってください。','admin.changePinHelp':'初回ログイン後に PIN を変更するよう案内してください。','admin.copyLogin':'ログイン情報をコピー','admin.approved':'{trainer} を承認しました。','admin.loginCopied':'{trainer} のログイン情報をコピーしました。','admin.requestDenied':'申請を却下しました。','profile.addFriendCode':'フレンドコードを追加','profile.friendCodeInvalid':'フレンドコードは12桁の数字で入力してください。','profile.discordIdInvalid':'Discord の完全な数字のユーザーIDを入力してください。','profile.pinMismatch':'PIN が一致しません。','profile.reauthenticate':'PIN を変更する前に、一度ログアウトして再ログインしてください。','profile.pinUpdateFailed':'PIN は変更されませんでした。再ログイン後にお試しください。','profile.saved':'プロフィールを保存しました。','admin.missingAuthUid':'Auth UID なし','admin.missingEmail':'メールなし','admin.directoryNotReady':'ディレクトリ未準備','admin.repairLogin':'ログインディレクトリと Auth メタデータを修復','admin.repairOrReset':'ログイン情報を修復または初回 PIN をリセット','admin.ownerRepairOnly':'管理者アカウントを修復できるのはオーナーだけです。','admin.loginReady':'準備完了','admin.needsRepair':'要確認','admin.owner':'オーナー','admin.demote':'管理者を解除','admin.member':'メンバー'
@@ -651,6 +651,15 @@
 "request.sending":"送信中…",
 "request.unconfirmed":"送信はまだ確認できません。この画面のまま再試行すると同じリクエストを確認します。",
 "import.unsupported":"未対応の入力です。図鑑番号と対応する英語の条件を & で指定してください。除外・範囲・CP・完全な検索式は使えません。",
+"import.destination":"追加先",
+"import.numbers":"図鑑番号",
+"import.formats":"入力例",
+"import.hint":"番号をカンマで区切ってください。",
+"import.scope":"図鑑番号や選択状態で絞り込む",
+"import.allNumbers":"すべて",
+"import.selected":"選択中",
+"import.findForm":"姿を検索",
+"import.noneSelected":"選択されていません。「すべて」で一覧を表示できます。",
 "import.filter":"名前・姿・図鑑番号",
 "import.outside":"絞り込み対象外の選択数は{count}件です",
 "import.selectShown":"表示中を選択（{count}件）",
@@ -721,7 +730,7 @@
 "share.unavailableCopy":"公開リストを利用できません。再試行して確認してください。",
 "share.reconnectingCopy":"接続が戻りました · 公開版の更新を待っています。"
 ,
-"import.conflicting":"同じ姿には条件を1組だけ選択してください。変更は保存されていません。"
+"import.conflicting":"{name} の条件は1つだけ選んでください。まだ保存されていません。"
 ,
 "shortcuts.editWant":"ポケモン名から優先度や詳細を編集",
 "shortcuts.saveWant":"編集画面で保存。Esc は保存せず閉じます"

@@ -19257,8 +19257,14 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
 .import-preview-row.skip{color:var(--muted);cursor:default}
 .import-previous,.import-flags{display:block;font:500 var(--type-utility);color:var(--muted);margin-top:2px}
 #import-empty{padding:12px;color:var(--muted);font:var(--type-meta)}
-#import-search{margin-top:10px}
+#import-search:not([hidden]){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;margin-top:10px}
+#import-scope{width:100%;min-width:0;height:48px;padding:6px 26px 6px 10px;background-position:right 7px center;text-overflow:ellipsis;font-size:16px}
 #import-filter{font-size:16px;padding-right:46px;height:48px}
+#import-filter:placeholder-shown{padding-right:8px}
+@media(max-width:400px){
+  #import-search .app-search-icon{display:none}
+  #import-modal #import-filter{padding-left:10px}
+}
 #import-filter-clear:not([hidden]){display:grid;place-items:center}
 #import-filter-clear:hover{color:var(--text)}
 .import-art{display:grid;place-items:center;overflow:hidden;width:38px;height:38px;pointer-events:none}
@@ -19288,20 +19294,24 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
   document.head.appendChild(style);
   host.innerHTML=String.raw`
   <div class="modal import-modal">
-    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import from search string</span></h3>
+    <h3 id="import-title"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-download"></use></svg> <span data-i18n="import.title">Import Pokémon</span></h3>
 
     <div class="import-step active" id="import-step1">
-      <label class="group-picker"><span data-i18n="myList.categories">My List categories</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
-      <div class="type-meta"><span data-i18n="import.description">Paste a Pokémon GO search string. Pokédex numbers are matched automatically. Generated strings keep canonical Pokémon GO search syntax.</span>
+      <label class="group-picker"><span data-i18n="import.destination">Add to</span><select class="field-control" id="import-category"><option value="wishlist" data-i18n="wants.title">Wants</option><option value="dynamax" data-i18n="list.dynamax">Dynamax</option><option value="gmax" data-i18n="list.gigantamax">Gigantamax</option><option value="costumes" data-i18n="list.others">Others</option></select></label>
+      <div class="import-input-heading">
+        <label for="import-str-input" data-i18n="import.numbers">Pokédex numbers</label>
+        <button type="button" id="import-help" aria-expanded="false" aria-controls="import-guide" data-i18n="import.formats">Examples</button>
       </div>
-      <textarea class="import-textarea" id="import-str-input" aria-labelledby="import-title"
+      <div class="type-meta" id="import-guide" data-i18n="import.description" hidden></div>
+      <textarea class="import-textarea" id="import-str-input" aria-describedby="import-hint"
         data-i18n-placeholder="import.placeholder" placeholder="Paste your Pokémon GO search string here…"></textarea>
+      <div class="type-meta" id="import-hint" data-i18n="import.hint">Separate numbers with commas. Choose forms next.</div>
       <div class="err" id="import-err" role="alert"></div>
-      <div class="type-meta" data-i18n="import.priority">Add with priority:</div>
-      <div class="import-pri-row">
-        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')">H – <span data-i18n="priority.high">High</span></button>
-        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')">M – <span data-i18n="priority.medium">Medium</span></button>
-        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')">L – <span data-i18n="priority.low">Low</span></button>
+      <div class="import-priority-label" id="import-priority" data-i18n="import.priority">Priority</div>
+      <div class="import-pri-row" role="group" aria-labelledby="import-priority">
+        <button class="import-pri-btn" data-pri="H" onclick="setImportPri('H')"><span data-i18n="priority.high">High</span></button>
+        <button class="import-pri-btn sel M" data-pri="M" onclick="setImportPri('M')"><span data-i18n="priority.medium">Medium</span></button>
+        <button class="import-pri-btn" data-pri="L" onclick="setImportPri('L')"><span data-i18n="priority.low">Low</span></button>
       </div>
       <div class="mact">
         <button class="bghost" onclick="closeModal('import-modal')" data-i18n="common.cancel">Cancel</button>
@@ -19313,14 +19323,17 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
       <div class="import-summary" id="import-summary" tabindex="-1" aria-live="polite"></div>
       <div id="import-warn-box"></div>
       <div id="import-save-error" role="alert"></div>
-      <div id="import-search" class="app-search-shell search-filter" hidden>
-        <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
-        <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
-          autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.filter" placeholder="Name, form or number"
-          data-i18n-aria-label="import.filter" aria-label="Name, form or number">
-        <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
-          <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
-        </button>
+      <div id="import-search" hidden>
+        <select class="field-control" id="import-scope" data-i18n-aria-label="import.scope" aria-label="Show by number or selection" aria-controls="import-preview-list"></select>
+        <div class="app-search-shell search-filter">
+          <span class="app-search-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm"><use href="#ui-icon-search"></use></svg></span>
+          <input id="import-filter" class="app-search-input field-control" type="text" role="searchbox" inputmode="search"
+            autocomplete="off" spellcheck="false" aria-controls="import-preview-list" data-i18n-placeholder="import.findForm" placeholder="Find a form"
+            data-i18n-aria-label="import.filter" aria-label="Name, form or number">
+          <button id="import-filter-clear" type="button" class="trainer-search-clear" data-i18n-aria-label="trainer.clearSearch" aria-label="Clear search" hidden>
+            <svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg>
+          </button>
+        </div>
       </div>
       <div class="import-preview" id="import-preview-list"></div>
       <div class="mact">
@@ -19379,6 +19392,9 @@ function leaveImportOnNavigation(){
 function clearImportReview(){
   importOwner='';importUid='';importMatches=[];importReview=null;
   importScan?.reset();
+  document.getElementById('import-scope').replaceChildren();
+  document.getElementById('import-help').setAttribute('aria-expanded','false');
+  document.getElementById('import-guide').hidden=true;
   document.getElementById('import-str-input').value='';
   document.getElementById('import-filter').value='';
   for(const id of ['import-preview-list','import-warn-box','import-summary','import-err','import-save-error']){
@@ -19399,7 +19415,7 @@ function openImport(launch=null){
 
 function setImportPri(p){
   importPri=p;
-  document.querySelectorAll('.import-pri-btn').forEach(b=>{
+  document.querySelectorAll('#import-step1 .import-pri-btn').forEach(b=>{
     b.classList.remove('sel','H','M','L');
     b.setAttribute('aria-pressed',String(b.dataset.pri===p));
     if(b.dataset.pri===p)b.classList.add('sel',p);
@@ -19480,7 +19496,20 @@ function parseImportString(previous=importReviewSnapshot()){
       '<span class="import-name">'+escHtml(e.dn)+(detail?'<span class="import-flags">'+escHtml(detail)+'</span>':'')+already+'</span>'+
       '</label>';
   }).join('');
+  // Scope is transient. Do not persist species, queries or visibility in the
+  // draft or use display names as keys. Several requested forms share a number.
+  const scope=document.getElementById('import-scope');
+  scope.replaceChildren();
   document.getElementById('import-search').hidden=matched.length<=8;
+  if(matched.length>8){
+    scope.add(new Option(i18nCore.t('import.allNumbers'),''));
+    scope.add(new Option(i18nCore.t('import.selected'),'selected'));
+    const numbers=new Set(matched.map(row=>row.dex));
+    if(numbers.size>1)for(const no of numbers){
+      const species=pokemonNamesI18n.speciesName({no},i18nCore.getLocale());
+      scope.add(new Option(('#'+no+' '+(species||'')).trim(),String(no)));
+    }
+  }
   document.getElementById('import-filter').value='';
   document.getElementById('import-filter-clear').hidden=true;
   const list=document.getElementById('import-preview-list');
@@ -19495,17 +19524,19 @@ function parseImportString(previous=importReviewSnapshot()){
 
 // Filtering changes the visible rows and the scope of the master checkbox.
 // Only explicit selections enter the draft. A new preview always shows them all.
-function filterImportRows(){
+function filterImportRows({keepPosition=false}={}){
+  const scope=document.getElementById('import-scope').value;
   const value=document.getElementById('import-filter').value;
   const query=value.trim(),dex=autocompleteMatchingDomain.acDexNumber(normalizeAcText(query));
   const score=autocompleteMatchingDomain.autocompleteScorer(query);
   importMatches.forEach((row,i)=>{
-    const hidden=!!query&&(dex?String(row.dex)!==dex:score(row)<0);
+    const inScope=!scope||(scope==='selected'?row.checked:String(row.dex)===scope);
+    const hidden=!inScope||!!query&&(dex?String(row.dex)!==dex:score(row)<0);
     if(hidden===!!row.hidden)return;
     row.hidden=hidden;
     document.getElementById('import-row-'+i).hidden=hidden;
   });
-  document.getElementById('import-preview-list').scrollTop=0;
+  if(!keepPosition)document.getElementById('import-preview-list').scrollTop=0;
   document.getElementById('import-filter-clear').hidden=!value;
   updateImportCount();
 }
@@ -19521,8 +19552,7 @@ function setImportRowChecked(i,checked){
 }
 function toggleImportRow(i){
   setImportRowChecked(i,document.getElementById('import-chk-'+i).checked);
-  document.getElementById('import-conflict').textContent='';
-  updateImportCount();
+  afterImportSelection(i);
 }
 function toggleSelectAll(){
   const checked=document.getElementById('select-all-chk').checked;
@@ -19530,11 +19560,27 @@ function toggleSelectAll(){
     if(row.hidden||row.alreadyListed)return;
     setImportRowChecked(i,checked);
   });
-  document.getElementById('import-conflict').textContent='';
-  updateImportCount();
+  afterImportSelection();
+}
+function afterImportSelection(index){
+  clearImportConflicts();
+  const scope=document.getElementById('import-scope');
+  if(scope.value!=='selected')return updateImportCount();
+  // Deselecting here removes the control itself. Continue at the nearest
+  // remaining item or the chooser instead of dropping focus behind the dialog.
+  filterImportRows({keepPosition:true});
+  let next=-1;
+  for(let i=0;i<importMatches.length;i++){
+    if(importMatches[i].hidden)continue;
+    next=i;
+    if(i>index)break;
+  }
+  if(next<0)scope.focus();
+  else focusImportChoice(next);
 }
 function updateImportCount(){
-  const filtered=!!document.getElementById('import-filter').value.trim();
+  const scope=document.getElementById('import-scope').value;
+  const filtered=scope||document.getElementById('import-filter').value.trim();
   let visible=0,eligible=0,selected=0,outside=0;
   for(const row of importMatches){
     if(row.hidden){if(row.checked)outside++;continue;}
@@ -19548,7 +19594,9 @@ function updateImportCount(){
   all.checked=selected===eligible&&selected>0;
   all.indeterminate=selected>0&&selected<eligible;
   all.nextElementSibling.textContent=i18nCore.t(filtered?'import.selectShown':'import.selectAllCount',{count:i18nCore.formatNumber(eligible)});
-  document.getElementById('import-empty').hidden=!!visible;
+  const empty=document.getElementById('import-empty');
+  empty.hidden=!!visible;
+  if(!visible)empty.textContent=i18nCore.t(scope==='selected'&&!outside?'import.noneSelected':'import.empty');
   const count=selected+outside;
   setImportAction(count);
   const summary=i18nCore.t('import.summary',{found:i18nCore.formatNumber(importMatches.length),selected:i18nCore.formatNumber(count),priority:wantSectionLabel({priority:importPri})});
@@ -19559,18 +19607,54 @@ function backToStep1(){
   showImportPreview(false);
   document.getElementById('import-str-input').focus();
 }
+function focusImportChoice(index){
+  const target=document.getElementById('import-chk-'+index);
+  target.focus({preventScroll:true});
+  target.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function clearImportConflicts(){
+  const warning=document.getElementById('import-conflict');
+  if(!warning.textContent)return;
+  warning.textContent='';
+  for(const box of document.querySelectorAll('#import-preview-list input[aria-invalid]')){
+    box.parentElement.classList.remove('is-conflict');
+    box.removeAttribute('aria-invalid');
+    box.removeAttribute('aria-describedby');
+  }
+}
+function revealImportConflicts(conflicts){
+  // A name filter can hide both sides of a clash. Keep the actual choices,
+  // surface the selected variants and put the first problem under the cursor.
+  document.getElementById('import-filter').value='';
+  const scope=document.getElementById('import-scope');
+  if(scope.options.length)scope.value='selected';
+  filterImportRows();
+  const warning=document.getElementById('import-conflict');
+  let first=-1;
+  importMatches.forEach((entry,i)=>{
+    if(!entry.checked||!conflicts.has(entry.name))return;
+    if(first===-1)first=i;
+    const box=document.getElementById('import-chk-'+i);
+    box.parentElement.classList.add('is-conflict');
+    box.setAttribute('aria-invalid','true');
+    box.setAttribute('aria-describedby',warning.id);
+  });
+  warning.textContent=i18nCore.t('import.conflicting',{name:importMatches[first].dn});
+  warning.parentElement.scrollTop=0;
+  focusImportChoice(first);
+}
 async function confirmImport(){
   if(importSaving||cur!==importOwner||auth?.currentUser?.uid!==importUid){toast(i18nCore.t('product.editSyncRequired'));return;}
   const session=importSession;
   const existingNames=listedImportNames(importCategory);
   const toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
   if(!toAdd.length){parseImportString();document.getElementById('import-save-error').textContent=i18nCore.t('import.nothingSelected');return;}
-  if(new Set(toAdd.map(e=>e.name)).size!==toAdd.length){
-    const conflict=document.getElementById('import-conflict');
-    conflict.textContent=i18nCore.t('import.conflicting');
-    conflict.parentElement.scrollTop=0;
-    return;
+  const names=new Set(),conflicts=new Set();
+  for(const {name} of toAdd){
+    if(names.has(name))conflicts.add(name);
+    names.add(name);
   }
+  if(conflicts.size)return revealImportConflicts(conflicts);
   const previousList=allData[importCategory]?.[cur]||{},list={...previousList};
   toAdd.forEach(function(e){list[e.name]=importPri+['shiny','lucky','xxl','xxs'].filter(f=>e[f]).map(f=>'['+f+']').join('')+(e.mod?'('+e.mod+')':'');});
   const current=()=>session===importSession&&cur===importOwner&&auth?.currentUser?.uid===importUid&&_modalActiveId==='import-modal';
@@ -19777,14 +19861,25 @@ function bootPogoApp(){
     if(document.visibilityState==='visible'){bumpLastSeen();checkForUpdate();}
   });
   window.addEventListener('focus',()=>{bumpLastSeen();checkForUpdate();});
+  const importHelp=document.getElementById('import-help');
+  importHelp.addEventListener('click',()=>{
+    const guide=document.getElementById('import-guide');
+    guide.hidden=!guide.hidden;
+    importHelp.setAttribute('aria-expanded',String(!guide.hidden));
+  });
   const importFilter=document.getElementById('import-filter');
-  importFilter.addEventListener('input',filterImportRows);
+  document.getElementById('import-scope').addEventListener('change',()=>{
+    importFilter.value='';
+    filterImportRows();
+  });
+  importFilter.addEventListener('input',()=>filterImportRows());
   importFilter.addEventListener('keydown',event=>{
     if(event.isComposing)return;
     if(event.key==='Escape'&&importFilter.value){event.preventDefault();clearImportFilter();}
     if(event.key==='Enter'){
       event.preventDefault();
-      document.querySelector('.import-preview-row:not([hidden]) input:enabled')?.focus();
+      const first=importMatches.findIndex(row=>!row.hidden&&!row.alreadyListed);
+      if(first>=0)focusImportChoice(first);
     }
   });
   document.getElementById('import-filter-clear').addEventListener('click',clearImportFilter);
@@ -20614,7 +20709,7 @@ async function previewPreservedFavorites(candidateIds){
   // artifact contains no OCR engine. Pasted names always work offline.
   const localScan=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('localOcr')==='1';
   const panel=disclosure('');
-  input.before(panel);
+  document.getElementById('import-err').after(panel);
   const image=element('input',''),text=element('textarea','','import-textarea'),status=element('p','','type-meta');
   const help=element('p','','type-meta'),review=element('button','','btn btn-secondary');
   image.type='file';image.accept='image/png,image/jpeg,image/webp';image.hidden=!localScan;

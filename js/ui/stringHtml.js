@@ -1786,7 +1786,7 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 }
 #import-title{display:flex;align-items:center;gap:9px}
 #import-title svg{flex-shrink:0;color:var(--ac2)}
-#import-modal .group-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--muted);font:600 var(--type-meta)}
+#import-modal .group-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:var(--text);font:620 var(--type-meta)}
 #import-modal #import-category{min-width:0;width:100%;max-width:none;font-size:16px}
 #import-modal.show-preview .import-modal{display:flex;flex-direction:column}
 #import-modal #import-step2.active{display:flex;flex-direction:column;min-height:0}
@@ -1805,8 +1805,20 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #import-modal ::file-selector-button{min-height:44px;border:1px solid var(--border2);border-radius:var(--radius-md);padding:6px 10px;font:600 var(--type-meta);background:var(--card);color:var(--text)}
 #import-modal .import-textarea{display:block;font:var(--type-body);min-height:76px;max-height:26dvh;margin-bottom:8px;background:var(--surface-canvas)}
 #import-modal #import-names-status:not(:empty){margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere}
-#import-modal .import-pri-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#import-modal .import-pri-btn{padding:6px 2px;white-space:normal;overflow-wrap:anywhere}
+#import-modal .import-input-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+#import-modal :is(.import-input-heading label,.import-priority-label){color:var(--text);font:620 var(--type-meta)}
+#import-help{min-height:44px;padding:0 3px;color:var(--ac2);background:none;border:none;font:600 var(--type-meta);cursor:pointer}
+#import-help[aria-expanded="true"],#import-help:hover{text-decoration:underline;text-underline-offset:3px}
+#import-guide{color:var(--muted);line-height:1.5;margin-bottom:10px}
+#import-modal #import-hint{color:var(--muted);margin:5px 0 10px}
+#import-modal #import-str-input{margin:0}
+#import-modal .import-pri-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--surface-canvas);border:1px solid var(--border);border-radius:var(--radius-md);padding:3px;margin:6px 0 0}
+#import-modal .import-pri-btn{font:600 var(--type-meta);padding:6px 2px;white-space:normal;overflow-wrap:anywhere;background:none;border-color:transparent}
+#import-modal .import-pri-btn.sel{background:color-mix(in srgb,currentColor 10%,var(--card));border-color:currentColor}
+#import-modal .import-pri-btn:not(.sel):hover{background:var(--surface-hover)}
+#import-modal .import-pri-btn:focus-visible{outline-offset:-3px}
+#import-modal .import-preview-row.is-conflict{box-shadow:inset 3px 0 var(--danger)}
+#import-modal .import-preview-row:focus-within{outline:2px solid var(--ac2);outline-offset:-2px}
 #import-modal .err:empty{display:none}
 #import-modal .err:not(:empty){height:auto;min-height:0;margin:8px 0}
 #import-modal .mact{margin:14px 0 0}
@@ -1814,7 +1826,6 @@ body .ov .modal .mact button{min-height:44px;min-width:44px;line-height:1.25;whi
 #import-modal .mact .bpri:disabled{opacity:1;cursor:not-allowed;background:var(--bg2);color:var(--muted);border:1px solid var(--border2);box-shadow:none;transform:none}
 @media(max-width:480px){
   #import-modal .import-textarea{font-size:16px}
-  #import-modal .import-pri-btn{font-size:12px}
   #import-modal .import-modal{max-height:calc(100dvh - 26px - env(safe-area-inset-bottom))}
 }
 @media(max-height:600px){
