@@ -140,7 +140,10 @@
       const available=isFreshPublication(member,now);
       const aged=!(Number(member.updatedAt)>0&&member.updatedAt<=now)||now-member.updatedAt>30*86400000;
       const status=available?'available':['published','published_empty'].includes(member.status)?'stale':member.status==='loading'?'loading':'unavailable';
-      const changes=wantsChanges(member.entries,member.previous??null,options);
+      // Only the trainer view opts in with already projected rows. Other
+      // callers keep the existing validation and comparison callbacks.
+      const changes=!available&&options.skipUnavailableChanges===true
+        ?null:wantsChanges(member.entries,member.previous??null,options);
       if(available)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;

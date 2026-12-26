@@ -51,6 +51,21 @@ test('who wants separates explicit species breadth from exact published variants
   const permitted=groupWants([member('private',{status:'not_published',entries}),member('expired',{fetchedAt:now-300001,entries}),member('old',{updatedAt:now-31*86400000,entries})],{now});
   assert.equal(whoWants(permitted.entries,{selected:{no:25}}).entries.every(e=>e.members.length===1&&e.members[0].key==='old'),true);
 });
+test('only projected trainer views skip changes for excluded members',()=>{
+  const expired=member('expired',{fetchedAt:now-300001,previous:[entry({p:'L'})]});
+  const current=member('current',{previous:[entry({p:'L'})]});
+  const expected=groupWants([expired,current],{now,scope:'newTop'});
+  const seen=[];
+  const result=groupWants([expired,current],{now,scope:'newTop',skipUnavailableChanges:true,
+    nameKey:name=>{seen.push(name);return name.toLowerCase();}});
+  assert.deepEqual(result,expected);
+  assert.equal(result.members[0].changes,null);
+  assert.equal(result.members[1].changes.updated,true);
+  assert.equal(seen.length,3);
+  const failure=new Error('invalid comparison');
+  assert.throws(()=>groupWants([expired],{now,nameKey:()=>{throw failure;}}),error=>error===failure);
+  assert.throws(()=>groupWants([{...expired,entries:[null]}],{now}),{name:'TypeError'});
+});
 test('aggregate preserves exact variants and trainer attribution, excludes FT and inactive BG',()=>{
   const result=groupWants([member('A',{entries:[entry(),entry({shiny:true}),entry({intent:'ft',name:'Mewtwo'})]}),member('B',{entries:[entry({p:'M',backgroundId:'old-test-bg'})]})],{now});
   assert.equal(result.entries.length,2);assert.equal(result.entries[0].members.length,2);assert.equal(result.entries[0].backgroundId,'');
