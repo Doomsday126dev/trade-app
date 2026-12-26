@@ -1,6 +1,14 @@
 (function(global){
   const root=global.PogoLocales=global.PogoLocales||{};
   root.en=Object.freeze({
+    "admin.linkedShort":"Linked",
+    "admin.unlinkedShort":"Unlinked",
+    "admin.googleTitle":"Google linking",
+    "admin.googleNote":"Reported by Apri in the last 30 days. Unchecked trainers have no recent report.",
+    "admin.googleLinked":"Google linked",
+    "admin.googleMissing":"No Google link",
+    "admin.googleUnknown":"Unchecked",
+    "admin.googleUnchecked":"Google link unchecked",
     "admin.providerManaged":"External sign-in",
     "admin.filterReview":"Review",
     "admin.filterAdmins":"Admins",
@@ -57,9 +65,9 @@
     "join.legacy":"This older request has no verified account. The trainer can apply again with Google.",
     "join.googleOnly":"Google sign-in · No PIN",
     "join.reconnect":"To reconnect, sign in with the same Google account. Keep any unsynced edits on this device.",
-    "account.googleInvite":"Use Google next time",
-    "account.googleInviteDetail":"Keep your trainer and lists. Your PIN still works.",
-    "account.dismissGoogleInvite":"Dismiss Google reminder",
+    "account.googleInvite":"PIN sign-in will be retired",
+    "account.googleInviteDetail":"Connect Google to keep this trainer and your lists. Your PIN still works for now.",
+    "account.dismissGoogleInvite":"Remind in a week",
     "account.connectGoogle":"Connect Google",
     "join.exitTitle":"Sign out with drafts open?",
     "join.exitHelp":"Signing out clears your unsaved drafts from this tab. Stay signed in to finish them. Saved lists won’t change.",

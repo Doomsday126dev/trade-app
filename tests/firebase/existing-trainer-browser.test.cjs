@@ -26,6 +26,13 @@ async function signIn(page,trainer,uid){
   await identity(page,trainer,uid);
   await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
 }
+async function assertReport(page,uid,linked){
+  await page.waitForFunction(value=>googleLinkReport?.pending===false&&googleLinkReport.linked===value,linked,{timeout:6000});
+  const entry=await ok(db('fixture','authIndex/'+uid+'/googleLink'));
+  assert.equal(entry?.linked,linked);
+  assert.ok(Number.isSafeInteger(entry.checkedAt));
+  assert.deepEqual(Object.keys(entry).sort(),['checkedAt','linked']);
+}
 async function settings(page){
   const action='[data-provider="google"] [data-provider-action]';
   await page.click('#account-trigger');
@@ -188,6 +195,7 @@ for(const engine of ['chromium','webkit']){
       await page.reload();
       await identity(page,name,uid);
       await invite.waitFor();
+      await assertReport(page,uid,false);
       await shot(page,engine+'-prompt');
       const review='[data-provider="google"] [data-provider-action="continue"]';
       await invite.click();
@@ -213,6 +221,7 @@ for(const engine of ['chromium','webkit']){
       await shot(page,engine+'-prompt-review');
       await createIdentity(await chooser(page,review),key);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.status==='connected');
+      await assertReport(page,uid,true);
       await page.click('#settings-modal .settings-modal-close');
       await identity(page,name,uid);
       assert.ok(await invite.isHidden());
@@ -221,6 +230,7 @@ for(const engine of ['chromium','webkit']){
       await identity(page,name,uid);
       await page.locator('#combined-list').getByText('Eevee',{exact:true}).first().waitFor();
       assert.ok(await invite.isHidden());
+      await assertReport(page,uid,true);
       assert.ok(await page.evaluate(()=>auth.currentUser.providerData.some(p=>p.providerId==='google.com')));
       assert.equal((await ok(db('fixture','users/'+name))).authUid,uid);
       assert.deepEqual(await ok(db('fixture','wishlist/'+name)),{Bulbasaur:'L',Eevee:'H'});
@@ -241,11 +251,13 @@ for(const engine of ['chromium','webkit']){
       const first=await chooser(page,action);
       await first.close();
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.code==='provider-link/canceled');
+      await assertReport(page,uid,false);
       await identity(page,name,uid);
       // A canceled, already prepared link retries the chooser directly.
       assert.equal(await page.locator(action).getAttribute('data-provider-action'),'retry');
       await choose(page,key,action);
       await page.waitForFunction(()=>providerLinkingController?.snapshot()?.code==='provider-link/collision');
+      await assertReport(page,uid,false);
       await identity(page,name,uid);
       assert.equal(await ok(db('fixture','authIndex/'+guest.uid)),null);
       assert.equal((await ok(db('fixture','users/'+name))).authUid,uid);

@@ -143,7 +143,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <div class="privacy-page-intro">
     <p class="privacy-eyebrow">Privacy</p>
     <h1 id="privacy-title">Privacy notice</h1>
-    <p class="privacy-updated">Last updated October 22, 2026</p>
+    <p class="privacy-updated">Last updated December 26, 2026</p>
     <p>Apri (PoGo Trades) is an unofficial community tool for managing and sharing Pokémon GO trade lists. This notice explains the information the app uses and the choices available to you.</p>
   </div>
   <section aria-labelledby="privacy-information">
@@ -154,6 +154,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
     <h2 id="privacy-google">Google sign-in and account linking</h2>
     <p>When you choose Google, Firebase Authentication receives the Google identity needed to authenticate you and may make basic Google profile fields available to the authentication session. PoGo Trades links Google only to the exact Firebase account you are already using. It does not use an email address, display name, photo, or name similarity to select or merge trainer accounts, and those Google profile fields do not overwrite your trainer identity.</p>
     <p>PoGo Trades requests no additional Google API scopes. Firebase Authentication manages its own signed-in session data; PoGo Trades does not separately copy, log, or store Google OAuth access or refresh tokens in trade-list data, localStorage, or the app's IndexedDB records.</p>
+    <p>As Apri moves away from PIN sign-in, it records whether Google is connected and when Apri last checked. This private report is available to you and authorized administrators. It contains no Google email address or profile details and never appears on a shared list. If you choose “Remind in a week,” this browser saves a reminder time for your trainer.</p>
     <p>New membership requests are paused. Signing in with Google alone does not grant membership. If you already use a PIN, sign in to your trainer account before connecting Google.</p>
   </section>
   <section aria-labelledby="privacy-storage">
@@ -166,7 +167,7 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   </section>
   <section aria-labelledby="privacy-choices">
     <h2 id="privacy-choices">Your choices</h2>
-    <p>You can keep using Username and PIN, disconnect Google when another usable sign-in method remains, control what you publish, clear local site data through your browser, or request correction or deletion of account data. Supported Do Not Track and Global Privacy Control preferences disable traffic counting. Recovery evidence may be retained long enough to protect against data loss and resolve synchronization failures.</p>
+    <p>You can still use your existing username and PIN while Apri transitions to Google sign-in. You can disconnect Google when another usable sign-in method remains, control what you publish, clear local site data through your browser, or request correction or deletion of account data. Supported Do Not Track and Global Privacy Control preferences disable traffic counting. Recovery evidence may be retained long enough to protect against data loss and resolve synchronization failures.</p>
   </section>
   <section aria-labelledby="privacy-contact">
     <h2 id="privacy-contact">Contact</h2>
@@ -505,11 +506,11 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   <div class="page active ui-container ui-container-wide" id="tab-mylist">
     <aside class="google-invite" id="google-invite" aria-labelledby="google-invite-title" hidden>
       <div class="google-invite-copy">
-        <strong id="google-invite-title" data-i18n="account.googleInvite">Use Google next time</strong>
-        <p id="google-invite-detail" data-i18n="account.googleInviteDetail">Keep your trainer and lists. Your PIN still works.</p>
+        <strong id="google-invite-title" data-i18n="account.googleInvite">PIN sign-in will be retired</strong>
+        <p id="google-invite-detail" data-i18n="account.googleInviteDetail">Connect Google to keep this trainer and your lists. Your PIN still works for now.</p>
       </div>
-      <button type="button" id="google-invite-action" class="btn btn-secondary" aria-describedby="google-invite-detail" onclick="reviewGoogleConnection(this)" data-i18n="account.connectGoogle">Connect Google</button>
-      <button type="button" class="btn btn-icon" id="google-invite-dismiss" data-i18n-aria-label="account.dismissGoogleInvite" aria-label="Dismiss Google reminder" onclick="dismissGoogleInvite()"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-close"></use></svg></button>
+      <button type="button" id="google-invite-action" class="btn btn-primary" aria-describedby="google-invite-detail" onclick="reviewGoogleConnection(this)" data-i18n="account.connectGoogle">Connect Google</button>
+      <button type="button" class="btn btn-ghost" id="google-invite-dismiss" data-i18n="account.dismissGoogleInvite" onclick="dismissGoogleInvite()">Remind in a week</button>
     </aside>
     <div class="list-controls">
     <div class="my-hdr">
@@ -614,11 +615,22 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
             <option value="ready" data-i18n="admin.loginReady">Ready</option>
             <option value="admins" data-i18n="admin.filterAdmins">Admins</option>
             <option value="lists" data-i18n="admin.filterLists">With wants</option>
+            <optgroup label="Google linking" id="admin-google-options">
+              <option value="google-linked" data-i18n="admin.linkedShort">Linked</option>
+              <option value="google-missing" data-i18n="admin.unlinkedShort">Unlinked</option>
+              <option value="google-unknown" data-i18n="admin.googleUnknown">Unchecked</option>
+            </optgroup>
           </select>
         </div>
         <div class="admin-filter-info"><span id="admin-results" role="status" aria-atomic="true"></span><button type="button" id="admin-clear" data-i18n="common.clear" hidden>Clear</button></div>
       </div>
-      <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">Choose a total to see the trainers behind it.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div><div id="admin-review-summary"></div></section>
+      <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">Choose a total to see the trainers behind it.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div><div id="admin-review-summary"></div>
+        <section id="admin-google-summary" aria-labelledby="admin-google-title" hidden>
+          <div><h3 id="admin-google-title" data-i18n="admin.googleTitle">Google linking</h3>
+          <p data-i18n="admin.googleNote">Reported by Apri in the last 30 days. Unchecked trainers have no recent report.</p></div>
+          <div id="admin-google-totals"></div>
+        </section>
+      </section>
       <section class="admin-section" data-admin-section="members" aria-labelledby="admin-members-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-members-heading" data-i18n="admin.members">Members</h2><p data-i18n="admin.membersHelp">View sign-in status, wants and recent activity.</p></div></div><div class="admin-member-list" id="admin-member-list"></div></section>
       <section class="admin-section" data-admin-section="access" aria-labelledby="admin-access-heading" hidden>
         <div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Manage access for existing trainers. New requests are paused.</p></div></div>

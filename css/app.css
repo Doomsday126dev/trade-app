@@ -436,6 +436,31 @@ background-size:8px 5px;
 #admin-review-summary p{margin:3px 0 0;font:450 14px/1.45 var(--font);color:var(--muted)}
 #admin-review-summary:not(.needs-review) .ui-icon{color:var(--ok)}
 #admin-review-summary .btn{display:inline-flex;font-size:15px;align-items:center;justify-content:center;gap:10px;min-height:48px;white-space:normal}
+#admin-google-summary{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:14px;padding:17px 20px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--card)}
+#admin-google-summary>div:first-child{flex:1 1 235px}
+#admin-google-summary h3{font:700 17px/1.35 var(--font);margin:0}
+#admin-google-summary p{margin:4px 0 0;font:450 14px/1.4 var(--font);color:var(--muted)}
+#admin-google-totals{display:grid;flex:1.6 1 460px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#admin-google-totals button{display:grid;grid-template-columns:1fr auto;align-items:center;align-content:start;gap:4px;text-align:start;min-height:48px;padding:11px;border-radius:var(--radius-md);background:var(--bg);border:1px solid var(--border);color:var(--text);cursor:pointer;font:600 14px/1.3 var(--font);overflow-wrap:anywhere}
+#admin-google-totals button:hover{border-color:var(--ac2)}
+#admin-google-totals button span{grid-column:1/-1;color:var(--muted)}
+#admin-google-totals button strong{font:750 21px/1.1 var(--font);font-variant-numeric:tabular-nums}
+#admin-google-totals .ui-icon{grid-area:1/2;color:var(--muted);width:15px;height:15px}
+.admin-google-label{flex-basis:100%;color:var(--muted);font:500 13px/1.4 var(--font)}
+@media(max-width:767px){
+  #admin-google-summary{padding:14px;gap:12px}
+  #admin-google-summary p{font-size:13px}
+  #admin-google-totals{gap:6px}
+  #admin-google-totals button{font-size:13px;padding:9px 7px}
+  #admin-google-totals button strong{font-size:18px}
+  .admin-google-label{flex-basis:auto}
+}
+@media(max-width:370px){
+  #admin-google-totals{grid-template-columns:1fr;gap:0}
+  #admin-google-totals button{grid-template-columns:1fr auto auto;align-content:center;gap:12px;background:transparent;padding:6px 0;border:0;border-radius:0;border-top:1px solid var(--border)}
+  #admin-google-totals button span{grid-area:1/1}
+  #admin-google-totals .ui-icon{grid-area:1/3}
+}
 .admin-filters{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0 0 14px}
 .admin-filter-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(156px,220px);gap:10px;align-items:center;flex:1 1 420px;min-width:0}
 #tab-admin #admin-search,#tab-admin #admin-filter{min-width:0;min-height:48px;font-size:16px}

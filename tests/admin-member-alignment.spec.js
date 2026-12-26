@@ -217,10 +217,49 @@ test('loss of the public directory invalidates a previously ready Admin view',as
   });
   await expect(page.locator('#admin-source-state')).toBeHidden();
   await expect(page.locator('.admin-summary-card')).toHaveCount(4);
+  await expect(page.locator('#admin-google-totals strong')).toHaveText(['0','0','8']);
   await section(page,'diagnostics');
   await expect(page.locator('[data-audit-name="Crane"]')).toBeVisible();
   await page.evaluate(()=>__rosterFeeds.get('loginDirectory').onError(new Error('interrupted')));
   await expect(page.locator('#admin-source-state')).toContainText('could not load');
   await expect(page.locator('[data-audit-name], [data-admin-user-action], [data-admin-filter]')).toHaveCount(0);
+  expect(await writes(page)).toEqual([]);
+});
+
+test('the owner sees only fresh matching Google reports and can open each group without a write',async({page})=>{
+  await openRoster(page);
+  const totals=page.locator('#admin-google-totals strong');
+  await expect(totals).toHaveText(['0','0','8']);
+  const owner=await page.evaluate(()=>{
+    const now=Date.now(),index=allData.authIndex;
+    function add(name,linked,checkedAt=now,username=name){
+      index[allData.users[name].authUid]={username,googleLink:{linked,checkedAt}};
+    }
+    add(OWNER,true);add('River',true);add('Spruce',false);
+    add('Meadow',true,now-31*86400000);
+    add('Elm',true,now,'SomeoneElse');
+    add('Crane','false');
+    renderAdmin();return OWNER;
+  });
+  await expect(totals).toHaveText(['2','1','5']);
+  for(const [filter,names,label] of [
+    ['google-linked',[owner,'River'],'Google linked'],
+    ['google-missing',['Spruce'],'No Google link'],
+    ['google-unknown',['Alpine','Birch','Crane','Elm','Meadow'],'Google link unchecked']
+  ]){
+    await page.locator('#admin-google-totals [data-admin-filter="'+filter+'"]').click();
+    await expect(page.locator('#admin-filter')).toHaveValue(filter);
+    const rows=records(page,'member');
+    await expect(rows).toHaveCount(names.length);
+    expect(await rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.adminName).sort())).toEqual(names.sort());
+    await expect(rows.locator('.admin-google-label')).toHaveText(names.map(()=>new RegExp(label)));
+    await section(page,'overview');
+  }
+  await page.evaluate(()=>{
+    allData.authIndex['uid-Spruce'].googleLink.linked=true;
+    allData.authIndex['google-id'].googleLink.checkedAt=Date.now()+86400000;
+    renderAdmin();
+  });
+  await expect(totals).toHaveText(['2','0','6']);
   expect(await writes(page)).toEqual([]);
 });

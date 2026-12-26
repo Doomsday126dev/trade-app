@@ -462,7 +462,9 @@ const FIREBASE_RULES_STATUS=Object.freeze({
 
 let db=null,fbOn=false,cur=null,fbApp=null,auth=null,currentAuthUid=null;
 let providerLinkingController=null;
-let dismissedGoogleInviteKey='';
+const GOOGLE_REMINDER_WEEK=7*24*60*60*1000;
+let googleReminderSnooze=null,googleReminderTimer=null;
+let googleLinkReport=null;
 let providerOnboardingController=null;
 let providerLinkingUnsubscribe=null;
 let providerAuthLifecycleGeneration=0;
@@ -3261,11 +3263,17 @@ async function flushSyncQueue(){
 }
 function showSyncDot(show){document.getElementById('sqd')?.classList.toggle('show',show);refreshSyncUi();}
 window.addEventListener('online',()=>{
+  reportGoogleLink({refresh:true});
   if(fbOn)flushSyncQueue();managedAccountSyncRuntime?.controller?.drain?.();
   recoverAccountSyncAfterReconnect().catch(()=>{});
   managedAccountSyncRuntime?.retryPublicProjection?.().catch(error=>console.warn('Provider public-share retry remains pending'));
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)recoverAccountSyncAfterReconnect().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible'||navigator.onLine===false)return;
+  reportGoogleLink({refresh:true});
+  renderGoogleInvite();
+  recoverAccountSyncAfterReconnect().catch(()=>{});
+});
 function noteProviderAuthState(user){
   const uid=String(user?.uid||'');
   if(uid!==providerAuthLifecycleUid){
@@ -3534,28 +3542,90 @@ function canOfferGoogleConnection(){
   const providers=user?.providerData||[];
   return !!(PROVIDER_CAPABILITIES.googleExistingAccountLinking&&user?.uid&&
     profile?.authUid===user.uid&&profile.loginMethod!=='google'&&
+    profile.identityKind!=='provider_only'&&profile.legacyAccessConfigured!==false&&
     providers.some(item=>item?.providerId==='password')&&!providers.some(item=>item?.providerId==='google.com')&&
     providerLinkingRegistry?.availability('google').available);
 }
 function googleInviteKey(){return 'apri:google-invite:'+auth.currentUser.uid;}
+function googleReminderRemaining(key){
+  if(!googleReminderSnooze||googleReminderSnooze.key!==key){
+    // Only the reminder time lives on this device. Do not store provider details.
+    let until=0;
+    try{until=Number(localStorage.getItem(key));}catch{}
+    googleReminderSnooze={key,until};
+  }
+  const remaining=googleReminderSnooze.until-Date.now();
+  return Number.isSafeInteger(remaining)&&remaining>0&&remaining<=GOOGLE_REMINDER_WEEK?remaining:0;
+}
 function renderGoogleInvite(){
   const invite=document.getElementById('google-invite');
   if(!invite)return;
   const eligible=canOfferGoogleConnection();
   const action=document.getElementById('account-google-action');
   if(action)action.hidden=!eligible;
-  const key=eligible?googleInviteKey():'';
-  if(key&&dismissedGoogleInviteKey!==key){
-    try{if(sessionStorage.getItem(key)==='later')dismissedGoogleInviteKey=key;}catch{}
-  }
-  invite.hidden=!eligible||dismissedGoogleInviteKey===key;
+  const remaining=eligible?googleReminderRemaining(googleInviteKey()):0;
+  clearTimeout(googleReminderTimer);
+  if(remaining)googleReminderTimer=setTimeout(renderGoogleInvite,remaining);
+  invite.hidden=!eligible||remaining>0;
 }
 function dismissGoogleInvite(){
   if(!canOfferGoogleConnection())return;
-  dismissedGoogleInviteKey=googleInviteKey();
-  try{sessionStorage.setItem(dismissedGoogleInviteKey,'later');}catch{}
+  const key=googleInviteKey(),until=Date.now()+GOOGLE_REMINDER_WEEK;
+  googleReminderSnooze={key,until};
+  try{localStorage.setItem(key,String(until));}catch{}
   renderGoogleInvite();
   document.getElementById('account-trigger')?.focus({preventScroll:true});
+}
+window.addEventListener('storage',event=>{
+  if(!auth?.currentUser?.uid||event.key!==null&&event.key!==googleInviteKey())return;
+  googleReminderSnooze=null;
+  renderGoogleInvite();
+});
+// Progress is advisory. A trainer can write their own private index row.
+// Never use this report for login, access, account recovery or reminder eligibility.
+function reportedGoogleLink(user){
+  if(!Array.isArray(user?.providerData))return null;
+  if(user.providerData.some(item=>item?.providerId==='google.com'))return true;
+  return user.providerData.some(item=>item?.providerId==='password')?false:null;
+}
+function reportGoogleLink({refresh=false}={}){
+  const user=auth?.currentUser,uid=user?.uid,username=cur,session=_sessionTransientGeneration;
+  const current=()=>!!(uid&&username&&auth?.currentUser===user&&user.uid===uid&&cur===username&&
+    session===_sessionTransientGeneration&&ownedSessionAlreadyActive(uid,username)&&
+    allData.users?.[username]?.authUid===uid&&!providerOnlyIdentityActive()&&
+    (!allData.authIndex?.[uid]||allData.authIndex[uid].username===username));
+  if(!firebaseDataProtectionReady||!db||!fbOn||!current()||navigator.onLine===false)return;
+  const now=Date.now(),linked=reportedGoogleLink(user);
+  const prior=googleLinkReport;
+  if(prior?.user===user&&prior.session===session&&prior.linked===linked&&
+    (prior.pending||now>=prior.at&&now-prior.at<(prior.failed?60000:12*60*60*1000)))return;
+  const report={user,session,linked,at:now,pending:true};
+  googleLinkReport=report;
+  // Use fresh Firebase provider metadata on return from a long background
+  // session. A delayed response must never follow an account switch.
+  void (async()=>{
+    try{
+      if(refresh&&typeof user.reload==='function')await user.reload();
+      if(googleLinkReport!==report||!current())return;
+      report.linked=reportedGoogleLink(user);
+      if(report.linked===null||!report.linked&&allData.users[username].loginMethod==='google')return;
+      if(report.linked){
+        const key=googleInviteKey();
+        googleReminderSnooze=null;
+        try{localStorage.removeItem(key);}catch{}
+      }
+      if(refresh){
+        renderGoogleInvite();
+        if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
+      }
+      // Replace this child only. No profile writes, provider IDs, addresses,
+      // new roster reads or persistent retries on another trainer's session.
+      await update(ref(db,`authIndex/${uid}`),{googleLink:{linked:report.linked,checkedAt:serverTimestamp()}});
+    }catch{
+      // A report failure must not block login or undo a successful link.
+      report.failed=true;
+    }finally{report.pending=false;}
+  })();
 }
 function reviewGoogleConnection(opener){
   if(!canOfferGoogleConnection())return renderGoogleInvite();
@@ -3594,7 +3664,9 @@ function ensureProviderLinkingController(){
     reconcileAccount:()=>ensureProviderAccountFoundationClient().reconcilePending(),
     storage:localStorage
   });
-  providerLinkingUnsubscribe=providerLinkingController.subscribe(()=>{
+  providerLinkingUnsubscribe=providerLinkingController.subscribe(state=>{
+    if(state?.providerKey==='google'&&
+      (state.operation==='link'&&state.status==='connected'||state.operation==='unlink'&&state.status==='disconnected'))reportGoogleLink();
     renderGoogleInvite();
     if(document.getElementById('settings-modal')?.classList.contains('open'))renderConnectedAccounts();
   });
@@ -3908,6 +3980,10 @@ function bindAuthObserver(){
       if(_authDropTimer){clearTimeout(_authDropTimer);_authDropTimer=null;}
       _localOnlyWarned=false;
       // Only announce reconnection within an existing trainer session.
+      if(cur&&document.getElementById('app')?.style.display==='flex'){
+        reportGoogleLink();
+        renderGoogleInvite();
+      }
       setSyncStatus(Object.keys(syncQueue).length?'syncing':'online');
       ensureProtectedSubscriptions();
       ensureAccountSyncRuntime().catch(error=>console.warn('Account sync startup failed'));
@@ -4155,7 +4231,9 @@ function dismissFeedbackToast(){
   }
 }
 function resetSessionTransientUi(reason='session_boundary'){
-  dismissedGoogleInviteKey='';
+  clearTimeout(googleReminderTimer);
+  googleReminderSnooze=null;
+  googleLinkReport=null;
   document.querySelectorAll('[data-preference-value="profile"],#more-profile-avatar').forEach(node=>node.replaceChildren());
   const invite=document.getElementById('google-invite');
   if(invite)invite.hidden=true;
@@ -9500,6 +9578,7 @@ function showApp(){
   document.getElementById('top-un').textContent=cur;
   document.getElementById('my-un').textContent=cur;
   document.getElementById('account-menu-name').textContent=cur;
+  reportGoogleLink();
   renderGoogleInvite();
   document.getElementById('settings-account-name').textContent=cur;
   syncSpeedAddMode();
@@ -12456,6 +12535,8 @@ function clearAdminView(){
 function clearAdminRecords(){
   document.getElementById('admin-filters').hidden=true;
   document.getElementById('admin-review-summary').hidden=true;
+  document.getElementById('admin-google-summary').hidden=true;
+  document.getElementById('admin-google-totals').replaceChildren();
   for(const id of [...Object.values(adminLists),'login-audit-panel','admin-review-summary','admin-summary-grid','admin-results']){
     document.getElementById(id)?.replaceChildren();
   }
@@ -12490,12 +12571,14 @@ function filterAdminRows(){
   const label=shown?i18nCore.t('admin.matches',{shown:i18nCore.formatNumber(shown),total:i18nCore.formatNumber(rows.length)}):
     rows.length?i18nCore.t('admin.noMatch'):'';
   const result=document.getElementById('admin-results');
-  if(result.textContent!==label)result.textContent=label;
+  const text=category.startsWith('google-')?'Google · '+label:label;
+  if(result.textContent!==text)result.textContent=text;
 }
 function adminRowData(user){
   const groups=user.unassessed?[]:[user.authOk?'ready':'review'];
   if(user.owner||user.admin)groups.push('admins');
   if(user.listed)groups.push('lists');
+  if(user.google)groups.push(user.google.group);
   return `data-admin-name="${escAttr(user.u)}" data-admin-groups="${groups.join(' ')}"`;
 }
 function adminActionLabel(key,user){
@@ -12561,7 +12644,35 @@ function setAdminSection(section,{focus=false}={}){
 function adminRelativeTime(timestamp){
   return timestamp?i18nCore.relativeTimeFromTimestamp(timestamp):i18nCore.t('admin.never');
 }
+const googleProgressGroups=Object.freeze({
+  'google-linked':'admin.googleLinked','google-missing':'admin.googleMissing','google-unknown':'admin.googleUnknown'
+});
+function adminGoogleReport(username,profile,now){
+  if(!protectedOwnerSession())return null;
+  const uid=profile.authUid,index=uid&&allData.authIndex?.[uid];
+  const report=index?.username===username?index.googleLink:null;
+  const valid=typeof report?.linked==='boolean'&&Number.isSafeInteger(report.checkedAt)&&
+    report.checkedAt>0&&report.checkedAt<=now+5*60*1000&&now-report.checkedAt<30*86400000&&
+    (report.linked||profile.loginMethod!=='google')&&profile.identityKind!=='provider_only'&&profile.legacyAccessConfigured!==false;
+  return valid?{group:report.linked?'google-linked':'google-missing',at:report.checkedAt}:{group:'google-unknown',at:null};
+}
+function adminGoogleLabel(google){
+  if(!google)return '';
+  const label=i18nCore.t(googleProgressGroups[google.group]);
+  const detail=google.at?label+' · '+adminRelativeTime(google.at):i18nCore.t('admin.googleUnchecked');
+  return `<span class="admin-google-label">${escHtml(detail)}</span>`;
+}
+function renderGoogleProgress(users){
+  const panel=document.getElementById('admin-google-summary'),totals=document.getElementById('admin-google-totals');
+  panel.hidden=!protectedOwnerSession()||!users.length;
+  document.getElementById('admin-google-options').label=i18nCore.t('admin.googleTitle');
+  totals.innerHTML=panel.hidden?'':Object.entries(googleProgressGroups).map(([group,key])=>{
+    const count=users.filter(user=>user.google?.group===group).length;
+    return `<button type="button" data-admin-filter="${group}"><strong>${escHtml(i18nCore.formatNumber(count))}</strong><span>${escHtml(i18nCore.t(key))}</span>${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</button>`;
+  }).join('');
+}
 function adminUserRows(){
+  const now=Date.now();
   const iAmOwner=allData.users?.[cur]?.isOwner||cur===OWNER;
   return Object.entries(allData.users||{}).sort((a,b)=>
     lastLoginTime(b[0],b[1])-lastLoginTime(a[0],a[1])||alphaCompare(a[0],b[0])
@@ -12574,7 +12685,7 @@ function adminUserRows(){
     const authOk=!unassessed&&!authIssues.length;
     const owner=u===OWNER||d.isOwner;
     const admin=d.isAdmin&&!owner;
-    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
+    return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,google:adminGoogleReport(u,d,now),canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
   });
 }
 function adminSignInBadge(user){
@@ -12611,12 +12722,13 @@ function renderAdmin(){
   }
   const users=adminUserRows();
   renderAdminSummary(users);
+  renderGoogleProgress(users);
   memberList.innerHTML=users.length?users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
     return`<article class="admin-member-row" ${adminRowData(user)}>
       <div class="admin-member-identity"><div class="av" aria-hidden="true">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
-      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}</div>
+      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
       <div class="admin-member-meta"><span>${escHtml(i18nCore.t(user.canonical?'admin.canonicalEntries':'admin.legacyEntries',{count:i18nCore.formatNumber(user.listed)}))}</span><span>${escHtml(!user.canonical&&!user.updated?i18nCore.t('admin.earlierUpdateUnknown'):i18nCore.t(user.canonical?'admin.updated':'admin.legacyUpdated',{time:adminRelativeTime(user.updated)}))}</span><span>${escHtml(i18nCore.t('admin.viewed',{time:adminRelativeTime(user.viewed)}))}</span></div>
       <span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span>
     </article>`;
@@ -14103,7 +14215,7 @@ function selectSettingsSection(section='profile',options={}){
 }
 // Reveal the selected row inside a short phone sheet without scrolling
 // the page behind it or losing the saved position on Close.
-function revealSettingsNavTarget(target){
+function scrollSettingsRowIntoView(target){
   const nav=target?.closest('.mobile-list .settings-nav');
   if(!nav)return;
   const row=target.getBoundingClientRect(),area=nav.getBoundingClientRect();
@@ -14123,7 +14235,7 @@ function showSettingsSectionList(options={}){
     const button=document.querySelector(`.mobile-list [data-settings-target="${_settingsSection}"]`);
     if(!button?.getClientRects().length)return;
     button.focus({preventScroll:true});
-    revealSettingsNavTarget(button);
+    scrollSettingsRowIntoView(button);
   });
 }
 function settingsDetailIsOpenOnMobile(){return!matchMedia(SETTINGS_DESKTOP_QUERY).matches&&!document.getElementById('settings-layout')?.classList.contains('mobile-list')&&_settingsContext==='account';}
@@ -14693,7 +14805,7 @@ function openModal(id,options={}){
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
     const target=visible(preferred)?preferred:controls()[0];
     if(target)target.focus(id==='settings-modal'?{preventScroll:true}:undefined);
-    if(id==='settings-modal')revealSettingsNavTarget(target);
+    if(id==='settings-modal')scrollSettingsRowIntoView(target);
   },50);
   _modalKeyHandler=ev=>{
     if(_modalActiveId!==id||!m.classList.contains('open'))return;
@@ -18751,25 +18863,25 @@ function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
   style.id='owner-list-tools';
   style.textContent=String.raw`.google-invite:not([hidden]){
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;
-  margin:0 0 18px;padding:12px 8px 12px 18px;border-radius:var(--radius-lg);
-  background:color-mix(in srgb,var(--accent) 10%,var(--card));
-  border:1px solid color-mix(in srgb,var(--accent) 33%,var(--border))
+  margin:0 0 16px;padding:13px 10px 13px 18px;border-radius:var(--radius-lg);
+  background:color-mix(in srgb,var(--accent) 8%,var(--card));
+  border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border))
 }
+.google-invite-copy{min-width:0;overflow-wrap:anywhere}
+.google-invite-copy strong{color:var(--text);font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
+#google-invite-action,#google-invite-dismiss{min-width:0;min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;padding:8px 12px;font-size:14px;line-height:1.3}
+#google-invite-dismiss{color:var(--muted);background:transparent;border-color:transparent}
+#google-invite-dismiss:hover{color:var(--text);background:var(--surface-hover)}
 @media(min-width:768px){
   .google-invite:not([hidden]){margin-top:14px}
 }
-.google-invite-copy{min-width:0;overflow-wrap:anywhere}
-.google-invite-copy strong{color:var(--text);font-size:16px;letter-spacing:-.015em;line-height:1.3}
-.google-invite-copy p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.4}
-#google-invite-action{min-height:44px;background:var(--card);border-color:var(--control-border);color:var(--text);white-space:normal}
-#google-invite-action:hover{background:var(--surface-hover)}
-#google-invite-dismiss{color:var(--muted);min-height:44px;min-width:44px}
-@media(max-width:640px){
-  .google-invite:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:9px 0;padding:13px 12px;margin-bottom:14px}
-  #google-invite-dismiss{grid-area:1/2;align-self:start;margin:-10px -8px 0 0}
-  #google-invite-action{grid-column:1/-1;width:100%}
+@media(max-width:760px){
+  .google-invite:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px;padding:13px 12px 10px;margin-bottom:14px}
+  .google-invite-copy{grid-column:1/-1}
   .google-invite-copy strong{font-size:15px}
-  .google-invite-copy p{font-size:13px}
+  .google-invite-copy p,#google-invite-action,#google-invite-dismiss{font-size:13px}
+  #google-invite-action,#google-invite-dismiss{padding-inline:5px}
 }
 .import-preview{
   max-height:clamp(156px,44dvh,420px);overflow:auto;overscroll-behavior:contain;

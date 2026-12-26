@@ -292,7 +292,7 @@ test('Legal and actual Privacy retain readable themes, focus and public-only loa
   await page.goto('./?legal=privacy');
   expect(requests.some(url=>/firebase|application\.js|accountSync/.test(url))).toBe(false);
   await expect(page.locator('#privacy-pg')).toBeVisible();
-  await expect(page.locator('#privacy-pg')).toContainText('Last updated October 22, 2026');
+  await expect(page.locator('#privacy-pg')).toContainText('Last updated December 26, 2026');
   for(const theme of ['dark','light'])for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:900});await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     expect((await metrics(page)).pageOverflow).toBe(false);await capture(page,`privacy-${theme}-${width}`);
