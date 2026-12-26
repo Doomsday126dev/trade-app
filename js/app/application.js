@@ -10226,12 +10226,13 @@ function setProductShareMode(mode){
 }
 function exportFullProductFormat(format){
   if(productShareScope!=='full')return;
-  if(!productShareSnapshotCurrent()){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
+  const entries=productShareEntriesIfCurrent();
+  if(!entries){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
   const visible=document.querySelector('#product-share-preview pre');
-  if(visible&&visible.textContent!==productShareTextFor(format)){
+  if(visible&&visible.textContent!==productShareTextFor(format,entries)){
     refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;
   }
-  if(format==='markdown')void exportMyListMarkdown({isCurrent:productShareCopyGuard(format)});
+  if(format==='markdown')void exportMyListMarkdown({isCurrent:productShareCopyGuard(format,entries)});
   else if(format==='csv')exportMyListCSV();
 }
 function refreshProductShareSearch(){
@@ -10243,14 +10244,21 @@ function setShareGameLanguage(value){
   if(!['en','ja','es','de'].includes(value))return;
   changePokemonGoSearchLocale(value);refreshProductShareSearch();
 }
-function productShareSnapshotCurrent(){
-  return productShareOwner===cur&&productShareOwnerUid===(auth?.currentUser?.uid||'')&&JSON.stringify(productShareSnapshot)===JSON.stringify(productScopeEntries());
+function productShareEntriesIfCurrent(){
+  if(productShareOwner!==cur||productShareOwnerUid!==(auth?.currentUser?.uid||''))return null;
+  const snapshot=JSON.stringify(productShareSnapshot),entries=productScopeEntries();
+  return snapshot===JSON.stringify(entries)?entries:null;
 }
-function productShareCopyGuard(mode){
-  const attempt=publicLinkAttempt,snapshot=productShareTextFor(mode);
-  return ()=>attempt===publicLinkAttempt&&mode===productShareMode&&
-    document.getElementById('product-share-modal').classList.contains('open')&&
-    productShareSnapshotCurrent()&&snapshot===productShareTextFor(mode);
+function productShareSnapshotCurrent(){
+  return productShareEntriesIfCurrent()!==null;
+}
+function productShareCopyGuard(mode,entries){
+  const attempt=publicLinkAttempt,snapshot=productShareTextFor(mode,entries);
+  return ()=>{
+    if(attempt!==publicLinkAttempt||mode!==productShareMode||!document.getElementById('product-share-modal').classList.contains('open'))return false;
+    const current=productShareEntriesIfCurrent();
+    return !!current&&snapshot===productShareTextFor(mode,current);
+  };
 }
 async function copyProductShareText(){
   if(!productShareSnapshot.length)return;
@@ -10268,11 +10276,11 @@ function resetProductShareImage(){
   document.getElementById('share-image-status').textContent='';
   document.querySelector('#product-share-image button').setAttribute('aria-busy','false');
 }
-function productShareTextFor(mode){
+function productShareTextFor(mode,entries){
   if(mode==='text')return [cur,i18nCore.t('wants.title'),...productShareSnapshot.map(e=>'- '+productShareDescription(e))].join('\n');
   if(productShareScope!=='full')return '';
-  if(mode==='markdown')return productMarkdownText(productTextRows());
-  if(mode==='csv')return productCsvText(productTextRows());
+  if(mode==='markdown')return productMarkdownText(entries?productTextRowsFor(entries):productTextRows());
+  if(mode==='csv')return productCsvText(entries?productTextRowsFor(entries):productTextRows());
   return '';
 }
 function previewProductShareOutput(){
@@ -10281,8 +10289,9 @@ function previewProductShareOutput(){
   preview.querySelector('pre')?.remove();section.hidden=false;
   if(!document.getElementById('product-share-preview-wrap').open||!productShareSnapshot.length)return;
   if(productShareMode==='image'){void requestProductShareImage(false);return;}
-  if(!productShareSnapshotCurrent())return;
-  const output=productShareTextFor(productShareMode);
+  const entries=productShareEntriesIfCurrent();
+  if(!entries)return;
+  const output=productShareTextFor(productShareMode,entries);
   if(output){
     const raw=document.createElement('pre');
     raw.textContent=output;
@@ -16777,7 +16786,10 @@ function markSnapshotSeen(type,username){saveSnapshot(type,username,allData[type
 
 // ── EXPORT TO FORMATS (#10) ──────────────────────────────────
 function productTextRows(){
-  const entries=productDeclarations().entries,withBackground=entries.some(e=>e.isBackgroundV2);
+  return productTextRowsFor(productDeclarations().entries);
+}
+function productTextRowsFor(entries){
+  const withBackground=entries.some(e=>e.isBackgroundV2);
   return entries.map(e=>({...(withBackground?{background:e.isBackgroundV2?e.backgroundId:''}:{}),
     intent:i18nCore.t('wants.title'),name:[e.dn||e.name,productShareCategoryLabel(e)].filter(Boolean).join(' · '),category:e.category||e.type||e.ref?.type||'wishlist',no:e.no||'',priority:e.p||'',
     shiny:e.shiny===true,lucky:e.lucky===true,xxl:e.xxl===true,xxs:e.xxs===true,gender:e.gender||'',variant:e.mod||'',note:e.note||''
