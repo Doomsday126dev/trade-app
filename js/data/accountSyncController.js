@@ -562,7 +562,9 @@
       if(listenerState!=='healthy')return retryFailure('account-sync/listener-not-ready','The live account sync listener is not ready');
       let retried=0,firstError='';
       for(const requested of records){
-        const record=(await journal.listOperations({statuses:['blocked']})).find(item=>item.operationId===requested.operationId);
+        const record=typeof journal.getBlockedOperation==='function'
+          ?await journal.getBlockedOperation(requested.operationId,requested.key)
+          :(await journal.listOperations({statuses:['blocked']})).find(item=>item.operationId===requested.operationId);
         if(!record||!model.blockedRetryEligible(record))continue;
         const result=await dispatch(record,lifecycleEpoch,{manual:true});if(result.called)retried++;
         if(!result.ok){firstError=firstError||result.errorCode||'account-sync/network-failed';if(listenerState!=='healthy')break;}
