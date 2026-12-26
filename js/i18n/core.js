@@ -83,8 +83,17 @@
     }
     return new Intl.NumberFormat(translator.getLocale(),options).format(Number(value)||0);
   }
+  let defaultRelative,relativeLocale;
   function formatRelativeTime(value,unit='minute',options={numeric:'auto'}){
-    return new Intl.RelativeTimeFormat(translator.getLocale(),options).format(Number(value)||0,unit);
+    const locale=translator.getLocale();
+    if(arguments.length<3){
+      if(locale!==relativeLocale||!defaultRelative){
+        defaultRelative=new Intl.RelativeTimeFormat(locale,options);
+        relativeLocale=locale;
+      }
+      return defaultRelative.format(Number(value)||0,unit);
+    }
+    return new Intl.RelativeTimeFormat(locale,options).format(Number(value)||0,unit);
   }
   function formatPlural(key,count,params={}){
     const numeric=Number(count)||0;
