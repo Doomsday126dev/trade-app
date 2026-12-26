@@ -8330,7 +8330,9 @@ function renderTrainerDiscoveryHeading(){
   setText('find-trainer-title',copy[0]);
   setText('find-trainer-description',copy[1]);
   const copyButton=document.getElementById('quick-launch');
-  copyButton.hidden=!ensureTrainerHistoryStore()?.read()?.favorites?.length;
+  const store=ensureTrainerHistoryStore();
+  const history=store?.readOrganization?.()??store?.read();
+  copyButton.hidden=!history?.favorites?.length;
   copyButton.setAttribute('aria-expanded',String(trainerDiscoveryMode==='compare'&&!!document.querySelector('#trainer-group-results .prep-panel[open]')));
 }
 const trainerModes=[...document.querySelectorAll('.trainer-discovery-modes [data-discovery-mode]')];
