@@ -359,3 +359,47 @@ test('connection recovery belongs to the current trainer session',async({page})=
   });
   expect(actual).toEqual({crossed:false,recovered:true});
 });
+
+test('More and Settings preference labels agree after a theme or language change',async({page})=>{
+  await page.setViewportSize({width:1024,height:768});await install(page);
+  const values=key=>page.locator('[data-preference-value="'+key+'"]');
+  const initial=await page.evaluate(()=>({trainer:cur,writes:[...__editorFixture.writes]}));
+  await expect(values('profile')).toHaveText([initial.trainer,initial.trainer]);
+  await open(page,'appearance');
+  await page.locator('[data-settings-theme="dark"]').click();
+  await expect(values('appearance')).toHaveText(['Dark','Dark']);
+  await page.locator('[data-settings-target="language"]').click();
+  await page.locator('#settings-language').selectOption('de');
+  await expect.poll(()=>page.evaluate(()=>i18nCore.getLocale())).toBe('de');
+  const dark=await page.evaluate(()=>i18nCore.t('settings.themeDark'));
+  await expect(values('language')).toHaveText(['Deutsch','Deutsch']);
+  await expect(values('appearance')).toHaveText([dark,dark]);
+  await page.locator('.settings-modal-close').click();
+  await expect(page.locator('#tab-more [data-preference-value="language"]')).toBeVisible();
+  await expect(page.locator('#tab-more [data-preference-value="appearance"]')).toBeVisible();
+  expect(await page.evaluate(()=>__editorFixture.writes)).toEqual(initial.writes);
+});
+
+test('mobile detail keeps both exits in one row and returns focus to a visible last section',async({page})=>{
+  await page.setViewportSize({width:320,height:440});await install(page);await open(page,'data');
+  const back=page.locator('.settings-mobile-back'),close=page.locator('.settings-modal-close');
+  const detail=page.locator('#settings-detail');
+  const assertExits=async()=>{
+    const a=await back.boundingBox(),b=await close.boundingBox();
+    expect(a.height).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+    expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThanOrEqual(2);
+    await expect(back).toBeInViewport({ratio:1});await expect(close).toBeInViewport({ratio:1});
+  };
+  await assertExits();
+  await detail.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  expect(await detail.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await assertExits();
+  await page.keyboard.press('Escape');
+  const last=page.locator('[data-settings-target="data"]');
+  await expect(last).toBeFocused();await expect(last).toBeInViewport({ratio:1});
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-settings-section="data"] h2')).toBeFocused();
+  await expect(page.locator('[data-settings-section="data"] h2')).toBeInViewport({ratio:1});
+  await close.click();await expect(page.locator('.more-entry[onclick*=data]')).toBeFocused();
+});

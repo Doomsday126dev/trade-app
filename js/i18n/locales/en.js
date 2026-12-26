@@ -449,7 +449,7 @@
     'product.iOffer':"I can offer what they want",
     'product.offerScope':"Exact For Trade declarations, not an availability guarantee.",
     'product.offersUnavailable':"For Trade declarations are not included in this public link.",
-    "apri.moreIntro":"Your account, preferences, and a little help.",
+    "apri.moreIntro":"Your account, app settings and help.",
     "apri.preferences":"Account & preferences",
     "apri.help":"Help & information",
     "apri.languageHelp":"Choose your display language.",

@@ -546,6 +546,7 @@ html:is(.overlay-open,.dialog-open),html:is(.overlay-open,.dialog-open) body{ove
 #settings-install{margin-top:14px}
 .settings-release{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font:500 13px/1.5 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .settings-release p{margin:0;overflow-wrap:anywhere}
+#settings-update-status:empty{display:none}
 #settings-update-status:not(:empty){flex-basis:100%;color:var(--text)}
 #settings-check-update{max-width:100%;min-height:48px;white-space:normal;overflow-wrap:anywhere}
 .settings-overlay.settings-page-mode{align-items:stretch;justify-content:stretch;padding:0;background:var(--bg);overflow:hidden}
@@ -2285,7 +2286,8 @@ html[data-theme="light"]{--priority-medium-text:#885000}
   .settings-overlay .settings-profile-actions .settings-form-status{flex-basis:100%}
 }
 @media(max-width:767px){
-  .settings-overlay .settings-modal{background:var(--bg)}
+  /* Anchor Close to the sheet even when the keyboard shortens the viewport. */
+  .settings-overlay .settings-modal{position:relative;background:var(--bg)}
   .settings-overlay .settings-modal-header{padding:10px 16px}
   .settings-overlay .settings-modal-header .settings-modal-close{border:0;background:transparent;box-shadow:none;color:var(--muted)}
   .settings-overlay .settings-modal-close .ui-icon{width:21px;height:21px}
@@ -2367,7 +2369,8 @@ html[data-theme="light"]{--priority-medium-text:#885000}
 .btn-primary:hover,.bpri:hover,.bsave:hover{filter:brightness(.97)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,[tabindex="0"]:focus-visible{outline:3px solid var(--ac2);outline-offset:3px}
 #tab-more{max-width:var(--container-wide);padding-top:24px}
-.more-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.more-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.more-intro{margin:4px 0 18px;color:var(--muted);font:450 14px/1.45 var(--font)}
 #tab-more h2{font-size:30px;line-height:1.25;letter-spacing:-.5px}
 #more-admin-link:not([hidden]),.more-footer .signout{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;min-height:48px}
 #more-admin-link[hidden]{display:none}

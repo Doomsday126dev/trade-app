@@ -172,7 +172,7 @@
     "apri.savingImport":"Guardando la importación…",
     "share.reviewChanges":"Los datos cambiaron. Revisa la vista previa e inténtalo de nuevo.",
     "share.previewImage":"Vista previa de la imagen",
-    "apri.moreIntro":"Tu cuenta, tus preferencias y la ayuda de Apri.",
+    "apri.moreIntro":"Tu cuenta, ajustes y ayuda.",
     "apri.preferences":"Cuenta y preferencias",
     "apri.help":"Ayuda e información",
     "apri.languageHelp":"Elige el idioma de Apri.",

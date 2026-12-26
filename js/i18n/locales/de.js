@@ -428,7 +428,7 @@
     "prep.copy":"Kopieren",
     "prep.changed":"Seit Kopie geändert",
     "prep.loading":"Listen werden geprüft…",
-    "apri.moreIntro":"Dein Konto, deine Einstellungen und Hilfe.",
+    "apri.moreIntro":"Dein Konto, Einstellungen und Hilfe.",
     "apri.preferences":"Konto und Einstellungen",
     "apri.help":"Hilfe und Informationen",
     "apri.dataHelp":"Synchronisierung, Installation und Updates",

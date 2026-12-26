@@ -13881,8 +13881,10 @@ function selectSettingsSection(section='profile',options={}){
   renderBackgroundTransfer();
   document.querySelectorAll('[data-settings-section]').forEach(panel=>{panel.hidden=panel.dataset.settingsSection!==section;const heading=panel.querySelector('h2');if(heading)heading.tabIndex=-1;});
   document.querySelectorAll('[data-settings-target]').forEach(button=>{const active=button.dataset.settingsTarget===section;button.setAttribute('aria-current',active?'page':'false');});
-  const layout=document.getElementById('settings-layout');if(!options.keepList)layout?.classList.remove('mobile-list');
-  const detail=document.getElementById('settings-detail');if(detail&&previous!==section&&options.resetScroll!==false)detail.scrollTop=0;
+  const layout=document.getElementById('settings-layout'),fromList=!options.keepList&&layout?.classList.contains('mobile-list');
+  if(fromList)layout.classList.remove('mobile-list');
+  const detail=document.getElementById('settings-detail');
+  if(detail&&(fromList||previous!==section)&&options.resetScroll!==false)detail.scrollTop=0;
   if(_settingsContext==='account'&&options.updateHistory!==false&&document.getElementById('settings-modal')?.classList.contains('open'))writeSettingsRoute(section,{mode:options.historyMode||'push'});
   if(options.focus!==false)requestAnimationFrame(()=>{
     const panel=document.querySelector(`[data-settings-section="${section}"]`);
@@ -13890,6 +13892,15 @@ function selectSettingsSection(section='profile',options={}){
     if(!panel||panel.hidden||panel.contains(document.activeElement))return;
     panel.querySelector('h2')?.focus({preventScroll:true});
   });
+}
+// Reveal the selected row inside a short phone sheet without scrolling
+// the page behind it or losing the saved position on Close.
+function revealSettingsNavTarget(target){
+  const nav=target?.closest('.mobile-list .settings-nav');
+  if(!nav)return;
+  const row=target.getBoundingClientRect(),area=nav.getBoundingClientRect();
+  if(row.top<area.top)nav.scrollTop-=area.top-row.top+6;
+  else if(row.bottom>area.bottom)nav.scrollTop+=row.bottom-area.bottom+6;
 }
 function showSettingsSectionList(options={}){
   document.getElementById('background-transfer')?.remove();
@@ -13900,7 +13911,12 @@ function showSettingsSectionList(options={}){
   document.getElementById('settings-layout')?.classList.add('mobile-list');
   if(route.section&&options.updateHistory!==false&&history.state?.settingsPanel&&Number(history.state?.settingsDepth)>1&&history.state?.settingsSection===route.section&&history.state?.settingsParentSection==null){history.back();return;}
   if(route.section&&options.updateHistory!==false)writeSettingsRoute(null,{mode:'replace'});
-  requestAnimationFrame(()=>document.querySelector(`[data-settings-target="${_settingsSection}"]`)?.focus({preventScroll:true}));
+  requestAnimationFrame(()=>{
+    const button=document.querySelector(`.mobile-list [data-settings-target="${_settingsSection}"]`);
+    if(!button?.getClientRects().length)return;
+    button.focus({preventScroll:true});
+    revealSettingsNavTarget(button);
+  });
 }
 function settingsDetailIsOpenOnMobile(){return!matchMedia(SETTINGS_DESKTOP_QUERY).matches&&!document.getElementById('settings-layout')?.classList.contains('mobile-list')&&_settingsContext==='account';}
 function openSettingsPanel(context='public',options={}){
@@ -14469,6 +14485,7 @@ function openModal(id,options={}){
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
     const target=visible(preferred)?preferred:controls()[0];
     if(target)target.focus(id==='settings-modal'?{preventScroll:true}:undefined);
+    if(id==='settings-modal')revealSettingsNavTarget(target);
   },50);
   _modalKeyHandler=ev=>{
     if(_modalActiveId!==id||!m.classList.contains('open'))return;

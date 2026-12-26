@@ -172,7 +172,7 @@
     "apri.savingImport":"インポートを保存中…",
     "share.reviewChanges":"内容が変更されました。プレビューを確認して、もう一度お試しください。",
     "share.previewImage":"画像プレビュー",
-    "apri.moreIntro":"アカウント、設定、ヘルプをまとめました。",
+    "apri.moreIntro":"アカウント、アプリ設定、ヘルプ。",
     "apri.preferences":"アカウントと設定",
     "apri.help":"ヘルプと情報",
     "apri.languageHelp":"表示言語を選べます。",
