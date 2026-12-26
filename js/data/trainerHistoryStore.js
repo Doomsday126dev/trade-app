@@ -195,12 +195,13 @@
         const state=read(),item=trainerRef(username),current=state.favorites.find(value=>value.key===item.key);
         if(current&&current.displayName!==item.displayName){current.displayName=item.displayName;current.updatedAt=Number(now());write(state);return true;}return false;
       },
-      rememberOpened(username,snapshot,openedAt=Number(now())){
+      rememberOpened(username,snapshot,openedAt=Number(now()),options){
         const state=read(),item={...trainerRef(username),openedAt};
         state.recent=[item,...state.recent.filter(value=>value.key!==item.key)].slice(0,maxRecent);
         // Favorite baselines advance only through the explicit checked action.
         if(!state.favorites.some(favorite=>favorite.key===item.key))state.snapshots[item.key]={seenAt:openedAt,snapshot};
-        write(state);return read();
+        write(state);
+        return options?.readBack===false?undefined:read();
       },
       rememberCheckedBatch,
       rememberChecked(username,snapshot,{seenAt,targetUid}={}){
