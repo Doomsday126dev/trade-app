@@ -12516,6 +12516,258 @@ async function repairLoginDirectories(){
 }
 
 // ── ADMIN ─────────────────────────────────────────────────────
+// The login, public list and privacy shells never use these screens.
+// Install trusted static markup before binding Admin controls and translating.
+(function installAccountWorkspace(){
+  if(typeof document==='undefined')return;
+  const host=document.getElementById('tab-admin');
+  if(!host||host.firstElementChild)return;
+  const style=document.createElement('style');
+  style.id='account-workspace-styles';
+  style.textContent=String.raw`/* Owner workspace. Keep the collection pages readable at the same widths as My List. */
+.admin-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.admin-shell [hidden]{display:none!important}
+.admin-header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.admin-back{display:inline-flex;gap:4px;align-items:center;min-height:48px;padding:0 8px 0 2px;border-radius:var(--radius-md);background:transparent;color:var(--ac2);font:650 15px/1.35 var(--font)}
+.admin-back:hover{background:var(--accent-soft)}
+.admin-title{font:750 28px/1.2 var(--font);margin:0;border-left:1px solid var(--border2);padding-left:18px;letter-spacing:-.025em}
+.admin-subtitle{font:450 14px/1.5 var(--font);color:var(--muted);margin-left:auto}
+.admin-nav{display:flex;align-items:stretch;gap:4px;border-bottom:1px solid var(--border)}
+.admin-nav-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:48px;padding:8px 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);font:650 15px/1.35 var(--font);cursor:pointer;overflow-wrap:anywhere}
+.admin-nav-button .ui-icon{width:19px;height:19px}
+.admin-nav-button:hover{background:var(--surface-hover);color:var(--text)}
+.admin-nav-button[aria-current="page"]{border-color:var(--accent);background:transparent;color:var(--ac2);box-shadow:none}
+.admin-nav-button:focus-visible{outline-offset:-4px}
+.admin-short-label{display:none}
+.admin-section{min-width:0}
+#admin-source-state:not([hidden])~.admin-section :is(.admin-role-list,.admin-member-list,.admin-maintenance-list){display:none}
+.admin-section h2,.login-audit-row{scroll-margin-block:134px 90px}
+.admin-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.admin-section-heading h2{font:720 22px/1.3 var(--font);margin:0;letter-spacing:-.02em}
+.admin-section-heading p,.admin-maintenance-note,#admin-source-state{font:450 14px/1.45 var(--font);color:var(--muted);margin:4px 0 0}
+.admin-maintenance-note{display:flex;align-items:baseline;margin:0 0 14px;max-width:80ch}
+.admin-shell .admin-actions{margin:0}
+.admin-shell :is(.btn-export,.rpin){display:inline-flex;align-items:center;justify-content:center;min-height:48px;line-height:1.35;gap:7px;font-size:14px;font-weight:600;color:var(--text);white-space:normal}
+.admin-shell .rpin{border-color:var(--border2)}
+.admin-shell .rpin.btn-destructive{color:var(--danger)}
+.admin-shell .rpin:enabled:hover,.admin-shell .btn-export:hover{color:var(--ac2);border-color:var(--ac2)}
+.admin-shell .rpin:disabled{opacity:.6}
+.admin-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.admin-summary-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:start;gap:10px 12px;padding:20px;background:var(--card);text-align:start;border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-low);color:var(--text)}
+.admin-summary-card:hover{border-color:var(--ac2)}
+.admin-summary-card>.ui-icon:first-child,#admin-review-summary>.ui-icon{color:var(--ac2);width:22px;height:22px}
+.admin-summary-card .admin-card-arrow{grid-area:1/3;width:16px;height:16px;color:var(--muted)}
+.admin-summary-value{font:750 30px/1.1 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-summary-label{grid-column:1/-1;font:550 15px/1.35 var(--font);color:var(--muted)}
+#admin-review-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px;padding:18px 20px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg)}
+#admin-review-summary>div{flex:1 1 300px}
+#admin-review-summary h3{font:700 17px/1.4 var(--font)}
+#admin-review-summary h3 span{display:inline-block;min-width:26px;padding:2px 7px;margin-left:6px;border-radius:var(--radius-pill);font-size:14px;text-align:center;color:var(--ac2);background:var(--accent-soft)}
+#admin-review-summary p{margin:3px 0 0;font:450 14px/1.45 var(--font);color:var(--muted)}
+#admin-review-summary:not(.needs-review) .ui-icon{color:var(--ok)}
+#admin-review-summary .btn{display:inline-flex;font-size:15px;align-items:center;justify-content:center;gap:10px;min-height:48px;white-space:normal}
+#admin-google-summary{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:14px;padding:17px 20px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--card)}
+#admin-google-summary>div:first-child{flex:1 1 235px}
+#admin-google-summary h3{font:700 17px/1.35 var(--font);margin:0}
+#admin-google-summary p{margin:4px 0 0;font:450 14px/1.4 var(--font);color:var(--muted)}
+#admin-google-totals{display:grid;flex:1.6 1 460px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#admin-google-totals button{display:grid;grid-template-columns:1fr auto;align-items:center;align-content:start;gap:4px;text-align:start;min-height:48px;padding:11px;border-radius:var(--radius-md);background:var(--bg);border:1px solid var(--border);color:var(--text);cursor:pointer;font:600 14px/1.3 var(--font);overflow-wrap:anywhere}
+#admin-google-totals button:hover{border-color:var(--ac2)}
+#admin-google-totals button span{grid-column:1/-1;color:var(--muted)}
+#admin-google-totals button strong{font:750 21px/1.1 var(--font);font-variant-numeric:tabular-nums}
+#admin-google-totals .ui-icon{grid-area:1/2;color:var(--muted);width:15px;height:15px}
+.admin-google-label{flex-basis:100%;color:var(--muted);font:500 13px/1.4 var(--font)}
+@media(max-width:767px){
+  #admin-google-summary{padding:14px;gap:12px}
+  #admin-google-summary p{font-size:13px}
+  #admin-google-totals{gap:6px}
+  #admin-google-totals button{font-size:13px;padding:9px 7px}
+  #admin-google-totals button strong{font-size:18px}
+  .admin-google-label{flex-basis:auto}
+}
+@media(max-width:370px){
+  #admin-google-totals{grid-template-columns:1fr;gap:0}
+  #admin-google-totals button{grid-template-columns:1fr auto auto;align-content:center;gap:12px;background:transparent;padding:6px 0;border:0;border-radius:0;border-top:1px solid var(--border)}
+  #admin-google-totals button span{grid-area:1/1}
+  #admin-google-totals .ui-icon{grid-area:1/3}
+}
+.admin-filters{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0 0 14px}
+.admin-filter-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(156px,220px);gap:10px;align-items:center;flex:1 1 420px;min-width:0}
+#tab-admin #admin-search,#tab-admin #admin-filter{min-width:0;min-height:48px;font-size:16px}
+#tab-admin #admin-search{padding-inline:40px 10px}
+#tab-admin #admin-filter{padding-inline:10px 32px}
+.admin-filter-controls .app-search-icon{width:18px;height:18px;left:13px;top:50%}
+.admin-filter-info{display:flex;align-items:center;gap:6px;justify-content:space-between;font:500 14px/1.4 var(--font);font-variant-numeric:tabular-nums;color:var(--muted);min-height:44px}
+#admin-clear{min-height:44px;padding:0 10px;font-size:14px;font-weight:650;color:var(--ac2);background:transparent;border-radius:var(--radius-md)}
+#admin-clear:hover{background:var(--accent-soft)}
+.admin-member-list,.admin-role-list,.admin-maintenance-list{display:grid;overflow:hidden;gap:0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.admin-member-row,.admin-role-row,.admin-maintenance-row{align-items:center;min-width:0;gap:12px 20px;padding:14px 18px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}
+.admin-shell :is(.admin-member-row,.admin-role-row,.admin-maintenance-row):last-child{border-bottom:0}
+.admin-shell :is(.admin-member-row,.admin-role-row,.admin-maintenance-row):hover{background:var(--surface-hover)}
+.admin-member-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 104px}
+.admin-member-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.admin-member-identity .av{width:38px;height:38px;flex:none;font-size:14px;background:var(--accent-soft);color:var(--ac2)}
+.admin-member-copy,.admin-maintenance-copy,.admin-role-copy,.admin-member-status,.admin-member-meta{min-width:0;overflow-wrap:anywhere}
+.admin-member-name,.admin-maintenance-copy strong,.admin-role-copy strong{display:block;font:680 16px/1.35 var(--font)}
+.admin-member-friend,.admin-maintenance-copy span,.admin-role-copy span{display:block;margin-top:3px;font:450 13px/1.45 var(--font);color:var(--muted)}
+.admin-member-friend{font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.admin-member-status{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
+.admin-member-status .type-meta,.admin-member-meta{font:450 13px/1.45 var(--font);color:var(--muted)}
+.admin-member-meta{display:grid;gap:1px;font-variant-numeric:tabular-nums}
+.admin-member-meta span:first-child{font-weight:600;color:var(--text)}
+.admin-role-badge,.admin-shell .acct-pill{display:inline-flex;align-items:center;justify-self:start;max-width:100%;min-height:26px;padding:4px 9px;border:0;border-radius:var(--radius-pill);font:650 13px/1.35 var(--font);white-space:normal;overflow-wrap:anywhere}
+.admin-role-badge{background:var(--bg2);color:var(--muted)}
+.admin-role-badge.admin{color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--card))}
+.admin-role-badge.owner{color:var(--ac2);background:var(--accent-soft)}
+.admin-member-row>.admin-role-badge{justify-self:end}
+.admin-role-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,20%) minmax(170px,25%)}
+.admin-maintenance-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,20%) minmax(240px,34%)}
+.admin-role-actions,.admin-maintenance-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.admin-role-actions:empty{display:none}
+.admin-empty{padding:24px;text-align:center;color:var(--muted);font:var(--type-meta)}
+@media(max-width:900px){
+  .admin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-member-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 94px;row-gap:6px}
+  .admin-member-identity{grid-row:1 / span 2}
+  .admin-member-status{grid-column:2;grid-row:1}
+  .admin-member-meta{grid-column:2;grid-row:2}
+  .admin-member-row>.admin-role-badge{grid-column:3;grid-row:1 / span 2}
+  .admin-nav-button{flex:1 1 auto;padding:8px 6px;gap:6px;font-size:14px}
+  .admin-short-label{display:block}
+  .admin-full-label{display:none}
+}
+@media(max-width:700px){
+  .admin-shell{gap:10px}
+  .admin-subtitle{display:none}
+  .admin-role-row,.admin-maintenance-row{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+  .admin-role-row>.admin-role-badge,.admin-maintenance-row>.acct-pill{grid-column:2;grid-row:1;justify-self:end;max-width:115px}
+  .admin-role-actions,.admin-maintenance-actions{grid-column:1/-1;justify-content:flex-end}
+  .admin-filter-controls{grid-template-columns:minmax(0,1fr) minmax(130px,38%)}
+  .admin-filter-info{width:100%;min-height:32px}
+  .admin-role-row:has(.admin-role-actions button){grid-template-columns:minmax(0,1fr) fit-content(48%);row-gap:5px}
+  .admin-role-row:has(.admin-role-actions button)>.admin-role-badge{grid-area:2/1;justify-self:start;max-width:100%}
+  .admin-role-row:has(.admin-role-actions button) .admin-role-actions{grid-column:2;grid-row:1/3}
+  .admin-filters{margin-bottom:4px}
+  .admin-shell .admin-nav{justify-content:space-between;gap:2px;margin-inline:-6px}
+  .admin-shell .admin-nav-button{flex-direction:column;min-width:44px;padding:6px 4px 9px;font-size:13px;gap:5px}
+  .admin-nav-button .ui-icon{width:20px;height:20px}
+  .admin-section-heading{margin-bottom:12px;gap:10px}
+  .admin-summary-card{padding:14px;gap:7px}
+  .admin-summary-grid{gap:10px}
+  .admin-summary-label{font-size:14px}
+  .admin-summary-value{font-size:26px}
+  #admin-review-summary{padding:14px;gap:10px}
+  #admin-review-summary>div{flex:1;min-width:0}
+  #admin-review-summary .btn{flex:1 1 100%}
+}
+@media(max-width:600px){.admin-header{gap:10px}
+  #tab-admin{padding-top:12px}
+  .admin-title{font-size:23px;padding-left:12px}
+  .admin-section-heading h2{font-size:20px}
+  .admin-member-row,.admin-role-row,.admin-maintenance-row{padding:13px 14px}
+  .admin-member-row{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  .admin-member-identity{grid-column:1;grid-row:1;gap:9px}
+  .admin-member-identity .av{width:34px;height:34px;font-size:13px}
+  .admin-member-status{grid-column:1 / -1;grid-row:2}
+  .admin-member-meta{grid-column:1 / -1;grid-row:3;display:flex;flex-wrap:wrap;gap:3px 12px}
+  .admin-member-row>.admin-role-badge{grid-column:2;grid-row:1;max-width:100px}
+  .admin-member-name,.admin-role-copy strong,.admin-maintenance-copy strong{font-size:15px}
+  .admin-shell .admin-filter-controls{grid-template-columns:minmax(0,1fr) minmax(138px,42%);gap:8px}
+  .admin-section:not([data-admin-section="access"]) .admin-section-heading p{display:none}
+  .admin-section-heading{margin-bottom:10px}
+  .admin-section-heading .btn-export{padding-inline:10px}
+  .admin-maintenance-note{margin-bottom:12px}
+  #admin-review-summary.needs-review p{display:none}
+  .admin-maintenance-actions .rpin{flex:1 1 108px}
+}
+@media(max-width:380px){
+  .admin-shell .admin-nav-button{font-size:12px;padding-inline:2px}
+  .admin-member-row,.admin-maintenance-row,.admin-role-row{column-gap:8px;padding-inline:12px}
+  .admin-summary-card{padding:12px;column-gap:6px}
+  #admin-review-summary>.ui-icon{display:none}
+}
+#tab-more{max-width:var(--container-wide);padding-top:24px}
+.more-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.more-intro{margin:4px 0 18px;color:var(--muted);font:450 14px/1.45 var(--font)}
+#tab-more h2{font-size:30px;line-height:1.25;letter-spacing:-.5px}
+#more-admin-link:not([hidden]),.more-footer .signout{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;min-height:48px}
+#more-admin-link[hidden]{display:none}
+#more-admin-link .ui-icon{color:var(--ac2);width:19px;height:19px}
+.more-profile,.more-entry{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:12px 18px;text-align:start;background:var(--card);color:var(--text);font:inherit}
+.more-profile{border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:20px;padding-block:16px}
+#more-profile-avatar{width:48px;height:48px;flex:0 0 48px;font-size:18px}
+.more-entry-copy{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.more-entry-copy strong{font-size:15px;font-weight:650}
+.more-entry-copy small{font:450 13px/1.4 var(--font);color:var(--muted)}
+.more-profile .more-entry-copy strong{font-size:14px;font-weight:600;color:var(--ac2)}
+.more-profile .more-entry-copy small{order:-1;font-size:19px;letter-spacing:-.02em;font-weight:700;color:var(--text)}
+.more-entry-icon{width:21px;height:21px;flex:none;color:var(--ac2)}
+.more-entry>.ui-icon:last-child,.more-profile>.ui-icon:last-child{width:17px;height:17px;color:var(--muted);flex:none}
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.more-group{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;background:var(--card)}
+.more-group h3{padding:16px 18px 12px;font-size:16px;line-height:1.35}
+.more-entry{border:0;border-top:1px solid var(--border)}
+.more-profile:hover,.more-entry:hover{background:var(--bg2)}
+.more-footer{display:flex;margin-top:20px}
+#tab-more .more-footer .signout{color:var(--danger);background:transparent;border-color:transparent}
+#tab-more .more-footer .signout:hover{background:var(--card);border-color:var(--border)}
+@media(max-width:700px){
+#tab-more{padding-top:22px}.more-grid{grid-template-columns:minmax(0,1fr);gap:16px}.more-profile{margin-bottom:16px}
+}`;
+  document.head.appendChild(style);
+  host.innerHTML=`
+    <div class="admin-shell">
+      <header class="admin-header">
+        <button class="admin-back" type="button" onclick="closeAdmin()"><svg class="ui-icon" aria-hidden="true"><use href="#ui-icon-chevron-left"></use></svg><span data-i18n="product.more">More</span></button>
+        <h1 class="admin-title" id="admin-title" tabindex="-1" data-i18n="admin.title">Admin</h1>
+        <p class="admin-subtitle" data-i18n="admin.subtitle">Manage trainers and their access to Apri.</p>
+      </header>
+      <nav class="admin-nav" aria-label="Admin sections" data-i18n-aria-label="admin.sectionsLabel">
+        <button class="admin-nav-button" type="button" data-admin-target="overview" aria-current="page" onclick="setAdminSection('overview')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-activity"></use></svg><span data-i18n="admin.overview">Overview</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="members" onclick="setAdminSection('members')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-users"></use></svg><span data-i18n="admin.members">Members</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="access" onclick="setAdminSection('access')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-key"></use></svg><span class="admin-full-label" data-i18n="admin.accessRoles">Access &amp; Roles</span><span class="admin-short-label" data-i18n="admin.compactRoles">Roles</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="maintenance" onclick="setAdminSection('maintenance')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-wrench"></use></svg><span class="admin-full-label" data-i18n="admin.maintenance">Maintenance</span><span class="admin-short-label" data-i18n="admin.compactCare">Sign-ins</span></button>
+        <button class="admin-nav-button" type="button" data-admin-target="diagnostics" onclick="setAdminSection('diagnostics')"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-shield"></use></svg><span class="admin-full-label" data-i18n="admin.diagnostics">Diagnostics</span><span class="admin-short-label" data-i18n="admin.compactChecks">Checks</span></button>
+      </nav>
+      <div id="admin-source-state" role="status" hidden></div>
+      <div class="admin-filters" id="admin-filters" hidden>
+        <div class="admin-filter-controls">
+          <div class="app-search-shell"><svg class="ui-icon ui-icon-sm app-search-icon" aria-hidden="true"><use href="#ui-icon-search"></use></svg><input class="app-search-input" type="search" id="admin-search" autocomplete="off" spellcheck="false" aria-label="Search trainer name" data-i18n-aria-label="trainer.findPlaceholder" placeholder="Search" data-i18n-placeholder="tradeView.search"></div>
+          <select class="field-control" id="admin-filter" aria-label="Filter trainers" data-i18n-aria-label="admin.filterLabel">
+            <option value="all" data-i18n="common.all">All</option>
+            <option value="review" data-i18n="admin.filterReview">Review</option>
+            <option value="ready" data-i18n="admin.loginReady">Ready</option>
+            <option value="admins" data-i18n="admin.filterAdmins">Admins</option>
+            <option value="lists" data-i18n="admin.filterLists">With wants</option>
+            <optgroup label="Google linking" id="admin-google-options">
+              <option value="google-linked" data-i18n="admin.linkedShort">Linked</option>
+              <option value="google-missing" data-i18n="admin.unlinkedShort">Unlinked</option>
+              <option value="google-unknown" data-i18n="admin.googleUnknown">Unchecked</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="admin-filter-info"><span id="admin-results" role="status" aria-atomic="true"></span><button type="button" id="admin-clear" data-i18n="common.clear" hidden>Clear</button></div>
+      </div>
+      <section class="admin-section" data-admin-section="overview" aria-labelledby="admin-overview-heading"><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-overview-heading" data-i18n="admin.overview">Overview</h2><p data-i18n="admin.overviewHelp">Choose a total to see the trainers behind it.</p></div></div><div class="admin-summary-grid" id="admin-summary-grid"></div><div id="admin-review-summary"></div>
+        <section id="admin-google-summary" aria-labelledby="admin-google-title" hidden>
+          <div><h3 id="admin-google-title" data-i18n="admin.googleTitle">Google linking</h3>
+          <p data-i18n="admin.googleNote">Reported by Apri in the last 30 days. Unchecked trainers have no recent report.</p></div>
+          <div id="admin-google-totals"></div>
+        </section>
+      </section>
+      <section class="admin-section" data-admin-section="members" aria-labelledby="admin-members-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-members-heading" data-i18n="admin.members">Members</h2><p data-i18n="admin.membersHelp">View sign-in status, wants and recent activity.</p></div></div><div class="admin-member-list" id="admin-member-list"></div></section>
+      <section class="admin-section" data-admin-section="access" aria-labelledby="admin-access-heading" hidden>
+        <div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-access-heading" data-i18n="admin.accessRoles">Access &amp; Roles</h2><p data-i18n="admin.accessHelp">Manage access for existing trainers. New requests are paused.</p></div></div>
+        <div class="join-review" hidden><header><h3 data-i18n="join.reviewTitle">Google requests</h3><button class="btn btn-secondary" type="button" id="join-review-refresh" data-i18n="join.refresh" onclick="loadAdmissionReview()">Refresh</button></header><p id="join-review-status" role="status"></p><div id="join-review-list"></div></div>
+        <div id="pending-requests-section" style="display:none;margin-bottom:16px"><div class="sec" style="margin-top:0;display:flex;align-items:center;gap:6px"><span data-i18n="admin.pendingRequests">Pending requests</span> <span class="notif-badge" id="req-count-badge">0</span></div><div id="pending-requests-list"></div></div>
+        <div class="admin-role-list" id="admin-role-list"></div>
+      </section>
+      <section class="admin-section" data-admin-section="maintenance" aria-labelledby="admin-maintenance-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-maintenance-heading" data-i18n="admin.maintenance">Maintenance</h2><p data-i18n="admin.maintenanceHelp">Review sign-in issues first or find a trainer by name.</p></div><div class="admin-actions"><button class="btn-export btn btn-secondary" onclick="exportData()" data-i18n-aria-label="admin.exportBackup" aria-label="Export backup"><svg class="ui-icon ui-icon-sm" aria-hidden="true"><use href="#ui-icon-download"></use></svg><span class="admin-full-label" data-i18n="admin.exportBackup">Export backup</span><span class="admin-short-label" data-i18n="admin.shortBackup">Backup</span></button></div></div><div id="backup-reminder-slot"></div><p class="admin-maintenance-note" id="admin-reset-safety-note"></p><div class="admin-maintenance-list" id="admin-maintenance-list"></div></section>
+      <section class="admin-section" data-admin-section="diagnostics" aria-labelledby="admin-diagnostics-heading" hidden><div class="admin-section-heading"><div><h2 tabindex="-1" id="admin-diagnostics-heading" data-i18n="admin.diagnostics">Diagnostics</h2><p data-i18n="admin.diagnosticsHelp">Check sign-in records and view the archived security release.</p></div></div><div class="login-audit" id="login-audit-panel" style="display:none"></div><div class="security-box" id="security-panel"></div></section>
+    </div>
+  `;
+})();
+
 let adminSection='overview';
 const ADMIN_SECTIONS=Object.freeze(['overview','members','access','maintenance','diagnostics']);
 // Each list uses the same filters. Keep the toolbar mounted while live

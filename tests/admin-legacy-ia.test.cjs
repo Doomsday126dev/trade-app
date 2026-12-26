@@ -17,7 +17,14 @@ function between(startMarker,endMarker){
 }
 
 test('Admin uses five operational sections with native section controls',()=>{
-  const admin=between('<div class="page ui-container ui-container-wide" id="tab-admin">','<!-- SAFE-TO-TRANSFER MODAL');
+  const shell=readFileSync(path.join(root,'index.html'),'utf8');
+  assert.match(shell,/<div class="page ui-container ui-container-wide" id="tab-admin"><\/div>/);
+  assert.doesNotMatch(shell,/data-admin-target=|class="admin-shell"/);
+  const install=between('(function installAccountWorkspace(){',"let adminSection='overview';");
+  assert.match(install,/const host=document\.getElementById\('tab-admin'\)/);
+  assert.match(install,/host\.innerHTML=`\s*<div class="admin-shell">/);
+  assert.ok(html.indexOf('(function installAccountWorkspace(){')<html.indexOf("document.getElementById('admin-search')?.addEventListener"));
+  const admin=between('    <div class="admin-shell">','  `;\n})();');
   assert.deepEqual(
     [...admin.matchAll(/data-admin-target="([^"]+)"/g)].map(match=>match[1]),
     ['overview','members','access','maintenance','diagnostics']
@@ -67,7 +74,7 @@ test('Admin responsive layout uses grouped rows and 48px controls',()=>{
 });
 
 test('Admin navigation and data rows use the shared product icon and list language',()=>{
-  const admin=between('<div class="page ui-container ui-container-wide" id="tab-admin">','<!-- SAFE-TO-TRANSFER MODAL');
+  const admin=between('    <div class="admin-shell">','  `;\n})();');
   for(const icon of ['activity','users','key','wrench','shield'])assert.match(admin,new RegExp(`ui-icon-${icon}`));
   assert.match(html,/\.admin-nav-button\{[^}]*border-bottom:2px solid transparent/);
   assert.match(html,/\.admin-nav-button\[aria-current="page"\]\{[^}]*border-color:var\(--accent\)[^}]*background:transparent/);
