@@ -63,6 +63,17 @@ test('trainer ranking is stable across duplicate input order and normalized equi
   assert.equal(JSON.stringify(b),JSON.stringify(['zetaone','alphaone']));
 });
 
+test('trainer ranking keeps accent ties, token boundaries and fuzzy offsets across mixed Unicode names',()=>{
+  const names=['Café','Cafe','Team－ＣＡＦＥ','myCafe','Cfae','CaFe','CafeOne'];
+  const results=discovery.rankTrainerResults(names,'cafe');
+  assert.deepEqual(Array.from(results,item=>[item.name,item.matchType,item.matchStart,item.matchLength]),[
+    ['Cafe','exact',0,4],['CafeOne','prefix',0,4],['Team－ＣＡＦＥ','token_prefix',5,4],
+    ['myCafe','substring',2,4],['Café','fuzzy',-1,0],['Cfae','fuzzy',-1,0]
+  ]);
+  const tied=discovery.rankTrainerResults(['AlphaÉ','AlphaE'],'alpha');
+  assert.deepEqual(Array.from(tied,item=>item.name),['AlphaE','AlphaÉ']);
+});
+
 test('desktop and mobile suggestion inputs produce identical stable results',()=>{
   const names=['ScoopskiPotat0','PotatoFan','The Potato'];
   const desktop=discovery.trainerSuggestions(names,'POT',{favoriteNames:['The Potato']});
