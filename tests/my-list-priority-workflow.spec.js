@@ -10,6 +10,83 @@ async function fixture(page){
   expect(errors).toEqual([]);
 }
 
+test('Cards, Rows and Select preserve priority headings and visible Pokémon type marks',async({page})=>{
+  await installPriorityReviewFixture(page);
+  const list=page.locator('#combined-list');
+  const headings=()=>list.locator('.wants-section-header').evaluateAll(headers=>headers.map(header=>{
+    const title=header.querySelector('.wants-section-title'),style=getComputedStyle(title);
+    const rect=header.getBoundingClientRect();
+    const layout=Array.from(header.querySelectorAll('.mylist-priority-toggle, .wants-section-title, .priority-count, .mylist-priority-toggle svg'),node=>{
+      const box=node.getBoundingClientRect(),css=getComputedStyle(node);
+      return [css.color,css.fontSize,css.fontWeight,css.lineHeight,css.clipPath,
+        ...[box.left-rect.left,box.top-rect.top,box.width,box.height].map(Math.round)];
+    });
+    return {key:header.parentElement.dataset.wantsSection,title:title.textContent,layout,
+      ink:style.color,marker:style.borderInlineStartColor,width:parseFloat(style.borderInlineStartWidth)};
+  }));
+  // The color variable was present even when Rows painted nothing. Check the
+  // actual sprite mark and keep the special Normal tint distinct from Electric.
+  const accents=()=>list.locator('.wants-row').evaluateAll(rows=>rows.map(row=>{
+    const slot=row.querySelector('.myrow-sprite-wrap'),mark=getComputedStyle(slot,'::before');
+    return {name:row.dataset.name,color:mark.backgroundColor,
+      visible:slot.getBoundingClientRect().width>0 && !['none','normal'].includes(mark.content) &&
+        mark.visibility==='visible' && mark.display!=='none' && Number(mark.opacity)>0 &&
+        parseFloat(mark.width)>0 && parseFloat(mark.height)>0};
+  }));
+  const original=await headings(),colors=await accents();
+  const ranked=original.filter(h=>['H','M','L'].includes(h.key));
+  expect(new Set(ranked.map(h=>h.ink)).size).toBe(3);
+  for(const h of ranked)expect([h.marker,h.width]).toEqual([h.ink,3]);
+  expect(colors).toEqual(expect.arrayContaining([
+    {name:'Pikachu',color:'rgb(248, 208, 48)',visible:true},
+    {name:'Eevee',color:'rgb(163, 171, 182)',visible:true},
+    {name:'Bulbasaur',color:'rgb(120, 200, 80)',visible:true},
+  ]));
+  async function verify(){
+    expect(await headings()).toEqual(original);
+    expect(await accents()).toEqual(colors);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.locator('#wants-layout').click();
+  await expect(list.locator('.myrow-edit').first()).toBeVisible();
+  await verify();
+  await page.locator('#wants-select-toggle').click();
+  await list.locator('.wants-select').first().check();
+  await expect(list.locator('.wants-selected')).toHaveCount(1);
+  await verify();
+  await page.locator('#wants-selection-tools [data-i18n="workflow.clear"]').click();
+  await page.locator('#wants-layout').click();
+  await expect(list).toHaveClass(/compact-wants/);
+  await verify();
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__priorityReviewData));
+});
+
+test('a narrow localized heading keeps the collapse arrow beside the text in both layouts',async({page})=>{
+  await page.setViewportSize({width:320,height:720});
+  await installPriorityReviewFixture(page,{theme:'light'});
+  await page.evaluate(()=>changeInterfaceLocale('de'));
+  const toggle=section(page,'LUCKY').locator('.mylist-priority-toggle');
+  await expect(toggle).toContainText('Glücks-Pokémon');
+  for(const cards of [true,false]){
+    if(!cards)await page.locator('#wants-layout').click();
+    const fits=await toggle.evaluate(button=>{
+      const title=button.querySelector('.wants-section-title').getBoundingClientRect();
+      const arrow=button.querySelector('.ui-icon').getBoundingClientRect();
+      const box=button.getBoundingClientRect();
+      return box.height>=44 && arrow.left>=title.right && arrow.right<=box.right+1 &&
+        arrow.top<title.bottom && arrow.bottom>title.top && box.right<=innerWidth;
+    });
+    expect(fits).toBe(true);
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded','true');
+  }
+  expect(await page.evaluate(()=>JSON.stringify(allData))).toBe(await page.evaluate(()=>__priorityReviewData));
+});
+
 test('priority and special sections preserve all semantic rows, qualifiers and compact actions',async({page})=>{
   await fixture(page);
   expect(await page.locator('#combined-list > section').evaluateAll(nodes=>nodes.map(node=>node.dataset.wantsSection))).toEqual(['H','M','L','LUCKY','LUCKY+XXL','XXL','XXS','NEEDS_PRIORITY','SHINY']);

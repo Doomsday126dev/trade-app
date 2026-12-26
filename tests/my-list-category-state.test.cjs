@@ -135,8 +135,11 @@ test('CSV exports the unified wants snapshot without changing selection or writi
 
 });
 test('priority headings retain text, counts and restrained semantic accents',()=>{
- assert.match(combined,/mylist-priority-heading/);assert.match(combined,/wants-section-title/);assert.match(html,/\.mylist-priority-heading\{[^}]*border-left:3px solid/);
- for(const priority of ['H','M','L'])assert.match(html,new RegExp(`\\.mylist-priority-section\\.${priority} \\.mylist-priority-heading\\{[^}]*border-left-color:var\\(--${priority}\\)`));
+ assert.match(combined,/mylist-priority-heading/);assert.match(combined,/wants-section-title/);assert.match(combined,/priority-count/);
+ for(const priority of ['H','M','L'])assert.match(html,new RegExp(`\\.mylist-priority-section\\.${priority}\\{[^}]*--section-ink:var\\(--${priority}\\)`));
+ assert.match(html,/\.mylist-priority-heading \.wants-section-title\{[^}]*border-inline-start:3px solid var\(--section-ink/);
+ assert.match(html,/\.mylist-priority-heading \.priority-count\{[^}]*color:var\(--muted\)/);
+ assert.doesNotMatch(html,/\.compact-wants[^{\n]*\.(?:mylist-priority-(?:heading|toggle)|wants-section-title|priority-count)\b/);
 });
 test('active wants collapse is local presentation state with a reversible action',()=>{
  const source=block('function toggleWantsSection(','function showMoreWantsSection('),context={wantsCollapsedSections:new Set(),renderMyList:()=>{context.renders++;},renders:0};
