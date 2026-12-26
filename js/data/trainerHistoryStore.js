@@ -95,10 +95,12 @@
     function cleanSnapshot(value){
       const seenAt=timestamp(value?.seenAt,-1),snapshot=plainObject(value?.snapshot);
       if(seenAt<0||!Object.keys(snapshot).length)return null;
-      try{if(utf8ByteLength(JSON.stringify(snapshot))>MAX_SNAPSHOT_BYTES)return null;}catch{return null;}
-      return{seenAt,snapshot,targetUid:String(value?.targetUid||'')};
+      let payloadBytes;
+      try{payloadBytes=utf8ByteLength(JSON.stringify(snapshot));}catch{return null;}
+      if(payloadBytes>MAX_SNAPSHOT_BYTES)return null;
+      return{record:{seenAt,snapshot,targetUid:String(value?.targetUid||'')},payloadBytes};
     }
-    function normalize(value){
+    function normalize(value,parsed=false){
       const state=empty(identity),source=value&&typeof value==='object'?value:{};
       const sameOwner=source.owner?.uid===identity.uid&&source.owner?.username===identity.username;
       if(!sameOwner)return state;
@@ -121,8 +123,15 @@
       let historyBytes=0;
       const retained=new Set([...state.favorites,...state.recent].map(item=>item.key));
       for(const item of Object.entries(plainObject(source.snapshots)).filter(([key])=>retained.has(key)).map(([key,value])=>({key,...value})).sort((a,b)=>b.seenAt-a.seenAt)){
-        const snapshot=cleanSnapshot(plainObject(source.snapshots)[item.key]);
-        if(snapshot){const bytes=utf8ByteLength(JSON.stringify(snapshot));if(historyBytes+bytes<=MAX_HISTORY_BYTES){state.snapshots[item.key]=snapshot;historyBytes+=bytes;}}
+        const clean=cleanSnapshot(plainObject(source.snapshots)[item.key]);
+        if(!clean)continue;
+        const {record,payloadBytes}=clean;
+        // Only parsed JSON has stable payload bytes. Live inputs may have
+        // getters or toJSON hooks, so writes still serialize the whole record.
+        const bytes=parsed
+          ?payloadBytes+utf8ByteLength(JSON.stringify({...record,snapshot:null}))-'null'.length
+          :utf8ByteLength(JSON.stringify(record));
+        if(historyBytes+bytes<=MAX_HISTORY_BYTES){state.snapshots[item.key]=record;historyBytes+=bytes;}
       }
       return state;
     }
@@ -132,7 +141,7 @@
         const raw=JSON.parse(storage.getItem(key)||'null');
         const versions=[raw?.version,raw?.schemaVersion,raw?.migrationVersion].filter(value=>Number.isFinite(Number(value))).map(Number);
         if(versions.some(version=>version>VERSION))return empty(identity);
-        const state=normalize(raw);
+        const state=normalize(raw,true);
         const migrationNeeded=raw&&raw.owner?.uid===identity.uid&&raw.owner?.username===identity.username&&(raw.version!==VERSION||raw.schemaVersion!==VERSION||raw.migrationVersion!==VERSION);
         if(migrationNeeded){try{storage.setItem(key,JSON.stringify(state));}catch{} }
         return state;

@@ -119,6 +119,39 @@ test('trainer history is partitioned by UID and username and marks opened snapsh
   assert.equal(mismatch.read().favorites.length,0);
 });
 
+test('history counts the complete UTF-8 record at the aggregate limit',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  const favorites=['A','B','C','D'].map(displayName=>({displayName}));
+  const snapshots={};
+  for(const [i,{displayName}] of favorites.entries()){
+    const record={seenAt:10-i,snapshot:{text:'é🚲\ud800'},targetUid:'人"\\'};
+    record.snapshot.text+='x'.repeat(512*1024-Buffer.byteLength(JSON.stringify(record)));
+    snapshots[displayName.toLowerCase()]=record;
+  }
+  const seed=()=>storage.setItem(store.key,JSON.stringify({version:3,schemaVersion:3,migrationVersion:3,owner:identity,favorites,snapshots}));
+  seed();
+  assert.deepEqual(Object.keys(store.read().snapshots),['a','b','c','d']);
+  snapshots.d.targetUid+='x';
+  seed();
+  assert.deepEqual(Object.keys(store.read().snapshots),['a','b','c']);
+});
+
+test('live snapshot serializers are rechecked before writing history',()=>{
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=history.createTrainerHistoryStore({storage,identity});
+  store.toggleFavorite('Trainer');
+  const before=storage.getItem(store.key);
+  let calls=0;
+  const snapshot={toJSON(){
+    if(++calls===3)throw Error('serialization changed during write');
+    return{lists:{wishlist:{Pikachu:'H'}}};
+  }};
+  assert.equal(store.rememberChecked('Trainer',snapshot,{seenAt:10}).ok,false);
+  assert.equal(calls,3);
+  assert.equal(storage.getItem(store.key),before);
+});
+
 test('reading favorites and history never marks a stored snapshot as seen',()=>{
   const storage=memoryStorage(),store=history.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'Alice'}});
   store.rememberOpened('TrainerOne',{lists:{wishlist:{Pikachu:'H'}}},123);
