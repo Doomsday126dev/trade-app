@@ -7,6 +7,49 @@ const {chromium,webkit}=require('playwright');
 const root=path.join(__dirname,'..');
 const browserType=process.env.POGO_ACCOUNT_SYNC_BROWSER==='webkit'?webkit:chromium;
 
+test('listener snapshot writes reconcile shared journal data atomically',async t=>{
+  const server=http.createServer((_request,response)=>response.end('<!doctype html>'));
+  let browser;
+  t.after(async()=>{try{await browser?.close();}finally{if(server.listening)await new Promise(resolve=>server.close(resolve));}});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  browser=await browserType.launch({headless:true});
+  const page=await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  for(const file of ['js/domain/accountSyncModel.js','js/data/accountSyncJournal.js'])await page.addScriptTag({path:path.join(root,file)});
+  const result=await page.evaluate(async()=>{
+    const ownerUid='uid-owner',databaseName=crypto.randomUUID(),api=window.PogoData.accountSyncJournal;
+    const journal=api.createAccountSyncJournal({ownerUid,databaseName}),peer=api.createAccountSyncJournal({ownerUid,databaseName});
+    const rows=['a','b'].map(entityId=>({ownerUid,entityId,entityType:'favorite',revision:1,values:{displayName:entityId}}));
+    const original=IDBObjectStore.prototype.put;
+    let puts=0,retire=false;
+    IDBObjectStore.prototype.put=function(...args){
+      const request=original.apply(this,args);
+      if(this.name==='entities'){puts++;if(retire)journal.retireWrites();}
+      return request;
+    };
+    try{
+      await journal.putEntities(rows);
+      puts=0;
+      await journal.putEntities(rows);
+      const repeated=puts;
+      await peer.putEntity({...rows[0],values:{displayName:'optimistic'}});
+      puts=0;
+      await journal.putEntities(rows);
+      const reconciled=puts;
+      const changed={...rows[0],revision:2};
+      const rejected=await journal.putEntities([changed,{...rows[1],ownerUid:'other'}]).catch(error=>error.code);
+      const failed=await journal.putEntities([changed,{...rows[1],values:{bad:()=>{}}}]).catch(error=>error.name);
+      retire=true;
+      const aborted=await journal.putEntities([changed]).then(()=>false,()=>true);
+      return{repeated,reconciled,rejected,failed,aborted,stored:await peer.getEntity('favorite','a')};
+    }finally{IDBObjectStore.prototype.put=original;await journal.close();await peer.close();}
+  });
+  assert.deepEqual(result,{
+    repeated:0,reconciled:1,rejected:'account-sync/owner-mismatch',failed:'DataCloneError',aborted:true,
+    stored:{ownerUid:'uid-owner',entityId:'a',entityType:'favorite',revision:1,values:{displayName:'a'}}
+  });
+});
+
 test('retired IndexedDB writers cannot overwrite replacement acknowledgements or commit pending transactions',async t=>{
   const server=http.createServer((_request,response)=>{response.writeHead(200,{'content-type':'text/html'});response.end('<!doctype html><title>Retired journal fixture</title>');});
   let browser;
