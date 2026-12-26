@@ -57,6 +57,23 @@ test('different exact qualifiers stay in separate groups; only same-form conflic
   const same=harness([want({mod:'female'})],[want({gender:'f'})]).computeTradeMatchSummary('Other');
   assert.equal(same.both.length,1);
 });
+test('comparison reads changing modifiers independently and uses fresh published rows',()=>{
+  // Both gender and freeform text read the same modifier on each row.
+  const values=['female','female','male','male'];
+  const mod={toString:()=>values.shift()};
+  const published=[want({gender:'f'})];
+  const h=harness([want({mod}),want({mod})],published);
+  const initial=h.computeTradeMatchSummary('Other');
+  assert.equal(initial.both[0].gender,'f');
+  assert.equal(initial.onlyMine[0].gender,'m');
+  values.push('male','male','male','male');
+  assert.equal(h.computeTradeMatchSummary('Other').both.length,0);
+  published[0]=want({gender:'m'});
+  values.push('male','male','male','male');
+  const result=h.computeTradeMatchSummary('Other');
+  assert.equal(result.both.length,1);
+  assert.equal(result.both[0].gender,'m');
+});
 test('hydration or projection missing is not a zero or an invitation to read another source',()=>{
   const h=harness();
   assert.equal(h.computeTradeMatchSummary('Other').availability.wants,true);
