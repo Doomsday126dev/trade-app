@@ -10371,7 +10371,9 @@ function selectProductShareBackground(index,value){
 }
 function renderProductShareBackgroundChoices(){
   const host=document.getElementById('share-background-choices');if(!host)return;
-  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()?createShareBackgroundIndex():null;
+  // V2 entries already specify their artwork and never need a legacy selector.
+  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()&&productShareSnapshot.some(entry=>!entry.isBackgroundV2)
+    ?createShareBackgroundIndex():null;
   const entries=[];
   productShareSnapshot.forEach((entry,index)=>{
     if(entry.isBackgroundV2)return;
