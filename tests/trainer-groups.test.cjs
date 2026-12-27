@@ -25,7 +25,7 @@ test('pending group review uses current bindings without projecting saved lists'
     groupSnapshotEntries:()=>{projections++;return[];},
     groupText:String,i18nCore:{t:String},escHtml:String,escAttr:String
   });
-  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','renderTrainerGroupResults'];
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupInputs','trainerGroupModel','trainerGroupModelFromInputs','renderTrainerGroupResults'];
   vm.runInContext(names.map(appFunction).join('\n'),context);
   context.renderTrainerGroupResults();
   assert.equal(status.textContent,'prep.loading');
@@ -40,6 +40,77 @@ test('pending group review uses current bindings without projecting saved lists'
 });
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
+test('single trainer Quick Copy projects only the selected plan and rejects stale bindings',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const now=Date.now();
+  const favorites=['alice','bob'].map(key=>({key,displayName:key,targetUid:key,tagIds:['team']}));
+  const records=favorites.map(item=>member(item.key,{...item,fetchedAt:now,listSnapshot:{name:'Pikachu'}}));
+  const snapshots=Object.fromEntries(records.map(row=>[row.key,{targetUid:row.targetUid,snapshot:{name:'Eevee'}}]));
+  const projections=[];
+  const context=vm.createContext({
+    Date:{now:()=>now},
+    trainerGroupState:{id:'team',scope:'new',records},
+    ensureTrainerHistoryStore:()=>({read:()=>({favorites,snapshots})}),
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{},normalizeTradeQualifier:String,
+    groupSnapshotEntries:(name,snapshot)=>{projections.push(name);return[entry({name:snapshot.name})];}
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupInputs','trainerGroupModel','trainerGroupModelFromInputs','trainerGroupCopyMembers'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  const model=context.trainerGroupModel();
+  projections.length=0;
+  const app=fs.readFileSync('js/app/application.js','utf8');
+  const slice=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+  const guard=slice('const latest=trainerGroupCopyMembers().find','try{');
+  const live={...records[0]};
+  Object.assign(context,{
+    m:model.members[0],filter:'*',index:0,part:'Pikachu',t:String,feedback:()=>{},
+    ensureFavoriteShareSessionCache:()=>({peek:()=>live}),
+    searchStringDomain:{contextualSearchPlan:rows=>({parts:rows.map(row=>row.name)})},
+    pokemonGoSearchLocale:()=>'en'
+  });
+  vm.runInContext(slice('function planFor(member,scope)','function quickGroup(host,model)')+
+    'function canCopy(){'+guard+'return true;}',context);
+  assert.equal(context.canCopy(),true);
+  assert.deepEqual(projections,['alice']);
+  live.status='transport_error';
+  assert.equal(context.canCopy(),undefined);
+  live.status='published';
+  records[0].fetchedAt=now-300001;
+  assert.equal(context.canCopy(),undefined);
+  records[0].fetchedAt=now;
+  records[0].listSnapshot={name:'Eevee'};
+  assert.equal(context.canCopy(),undefined);
+  records[0].listSnapshot=live.listSnapshot;
+  context.part='obsolete';
+  assert.equal(context.canCopy(),undefined);
+  context.part='Pikachu';
+  context.Date.now=()=>now+300001;
+  assert.equal(context.canCopy(),undefined);
+  context.Date.now=()=>now;
+  favorites[0].targetUid='replacement';
+  assert.equal(context.canCopy(),undefined);
+  assert.deepEqual(projections,['alice','alice','alice']);
+  favorites[0].targetUid='alice';
+  context.groupSnapshotEntries=(name,snapshot)=>{
+    if(name==='bob'&&!snapshot.name)throw Error('Invalid saved projection');
+    return[entry({name:snapshot.name})];
+  };
+  for(const snapshot of [
+    {declarations:[null]},
+    {declarations:[entry({mod:{toString:null}})]},
+    {declarations:[entry({category:{toString:null}})]},
+    {lists:{wishlist:{Pikachu:{toString:null}}}}
+  ]){
+    snapshots.bob.snapshot=snapshot;
+    assert.throws(()=>context.canCopy(),/Invalid saved projection/);
+  }
+  snapshots.bob.snapshot={name:'Eevee'};
+  records[1].entries=[null];
+  assert.throws(()=>context.canCopy(),/intent/);
+  records[1].entries=[entry({mod:{toString:null}})];
+  assert.throws(()=>context.canCopy(),/primitive value/);
+});
 test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
   const {whoWants,wantedIntentKey}=window.PogoDomain.tradeListComparison;
   const entries=[entry({no:25}),entry({no:25,shiny:true,gender:'f'}),entry({no:25,type:'gmax'}),entry({no:25,name:'Pikachu (Costume)',mod:'unknown detail'}),entry({no:133,name:'Eevee'}),entry({no:25,intent:'ft'})];

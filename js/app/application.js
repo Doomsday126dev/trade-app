@@ -8096,13 +8096,48 @@ function trainerGroupMembers(state){
 function trainerGroupRecord(item){
   return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
 }
-function trainerGroupModel(scope=trainerGroupState.scope){
+function trainerGroupInputs(){
   const state=ensureTrainerHistoryStore()?.read();
-  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+  return trainerGroupMembers(state).map(item=>{
     const record=trainerGroupRecord(item);
-    const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
-    return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
-  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+    const member={...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'})};
+    const baseline=state.snapshots[item.key];
+    const saved=baseline?.targetUid===(item.targetUid||'')?baseline.snapshot:null;
+    return{member,item,saved};
+  });
+}
+function trainerGroupModel(scope=trainerGroupState.scope){
+  return trainerGroupModelFromInputs(trainerGroupInputs(),scope);
+}
+function trainerGroupModelFromInputs(inputs,scope){
+  const members=inputs.map(({member,item,saved})=>{
+    member.previous=saved?groupSnapshotEntries(item.displayName,saved):null;
+    return member;
+  });
+  return tradeListComparisonDomain.groupWants(members,{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+}
+function trainerGroupCopyMembers(){
+  // Keep the live membership and publication checks without comparing or
+  // aggregating wants. Quick Copy rebuilds the selected trainer's plan.
+  const nested=value=>value!==null&&typeof value==='object';
+  const inputs=trainerGroupInputs();
+  const needsProjection=inputs.some(({member,saved})=>{
+    // Saved history is size-checked, but can contain malformed declarations.
+    // Keep the original projection for unexpected shapes.
+    if(Array.isArray(saved?.declarations)){
+      if(saved.declarations.some(row=>!row||typeof row.name!=='string'||Object.values(row).some(nested)))return true;
+    }else if(Object.values(saved?.lists||{}).some(list=>Object.values(list||{}).some(nested)))return true;
+    return member.entries!=null&&(!Array.isArray(member.entries)||member.entries.some(row=>
+      !row||typeof row.name!=='string'||nested(row.mod)||nested(row.type)||nested(row.gender)||
+      nested(row.backgroundId)||nested(row.p)||nested(row.dn)||nested(row.no)));
+  });
+  if(needsProjection)return trainerGroupModelFromInputs(inputs,trainerGroupState.scope).members;
+  const members=inputs.map(({member})=>{
+    member.entries=[];
+    member.previous=null;
+    return member;
+  });
+  return tradeListComparisonDomain.groupWants(members,{skipUnavailableChanges:true}).members;
 }
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
@@ -21024,11 +21059,12 @@ async function previewPreservedFavorites(candidateIds){
           }
           const b=button('',async()=>{
             if(!current()||!b.isConnected)return;
-            const latest=trainerGroupModel().members.find(item=>item.key===m.key);
+            const latest=trainerGroupCopyMembers().find(item=>item.key===m.key);
             const live=ensureFavoriteShareSessionCache()?.peek(m);
             if(!latest||live?.fetchedAt!==m.fetchedAt||!['published','published_empty'].includes(live?.status)||
               latest.targetUid!==m.targetUid||JSON.stringify(latest.listSnapshot)!==JSON.stringify(m.listSnapshot)||
-              planFor(latest,filter)?.parts[index]!==part){feedback(t('refresh'));return;}
+              planFor(latest,filter)?.parts[index]!==part||
+              !tradeListComparisonDomain.isFreshPublication(live,Date.now())){feedback(t('refresh'));return;}
             try{
               await copyText(part,{isCurrent:()=>current()&&b.isConnected});
               if(!current()||!b.isConnected)return;
