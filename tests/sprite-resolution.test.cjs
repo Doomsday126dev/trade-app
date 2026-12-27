@@ -164,6 +164,33 @@ test('public optical probes flush pending sizes on page hide and queue drain',as
   assert.deepEqual(Object.keys(writes[1]),urls);
 });
 
+test('public optical bounds use visible alpha within the requested canvas',async()=>{
+  const global={addEventListener(){}};
+  const document={baseURI:'https://fixture.test/',addEventListener(){},createElement(){
+    let image;
+    return {getContext:()=>({drawImage(value){image=value;},getImageData:()=>image})};
+  }};
+  let frame;
+  class Image{set src(url){Object.assign(this,frame);this.onload();}}
+  const source=opticalRuntime.slice(opticalRuntime.indexOf('const spriteOptical='),opticalRuntime.indexOf('global.__pogoPublicShareDiagnostics='));
+  const optical=vm.runInNewContext(source+'spriteOptical',{global,document,Image,URL,setTimeout,clearTimeout});
+  const cases=[
+    [10,5,[],[1.2,0.5,0.5]],
+    [10,5,[[0,4,60],[2,0,61],[5,2,255]],[1.95,0.4,0.3]],
+    [3,10,[[0,5,255],[2,7,61]],[2.6,0.5,0.65]],
+    [25,5,[[1,4,61],[2,4,61]],[1.2,0.08,0.9]],
+    [2,2,[[1,0,61]],[1.56,0.75,0.25],9],
+    [2,2,[[1,0,61],[0,2,255]],[1.56,0.75,0.25],20]
+  ];
+  for(const [index,[width,height,points,expected,length]] of cases.entries()){
+    const data=new Uint8ClampedArray(length??width*height*4);
+    for(const [x,y,alpha] of points)data[(y*width+x)*4+3]=alpha;
+    frame={naturalWidth:width,naturalHeight:height,data};
+    const {scale,cx,cy}=await optical.detect(`frame-${index}.png`);
+    assert.deepEqual([scale,cx,cy],expected);
+  }
+});
+
 test('standard Shiny requests preserve color and gender without normal-color fallback',()=>{
  const eevee=Array.from(sprites.publicSpriteUrls('Eevee','f',133,true));
  assert.equal(eevee[0],'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/shiny/female/133.png');
