@@ -137,7 +137,7 @@ function queueRuntimeHarness({setAdapter=async()=>{},updateAdapter=async()=>{},s
       snapshot:()=>({activeOwner:{uid:'uid-a',username:'TrainerA'}}),
       quarantineQueueEntry:()=>({ok:true})
     },
-    syncQueue:{},syncFlushTimer:null,fbOn:true,db:{},auth:{currentUser:{uid:'uid-a'}},cur:'TrainerA',
+    syncQueue:{},syncFlushTimer:null,fbOn:true,db:{},auth:{currentUser:{uid:'uid-a'}},cur:'TrainerA',accountSyncUiState:null,
     firebaseAuthConfigured:()=>false,setSyncStatus:()=>{},showSyncDot:()=>{},refreshSyncUi:()=>{},
     showSessionStorageNotices:()=>{},toast:()=>{},i18nCore:{t:key=>key},warnLocalOnlyMode:()=>{},
     clearTimeout:()=>{},setTimeout:()=>1,saveSyncQueue:()=>saveQueueResult,
@@ -398,6 +398,23 @@ test('a late transient failure cannot overwrite a newer queued value',async()=>{
   pending.reject(Object.assign(new Error('offline'),{code:'NETWORK_ERROR'}));
   await flushing;
   assert.equal(h.syncQueue['users/TrainerA/bio'].data,'new');
+});
+
+test('queue completion refreshes legacy UI once and preserves canonical and retry refreshes',async()=>{
+  for(const [eligible,offline,expected] of [[false,false,2],[true,false,3],[false,true,1],[true,true,1]]){
+    const h=queueRuntimeHarness({setAdapter:async()=>{if(offline)throw Error('offline');}});
+    h.accountSyncUiState={eligible};
+    const dots=[],refreshes=[],timers=[];
+    h.document={getElementById:()=>({classList:{toggle:(_name,show)=>dots.push(show)}})};
+    h.refreshSyncUi=()=>refreshes.push(Object.keys(h.syncQueue).length);
+    h.setTimeout=(_fn,ms)=>timers.push(ms);
+    vm.runInContext(between('function showSyncDot','window.addEventListener(\'online\''),h);
+    h.syncQueue['users/TrainerA/lastSeen']={kind:'set',path:'users/TrainerA/lastSeen',data:10,ts:1};
+    await h.flushSyncQueue();
+    assert.deepEqual(dots,offline?[]:[false]);
+    assert.deepEqual(timers,offline?[5000]:[]);
+    assert.deepEqual(refreshes,Array(expected).fill(offline?1:0));
+  }
 });
 
 test('a failed atomic list patch retries idempotently without widening its root',async()=>{
