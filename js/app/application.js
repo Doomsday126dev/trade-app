@@ -20704,7 +20704,8 @@ async function previewPreservedFavorites(candidateIds){
         const header=table.createTHead().insertRow();header.append(element('th',i18nCore.t('wantEditor.pokemon')));
         // Catalog rows can change between draws. Share lookup work only
         // while building these headers synchronously.
-        const avatarLookup={};
+        // Small groups can finish before the index pays for its construction.
+        const avatarLookup=columns.length>=6?{}:undefined;
         for(const member of columns){
           const th=element('th',''),trainer=open(member),name=element('span','','matrix-name');
           th.scope='col';
