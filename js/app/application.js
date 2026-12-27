@@ -10563,9 +10563,13 @@ async function requestProductShareImage(deliver){
         if(backgroundRuntimeLoading)await loading;
         else{await loading;await backgroundRuntimeLoading;}
         if(!current())return;
-        if(!productShareSnapshotCurrent())refreshProductShare({restoring:true});
       }
-      if(!productShareSnapshotCurrent()||!productShareSnapshot.length)return;
+      if(!productShareSnapshotCurrent()){
+        if(!loading)return;
+        refreshProductShare({restoring:true});
+        if(!productShareSnapshotCurrent())return;
+      }
+      if(!productShareSnapshot.length)return;
       const entries=accountSyncClone(productShareSnapshot),selections=new Map(productShareBackgroundSelections);
       const snapshot=JSON.stringify(entries);
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
