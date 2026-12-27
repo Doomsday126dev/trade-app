@@ -262,6 +262,20 @@ test('saved size and Lucky changes keep the current identity and refresh stale e
   await page.keyboard.press('Space');
   await expect(lucky).not.toBeChecked();
   expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
+  // A stale label must force the full identity refresh on Lucky too.
+  const name=page.locator('#combined-identity-name');
+  const savedName=await name.textContent();
+  await name.evaluate(node=>{node.textContent='Stale identity';});
+  await page.keyboard.press('Space');
+  await expect(lucky).toBeChecked();
+  await expect(lucky).toBeFocused();
+  await expect(name).toHaveText(savedName);
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(lucky).not.toBeChecked();
+  await expect(note).toHaveValue('Keep this draft');
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
   await radio.focus();
   await page.evaluate(()=>{
     document.getElementById('combined-identity-release').textContent='Old release';
@@ -277,7 +291,7 @@ test('saved size and Lucky changes keep the current identity and refresh stale e
   await expect(page.locator('#combined-identity-release')).toBeHidden();
   await expect(page.locator('#combined-identity-form')).toBeHidden();
   await expect(page.locator('.combined-priority-field')).toBeVisible();
-  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(2);
   await page.keyboard.press('Escape');
   await expect(page.locator(modal)).toBeHidden();
 });
