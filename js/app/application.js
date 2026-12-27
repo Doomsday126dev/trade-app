@@ -1550,13 +1550,63 @@ function cancelCombinedEditor(){
   document.getElementById('combined-save').disabled=false;document.getElementById('wants-remove').hidden=false;document.getElementById('combined-error').textContent='';
   renderCombinedBackgroundHelp();document.getElementById('combined-background-add-more').focus();
 }
+// With no background selected, the batch toggle changes the trade context
+// but not the reviewed identity. Keep the full refresh for uncertain drafts.
+function currentBatchIdentity(draft,select){
+  const input=document.getElementById('combined-name'),name=input?.value;
+  const field=document.getElementById('combined-name-field'),host=document.getElementById('combined-identity');
+  const art=document.getElementById('combined-identity-art'),preview=combinedArtwork.get(draft);
+  const toggle=document.getElementById('combined-background-batch-toggle');
+  if(!name||name!==draft.reviewedName||input.readOnly||draft.backgroundAddOrigin||draft.owner!==cur||
+     !draft.uid||draft.uid!==auth?.currentUser?.uid||draft.sessionGeneration!==_sessionTransientGeneration||
+     _modalActiveId!=='combined-editor-modal'||!document.getElementById('combined-editor-modal')?.classList.contains('open')||
+     !accountSyncProjectionReady()||!backgroundCatalogueReady()||backgroundOwnerRuntime?.paused||
+     (backgroundOwnerRuntime&&(backgroundOwnerRuntime.uid!==draft.uid||backgroundOwnerRuntime.generation!==draft.sessionGeneration))||
+     !Array.isArray(draft.backgroundChoices)||draft.backgroundChoices.length<2||!draft.backgroundCatalogId||
+     select.value||select.disabled||!Array.isArray(draft.backgroundSelection)||draft.backgroundSelection.length||
+     !toggle||toggle.hidden||toggle.disabled||document.getElementById('combined-background-field')?.hidden||
+     !field?.hidden||field.dataset.editing||!host||host.classList.contains('choosing')||!preview?.image?.isConnected||
+     preview.image!==art?.firstElementChild||art.style.backgroundImage)return null;
+  const locale=i18nCore.getLocale();
+  // A picker without the same locale snapshot needs its own refresh path.
+  if(typeof wantsPickerLocale==='undefined'||wantsPickerLocale!==locale)return null;
+  const entry=wantsPickerItems.find(item=>item.name===name);
+  if(!entry?.no||entry.catalogId!==draft.backgroundCatalogId||maxPresentationType(entry)||
+     draft.backgroundChoices.some(choice=>choice?.catalogId!==entry.catalogId||choice.shiny))return null;
+  const source=DB.wishlist.find(item=>item.name===name)||LEGENDARY_AVATAR_ENTRIES.find(item=>item.name===name);
+  if(!source||source.no!==entry.no||!isTradeableForWishlist(source)||
+     pokemonCatalogDomain.decorateCatalogEntry(source).catalogId!==entry.catalogId||
+     pokemonDisplayName(source)!==entry.dn||String(art.dataset.dex)!==String(entry.no))return null;
+  const gender=document.getElementById('combined-gender').value;
+  if(document.getElementById('combined-shiny').checked||
+     preview.key!==JSON.stringify([entry.no,entry.catalogId,name,gender,entry.dn,false,undefined,locale])||
+     document.getElementById('combined-identity-name').textContent!==maxPresentationName(pokemonDisplayName(entry)||name))return null;
+  const form=document.getElementById('combined-identity-form'),release=document.getElementById('combined-identity-release');
+  const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
+  // Only reuse a priority choice that is already valid for a plain want.
+  const special=priorityValueDomain.isSpecialTradeWant(entry);
+  if(!form?.hidden||form.childElementCount||!release?.hidden||release.textContent||!none||
+     document.getElementById('combined-change').hidden||!document.querySelector('.combined-priority-field')||
+     ['lucky','xxl','xxs'].some(flag=>document.getElementById('combined-'+flag).checked)||
+     none.hidden===special||
+     (none.hidden&&!document.getElementById('combined-priority').value))return null;
+  return entry;
+}
 function toggleCombinedBackgroundBatch(){
   const draft=combinedEditor;if(!draft||draft.saving||draft.entries.length)return;
-  draft.backgroundBatch=!draft.backgroundBatch;
   const select=document.getElementById('combined-background');
+  const currentEntry=currentBatchIdentity(draft,select);
+  draft.backgroundBatch=!draft.backgroundBatch;
   if(draft.backgroundBatch){draft.backgroundSelection=select.value?[select.value]:[];select.value='';}
   else select.value=draft.backgroundSelection?.[0]||'';
-  renderCombinedBackgroundHelp();
+  if(!currentEntry)return renderCombinedBackgroundHelp();
+  const help=document.getElementById('combined-background-help');
+  if(!help)return;
+  help.textContent='';
+  renderCombinedBackgroundBatch();
+  document.querySelector('.combined-priority-field').hidden=editorSpecial(currentEntry);
+  showSavedWant(currentEntry.name);
+  renderWantContext();
 }
 function setCombinedBackgroundSelection(value,checked){
   const draft=combinedEditor;if(!draft||draft.saving)return;
