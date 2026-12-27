@@ -4267,7 +4267,12 @@ function rerenderPokemonGoSearchLanguageSurfaces(){
   if(cur)renderTrainerGroupResults();
   if(cur&&favoriteBrowseState.selected)renderFavoriteBrowseResults();
   if(cur){const declarations=productDeclarations();renderCombinedList(declarations);renderIntentEntries('',declarations);if(document.getElementById('special-board-modal')?.classList.contains('open'))renderBoardContextualSearch();}
-  if(cur){renderStrings();if(_activeDiff)renderDiffModal();if(_activeTradeMatch)renderTradeMatchModal();renderSafeTransferOutput();}
+  if(cur){
+    renderStrings();
+    if(_activeDiff)renderDiffModal();
+    if(_activeTradeMatch)renderTradeMatchModal();
+    if(document.getElementById('safe-transfer-modal')?.classList.contains('open'))renderSafeTransferOutput();
+  }
   refreshSharedLanguage();
 }
 function refreshSharedLanguage(){
@@ -7975,7 +7980,7 @@ async function changeInterfaceLocale(locale){
     if(document.getElementById('trainer-organizer-modal')?.classList.contains('open'))renderTrainerOrganizer();
     if(document.getElementById('product-share-modal')?.classList.contains('open'))refreshProductShare();
     if(document.getElementById('special-board-modal')?.classList.contains('open'))renderSpecialBoard();
-    renderSafeTransferOutput();
+    if(document.getElementById('safe-transfer-modal')?.classList.contains('open'))renderSafeTransferOutput();
     refreshSyncUi();
   }else if(requestFormOpen())renderRequestLabels();
   else populateLoginUsers(loginUserSuggestionsShouldOpen());
