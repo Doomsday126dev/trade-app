@@ -257,14 +257,10 @@ test('a shared link opens only a compact language picker, including after transl
   });
 
   test('one thousand public wants stay bounded and section copy includes entries beyond the visible page',async({page})=>{
-    const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
+    // These distinct unknown labels produce intentional unavailable art, never speculative sprite URLs.
+    const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`架空ポケモン${String.fromCodePoint(0x4e00+index)}`,'H']));
     wishlist.Snorlax='H';
     await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
-    // Unknown names still produce remote slugs. Give those slots a decodable raster fixture.
-    const syntheticArt=fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-front.png'));
-    await page.route('https://img.pokemondb.net/sprites/home/normal/synthetic-pokemon-*.png',route=>route.fulfill({
-      contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:syntheticArt
-    }));
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__largeSectionCopy=text;}}}));
     await page.goto('./?view=PublicTrainer&list=wishlist');
     const high=page.locator('[data-want-section="H"]');
@@ -283,7 +279,9 @@ test('a shared link opens only a compact language picker, including after transl
     await high.locator('[data-public-share-action="toggle-section"]').click();
     const images=high.locator('.share-pcard img[data-optical-sprite]');
     await images.evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
-    await expect.poll(()=>images.evaluateAll(nodes=>nodes.filter(image=>image.complete&&image.naturalWidth>1).length)).toBe(80);
+    await expect(high.locator('div.public-share-pokemon-mark[role="img"]')).toHaveCount(79);
+    await expect(images).toHaveCount(1);
+    await expect.poll(()=>images.first().evaluate(image=>image.complete&&image.naturalWidth>1)).toBe(true);
     await expect(high.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(0);
     const firstImage=await images.first().elementHandle();
     const more=high.locator('[data-public-share-action="more-section"]');
@@ -295,6 +293,7 @@ test('a shared link opens only a compact language picker, including after transl
     await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
     while(await more.count())await more.click();
     await expect(high.locator('.share-pcard')).toHaveCount(1000);
+    await expect(high.locator('div.public-share-pokemon-mark[role="img"]')).toHaveCount(999);
     await expect(more).toHaveCount(0);
     await expect(high.locator('.share-pcard').nth(960)).toBeFocused();
     expect(await firstImage.evaluate(image=>image.isConnected)).toBe(true);
@@ -302,7 +301,7 @@ test('a shared link opens only a compact language picker, including after transl
     await assertPublicPrivacy(page);
   });
 
-  test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
+  function installOrdinaryPage(page){
     const species=[
       'Bulbasaur','Ivysaur','Venusaur','Charmander','Charmeleon','Charizard','Squirtle','Wartortle','Blastoise','Caterpie',
       'Metapod','Butterfree','Weedle','Kakuna','Beedrill','Pidgey','Pidgeotto','Pidgeot','Rattata','Raticate',
@@ -314,7 +313,36 @@ test('a shared link opens only a compact language picker, including after transl
       'Tentacruel','Geodude','Graveler','Golem','Ponyta','Rapidash','Slowpoke','Slowbro','Magnemite','Magneton','Doduo'
     ];
     const wishlist=Object.fromEntries(species.map(name=>[name,'H']));
-    await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
+    return installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
+  }
+
+  test('healthy public sprites stay mounted when the final card is revealed',async({page})=>{
+    await installOrdinaryPage(page);
+    await page.goto('./?view=PublicTrainer&list=wishlist');
+    const high=page.locator('[data-want-section="H"]');
+    const cards=high.locator('.share-pcard');
+    const images=cards.locator('img[data-optical-sprite]');
+    await expect(cards).toHaveCount(80);
+    await images.evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
+    await expect.poll(()=>images.evaluateAll(nodes=>nodes.filter(image=>image.complete&&image.naturalWidth>1).length)).toBe(80);
+    const first=await images.first().elementHandle();
+    await high.locator('[data-public-share-action="more-section"]').press('Enter');
+    await expect(cards).toHaveCount(81);
+    await expect(cards.nth(80)).toBeFocused();
+    await expect(high.locator('[data-public-share-action="more-section"]')).toHaveCount(0);
+    expect(await first.evaluate(image=>image.isConnected)).toBe(true);
+    await expect(high.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(0);
+  });
+
+  test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
+    const requests=await installOrdinaryPage(page);
+    await page.addInitScript(()=>{
+      window.__spriteLoads=new WeakSet();
+      document.addEventListener('load',event=>{
+        const image=event.target;
+        if(image.matches?.('img.public-share-pokemon-sprite'))window.__spriteLoads.add(image);
+      },true);
+    });
     let unavailable=true;
     const primary='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
     const fallback='https://img.pokemondb.net/sprites/home/normal/pikachu.png';
@@ -334,6 +362,7 @@ test('a shared link opens only a compact language picker, including after transl
     await high.locator('img[data-optical-sprite]').evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
     await expect(pikachu.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(1);
     expect(attempts).toEqual([primary,fallback]);
+    expect(requests.filter(url=>url===primary||url===fallback)).toEqual([primary,fallback]);
     await expect(exhausted).toHaveCount(1);
     unavailable=false;
     await high.locator('[data-public-share-action="more-section"]').press('Enter');
@@ -344,7 +373,8 @@ test('a shared link opens only a compact language picker, including after transl
     await expect(recovered).toHaveAttribute('src',primary);
     await expect.poll(()=>recovered.evaluate(image=>image.complete&&image.naturalWidth>1)).toBe(true);
     await expect(recovered).toHaveAttribute('data-optical-ready','true');
-    expect(attempts.slice(2)).toContain(primary);
+    // A cached response can load without a second route callback. Observe the new DOM image itself.
+    await expect.poll(()=>recovered.evaluate(image=>window.__spriteLoads.has(image))).toBe(true);
     await expect(exhausted).toHaveCount(0);
   });
 
