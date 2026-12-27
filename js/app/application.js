@@ -10215,7 +10215,7 @@ function renderBackgroundTransfer(){
  panel.append(status,actions);
  const active=()=>panel.isConnected&&ownsBackgroundTools(runtime)&&_settingsContext==='account'&&_settingsSection==='data';
  const canImport=()=>!runtime.remoteUnavailable&&!runtime.paused&&!runtime.busy&&!runtime.recovering&&
-   !runtime.repository.snapshot().pending&&!localStorage.getItem('background-transition-v1:'+runtime.uid);
+   !(runtime.repository.hasPending?.()??runtime.repository.snapshot().pending)&&!localStorage.getItem('background-transition-v1:'+runtime.uid);
  const message=(key,values)=>{status.textContent=i18nCore.t(`requests.${key}`,values);};
  const picker=document.createElement('input');
  picker.type='file';picker.hidden=true;picker.id='background-request-file';picker.accept='application/json,.json';
