@@ -293,6 +293,24 @@ test('a shared link opens only a compact language picker, including after transl
     await assertPublicPrivacy(page);
   });
 
+  test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
+    const wishlist=Object.fromEntries(Array.from({length:80},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
+    wishlist.Snorlax='H';
+    await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
+    let unavailable=true;
+    await page.route(/\/(?:143|snorlax)\.png$/i,route=>unavailable?route.abort('connectionreset'):route.fallback());
+    await page.goto('./?view=PublicTrainer&list=wishlist');
+    const high=page.locator('[data-want-section="H"]');
+    const exhausted=high.locator('span.public-share-pokemon-mark[aria-hidden="true"]');
+    await expect(exhausted).toHaveCount(1);
+    unavailable=false;
+    await high.locator('[data-public-share-action="more-section"]').press('Enter');
+    await expect(high.locator('.share-pcard')).toHaveCount(81);
+    await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
+    await expect(exhausted).toHaveCount(0);
+    await expect.poll(()=>high.locator('img[data-optical-sprite]').evaluateAll(images=>images.some(image=>image.complete&&image.naturalWidth>1))).toBe(true);
+  });
+
   test('legacy FT remains inert while public wants copy is localized and scoped',async({page})=>{
     const declaration=(intent,name,p='',extra={})=>({intent,name,category:'wishlist',p,mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false,...extra});
     const declarations=[declaration('lf','Pikachu','H'),declaration('lf','Eevee','', {gender:'f',note:'Public note'}),declaration('ft','Mewtwo','L'),declaration('ft','Mewtwo','M',{shiny:true}),declaration('ft','Charmander','H',{category:'dynamax'})];

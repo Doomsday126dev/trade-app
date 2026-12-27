@@ -493,6 +493,8 @@
       view.bg!==state.backgroundRows||view.type!==state.type||view.query!==state.browse.q||
       view.priority!==state.browse.priority||view.locale!==core().getLocale()||view.gameLocale!==pokemonGoSearchLocale())return false;
     const grid=root.querySelector('.share-pgrid'),count=control.querySelector('.share-section-count');
+    // Retry exhausted sprite URLs on redraw, leaving intentional unavailable artwork alone.
+    if(grid?.querySelector('span.public-share-pokemon-mark[aria-hidden="true"]'))return false;
     const limit=state.sectionLimits[stateKey]||SECTION_PAGE_SIZE;
     if(!grid||!count||root.querySelector('.share-section-more')!==control||section.key!==control.dataset.sectionKey||
       previousCount!==limit||previousCount>=section.entries.length||state.collapsedSections.has(stateKey))return false;
