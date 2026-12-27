@@ -3312,8 +3312,7 @@ function queueSync(path,data){
     toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);
     return false;
   }
-  showSyncDot(true);
-  refreshSyncUi();
+  showSyncDot(true,{verifyReceipt:true});
   if(firebaseAuthConfigured()&&auth&&!auth.currentUser)warnLocalOnlyMode();
   clearTimeout(syncFlushTimer);
   syncFlushTimer=setTimeout(flushSyncQueue,250);
@@ -3354,8 +3353,7 @@ function queueMyListUpdate(type,u,patch){
     syncQueue=previousQueue;
     return Object.freeze({ok:false,status:'persistence_failed',changed,errorCode:saved.error?.code||'storage/queue-save-failed'});
   }
-  showSyncDot(true);
-  refreshSyncUi();
+  showSyncDot(true,{verifyReceipt:true});
   clearTimeout(syncFlushTimer);
   syncFlushTimer=setTimeout(flushSyncQueue,250);
   return Object.freeze({ok:true,status:'queued',changed});
@@ -3452,7 +3450,12 @@ async function flushSyncQueue(){
   else syncFlushTimer=setTimeout(flushSyncQueue,5000);
   refreshSyncUi();
 }
-function showSyncDot(show){document.getElementById('sqd')?.classList.toggle('show',show);refreshSyncUi();}
+function showSyncDot(show,{verifyReceipt=false}={}){
+  document.getElementById('sqd')?.classList.toggle('show',show);
+  refreshSyncUi();
+  // A pending local receipt can need a second journal check after enqueue.
+  if(verifyReceipt&&accountSyncUiState?.eligible&&document.getElementById('want-local-note'))refreshSyncUi();
+}
 window.addEventListener('online',()=>{
   reportGoogleLink({refresh:true});
   if(fbOn)flushSyncQueue();managedAccountSyncRuntime?.controller?.drain?.();
@@ -5841,7 +5844,7 @@ function queueAccountSyncProfileFields(username,profile){
   syncQueue=nextQueue;
   const saved=saveSyncQueue();
   if(!saved.ok){syncQueue=previousQueue;toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);return false;}
-  showSyncDot(true);refreshSyncUi();clearTimeout(syncFlushTimer);syncFlushTimer=setTimeout(flushSyncQueue,250);return true;
+  showSyncDot(true,{verifyReceipt:true});clearTimeout(syncFlushTimer);syncFlushTimer=setTimeout(flushSyncQueue,250);return true;
 }
 function acknowledgeAccountSyncProfileFields(username,fields){
   const name=String(username||''),rootPath=`users/${name}`,rootItem=syncQueue[rootPath];
