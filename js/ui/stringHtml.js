@@ -1180,7 +1180,7 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
     }
     sync();
   }
-  function attachBrowse({state,rows,render,compare,anonymous}){
+  function attachBrowse({state,rows,render,compare,anonymous,foldSections}){
     const tabsHost=document.getElementById('share-list-tabs');
     const out=document.getElementById('share-list-out');
     let root=document.getElementById('aw-browse');
@@ -1213,9 +1213,14 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
       fold.textContent=t([...toggles].some(b=>b.getAttribute('aria-expanded')==='true')?'order.collapse':'order.expand');
     }
     fold.onclick=()=>{
+      if(foldSections&&!fold.isConnected)return;
       const collapse=!!out.querySelector('.share-section-toggle[aria-expanded="true"]');
       const keys=[...out.querySelectorAll('.share-section-toggle')].filter(b=>(b.getAttribute('aria-expanded')==='true')===collapse).map(b=>b.closest('section').dataset.wantSection);
-      for(const key of keys)[...out.querySelectorAll('.share-section-toggle')].find(b=>b.closest('section').dataset.wantSection===key)?.click();
+      if(foldSections){
+        if(keys.length)foldSections(keys,collapse);
+      }else{
+        for(const key of keys)[...out.querySelectorAll('.share-section-toggle')].find(b=>b.closest('section').dataset.wantSection===key)?.click();
+      }
       syncFold();
     };
     root.append(fold);

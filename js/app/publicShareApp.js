@@ -289,7 +289,20 @@
     wants.sharedHeader();
     wants.attachBrowse({state:state.browse,rows:list,anonymous:true,
       compare:()=>wants.continueInApp(snapshot.username,state.type,state.browse),
+      foldSections:(keys,collapse)=>{
+        if(!state.snapshot||state.snapshot!==snapshot)return;
+        for(const key of keys){
+          const stateKey=`${state.type}:${key}`;
+          if(collapse)state.collapsedSections.add(stateKey);else state.collapsedSections.delete(stateKey);
+        }
+        renderSectionAndFocus(keys.at(-1),-1);
+      },
       render:filtered=>renderSections(filtered)});
+  }
+  function renderSectionAndFocus(sectionKey,previousCount){
+    renderList(state.snapshot);
+    const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
+    wants.focusSharedSection(section,previousCount);
   }
   function renderSections(list){
     const out=document.getElementById('share-list-out');if(!out)return;
@@ -484,10 +497,7 @@
       if(control.dataset.publicShareAction==='toggle-section'){
         if(state.collapsedSections.has(stateKey))state.collapsedSections.delete(stateKey);else state.collapsedSections.add(stateKey);
       }else state.sectionLimits[stateKey]=(state.sectionLimits[stateKey]||SECTION_PAGE_SIZE)+SECTION_PAGE_SIZE;
-      const sectionKey=control.dataset.sectionKey;
-      renderList(state.snapshot);
-      const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
-      wants.focusSharedSection(section,previousCount);
+      renderSectionAndFocus(control.dataset.sectionKey,previousCount);
     }
     if(control.dataset.publicShareAction==='list'&&LIST_TYPES.includes(control.dataset.listType)&&state.snapshot){
       state.type=control.dataset.listType;
