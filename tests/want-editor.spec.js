@@ -260,6 +260,48 @@ for(const activation of ['pointer','keyboard','simulated non-focusing pointer'])
   expect(await entities(page)).toEqual(before);
 });
 
+test('saved editor opens with one availability pass and restores stale controls',async({page})=>{
+  const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+  const spriteFixtures=new Map([[home,fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'))]]);
+  await install(page,null,{spriteFixtures});
+  const trigger=page.locator('.wants-row[data-name="Pikachu"] .wants-name').first();
+  const art=page.locator('#combined-identity-art img');
+  await page.evaluate(()=>{
+    window.__availabilityPasses=0;
+    const refresh=refreshCombinedShinyAvailability;
+    refreshCombinedShinyAvailability=()=>{window.__availabilityPasses++;refresh();};
+    document.getElementById('combined-identity-release').textContent='Old release';
+    document.getElementById('combined-identity-release').hidden=false;
+    document.getElementById('combined-identity-form').hidden=false;
+    document.querySelector('.combined-priority-field').hidden=true;
+    document.getElementById('combined-shiny').disabled=true;
+    document.getElementById('combined-xxl').checked=true;
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  await expect(page.locator('#combined-shiny')).toBeEnabled();
+  await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await expect(page.locator('#combined-identity-release')).toBeEmpty();
+  await expect(page.locator('#combined-identity-form')).toBeHidden();
+  await expect.poll(()=>art.evaluate(img=>img.naturalWidth>1?img.currentSrc:'')).toBe(home);
+  await expect(art).toHaveAttribute('data-catalog-id','pokemon:25:standard:legacy:Pikachu');
+  expect(await page.evaluate(()=>window.__availabilityPasses)).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await page.evaluate(()=>{
+    window.__availabilityPasses=0;
+    document.getElementById('combined-shiny').checked=true;
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-shiny')).not.toBeChecked();
+  expect(await page.evaluate(()=>window.__availabilityPasses)).toBe(2);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
 test('editor focus survives row replacement/removal and programmatic or keyboard quick-add',async({page})=>{
   await install(page);
   await edit(page,'Rotom');await priority(page,'H');await save(page);await expect(page.locator('#wants-add-name')).toBeFocused();
