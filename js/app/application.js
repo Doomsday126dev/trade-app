@@ -10229,11 +10229,12 @@ function exportFullProductFormat(format){
   const entries=productShareEntriesIfCurrent();
   if(!entries){refreshProductShare();toast(i18nCore.t('share.publicationPending'));return;}
   const visible=document.querySelector('#product-share-preview pre');
-  if(visible&&visible.textContent!==productShareTextFor(format,entries)){
+  const expected=visible?.textContent;
+  if(visible&&expected!==productShareTextFor(format,entries)){
     refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;
   }
-  if(format==='markdown')void exportMyListMarkdown({isCurrent:productShareCopyGuard(format,entries)});
-  else if(format==='csv')exportMyListCSV();
+  if(format==='markdown')void exportMyListMarkdown({isCurrent:productShareCopyGuard(format,entries,expected),expected});
+  else if(format==='csv')downloadProductCsv(expected);
 }
 function refreshProductShareSearch(){
   const host=document.getElementById('share-search-output');
@@ -10252,8 +10253,8 @@ function productShareEntriesIfCurrent(){
 function productShareSnapshotCurrent(){
   return productShareEntriesIfCurrent()!==null;
 }
-function productShareCopyGuard(mode,entries){
-  const attempt=publicLinkAttempt,snapshot=productShareTextFor(mode,entries);
+function productShareCopyGuard(mode,entries,expected){
+  const attempt=publicLinkAttempt,snapshot=expected??productShareTextFor(mode,entries);
   return ()=>{
     if(attempt!==publicLinkAttempt||mode!==productShareMode||!document.getElementById('product-share-modal').classList.contains('open'))return false;
     const current=productShareEntriesIfCurrent();
@@ -16795,9 +16796,10 @@ function productTextRowsFor(entries){
     shiny:e.shiny===true,lucky:e.lucky===true,xxl:e.xxl===true,xxs:e.xxs===true,gender:e.gender||'',variant:e.mod||'',note:e.note||''
   }));
 }
-async function exportMyListMarkdown({isCurrent=()=>true}={}){
+async function exportMyListMarkdown({isCurrent=()=>true,expected}={}){
   const entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
   const text=productMarkdownText(entries);
+  if(expected!==undefined&&text!==expected){refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;}
   try{await copyText(text,{isCurrent});if(isCurrent())toast(i18nCore.t('export.markdownCopied'));}
   catch{if(isCurrent())toast(i18nCore.t('strings.copyFailed'));}
 }
@@ -16806,8 +16808,12 @@ function productMarkdownText(entries){
   return ['## '+cur,...[profile.friendCode,profile.discord,profile.bio].filter(Boolean),'','### '+i18nCore.t('wants.title'),...entries.map(e=>'- '+[e.name,e.background,e.priority,e.shiny?'✨':'',e.gender==='f'?'♀':e.gender==='m'?'♂':'',e.lucky?i18nCore.t('myList.lucky'):'',e.xxl?'XXL':'',e.xxs?'XXS':'',e.variant,e.note].filter(Boolean).join(' · '))].join('\n');
 }
 function exportMyListCSV(){
+  downloadProductCsv();
+}
+function downloadProductCsv(expected){
   const entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
   const csv=productCsvText(entries);
+  if(expected!==undefined&&csv!==expected){refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;}
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=`pogo-${safeFilePart(cur)}-wants.csv`;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);

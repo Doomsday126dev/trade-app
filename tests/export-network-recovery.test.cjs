@@ -5,6 +5,32 @@ const vm=require('node:vm');
 const app=fs.readFileSync(require('node:path').join(__dirname,'../js/app/application.js'),'utf8');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 function section(source,start,end){return source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));}
+test('full exports stop when a second projection differs from the visible preview',async()=>{
+  for(const format of ['markdown','csv']){
+    const entries=[{name:'Bulbasaur',category:'wishlist',p:'H',note:'preview'}];
+    const events=[];
+    const preview={textContent:''};
+    const ctx=vm.createContext({
+      cur:'Tester',productShareOwner:'Tester',productShareOwnerUid:'uid',auth:{currentUser:{uid:'uid'}},
+      productShareScope:'full',productShareMode:format,productShareSnapshot:structuredClone(entries),
+      allData:{users:{}},i18nCore:{t:key=>key},
+      productScopeEntries:()=>entries,
+      productDeclarations:()=>({entries:[{...entries[0],note:'changed'}]}),
+      document:{querySelector:()=>preview,getElementById:()=>({classList:{contains:()=>true}})},
+      refreshProductShare:()=>events.push('refresh'),toast:key=>events.push(key),
+      copyText:async()=>events.push('copy'),Blob:class{},URL:{createObjectURL:()=>events.push('download')}
+    });
+    vm.runInContext(section(app,'function productShareCategoryLabel(','function productShareDescription('),ctx);
+    vm.runInContext(section(app,'function exportFullProductFormat(','function refreshProductShareSearch('),ctx);
+    vm.runInContext(section(app,'function productShareEntriesIfCurrent(','async function copyProductShareText('),ctx);
+    vm.runInContext(section(app,'function productShareTextFor(','function previewProductShareOutput('),ctx);
+    vm.runInContext(section(app,'function productTextRows(){','function clearPublicLinkFeedback('),ctx);
+    preview.textContent=ctx.productShareTextFor(format,entries);
+    ctx.exportFullProductFormat(format);
+    await Promise.resolve();
+    assert.deepEqual(events,['refresh','share.reviewChanges'],format);
+  }
+});
 test('CSV and Markdown preserve category and reuse localized preview category labels',async()=>{
   let copied='';
   const entries=['wishlist','dynamax','gmax'].map(category=>({name:'Bulbasaur',dn:'Bulbasaur',category,no:1,p:'H'}));
