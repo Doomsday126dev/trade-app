@@ -1173,8 +1173,16 @@ async function removeWantsGroups(keys,opener){
   wantsRemovalBusy=true;tell('removal.working');
   document.querySelectorAll('.wants-remove-direct,#wants-remove-selected').forEach(button=>button.disabled=true);
   try{
+    let backgroundKeys;
     for(const group of groups)for(const entry of group){
-      if(entry.isBackgroundV2){if(!backgrounds.some(item=>item.key===entry.key))backgrounds.push({key:entry.key,revision:entry.revision});continue;}
+      if(entry.isBackgroundV2){
+        backgroundKeys??=new Set();
+        if(!backgroundKeys.has(entry.key)){
+          backgroundKeys.add(entry.key);
+          backgrounds.push({key:entry.key,revision:entry.revision});
+        }
+        continue;
+      }
       for(const source of [entry,...entry.aliases||[]]){
         const entity=combinedSourceEntity(source);
         if(!entity||entity.ownerUid!==uid)throw Error('source-changed');
