@@ -1,6 +1,7 @@
 (function(global){
   const root=global.PogoData=global.PogoData||{};
   const VERSION=3;
+  const originalParse=JSON.parse,originalStringify=JSON.stringify;
   const PREFIX='pogoTrainerHistory_v1:';
   const MAX_TAGS=24;
   const MAX_TAGS_PER_FAVORITE=24;
@@ -100,7 +101,7 @@
       if(payloadBytes>MAX_SNAPSHOT_BYTES)return null;
       return{record:{seenAt,snapshot,targetUid:String(value?.targetUid||'')},payloadBytes};
     }
-    function normalize(value,{parsed=false,organizationOnly=false}={}){
+    function normalize(value,{parsed=false,organizationOnly=false,snapshotBytes}={}){
       const state=empty(identity),source=value&&typeof value==='object'?value:{};
       const sameOwner=source.owner?.uid===identity.uid&&source.owner?.username===identity.username;
       if(!sameOwner)return state;
@@ -128,26 +129,36 @@
       let historyBytes=0;
       const retained=new Set([...state.favorites,...state.recent].map(item=>item.key));
       for(const item of Object.entries(plainObject(source.snapshots)).filter(([key])=>retained.has(key)).map(([key,value])=>({key,...value})).sort((a,b)=>b.seenAt-a.seenAt)){
-        const clean=cleanSnapshot(plainObject(source.snapshots)[item.key]);
+        const sourceRecord=plainObject(source.snapshots)[item.key];
+        const cachedBytes=parsed?undefined:snapshotBytes?.get(sourceRecord);
+        const clean=cachedBytes===undefined?cleanSnapshot(sourceRecord):{record:sourceRecord,payloadBytes:cachedBytes};
         if(!clean)continue;
         const {record,payloadBytes}=clean;
-        // Only parsed JSON has stable payload bytes. Live inputs may have
-        // getters or toJSON hooks, so writes still serialize the whole record.
-        const bytes=parsed
+        // Live inputs may have getters or toJSON hooks. Only reuse the size
+        // of a record parsed during this same organization projection.
+        const bytes=parsed||cachedBytes!==undefined
           ?payloadBytes+utf8ByteLength(JSON.stringify({...record,snapshot:null}))-'null'.length
           :utf8ByteLength(JSON.stringify(record));
-        if(historyBytes+bytes<=MAX_HISTORY_BYTES){state.snapshots[item.key]=record;historyBytes+=bytes;}
+        if(historyBytes+bytes<=MAX_HISTORY_BYTES){
+          state.snapshots[item.key]=record;
+          historyBytes+=bytes;
+          if(parsed)snapshotBytes?.set(record,payloadBytes);
+        }
       }
       return state;
     }
-    function write(value){const clean=normalize({...value,version:VERSION,owner:{uid:identity.uid,username:identity.username}});storage.setItem(key,JSON.stringify(clean));return clean;}
-    function readState(organizationOnly){
+    function write(value,snapshotBytes){
+      const clean=normalize({...value,version:VERSION,owner:{uid:identity.uid,username:identity.username}},{snapshotBytes});
+      storage.setItem(key,JSON.stringify(clean));
+      return clean;
+    }
+    function readState(organizationOnly,snapshotBytes){
       try{
         const raw=JSON.parse(storage.getItem(key)||'null');
         const versions=[raw?.version,raw?.schemaVersion,raw?.migrationVersion].filter(value=>Number.isFinite(Number(value))).map(Number);
         if(versions.some(version=>version>VERSION))return empty(identity);
         const migrationNeeded=raw&&raw.owner?.uid===identity.uid&&raw.owner?.username===identity.username&&(raw.version!==VERSION||raw.schemaVersion!==VERSION||raw.migrationVersion!==VERSION);
-        const state=normalize(raw,{parsed:true,organizationOnly:organizationOnly&&!migrationNeeded});
+        const state=normalize(raw,{parsed:true,organizationOnly:organizationOnly&&!migrationNeeded,snapshotBytes});
         if(migrationNeeded){try{storage.setItem(key,JSON.stringify(state));}catch{} }
         return state;
       }catch{return empty(identity);}
@@ -268,7 +279,11 @@
         // Keep the exact bytes before normalization/projection can prune history.
         // Never merge this archive back: canonical tombstones remain authoritative.
         if(raw!==null&&storage.getItem(retainedKey)===null)storage.setItem(retainedKey,raw);
-        const state=read(),canonical=Array.isArray(favorites)?favorites:[];
+        // Only favorites and tags change here. Keep parsed snapshot sizes
+        // within this call, and revalidate when serialization can be custom.
+        const snapshotBytes=JSON.parse===originalParse&&JSON.stringify===originalStringify&&
+          !Object.prototype.toJSON&&!Array.prototype.toJSON?new Map():undefined;
+        const state=readState(false,snapshotBytes),canonical=Array.isArray(favorites)?favorites:[];
         // Once the account-sync listener is authoritative, this device-local
         // projection must mirror it exactly. Older unresolved favorites remain
         // available through the migration/recovery evidence; merging them back
@@ -276,7 +291,7 @@
         // client while still reporting a healthy sync state.
         state.tags=plainObject(tags);
         state.favorites=canonical;
-        return{ok:true,state:write(state)};
+        return{ok:true,state:write(state,snapshotBytes)};
       },
       filterFavorites({query='',tagIds=[]}={},history){
         const state=history?.owner?.uid===identity.uid&&history.owner.username===identity.username?history:read();
