@@ -8205,7 +8205,12 @@ function renderTrainerGroupResults({expired=false}={}){
   const prior=expired&&comparing?trainerGroupViews.get(host)?.controls?.():null;
   const focused=expired&&host.contains(document.activeElement);
   host.querySelector('.prep-summary')?.release?.();
-  const model=trainerGroupModel(comparing?'all':trainerGroupState.scope);
+  // The expiry timer clears every live record. Only the roster is needed
+  // to show unavailable trainers and offer a refresh, even with damaged history.
+  const roster=expired&&!trainerGroupState.records.length?ensureTrainerHistoryStore()?.readOrganization?.():null;
+  const model=roster
+    ?tradeListComparisonDomain.groupWants(trainerGroupMembers(roster).map(item=>({...item,status:'unavailable'})),{skipUnavailableChanges:true})
+    :trainerGroupModel(comparing?'all':trainerGroupState.scope);
   const view={review:trainerGroupReviewSignature(model),expired,prior};
   trainerGroupViews.set(host,view);
   const reviewOpen=host.querySelector('.group-review')?.open,searchOpen=host.querySelector('.contextual-details')?.open;

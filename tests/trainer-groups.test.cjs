@@ -221,6 +221,59 @@ test('active published backgrounds remain separate in groups and exact lookup',(
   assert.equal(wantsChanges([a],[b]).added.length,1);
 });
 
+test('expiry with no live records shows unavailable trainers even with damaged saved wants',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),{window});
+  let saved,writes=0;
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({
+    identity:{uid:'owner',username:'Owner'},
+    storage:{getItem:()=>saved,setItem(key,value){writes++;saved=value}}
+  });
+  store.saveFavoriteOrganization('Alice',{targetUid:'target'});
+  const host={innerHTML:'',querySelector:()=>null,contains:()=>false};
+  const context=vm.createContext({
+    window:{},cur:'Owner',auth:{currentUser:{uid:'owner'}},
+    trainerGroupState:{id:'favorites',busy:false,records:[],generation:1},
+    trainerGroupViews:new Map(),document:{getElementById:()=>host},
+    ensureTrainerHistoryStore:()=>store,tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    groupText:String,escHtml:String,escAttr:String,i18nCore:{getLocale:()=>'en'},
+    groupWantRow:()=>assert.fail('Expired review must not show wants'),
+    trainerGroupModel:()=>assert.fail('Expired review must not project saved wants')
+  });
+  const functions=['trainerGroupMembers','groupChangeLabel','groupMemberStatus','groupUpdateCount',
+    'trainerGroupReviewSignature','renderTrainerGroupResults'];
+  vm.runInContext(functions.map(appFunction).join('\n'),context);
+  let model;
+  context.window.ApriPrep={group:(host,value)=>{model=value}};
+  for(const snapshot of [{declarations:[null]},{lists:{wishlist:{Pikachu:{toString:null}}}}]){
+    assert.equal(store.rememberChecked('Alice',snapshot,{seenAt:now,targetUid:'target'}).ok,true);
+    const original=saved;
+    writes=0;
+    for(const mode of ['compare','favorites']){
+      context.trainerDiscoveryMode=mode;
+      context.renderTrainerGroupResults({expired:true});
+      assert.match(host.innerHTML,/Alice.*unavailable/);
+      assert.doesNotMatch(host.innerHTML,/data-group-checked-trainer|data-group-action="checked"|Pikachu/);
+      if(mode==='compare'){
+        assert.equal(model.members[0].status,'unavailable');
+        assert.equal(model.members[0].listSnapshot,undefined);
+        assert.equal(model.entries.length,0);
+      }else assert.equal(context.trainerGroupViews.get(host).entries,'[]');
+    }
+    assert.equal(writes,0);
+    assert.equal(saved,original);
+  }
+  let fullReads=0;
+  context.trainerGroupModel=()=>{fullReads++;return{members:[],entries:[]}};
+  context.trainerDiscoveryMode='compare';
+  context.renderTrainerGroupResults();
+  context.trainerGroupState.records=[{key:'alice'}];
+  context.renderTrainerGroupResults({expired:true});
+  context.trainerGroupState.records=[];
+  context.ensureTrainerHistoryStore=()=>({read:store.read});
+  context.renderTrainerGroupResults({expired:true});
+  assert.equal(fullReads,3);
+});
 test('completed group review reuses one date formatter per locale and skips invalid dates',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   let count=0;
