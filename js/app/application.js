@@ -1768,7 +1768,37 @@ async function submitWantsAdd(){
 function setCombinedSize(value){
   document.getElementById('combined-xxl').checked=value==='xxl';
   document.getElementById('combined-xxs').checked=value==='xxs';
-  refreshCombinedSize();renderCombinedPokemonSummary();renderCombinedBackgroundBatch();
+  refreshCombinedSize();
+  // Size alone cannot change a saved ordinary want's identity. Keep the full
+  // summary for new, ambiguous or stale drafts and for other catalog lanes.
+  const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
+  const host=document.getElementById('combined-identity'),field=document.getElementById('combined-name-field');
+  const art=document.getElementById('combined-identity-art');
+  const preview=combinedArtwork.get(draft);
+  const saved=host&&entry&&draft.entries.length===1&&entry.category==='wishlist'&&!entry.isBackgroundV2&&
+    draft.owner===cur&&draft.uid===auth?.currentUser?.uid&&draft.sessionGeneration===_sessionTransientGeneration&&
+    !draft.saving&&!draft.backgroundBatch&&!draft.backgroundAddOrigin&&input?.readOnly&&input.value===entry.name&&
+    field?.hidden&&!field.dataset.editing&&!document.getElementById('combined-background').value&&
+    preview?.image&&preview.image===art?.firstElementChild&&preview.image.isConnected;
+  const row=saved&&DB.wishlist.find(item=>item.name===input.value);
+  let unchanged=false;
+  if(row&&isTradeableForWishlist(row)){
+    const {catalogId}=pokemonCatalogDomain.decorateCatalogEntry(row);
+    const display=pokemonDisplayName(row),gender=document.getElementById('combined-gender').value;
+    const shiny=document.getElementById('combined-shiny').checked;
+    const form=document.getElementById('combined-identity-form'),release=document.getElementById('combined-identity-release');
+    const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
+    unchanged=!shiny&&!maxPresentationType(entry)&&!editorSpecial({name:row.name,no:row.no})&&
+      preview.key===JSON.stringify([row.no,catalogId,input.value,gender,display,shiny,entry.category,i18nCore.getLocale()])&&
+      document.getElementById('combined-identity-name').textContent===maxPresentationName(display||input.value)&&
+      !art.style.backgroundImage&&form.hidden&&!form.childElementCount&&release.hidden&&!release.textContent&&
+      !none?.hidden&&document.getElementById('combined-change').hidden&&
+      !document.querySelector('.combined-priority-field').hidden&&
+      !host.classList.contains('choosing');
+  }
+  if(unchanged){showSavedWant(input.value);renderWantContext();}
+  else renderCombinedPokemonSummary();
+  renderCombinedBackgroundBatch();
 }
 function refreshCombinedSize(){
   const xxl=document.getElementById('combined-xxl').checked,xxs=document.getElementById('combined-xxs').checked;

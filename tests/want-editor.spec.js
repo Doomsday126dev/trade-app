@@ -220,6 +220,47 @@ test('changing a Normal type refreshes the tile and session reset clears the las
   await expect(page.locator('#wants-remove')).not.toHaveAttribute('aria-label',/Pikachu/);
 });
 
+test('saved size changes keep the current identity and refresh stale editor controls',async({page})=>{
+  await page.route(/\/25\.png(?:\?|$)/,route=>route.fulfill({
+    path:path.join(__dirname,'fixtures/art/pikachu-normal.png'),contentType:'image/png'
+  }));
+  await install(page);
+  await edit(page,'Pikachu');
+  const radio=page.locator('input[name="combined-size"]:checked');
+  const art=page.locator('#combined-identity-art img');
+  await expect(art).toBeVisible();
+  await page.evaluate(()=>{
+    window.__sizePreview=document.querySelector('#combined-identity-art img');
+    window.__sizeCatalogReads=0;
+    const read=_specialAllItems;
+    _specialAllItems=()=>{window.__sizeCatalogReads++;return read();};
+  });
+  await radio.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(radio).toBeFocused();
+  await expect(page.locator('#combined-xxl')).toBeChecked();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
+  expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await page.evaluate(()=>{
+    document.getElementById('combined-identity-release').textContent='Old release';
+    document.getElementById('combined-identity-release').hidden=false;
+    document.getElementById('combined-identity-form').hidden=false;
+    document.querySelector('.combined-priority-field').hidden=true;
+  });
+  await page.keyboard.press('ArrowRight');
+  await expect(radio).toBeFocused();
+  await expect(page.locator('#combined-xxs')).toBeChecked();
+  await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await expect(page.locator('#combined-identity-release')).toBeEmpty();
+  await expect(page.locator('#combined-identity-release')).toBeHidden();
+  await expect(page.locator('#combined-identity-form')).toBeHidden();
+  await expect(page.locator('.combined-priority-field')).toBeVisible();
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(modal)).toBeHidden();
+});
+
 test('keyboard stays contained, native radio and checkbox selection work, Escape restores the trigger',async({page})=>{
   await install(page);await page.setViewportSize({width:390,height:520});
   const trigger=page.locator('.wants-row[data-name="Rotom"] .wants-name');await trigger.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
