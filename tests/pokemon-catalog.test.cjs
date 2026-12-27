@@ -310,6 +310,51 @@ test('Find by Pokemon keyboard contract traverses and scrolls the full rendered 
   press('Escape');assert.ok(closed);
 });
 
+test('Favorites arrows preserve loaded options and rebuild stale or failed suggestions',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const suggestions=[{dn:'Pikachu'},{dn:'Raichu'}];
+  const state={suggestions,focusIndex:0};
+  const option=index=>{
+    const classes=new Set(index===0?['focused']:[]);
+    return {
+      id:'favorite-browse-option-'+index,dataset:{favoriteIndex:String(index)},
+      classList:{contains:name=>classes.has(name),add:name=>classes.add(name),remove:name=>classes.delete(name)},
+      selected:String(index===0),getAttribute(){return this.selected;},
+      setAttribute(name,value){assert.equal(name,'aria-selected');this.selected=value;}
+    };
+  };
+  const options=suggestions.map((_,index)=>option(index));
+  const box={children:options,querySelector:selector=>selector==='.pc-sprite-placeholder.load-failed'&&box.failed};
+  const input={setAttribute(name,value){this[name]=value;}};
+  const locale={getLocale:()=>'en'};
+  const context=vm.createContext({
+    favoriteBrowseState:state,favoriteBrowseCatalogCache:{locale:'en'},i18nCore:locale,escHtml:String,
+    document:{getElementById:()=>box},revealSelectedSuggestion:()=>{}
+  });
+  const keydown=vm.runInContext(['favoriteBrowseSuggestionHtml','favoriteBrowseKeydown']
+    .map(appFunction).join('\n')+'\nfavoriteBrowseKeydown',context);
+  const press=key=>keydown({key,currentTarget:input,preventDefault(){}});
+  for(const [key,index] of [['ArrowUp',1],['ArrowDown',0]]){
+    press(key);
+    assert.equal(box.innerHTML,undefined);
+    assert.equal(input['aria-activedescendant'],options[index].id);
+    assert.deepEqual(options.map(row=>row.selected),index?['false','true']:['true','false']);
+    assert.deepEqual(options.map(row=>row.classList.contains('focused')),index?[false,true]:[true,false]);
+  }
+  for(const stale of ['failed','locale','selection','count']){
+    state.focusIndex=0;
+    box.children=[option(0),option(1)];
+    box.failed=stale==='failed';
+    locale.getLocale=()=>stale==='locale'?'ja':'en';
+    if(stale==='selection')box.children[1].selected='true';
+    if(stale==='count')box.children.pop();
+    box.innerHTML='';
+    press('ArrowDown');
+    assert.match(box.innerHTML,/id="favorite-browse-option-1" aria-selected="true"/,stale);
+    assert.equal(box.innerHTML.match(/aria-selected="true"/g).length,1);
+  }
+});
+
 test('indexed legacy alias lookups preserve every reviewed stored ID and return independent arrays',()=>{
  const rows=JSON.parse(source('js/domain/pokemonKeys.js').match(/const REVIEWED_PICKER_ALIASES=Object.freeze\((\[.*?\])\);/s)[1]);
  for(const row of rows){

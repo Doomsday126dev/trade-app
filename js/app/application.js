@@ -8793,10 +8793,29 @@ function favoriteBrowseKeydown(event){
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
     if(!favoriteBrowseState.suggestions.length)return;
     event.preventDefault();const delta=event.key==='ArrowDown'?1:-1;
-    favoriteBrowseState.focusIndex=(favoriteBrowseState.focusIndex+delta+favoriteBrowseState.suggestions.length)%favoriteBrowseState.suggestions.length;
+    const previous=favoriteBrowseState.focusIndex;
+    const count=favoriteBrowseState.suggestions.length;
+    const next=(previous+delta+count)%count;
+    favoriteBrowseState.focusIndex=next;
     const box=document.getElementById('favorite-browse-suggestions');
-    box.innerHTML=favoriteBrowseState.suggestions.map(favoriteBrowseSuggestionHtml).join('');
-    const activeId=`favorite-browse-option-${favoriteBrowseState.focusIndex}`;
+    const activeId=`favorite-browse-option-${next}`;
+    const options=box.children;
+    const from=options?.[previous],to=options?.[next];
+    // Keep loaded images mounted while moving focus. A redraw retries exhausted images.
+    if(options?.length===count&&from?.id===`favorite-browse-option-${previous}`&&to?.id===activeId&&
+      from.dataset.favoriteIndex===String(previous)&&to.dataset.favoriteIndex===String(next)&&
+      from.getAttribute('aria-selected')==='true'&&from.classList.contains('focused')&&
+      (from===to||to.getAttribute('aria-selected')==='false'&&!to.classList.contains('focused'))&&
+      favoriteBrowseCatalogCache.locale===i18nCore.getLocale()&&!box.querySelector('.pc-sprite-placeholder.load-failed')){
+      if(from!==to){
+        from.classList.remove('focused');
+        from.setAttribute('aria-selected','false');
+        to.classList.add('focused');
+        to.setAttribute('aria-selected','true');
+      }
+    }else{
+      box.innerHTML=favoriteBrowseState.suggestions.map(favoriteBrowseSuggestionHtml).join('');
+    }
     event.currentTarget.setAttribute('aria-activedescendant',activeId);
     revealSelectedSuggestion(box);return;
   }
