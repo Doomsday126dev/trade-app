@@ -10201,7 +10201,7 @@ async function retryBackgroundDraft(runtime,choice='retry'){
   }
  }
 }
-function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!runtime||runtime.uid!==auth?.currentUser?.uid)return;const url=URL.createObjectURL(new Blob([runtime.repository.exportData({includePending:!!runtime.repository.snapshot().pending})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='background-requests.json';a.click();URL.revokeObjectURL(url);}
+function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!runtime||runtime.uid!==auth?.currentUser?.uid)return;const url=URL.createObjectURL(new Blob([runtime.repository.exportData({includePending:true})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='background-requests.json';a.click();URL.revokeObjectURL(url);}
 // Only an active owner can choose, inspect or apply a backup. Dismissing the
 // settings panel detaches the file input and its review callbacks.
 function renderBackgroundTransfer(){
