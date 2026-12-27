@@ -10700,12 +10700,37 @@ function layoutProductShareImage(entries,measure,limit=8,owner=''){
   }
   return{width,height:y+4,padding,rows,nameFont,detailFont,heading,extra};
 }
+function createImageBackgroundLookup(){
+  let catalog,records,locale,index,lookups=0;
+  return entry=>{
+    if(entry.isBackgroundV2===true||!backgroundCatalogueReady())return productShareBackgroundChoices(entry);
+    const currentLocale=i18nCore.getLocale();
+    if(catalog!==backgroundExportCatalog||records!==backgroundExportCatalog.records||locale!==currentLocale){
+      catalog=backgroundExportCatalog;
+      records=catalog.records;
+      locale=currentLocale;
+      index=undefined;
+      lookups=0;
+    }
+    // The first choice stays on the original path. Repeated legacy lookups
+    // also rebuild the lane's name map, so they benefit sooner than exact IDs.
+    const legacy=!(entry.catalogId||entry.ref?.catalogId);
+    if(index===undefined&&++lookups>=(legacy?2:4)){
+      const supported=Array.isArray(records)&&Object.isFrozen(records)&&
+        Array.from(records).every(record=>record&&Object.isFrozen(record)&&
+          typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string');
+      index=supported?createShareBackgroundIndex():null;
+    }
+    return productShareBackgroundChoices(entry,index);
+  };
+}
 async function renderProductShareImage(entries,owner,selections=new Map(),{category='',style='cards'}={}){
   const canvas=document.createElement('canvas');
   const {width,height,padding,rows,nameFont,detailFont,heading,extra}=layoutProductShareImage(entries,canvas.getContext('2d'),style==='classic'?6:8,owner);
   // Preflight before fetching artwork. Scale down for mobile WebKit, never truncate.
   const scale=[2,1.5,1,.75].find(value=>Math.ceil(width*value)*Math.ceil(height*value)<=12000000&&Math.ceil(height*value)<=16384);
   if(!scale)throw new Error('export.imageTooLarge');
+  const choicesForImage=createImageBackgroundLookup();
   await Promise.all(rows.flatMap(row=>row.items.map(async item=>{
     const {entry}=item;
     const gender=entry.gender||PogoDomain.priorityValues.entryGender(entry.mod);
@@ -10714,7 +10739,7 @@ async function renderProductShareImage(entries,owner,selections=new Map(),{categ
     if(type)item.maxIcon=await loadCanvasImage(maxPresentationIcon(type));
     const selectedId=selections.get(productSelectionKey(entry))||(entry.isBackgroundV2?entry.backgroundId:'');
     if(selectedId){
-      const choice=productShareBackgroundChoices(entry).find(record=>record.id===selectedId);
+      const choice=choicesForImage(entry).find(record=>record.id===selectedId);
       item.background=choice&&await loadCanvasImage(choice.url);
       if(!item.background)throw new Error('export.imageBackgroundUnavailable');
     }
