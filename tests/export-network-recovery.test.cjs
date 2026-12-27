@@ -59,3 +59,32 @@ test('full app readiness rejects missing initialization and failed boot sentinel
   ctx.window.__pogoAppReadyPromise=Promise.resolve(true);await assert.rejects(ctx.confirmFullAppReady(),/did not complete/);
   ctx.window.__pogoBootComplete=true;assert.equal(await ctx.confirmFullAppReady(),true);
 });
+test('clearing share art skips legacy resolution and still resets the preview',()=>{
+  const events=[];
+  const ctx=vm.createContext({
+    productShareSnapshot:[{name:'Bulbasaur',key:'first'}],
+    productShareBackgroundSelections:new Map(),
+    backgroundExportCatalog:{records:[{id:'valid'},{id:'other'}]},
+    backgroundCatalogueReady:()=>true,
+    productShareBackgroundChoices:()=>{
+      events.push('resolve');
+      return ctx.backgroundExportCatalog.records.filter(record=>record.id!=='other');
+    },
+    resetProductShareImage:()=>events.push('reset'),
+    previewProductShareOutput:()=>events.push('preview')
+  });
+  vm.runInContext(section(app,'function selectProductShareBackground(','function renderProductShareBackgroundChoices(')
+    +section(app,'function productSelectionKey(','function productScopeEntries('),ctx);
+  const key=ctx.productSelectionKey(ctx.productShareSnapshot[0]);
+  ctx.selectProductShareBackground(0,'valid');
+  assert.equal(ctx.productShareBackgroundSelections.get(key),'valid');
+  events.length=0;
+  ctx.selectProductShareBackground(0,'');
+  assert.equal(ctx.productShareBackgroundSelections.has(key),false);
+  assert.deepEqual(events,['reset','preview']);
+  ctx.selectProductShareBackground(0,'other');
+  assert.equal(ctx.productShareBackgroundSelections.has(key),false);
+  ctx.backgroundExportCatalog.records.push({id:''});
+  ctx.selectProductShareBackground(0,'');
+  assert.equal(ctx.productShareBackgroundSelections.get(key),'');
+});

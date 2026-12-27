@@ -10364,7 +10364,9 @@ function productShareBackgroundChoices(entry,index){
 }
 function selectProductShareBackground(index,value){
   const entry=productShareSnapshot[index];if(!entry)return;
-  const choice=productShareBackgroundChoices(entry).find(record=>record.id===value);
+  // Clearing a validated selection needs no legacy name lookup. Check live records for synthetic empty IDs.
+  const canSelect=value!==''||(backgroundCatalogueReady()&&backgroundExportCatalog.records.some(record=>record.id===''));
+  const choice=canSelect&&productShareBackgroundChoices(entry).find(record=>record.id===value);
   const key=productSelectionKey(entry);
   if(choice)productShareBackgroundSelections.set(key,choice.id);else productShareBackgroundSelections.delete(key);
   resetProductShareImage();previewProductShareOutput();
