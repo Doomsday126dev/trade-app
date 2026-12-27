@@ -57,22 +57,22 @@
     if(normalizeSpeciesLookup(base)===normalizeSpeciesLookup(englishSpecies))return'';
     return null;
   }
-  let costumeCatalog,costumeLabels;
+  let costumeLabels;
   function costumeDisplayName(entry,{locale='en'}={}){
     const catalog=global.PogoDomain?.costumeSpriteCatalog;
     const record=catalog?.resolve({names:[entry?.name,entry?.displayName]});
     if(!record||[201,327,666,774].includes(record.no)||record.names.some(name=>/\((?:Dynamax|Gigantamax)\)/i.test(name)))return null;
     const primary=record.names[0],english=String(catalogs.en?.[String(record.no)]||'');
     if(!english)return null;
-    // Only the reviewed records can retain labels. Keep live inputs across locale changes.
-    if(catalog!==costumeCatalog){
+    // Allocate slots only after sorting begins. A replaced catalog can be collected.
+    if(costumeLabels&&!costumeLabels.has(catalog)){
       const rows=Array.isArray(catalog.records)?catalog.records.filter(row=>row&&typeof row==='object'&&Object.isFrozen(row)):[];
-      costumeLabels=new WeakMap(rows.map(row=>[row,{last:null}]));
-      costumeCatalog=catalog;
+      const slots=new WeakMap(rows.map(row=>[row,{last:null}]));
+      costumeLabels=new WeakMap([[catalog,slots]]);
     }
     const lang=localeKey(locale),known=structuredEntries[`${record.no}|${primary}`];
     const species=speciesName({no:record.no},lang)||english,candidate=known?.labels?.[lang];
-    const slot=costumeLabels.get(record),prior=slot?.last;
+    const slot=costumeLabels?.get(catalog)?.get(record),prior=slot?.last;
     if(prior?.lang===lang&&prior.primary===primary&&prior.english===english&&prior.species===species&&prior.candidate===candidate)
       return Object.freeze({text:prior.text,status:prior.status,category:'app-specific-costume'});
     const region=primary.match(/^([AGHP])[-_]/)?.[1]||(/^Galarian /.test(primary)?'G':'');
@@ -154,6 +154,7 @@
   // Four immutable locale comparators; no per-comparison Intl allocation.
   const displayCollators=Object.freeze(Object.fromEntries(supported.map(lang=>[lang,new Intl.Collator(lang,{numeric:true,sensitivity:'base'})])));
   function compareDisplay(a,b,{locale='en'}={}){
+    costumeLabels??=new WeakMap();
     return displayCollators[localeKey(locale)].compare(displayName(a,{locale}),displayName(b,{locale}));
   }
 

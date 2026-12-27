@@ -411,6 +411,7 @@ test('costume labels follow catalog availability, locale and updated translation
   const names=w.PogoI18n.pokemonNames,entry={no:25,name:'Pikachu (Libre)'};
   const catalog=w.PogoDomain.costumeSpriteCatalog;
   const read=locale=>names.costumeDisplayName(entry,{locale});
+  assert.equal(names.compareDisplay(entry,entry,{locale:'ja'}),0);
   const japanese=read('ja');
   assert.equal(japanese.text,'マスクド・ピカチュウ');
   assert.ok(Object.isFrozen(japanese));
