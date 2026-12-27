@@ -41,6 +41,27 @@ test('notes and priority belong to the correct side without changing identity',(
   assert.equal(JSON.stringify(summary).includes('Do not show'),false);
   assert.deepEqual(Object.keys(summary).sort(),['availability','both','onlyMine','onlyTheirs']);
 });
+test('profile counts use current lists while Compare keeps both trainers’ notes',()=>{
+  const published=[want({p:'L',note:'Published'}),want({name:'Eevee'})];
+  const h=harness([want({note:'Viewer'}),want({name:'Mew'})],published);
+  const counts=()=>{
+    const {both,onlyMine,onlyTheirs}=h.computeTradeMatchSummary('Other',{countsOnly:true});
+    assert.equal(both[0].myLabels,undefined);
+    return [both.length,onlyMine.length,onlyTheirs.length];
+  };
+  assert.deepEqual(counts(),[1,1,1]);
+  published[1]=want({name:'Mew'});
+  assert.deepEqual(counts(),[2,0,0]);
+  const match=h.computeTradeMatchSummary('Other').both[0];
+  assert.equal(match.myLabels[0].note,'Viewer');
+  assert.equal(match.theirLabels[0].note,'Published');
+});
+test('profile counts preserve legacy note conversion on either side',()=>{
+  const malformed=want({note:{toString(){throw new Error('invalid note');}}});
+  for(const h of [harness([malformed],[]),harness([],[malformed])]){
+    assert.throws(()=>h.computeTradeMatchSummary('Other',{countsOnly:true}),/invalid note/);
+  }
+});
 test('different exact qualifiers stay in separate groups; only same-form conflicts get the cue',()=>{
   for(const [a,b,sameForm] of [
     [{xxl:true},{xxs:true},true],[{shiny:true},{},true],[{lucky:true},{},true],
