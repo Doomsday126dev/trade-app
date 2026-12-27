@@ -8096,13 +8096,30 @@ function trainerGroupMembers(state){
 function trainerGroupRecord(item){
   return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
 }
-function trainerGroupModel(scope=trainerGroupState.scope){
+function trainerGroupModel(scope=trainerGroupState.scope,reviewOnly=false){
   const state=ensureTrainerHistoryStore()?.read();
-  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+  const members=trainerGroupMembers(state).map(item=>{
     const record=trainerGroupRecord(item);
     const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
     return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
-  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  });
+  if(reviewOnly){
+    // Project saved lists before checking freshness. Unexpected rows still
+    // need the full comparison to catch failures before history is written.
+    const scalar=v=>v==null||typeof v==='string'||typeof v==='number'||typeof v==='boolean';
+    const valid=rows=>{
+      if(rows===undefined)return true;
+      if(!Array.isArray(rows))return false;
+      for(const row of rows)if(!row||typeof row.name!=='string'||!scalar(row.key)||!scalar(row.dn)||
+        !scalar(row.no)||!scalar(row.type)||!scalar(row.p)||!scalar(row.mod)||!scalar(row.gender)||
+        !scalar(row.backgroundId)||!scalar(row.note))return false;
+      return true;
+    };
+    if(members.every(member=>valid(member.entries)&&valid(member.previous??undefined))){
+      for(const member of members){member.entries=[];member.previous=null;}
+    }
+  }
+  return tradeListComparisonDomain.groupWants(members,{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
 }
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
@@ -8141,7 +8158,7 @@ function trainerGroupReviewSignature(model){
     model.members.map(member=>[member.key,member.targetUid,member.status,member.fetchedAt,member.status==='available'?member.listSnapshot:null])]);
 }
 function markTrainerWantsChecked(username=''){
-  const host=document.getElementById('trainer-group-results'),model=trainerGroupModel(),store=ensureTrainerHistoryStore();
+  const host=document.getElementById('trainer-group-results'),model=trainerGroupModel(trainerGroupState.scope,true),store=ensureTrainerHistoryStore();
   const view=trainerGroupViews.get(host);
   if(!view||!store||trainerGroupState.busy||view.review!==trainerGroupReviewSignature(model)){
     renderTrainerGroupResults();return;

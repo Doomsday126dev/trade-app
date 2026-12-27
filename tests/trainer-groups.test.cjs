@@ -255,3 +255,69 @@ test('completed group review reuses one date formatter per locale and skips inva
   context.renderTrainerGroupResults();
   assert.equal(count,0);
 });
+
+test('Mark Checked validates saved projections before writing and refreshes the full comparison',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorites=['Alice','Bob'].map(displayName=>({
+    key:displayName.toLowerCase(),displayName,targetUid:displayName,tagIds:[]
+  }));
+  const records=favorites.map(favorite=>member(favorite.key,{
+    ...favorite,listSnapshot:{lists:{wishlist:{Pikachu:'H'}}}
+  }));
+  const snapshots=Object.fromEntries(favorites.map(({key,targetUid})=>[key,{
+    targetUid,snapshot:{lists:{wishlist:{Pikachu:'L'}}}
+  }]));
+  const host={},views=new Map(),calls=[];
+  let clock=now,refreshed;
+  const store={
+    read:()=>({favorites,snapshots}),
+    rememberCheckedBatch(checks){
+      calls.push('write');
+      for(const {username,targetUid,snapshot} of checks)snapshots[username.toLowerCase()]={targetUid,snapshot};
+      return {ok:true};
+    }
+  };
+  const context=vm.createContext({
+    cur:'Owner',auth:{currentUser:{uid:'owner'}},trainerDiscoveryMode:'compare',trainerGroupViews:views,
+    trainerGroupState:{id:'favorites',generation:1,busy:false,scope:'all',records},
+    document:{getElementById:()=>host},ensureTrainerHistoryStore:()=>store,
+    groupSnapshotEntries(name,snapshot){
+      calls.push(name);
+      return snapshot.declarations||[entry({p:snapshot.lists.wishlist.Pikachu})];
+    },
+    tradeListComparisonDomain:{groupWants(members,options){
+      calls.push(members[0].entries.length?'full':'review');
+      return groupWants(members,{...options,now:clock});
+    }},
+    pokemonCatalogDomain:{catalogKey:String},normalizeTradeQualifier:String,
+    renderTrainerGroupResults:()=>calls.push('render'),announceFeedback(){},groupText:String
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','trainerGroupReviewSignature','markTrainerWantsChecked'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  views.set(host,{review:context.trainerGroupReviewSignature(context.trainerGroupModel()),refresh:model=>{refreshed=model;}});
+
+  for(const bad of [null,Array(1),[null],[entry({mod:{toString:null}})]]){
+    calls.length=0;
+    records[1].entries=bad;
+    assert.throws(()=>context.markTrainerWantsChecked('Alice'),{name:'TypeError'});
+    assert.ok(!calls.includes('write'));
+  }
+  records[1].entries=[entry()];
+  snapshots.bob.snapshot={declarations:[null]};
+  calls.length=0;
+  assert.throws(()=>context.markTrainerWantsChecked('Alice'),{name:'TypeError'});
+  assert.ok(!calls.includes('write'));
+  snapshots.bob.snapshot={lists:{wishlist:{Pikachu:'L'}}};
+  clock=now+300001;
+  calls.length=0;
+  context.markTrainerWantsChecked('Alice');
+  assert.deepEqual(calls,['Alice','Bob','review','render']);
+
+  clock=now+300000;
+  calls.length=0;
+  context.markTrainerWantsChecked('Alice');
+  assert.deepEqual(calls,['Alice','Bob','review','write','Alice','Bob','full']);
+  assert.equal(refreshed.entries[0].members.length,2);
+  assert.equal(refreshed.members[0].changes.updated,false);
+  assert.equal(refreshed.members[1].changes.updated,true);
+});
