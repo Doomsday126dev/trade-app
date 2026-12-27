@@ -260,6 +260,29 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   assert.equal(vm.runInContext('activeCanonicalIdentity',h.context),null);
 });
 
+test('share browsing remains live for the same owner and releases listeners at logout',()=>{
+  const {context,elements}=transientHarness();
+  vm.runInContext(between('function resetShareBrowsing','let _publicShareRequestGeneration'),context);
+  context.shareBrowsing={q:'pika',priority:'all'};
+  const controller=new AbortController();
+  const out=elements['share-list-out']=new EventTarget();
+  out._browseController=controller;
+  let clicks=0;
+  out.addEventListener('click',()=>clicks++,{signal:controller.signal});
+
+  vm.runInContext("resetTransientUiBeforeSessionActivation('uid-a','TrainerA')",context);
+  out.dispatchEvent(new Event('click'));
+  assert.equal(clicks,1);
+  assert.equal(context.shareBrowsing.q,'pika');
+
+  vm.runInContext("resetSessionTransientUi('logout'); resetShareBrowsing()",context);
+  out.dispatchEvent(new Event('click'));
+  assert.equal(clicks,1);
+  assert.equal(controller.signal.aborted,true);
+  assert.equal('_browseController' in out,false);
+  assert.equal(context.shareBrowsing,null);
+});
+
 test('runtime generation guard suppresses callbacks captured before cleanup',()=>{
   const h=transientHarness();
   vm.runInContext('var callbackRan=false; var pending=sessionTransientCallback(()=>{callbackRan=true;});',h.context);
