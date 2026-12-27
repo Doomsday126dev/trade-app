@@ -27,7 +27,18 @@
     const requested=localeKey(locale);
     return catalogs[requested]?.[id]||catalogs.en?.[id]||'';
   }
-  const englishSpeciesIds=Object.freeze(Object.fromEntries(Object.entries(catalogs.en||{}).map(([id,name])=>[normalizeSpeciesLookup(name),Number(id)])));
+  const englishSpeciesIds={};
+  const englishCatalog=catalogs.en||{};
+  for(const id of Object.keys(englishCatalog)){
+    const key=normalizeSpeciesLookup(englishCatalog[id]);
+    // Match Object.fromEntries when an inherited key has a setter or is read-only.
+    if(Object.prototype.hasOwnProperty.call(Object.prototype,key)){
+      Object.defineProperty(englishSpeciesIds,key,{value:Number(id),enumerable:true,configurable:true,writable:true});
+    }else{
+      englishSpeciesIds[key]=Number(id);
+    }
+  }
+  Object.freeze(englishSpeciesIds);
   function normalizeSpeciesLookup(value){return String(value||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[.'’]/g,'').replace(/[^\p{L}\p{N}♀♂]+/gu,' ').trim();}
   function speciesIdByEnglishName(value){return englishSpeciesIds[normalizeSpeciesLookup(value)]||null;}
   function regionalParts(entry){
