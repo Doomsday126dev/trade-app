@@ -23,6 +23,10 @@
   function normalizeLabel(value){return String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ');}
   function labelIdentity(value){return normalizeLabel(value).toLocaleLowerCase('en-US');}
   function codePointLength(value){return Array.from(String(value||'')).length;}
+  function canReuseSnapshotBytes(){
+    return JSON.parse===originalParse&&JSON.stringify===originalStringify&&
+      !Object.prototype.toJSON&&!Array.prototype.toJSON;
+  }
   function utf8ByteLength(value){
     const text=String(value);
     if(!/[^\x00-\x7f]/.test(text))return text.length;
@@ -126,6 +130,9 @@
       if(organizationOnly&&Object.values(plainObject(source.snapshots)).every(item=>
         item&&typeof item==='object'&&typeof item.seenAt==='number'&&typeof item.targetUid==='string'&&!Object.prototype.hasOwnProperty.call(item,'key')
       ))return state;
+      // Storage reads and organization getters may have installed a serializer
+      // since the projection began. Recheck before using any cached sizes.
+      if(!parsed&&snapshotBytes&&!canReuseSnapshotBytes())snapshotBytes=undefined;
       let historyBytes=0;
       const retained=new Set([...state.favorites,...state.recent].map(item=>item.key));
       for(const item of Object.entries(plainObject(source.snapshots)).filter(([key])=>retained.has(key)).map(([key,value])=>({key,...value})).sort((a,b)=>b.seenAt-a.seenAt)){
@@ -281,8 +288,7 @@
         if(raw!==null&&storage.getItem(retainedKey)===null)storage.setItem(retainedKey,raw);
         // Only favorites and tags change here. Keep parsed snapshot sizes
         // within this call, and revalidate when serialization can be custom.
-        const snapshotBytes=JSON.parse===originalParse&&JSON.stringify===originalStringify&&
-          !Object.prototype.toJSON&&!Array.prototype.toJSON?new Map():undefined;
+        const snapshotBytes=canReuseSnapshotBytes()?new Map():undefined;
         const state=readState(false,snapshotBytes),canonical=Array.isArray(favorites)?favorites:[];
         // Once the account-sync listener is authoritative, this device-local
         // projection must mirror it exactly. Older unresolved favorites remain
