@@ -351,6 +351,40 @@ test('deferred copy completion cannot restore an obsolete plan or manual command
   }
 });
 
+test('transfer bindings read the current roster once per check, including legacy stores',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const auth={currentUser:{uid:'owner-a'}};
+  let acquisitions=0,fullReads=0,organizationReads=0;
+  let roster={favorites:[{key:'trainer',displayName:'Trainer',targetUid:'target-a',tagIds:[]}],tags:{}};
+  const store={
+    read(){fullReads++;return roster;},
+    readOrganization(){organizationReads++;return roster;}
+  };
+  const binding=vm.runInNewContext([
+    '_safeTransferScopeModel','_safeTransferMemberKey','_safeTransferSelectedMembers','_safeTransferScope',
+    '_safeTransferAccount','_safeTransferOwnerRequest','_safeTransferCurrentBinding'
+  ].map(appFunction).join('\n')+'\n_safeTransferCurrentBinding',{
+    auth,trainerGroupState:{id:'favorites'},groupText:key=>key,_sessionTransientGeneration:1,
+    _safeTransferSelected:new Set(['trainer']),_safeTransferLiveSourceVersions:{},
+    _safeTransferUniverse:()=>({version:'catalog'}),pokemonGoSearchLocale:()=>'en',
+    safeTransferRestorationDomain:safe,ensureTrainerHistoryStore:()=>{acquisitions++;return store;}
+  });
+  const first=binding();
+  assert.deepEqual(plain(first.scope.selectedIds),['uid:target-a']);
+  assert.deepEqual([acquisitions,organizationReads,fullReads],[1,1,0]);
+  roster.favorites[0].targetUid='target-b';
+  const changed=binding();
+  assert.deepEqual(plain(changed.scope.selectedIds),['uid:target-b']);
+  assert.notEqual(changed.scope.version,first.scope.version);
+  delete store.readOrganization;
+  auth.currentUser={uid:'owner-b'};
+  roster={favorites:[],tags:{}};
+  const switched=binding();
+  assert.equal(switched.account.id,'owner-b');
+  assert.deepEqual(plain(switched.scope.selectedIds),[]);
+  assert.deepEqual([acquisitions,organizationReads,fullReads],[3,2,1]);
+});
+
 test('copy checks reuse only an unchanged catalog and re-read in-place identity and eligibility edits',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   const DB={wishlist:[{name:'Pikachu',no:25}],dynamax:[],gmax:[],costumes:[]};
