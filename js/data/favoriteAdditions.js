@@ -22,7 +22,7 @@
       return entries.map(entry=>({...entry.value})).sort((a,b)=>a.createdAt-b.createdAt||a.operationId.localeCompare(b.operationId));
     }
     async function save(row){current();if(!valid(row))throw failure('favorite/intent-invalid');await journal.setMeta(PREFIX+row.operationId,row);current();}
-    async function snapshot(){
+    async function intentRows(){
       const rows=await read();
       // Only intent rows need operation status. Capacity comes from active favorites.
       const operations=rows.length?await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']}):[];
@@ -42,8 +42,16 @@
         }
         return row;
       });
-      const active=controller.activeEntities('favorite'),reserved=new Set(values.filter(row=>['selected','resolving','ready'].includes(row.state)&&!active.some(entity=>entity.entityId===row.targetUid)).map(row=>row.targetUid||row.handle));
-      return Object.freeze({ownerUid:owner,rows:Object.freeze(values.map(Object.freeze)),activeCount:active.length,reservedCount:reserved.size,remaining:Math.max(0,CAPACITY-active.length-reserved.size),capacity:CAPACITY});
+      return values;
+    }
+    function capacityFor(values,active){
+      const reserved=new Set(values.filter(row=>['selected','resolving','ready'].includes(row.state)&&!active.some(entity=>entity.entityId===row.targetUid)).map(row=>row.targetUid||row.handle));
+      return {activeCount:active.length,reservedCount:reserved.size,remaining:Math.max(0,CAPACITY-active.length-reserved.size),capacity:CAPACITY};
+    }
+    async function snapshot(){
+      const values=await intentRows();current();
+      const active=controller.activeEntities('favorite');
+      return Object.freeze({ownerUid:owner,rows:Object.freeze(values.map(Object.freeze)),...capacityFor(values,active)});
     }
     function refresh(){
       if(refreshing)return refreshing;
@@ -91,11 +99,13 @@
     }
     function ensure(handles){return serialize(async()=>{
       current();if(!Array.isArray(handles)||!handles.length||handles.length>CAPACITY||handles.some(handle=>!validHandle(handle))||new Set(handles).size!==handles.length)throw failure('favorite/request-invalid');
-      const previous=await snapshot(),byHandle=new Map(previous.rows.map(row=>[row.handle,{...row}])),rows=[];
+      const previous=await intentRows(),byHandle=new Map(previous.map(row=>[row.handle,{...row}])),rows=[];
       const operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
       const operationById=new Map(operations.map(record=>[record.operationId,record]));
-      const newHandles=handles.filter(handle=>!controller.activeEntities('favorite').some(entity=>entity.values.displayName===handle));
-      if(newHandles.length>previous.remaining)throw failure('favorite/capacity-exceeded');
+      // A favorite may have arrived or been removed while reading operations.
+      const active=controller.activeEntities('favorite');
+      const newHandles=handles.filter(handle=>!active.some(entity=>entity.values.displayName===handle));
+      if(newHandles.length>capacityFor(previous,active).remaining)throw failure('favorite/capacity-exceeded');
       for(const handle of handles){
         cancelled.delete(handle);let row=byHandle.get(handle);
         const removed=row?.state==='unsuccessful'&&row.code==='favorite/removed';
