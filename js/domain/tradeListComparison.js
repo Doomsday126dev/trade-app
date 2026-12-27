@@ -28,7 +28,9 @@
     ]);
   }
   function wantedIntentKey(entry,{nameKey=defaultNameKey,normalizeQualifier}={}){
-    const item=cleanEntry(entry);
+    return cleanWantedIntentKey(cleanEntry(entry),nameKey,normalizeQualifier);
+  }
+  function cleanWantedIntentKey(item,nameKey,normalizeQualifier){
     return JSON.stringify([
       nameKey(item.name),item.type,item.backgroundId,item.gender,
       normalizeQualifier?normalizeQualifier(item.mod):defaultNameKey(item.mod),
@@ -38,7 +40,7 @@
   function uniqueWants(entries,options){
     const unique=new Map();
     entries.forEach(entry=>{
-      const clean=cleanEntry(entry),key=wantedIntentKey(clean,options);
+      const clean=cleanEntry(entry),key=cleanWantedIntentKey(clean,options.nameKey,options.normalizeQualifier);
       if(!unique.has(key))unique.set(key,clean);
     });
     return unique;
