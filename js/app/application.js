@@ -15399,13 +15399,14 @@ function openModal(id,options={}){
     const closed=element.closest('details:not([open])');
     return (!closed||element===closed.querySelector(':scope > summary'))&&getComputedStyle(element).visibility==='visible';
   };
-  const controls=()=>[...m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]')].filter(el=>el.tabIndex>=0&&visible(el));
+  const candidates=()=>m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]');
+  const eligible=el=>el.tabIndex>=0&&visible(el);
   _modalFocusTimer=setTimeout(()=>{
     _modalFocusTimer=null;
     if(_modalActiveId!==id||!m.classList.contains('open'))return;
     if(m.contains(document.activeElement))return;
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
-    const target=visible(preferred)?preferred:controls()[0];
+    const target=visible(preferred)?preferred:[...candidates()].filter(eligible)[0];
     // These dialogs reveal focus within their own pane. Browser centering
     // can scroll the title out of view even when the first control fits.
     const revealInPane=id==='settings-modal'||(id==='combined-editor-modal'&&(!window.visualViewport||window.visualViewport.scale===1));
@@ -15424,7 +15425,17 @@ function openModal(id,options={}){
     if(ev.key==='Escape'&&id==='combined-editor-modal'&&wantDecision.open()){ev.preventDefault();wantDecision.back();return;}
     if(ev.key==='Escape'){if(id==='settings-modal'&&settingsDetailIsOpenOnMobile()){showSettingsSectionList();return;}if(id==='trainer-organizer-modal')closeTrainerOrganizer();else closeModal(id);return;}
     if(ev.key!=='Tab')return;
-    const focusables=controls();
+    const nodes=candidates();
+    const focusables=id==='import-modal'?[]:[...nodes].filter(eligible);
+    if(id==='import-modal'){
+      // A preview can contain thousands of checkboxes. Only its boundaries
+      // and the active control matter for wrapping the native tab order.
+      let start=0,end=nodes.length-1;
+      while(start<=end&&!eligible(nodes[start]))start++;
+      while(end>start&&!eligible(nodes[end]))end--;
+      if(start<=end)focusables.push(nodes[start]);
+      if(end>start)focusables.push(nodes[end]);
+    }
     if(!focusables.length){
       ev.preventDefault();
       if(!m.contains(document.activeElement)){m.tabIndex=-1;m.focus({preventScroll:true});}
@@ -15440,8 +15451,13 @@ function openModal(id,options={}){
       ev.preventDefault();available[next].focus();return;
     }
     const first=focusables[0],last=focusables[focusables.length-1];
-    if(ev.shiftKey&&(document.activeElement===first||!focusables.includes(document.activeElement))){last.focus();ev.preventDefault();}
-    else if(!ev.shiftKey&&(document.activeElement===last||!m.contains(document.activeElement))){first.focus();ev.preventDefault();}
+    if(ev.shiftKey){
+      const active=document.activeElement;
+      const inOrder=id==='import-modal'
+        ?Array.prototype.includes.call(nodes,active)&&eligible(active)
+        :focusables.includes(active);
+      if(active===first||!inOrder){last.focus();ev.preventDefault();}
+    }else if(document.activeElement===last||!m.contains(document.activeElement)){first.focus();ev.preventDefault();}
   };
   document.addEventListener('keydown',_modalKeyHandler);
 }
