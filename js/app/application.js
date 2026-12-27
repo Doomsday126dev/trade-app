@@ -1548,7 +1548,9 @@ function cancelCombinedEditor(){
   draftRecovery.restoreWantFields(origin.values);
   for(const [id,key] of [['combined-editor-title','wantEditor.edit'],['combined-save','wantEditor.saveChanges'],['combined-close','common.cancel']]){const el=document.getElementById(id);el.dataset.i18n=key;el.textContent=i18nCore.t(key);}
   document.getElementById('combined-save').disabled=false;document.getElementById('wants-remove').hidden=false;document.getElementById('combined-error').textContent='';
-  renderCombinedBackgroundHelp();document.getElementById('combined-background-add-more').focus();
+  // restoreWantFields already refreshed the artwork and batch before restoring the disclosure.
+  if(document.getElementById('combined-background-help'))renderWantContext();
+  document.getElementById('combined-background-add-more').focus();
 }
 function toggleCombinedBackgroundBatch(){
   const draft=combinedEditor;if(!draft||draft.saving||draft.entries.length)return;
