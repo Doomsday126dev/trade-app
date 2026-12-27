@@ -8891,6 +8891,20 @@ function favoriteWantGroups(model){
   }
   let remaining=favoriteLookupLimit;
   const articles=[];
+  // The row depends on the shared entry and the trainer's ordered priorities.
+  // Keep labels and sprite markup local to this render.
+  const markup=new Map();
+  const display=row=>{
+    const {entry,match}=row;
+    if(entry.members.length<2)return favoriteWantRow(row);
+    const priorities=match.priorities;
+    if(!Array.isArray(priorities)||!priorities.every(p=>typeof p==='string'))return favoriteWantRow(row);
+    const key=JSON.stringify(priorities);
+    if(!markup.has(entry))markup.set(entry,new Map());
+    const rows=markup.get(entry);
+    if(!rows.has(key))rows.set(key,favoriteWantRow(row));
+    return rows.get(key);
+  };
   for(const [key,rows] of groups){
     if(remaining<=0)break;
     const member=trainers.get(key),id='who-trainer-'+articles.length;
@@ -8900,7 +8914,7 @@ function favoriteWantGroups(model){
         <button type="button" class="btn btn-ghost" id="${id}" data-trainer="${escAttr(member.displayName)}" data-trainer-action="open">${escHtml(member.displayName)}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</button>
         ${detail.length?`<span class="type-meta">${escHtml(detail.join(' · '))}</span>`:''}
       </div>
-      <ul role="list" aria-labelledby="${id}">${rows.slice(0,remaining).map(favoriteWantRow).join('')}</ul>
+      <ul role="list" aria-labelledby="${id}">${rows.slice(0,remaining).map(display).join('')}</ul>
     </article>`);
     remaining-=rows.length;
   }

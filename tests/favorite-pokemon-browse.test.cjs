@@ -90,3 +90,39 @@ test('unpublished and malformed records never enter the Pokémon index',()=>{
   ]));
   assert.equal(index.size,0);
 });
+
+test('favorite rows reuse only identical entries and ordered priorities within a render',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const members=['A','B','C'].map(key=>({key,displayName:key,groups:[]}));
+  const entry={name:'Pikachu',no:25,note:'First',members:[
+    {key:'A',priorities:['H','L']},
+    {key:'B',priorities:['H','L']},
+    {key:'C',priorities:['L','H']}
+  ]};
+  const other={...entry,note:'Second',members:[entry.members[0]]};
+  let sprites=0;
+  const context=vm.createContext({
+    favoriteLookupLimit:3,priorityValueDomain:{isSpecialTradeWant:()=>false},
+    i18nCore:{t:key=>key==='phase2.topWant'?'High':key},
+    wantSectionLabel:({priority})=>priority,uiIconMarkup:()=>'',escAttr:String,escHtml:String,
+    favoriteVariantLabel:item=>item.name,entrySpriteUrl:()=>true,wantSpriteOptions:()=>({}),
+    spriteImg:()=>{sprites++;return 'sprite';}
+  });
+  vm.runInContext(['favoriteWantRow','favoriteWantGroups'].map(appFunction).join('\n'),context);
+  const render=()=>context.favoriteWantGroups({entries:[entry,other],members});
+  const first=render();
+  assert.equal(first.more,true);
+  assert.equal(sprites,2);
+  assert.equal(first.html.match(/High · L/g).length,3);
+  assert.match(first.html,/Second/);
+  assert.doesNotMatch(first.html,/L · High/);
+  context.favoriteLookupLimit=4;
+  entry.note='Updated';
+  const next=render();
+  assert.equal(next.more,false);
+  assert.equal(sprites,5);
+  assert.match(next.html,/data-priority="L">L · High/);
+  assert.equal(next.html.match(/Updated/g).length,3);
+  assert.doesNotMatch(next.html,/First/);
+  assert.match(next.html,/Second/);
+});
