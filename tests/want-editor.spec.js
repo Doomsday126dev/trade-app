@@ -221,14 +221,18 @@ test('changing a Normal type refreshes the tile and session reset clears the las
 });
 
 test('saved size changes keep the current identity and refresh stale editor controls',async({page})=>{
-  await page.route(/\/25\.png(?:\?|$)/,route=>route.fulfill({
-    path:path.join(__dirname,'fixtures/art/pikachu-normal.png'),contentType:'image/png'
-  }));
-  await install(page);
+  // Install after the login fixture's catch-all. The real sprite chain
+  // falls back from the blocked Pokémon Database image to this HOME model.
+  const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+  const spriteFixtures=new Map([[home,fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'))]]);
+  await install(page,null,{spriteFixtures});
   await edit(page,'Pikachu');
   const radio=page.locator('input[name="combined-size"]:checked');
   const art=page.locator('#combined-identity-art img');
   await expect(art).toBeVisible();
+  await expect.poll(()=>art.evaluate(img=>img.naturalWidth>1?img.currentSrc:'')).toBe(home);
+  await expect(art).toHaveAttribute('data-src-key',home);
+  await expect(art).toHaveAttribute('data-catalog-id','pokemon:25:standard:legacy:Pikachu');
   await page.evaluate(()=>{
     window.__sizePreview=document.querySelector('#combined-identity-art img');
     window.__sizeCatalogReads=0;
