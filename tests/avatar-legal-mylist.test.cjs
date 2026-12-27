@@ -30,6 +30,40 @@ test('legacy and unknown avatar values retain safe compatibility behavior',()=>{
   assert.match(user,/escHtml\(username\.slice\(0,2\)\.toUpperCase\(\)\)/);
 });
 
+test('Compare avatar lookup preserves ordered aliases, IDs and fallbacks across column draws',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const vm=require('node:vm');
+  const first={name:'First',displayName:'First label',catalogId:'first',legacyAliases:['Old-Name']};
+  const second={name:'Second',displayName:'Second label',catalogId:'second',legacyAliases:['Shared']};
+  let rows=[first,second,...Array.from({length:1640},(_,i)=>({name:'Name '+i,catalogId:'id'+i}))];
+  const legacy={name:'Legacy'};
+  const context=vm.createContext({
+    avatarOptionEntries:()=>rows,
+    normalizeSpriteKey:value=>String(value||'').toLowerCase().replace(/[-_ ]+/g,' ').trim(),
+    pokemonCatalogDomain:{
+      resolveLegacyKey:name=>({Shared:{catalogId:'first'},'Old_Name':{catalogId:'second'}}[name]),
+      decorateCatalogEntry:entry=>entry
+    },
+    spriteSourceIndex:()=>new Map([['legacy',legacy]])
+  });
+  vm.runInContext(appFunction('avatarEntryForName'),context);
+  const find=context.avatarEntryForName;
+  const lookup={};
+  assert.equal(find('First',lookup),first);
+  assert.equal(lookup.index,null);
+  for(let i=0;i<4;i++)assert.equal(find('Name 1639',lookup),rows.at(-1));
+  assert.ok(lookup.index);
+  for(const [name,expected] of [['Shared',first],['Old_Name',first],['second label',second],['Legacy',legacy],['missing',null],['',null]]){
+    assert.equal(find(name,lookup),expected);
+    assert.equal(find(name),expected);
+  }
+  rows=[{...first,displayName:'Premier'},second];
+  assert.equal(find('Premier',lookup),rows[0]);
+  assert.equal(find('First label',lookup),null);
+  rows[0].displayName='New label';
+  assert.equal(find('New label',{}),rows[0]);
+});
+
 test('the community preview presents trainer and qualifier punctuation as text',()=>{
   const vm=require('node:vm'),window={};
   for(const file of ['js/utils/textSafety.js','js/domain/priorities.js','js/domain/relativeTime.js'])
