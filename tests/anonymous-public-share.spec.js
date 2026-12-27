@@ -260,6 +260,11 @@ test('a shared link opens only a compact language picker, including after transl
     const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
     wishlist.Snorlax='H';
     await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
+    // Unknown names still produce remote slugs. Give those slots a decodable raster fixture.
+    const syntheticArt=fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-front.png'));
+    await page.route('https://img.pokemondb.net/sprites/home/normal/synthetic-pokemon-*.png',route=>route.fulfill({
+      contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:syntheticArt
+    }));
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__largeSectionCopy=text;}}}));
     await page.goto('./?view=PublicTrainer&list=wishlist');
     const high=page.locator('[data-want-section="H"]');
@@ -276,7 +281,11 @@ test('a shared link opens only a compact language picker, including after transl
     await copy.click();
     expect(await page.evaluate(()=>window.__largeSectionCopy)).toBe(expected);
     await high.locator('[data-public-share-action="toggle-section"]').click();
-    const firstImage=await high.locator('.share-pcard img[data-optical-sprite]').first().elementHandle();
+    const images=high.locator('.share-pcard img[data-optical-sprite]');
+    await images.evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
+    await expect.poll(()=>images.evaluateAll(nodes=>nodes.filter(image=>image.complete&&image.naturalWidth>1).length)).toBe(80);
+    await expect(high.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(0);
+    const firstImage=await images.first().elementHandle();
     const more=high.locator('[data-public-share-action="more-section"]');
     await more.press('Enter');
     await expect(high.locator('.share-pcard')).toHaveCount(160);
@@ -294,21 +303,49 @@ test('a shared link opens only a compact language picker, including after transl
   });
 
   test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
-    const wishlist=Object.fromEntries(Array.from({length:80},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
-    wishlist.Snorlax='H';
+    const species=[
+      'Bulbasaur','Ivysaur','Venusaur','Charmander','Charmeleon','Charizard','Squirtle','Wartortle','Blastoise','Caterpie',
+      'Metapod','Butterfree','Weedle','Kakuna','Beedrill','Pidgey','Pidgeotto','Pidgeot','Rattata','Raticate',
+      'Spearow','Fearow','Ekans','Arbok','Pikachu','Raichu','Sandshrew','Sandslash','Nidorina','Nidoqueen',
+      'Nidorino','Nidoking','Clefairy','Clefable','Vulpix','Ninetales','Jigglypuff','Wigglytuff','Zubat','Golbat',
+      'Oddish','Gloom','Vileplume','Paras','Parasect','Venonat','Venomoth','Diglett','Dugtrio','Meowth',
+      'Persian','Psyduck','Golduck','Mankey','Primeape','Growlithe','Arcanine','Poliwag','Poliwhirl','Poliwrath',
+      'Abra','Kadabra','Alakazam','Machop','Machoke','Machamp','Bellsprout','Weepinbell','Victreebel','Tentacool',
+      'Tentacruel','Geodude','Graveler','Golem','Ponyta','Rapidash','Slowpoke','Slowbro','Magnemite','Magneton','Doduo'
+    ];
+    const wishlist=Object.fromEntries(species.map(name=>[name,'H']));
     await installPublicFirebase(page,{projection:{...publicProjection,lists:{...publicProjection.lists,wishlist}}});
     let unavailable=true;
-    await page.route(/\/(?:143|snorlax)\.png$/i,route=>unavailable?route.abort('connectionreset'):route.fallback());
+    const primary='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+    const fallback='https://img.pokemondb.net/sprites/home/normal/pikachu.png';
+    const attempts=[];
+    const sprite=fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'));
+    for(const url of [primary,fallback])await page.route(url,route=>{
+      attempts.push(url);
+      return unavailable?route.fulfill({status:404,body:'Unavailable'}):route.fulfill({
+        contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:sprite
+      });
+    });
     await page.goto('./?view=PublicTrainer&list=wishlist');
     const high=page.locator('[data-want-section="H"]');
+    const pikachu=high.locator('.share-pcard').filter({hasText:'Pikachu'});
     const exhausted=high.locator('span.public-share-pokemon-mark[aria-hidden="true"]');
+    await expect(high.locator('.share-pcard')).toHaveCount(80);
+    await high.locator('img[data-optical-sprite]').evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
+    await expect(pikachu.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(1);
+    expect(attempts).toEqual([primary,fallback]);
     await expect(exhausted).toHaveCount(1);
     unavailable=false;
     await high.locator('[data-public-share-action="more-section"]').press('Enter');
     await expect(high.locator('.share-pcard')).toHaveCount(81);
     await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
+    const recovered=pikachu.locator('img[data-optical-sprite]');
+    await recovered.evaluate(image=>{image.loading='eager';});
+    await expect(recovered).toHaveAttribute('src',primary);
+    await expect.poll(()=>recovered.evaluate(image=>image.complete&&image.naturalWidth>1)).toBe(true);
+    await expect(recovered).toHaveAttribute('data-optical-ready','true');
+    expect(attempts.slice(2)).toContain(primary);
     await expect(exhausted).toHaveCount(0);
-    await expect.poll(()=>high.locator('img[data-optical-sprite]').evaluateAll(images=>images.some(image=>image.complete&&image.naturalWidth>1))).toBe(true);
   });
 
   test('legacy FT remains inert while public wants copy is localized and scoped',async({page})=>{
