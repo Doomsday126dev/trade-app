@@ -333,6 +333,36 @@ test('canonical projection detects serialization hooks installed during the stor
   assert.equal(getItem(value.retainedKey),original);
 });
 
+test('canonical projection discards sizes measured under a temporary serialization hook',()=>{
+  const window={},storage=memoryStorage(),context=vm.createContext({window});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const value=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'TrainerA'}});
+  const favorites=[{displayName:'Alpha'}];
+  const snapshots={alpha:{seenAt:1,snapshot:{text:'x'.repeat(512*1024)}}};
+  const original=JSON.stringify({...value.read(),favorites,snapshots});
+  storage.setItem(value.key,original);
+  const getItem=storage.getItem;
+  storage.getItem=key=>{
+    if(key===value.key&&getItem(value.retainedKey)!==null)vm.runInContext(`
+      Object.prototype.toJSON=function(){
+        return this.text?{text:'small'}:this;
+      };
+    `,context);
+    return getItem(key);
+  };
+  const tags={get tag_a(){
+    vm.runInContext('delete Object.prototype.toJSON',context);
+    return{label:'Friends'};
+  }};
+  const {state}=value.replaceSyncedOrganization({favorites,tags});
+  assert.equal(state.tags.tag_a.label,'Friends');
+  assert.equal(state.snapshots.alpha,undefined);
+  assert.equal(JSON.parse(getItem(value.key)).snapshots.alpha,undefined);
+  assert.equal(getItem(value.retainedKey),original);
+});
+
 test('installed web app launches the canonical scoped standalone shell',()=>{
   const manifest=JSON.parse(readFileSync(path.join(root,'manifest.json'),'utf8'));
   assert.equal(manifest.start_url,'./');

@@ -165,6 +165,9 @@
         const versions=[raw?.version,raw?.schemaVersion,raw?.migrationVersion].filter(value=>Number.isFinite(Number(value))).map(Number);
         if(versions.some(version=>version>VERSION))return empty(identity);
         const migrationNeeded=raw&&raw.owner?.uid===identity.uid&&raw.owner?.username===identity.username&&(raw.version!==VERSION||raw.schemaVersion!==VERSION||raw.migrationVersion!==VERSION);
+        // A storage adapter can install a temporary hook during getItem.
+        // Do not record sizes measured under that hook for the later write.
+        if(snapshotBytes&&!canReuseSnapshotBytes())snapshotBytes=undefined;
         const state=normalize(raw,{parsed:true,organizationOnly:organizationOnly&&!migrationNeeded,snapshotBytes});
         if(migrationNeeded){try{storage.setItem(key,JSON.stringify(state));}catch{} }
         return state;
