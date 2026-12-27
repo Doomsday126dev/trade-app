@@ -1233,7 +1233,10 @@ function refreshCombinedSearch(model=productDeclarations()){
   document.getElementById('tab-mylist').classList.toggle('wants-selecting',wantsSelectionMode||selected.length>0);
   const selectedHost=document.getElementById('combined-search');selectedHost.hidden=!selected.length;
   if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'),{copyLabel:i18nCore.t('selection.copySearch')});
-  else selectedHost.replaceChildren();
+  else {
+    selectedHost._wantsSearchSignature=null;
+    selectedHost.replaceChildren();
+  }
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
   // Only scope membership matters here. A compound section can enable multiple controls.
