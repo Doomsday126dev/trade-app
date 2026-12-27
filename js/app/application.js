@@ -8057,15 +8057,23 @@ function renderTrainerGroups(history){
   const updatedKeys=new Set();
   if(!isOpen){
     const cache=ensureFavoriteShareSessionCache();
-    const model=tradeListComparisonDomain.groupWants(state.favorites.map(member=>{
+    const projectMembers=now=>state.favorites.map(member=>{
       const record=cache?.peek?.(member),bound=record?.targetUid===(member.targetUid||'');
       const baseline=state.snapshots[member.key],sameTarget=baseline&&baseline.targetUid===(member.targetUid||'');
       // An update needs a published share and a previous check for this trainer.
       if(!bound||!sameTarget||!['published','published_empty'].includes(record.status))return {...member,status:'unavailable'};
+      // Future timestamps may become current while another list is projected.
+      if(!tradeListComparisonDomain.isFreshPublication(record,now)&&!(record.fetchedAt>now))return {...member,status:'unavailable'};
       return {...member,...record,
         entries:record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],
         previous:groupSnapshotEntries(member.displayName,baseline.snapshot)};
-    }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+    });
+    const startedAt=Date.now(),members=projectMembers(startedAt);
+    const now=Date.now();
+    // A backwards clock adjustment can revive an excluded share.
+    const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
+      now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+    });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
     }
