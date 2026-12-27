@@ -10534,6 +10534,8 @@ function previewProductShareOutput(){
   if(!section)return;
   preview.querySelector('pre')?.remove();section.hidden=false;
   if(!document.getElementById('product-share-preview-wrap').open||!productShareSnapshot.length)return;
+  if(productShareMode==='link'||productShareMode==='search'||
+    (productShareScope!=='full'&&(productShareMode==='markdown'||productShareMode==='csv')))return;
   if(productShareMode==='image'){void requestProductShareImage(false);return;}
   if(!productShareSnapshotCurrent())return;
   const output=productShareTextFor(productShareMode);
