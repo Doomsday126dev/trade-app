@@ -51,6 +51,50 @@ test('art choices follow catalog replacements and mutable record IDs',()=>{
   assert.equal(choices().length,0);
 });
 
+test('public V3 checks only the requested art ID and keeps owner eligibility and the full picker intact',async()=>{
+  const source=readFileSync(path.join(root,'js/app/application.js'),'utf8');
+  const base='pokemon:916:standard:legacy:Oinkologne';
+  const intrinsic='pokemon:916:standard:background:female';
+  const art=(catalogId,id)=>Object.freeze({catalogId,id,category:'wishlist',shiny:false,url:'assets/backgrounds/a.png'});
+  const records=Object.freeze([art(base,'plain'),art(intrinsic,'festival'),art(base,'other')]);
+  const row={catalogId:base,backgroundId:'festival',gender:'f',priority:'H',note:'',variant:'',
+    shiny:false,lucky:false,xxl:false,xxs:false,quantity:1};
+  const snapshot={version:3,backgroundRef:'bgs_'+'a'.repeat(32),backgroundRevision:'r1'};
+  const checked=[];
+  let payload={entriesJson:JSON.stringify([row])};
+  const context=vm.createContext({
+    structuredClone,backgroundCatalogueReady:()=>true,backgroundExportCatalog:{records},
+    accountSyncCatalogEntryForId:id=>id===base?{catalogId:base}:null,maxTypeForEntry:()=>'wishlist',
+    db:{},ref:(_,path)=>path,get:async path=>{
+      assert.equal(path,'backgroundStores/'+snapshot.backgroundRef+'/snapshots/r1');
+      return{val:()=>payload};
+    }
+  });
+  vm.runInContext(readFileSync(path.join(root,'js/domain/backgroundPersistence.js'),'utf8'),context);
+  const binding=context.BackgroundEditorAdapter.intrinsicBinding;
+  context.BackgroundEditorAdapter.intrinsicBinding=id=>{checked.push(id);return binding(id);};
+  vm.runInContext(source.slice(source.indexOf('function createShareBackgroundIndex('),
+    source.indexOf('function selectProductShareBackground(')),context);
+  vm.runInContext(appFunction('backgroundEligible')+'\n'+appFunction('resolveBackgroundPublicRows'),context);
+  const entry={...row,isBackgroundV2:true,category:'wishlist'};
+  for(let i=0;i<4;i++)assert.deepEqual(Array.from(context.productShareBackgroundChoices(entry)),records);
+  checked.length=0;
+  assert.deepEqual(await context.resolveBackgroundPublicRows(snapshot),[row]);
+  assert.deepEqual(checked,[intrinsic]);
+  checked.length=0;
+  assert.equal(context.backgroundEligible(row),true);
+  assert.deepEqual(checked,[base,intrinsic,base]);
+  assert.deepEqual(Array.from(context.productShareBackgroundChoices(entry)),records);
+  for(const invalid of [{...row,backgroundId:'unknown'},{...row,gender:'m'},{...row,shiny:true}]){
+    payload={entriesJson:JSON.stringify([invalid])};
+    await assert.rejects(context.resolveBackgroundPublicRows(snapshot),/invalid-record/);
+  }
+  payload={entriesJson:JSON.stringify([row,row])};
+  await assert.rejects(context.resolveBackgroundPublicRows(snapshot),/duplicate/);
+  context.get=async()=>{throw Error('offline');};
+  await assert.rejects(context.resolveBackgroundPublicRows(snapshot),/offline/);
+});
+
 test('legacy priority values remain byte-compatible and background values round-trip',()=>{
   const values=['H','M(F)','L[lucky][shiny][xxl][xxs](winter costume)','[shiny]'];
   for(const value of values){
