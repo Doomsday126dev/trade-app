@@ -4,6 +4,7 @@
   function normalizeTradeQualifier(value){
     let normalized=String(value||'').trim();
     if(!normalized)return'';
+    if(normalized==='F'||normalized==='M')return normalized;
     const boundary='[^\\p{L}\\p{N}]';
     normalized=normalized
       .replace(new RegExp(`(^|${boundary})(?:shadow|シャドウ|oscuro|oscura|crypto)(?=$|${boundary})`,'giu'),'$1')
