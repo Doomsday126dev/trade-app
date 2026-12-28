@@ -345,6 +345,12 @@ test('canonical list writes isolate queued edits, recover from rejection and acc
   assert.equal(batches.length,3);
   assert.equal(batches[2][0].patch.priority,'H');
   assert.equal(effects.refreshes,2);
+
+  const trace={source:'direct'};
+  assert.equal(await context.writeListSerialized('wishlist','TrainerA',requested,options,trace),true);
+  assert.equal(batches.length,4);
+  assert.equal(batches[3][0].patch.priority,'H');
+  assert.deepEqual(trace,{source:'direct'});
 });
 
 test('a serialized My List write cannot cross an authentication-session boundary',async()=>{

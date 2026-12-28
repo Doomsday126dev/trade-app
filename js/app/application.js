@@ -6538,11 +6538,13 @@ function queueListEntryDiff(type,u,previous,next){
 }
 async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={}){
   const snapshot={requested:{...(list||{})},base:{...(previousList||getLocal()?.[type]?.[u]||{})}};
+  pendingListSnapshots.add(snapshot);
   const session={uid:String(auth?.currentUser?.uid||''),username:cur};
   const prior=writeList.pending||Promise.resolve(),task=prior.then(()=>writeListSerialized(type,u,undefined,{orderModel,session,addOnly},snapshot));
   writeList.pending=task.then(()=>undefined,()=>undefined);
   return task;
 }
+const pendingListSnapshots=new WeakSet();
 async function writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}={},snapshot){
   if(session?.username!==cur||session?.uid!==String(auth?.currentUser?.uid||''))return false;
   const authority=u===cur?await accountSyncMutationAuthority():Object.freeze({mode:'legacy'});
@@ -6552,6 +6554,7 @@ async function writeListSerialized(type,u,requested,{base,orderModel,session,add
   const s=getLocal();
   if(!s[type])s[type]={};
   const cachedPrevious={...(s[type][u]||{})};
+  if(!pendingListSnapshots.delete(snapshot))snapshot=undefined;
   if(snapshot)({requested,base}=snapshot);
   // Import was reviewed against a different point in time. Apply its
   // additions to the latest list, and fail closed if another writer won.
