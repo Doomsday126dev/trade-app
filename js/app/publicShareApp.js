@@ -172,10 +172,16 @@
     if(!backgroundCatalogPromise)backgroundCatalogPromise=(async()=>{
       const response=await fetch('data/background-runtime-catalog.json?v='+encodeURIComponent(global.__POGO_RELEASE_ID),{cache:'force-cache'});
       if(!response.ok)throw Error('background-catalogue-unavailable');
-      const catalog=global.BackgroundEditorAdapter.readCatalogue(await response.json(),{
+      const data=await response.json();
+      // Reuse names only within this synchronous read. Each record still needs validation.
+      const names=new Map();
+      const catalog=global.BackgroundEditorAdapter.readCatalogue(data,{
         resolveEntry:id=>{
+          if(names.has(id))return names.get(id);
           const name=backgroundName(id);
-          return name?{name}:null;
+          const resolved=name?{name}:null;
+          names.set(id,resolved);
+          return resolved;
         }
       });
       if(!catalog.loaded||catalog.releaseScope!=='verified-subset')throw Error('background-catalogue-unavailable');
