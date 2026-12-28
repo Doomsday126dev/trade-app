@@ -616,6 +616,25 @@ test('public cards show exact saved background art beside plain requests',async(
   await expect(cards).toHaveCount(1);await expect(cards.locator('.share-pcard-background-label, img.share-pcard-background')).toHaveCount(0);
 });
 
+test('a burst of V3 updates reads only the newest background revision and still reads a later update',async({page})=>{
+  const token='bgs_'+'f'.repeat(32);
+  const projection={...publicProjection,version:3,backgroundRef:token,backgroundRevision:'r1',declarationCount:1,
+    declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}]};
+  await installPublicFirebase(page,{projection,backgroundSnapshot:{entriesJson:'[]'},live:true});
+  await page.goto('./?view=PublicTrainer&list=wishlist');
+  const cards=page.locator('#share-list-out .share-pcard-name');
+  await expect(cards).toHaveText(['Pikachu']);
+  const update=(name,revision)=>({...projection,backgroundRevision:revision,declarations:[{...projection.declarations[0],name}]});
+  await page.evaluate(updates=>{
+    for(const value of updates)window.__livePublicData({exists:()=>true,val:()=>value});
+  },[update('Eevee','r2'),update('Charmander','r3'),update('Bulbasaur','r4')]);
+  await expect(cards).toHaveText(['Bulbasaur']);
+  await page.evaluate(value=>window.__livePublicData({exists:()=>true,val:()=>value}),update('Eevee','r5'));
+  await expect(cards).toHaveText(['Eevee']);
+  const path=revision=>`backgroundStores/${token}/snapshots/${revision}`;
+  await assertPublicPrivacy(page,['publicShares/PublicTrainer',path('r1'),path('r4'),path('r5')]);
+});
+
 test('missing published background snapshot fails closed without showing an incomplete public list',async({page})=>{
   const projection={...publicProjection,version:3,backgroundRef:'bgs_'+'f'.repeat(32),backgroundRevision:'r1',declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'M',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}],declarationCount:1};
   await installPublicFirebase(page,{projection,backgroundSnapshot:null});await page.goto('./?view=PublicTrainer&list=wishlist');

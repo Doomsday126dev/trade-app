@@ -185,9 +185,11 @@
     })().catch(error=>{backgroundCatalogPromise=null;throw error;});
     return backgroundCatalogPromise;
   }
-  async function resolveBackgroundRows(snapshot,databaseSdk,database){
+  async function resolveBackgroundRows(snapshot,databaseSdk,database,isCurrent){
     if(snapshot.version!==3)return[];
     const recordsById=await backgroundCatalog();
+    // A newer notification can arrive while this one awaits the shared catalogue.
+    if(isCurrent&&!isCurrent())return [];
     const matches=row=>{
       const category=row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist';
       return (recordsById.get(row.catalogId)||[]).filter(record=>record.id===row.backgroundId&&
@@ -412,7 +414,8 @@
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
-        void resolveBackgroundRows(next.snapshot,databaseSdk,database).then(rows=>{
+        const isCurrent=()=>generation===publicReadGeneration&&currentSerial===updateSerial;
+        void resolveBackgroundRows(next.snapshot,databaseSdk,database,isCurrent).then(rows=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
           state.snapshot=next.snapshot;state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
