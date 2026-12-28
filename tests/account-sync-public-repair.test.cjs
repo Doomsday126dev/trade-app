@@ -1,11 +1,12 @@
+const {retryClock}=require('./helpers/publication-retry-clock.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){const end=Date.now()+4500;while(!await fn()){if(Date.now()>end)throw Error('repair did not converge');await sleep(10);}}
 function barrier(){let release,entered;return{gate:new Promise(r=>release=r),waiting:new Promise(r=>entered=r),release:()=>release(),entered:()=>entered()};}
-function setup({publish,allowed=true,online=true,rejectObserverWrites=false}={}){
+function setup({publish,allowed=true,online=true,rejectObserverWrites=false,clock}={}){
  const window={crypto:webcrypto,navigator:{onLine:true},btoa:v=>Buffer.from(v,'binary').toString('base64')};
- const context=vm.createContext({window,console,setTimeout,clearTimeout,queueMicrotask,Uint8Array,unescape,encodeURIComponent});
+ const context=vm.createContext({window,console,setTimeout,clearTimeout,queueMicrotask,Uint8Array,unescape,encodeURIComponent,...clock?.timers});
  for(const f of ['js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncController.js','js/testing/accountSyncHarness.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),context);
  const api=window.PogoTesting.accountSyncHarness,model=window.PogoDomain.accountSyncModel,owner='uid-owner',server=api.createDeterministicServer({ownerUid:owner}),journalState=api.createMemoryJournalState();
  const state={allowed,online,current:true,calls:[],published:[],listener:null};
@@ -69,12 +70,13 @@ test('offline observer pauses publication and reconnect repairs accepted rows',a
 });
 
 for(const fence of ['projection-disabled','session-changed','stopped','invalid-snapshot'])test(`remote repair respects ${fence} authority fence`,async()=>{
- const h=setup();await h.start();await h.add();
+ const clock=['stopped','invalid-snapshot'].includes(fence)?retryClock():null;
+ const h=setup({clock});await h.start();await h.add();
  if(fence==='projection-disabled')h.state.allowed=false;
  if(fence==='session-changed')h.state.current=false;
  if(fence==='stopped')await h.observer.deactivate();
  if(fence==='invalid-snapshot'){h.echo({tradeEntries:{invalid:{ownerUid:'another-owner'}}});await until(async()=>(await h.observer.snapshot()).listenerState==='failed');}
- await sleep(1200);assert.equal(h.state.calls.length,0);assert.equal(h.state.published.length,0);await h.stop();
+ await (clock?.advance??sleep)(1200);assert.equal(h.state.calls.length,0);assert.equal(h.state.published.length,0);await h.stop();
 });
 
 test('pending optimistic rows never enter automatic remote repair',async()=>{

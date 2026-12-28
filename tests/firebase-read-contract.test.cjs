@@ -381,6 +381,40 @@ test('Apri .188 retains .187 read sites and changes only its login fingerprint',
   assert.notEqual(check(dir,release187).status,0);
   assert.notEqual(check(dir,'b'.repeat(40)).status,0);
 });
+test('CLI read inventory reuses only successful scans of unchanged application text',t=>{
+  const {createCliReadInventory}=require('../scripts/lib/firebase-read-sites.cjs');
+  const scan=()=>createCliReadInventory('.');
+  let source='get(x); client.read("one");',failure=false;
+  t.mock.method(fs,'readFileSync',file=>{
+    if(path.basename(file)==='index.html')return '';
+    if(failure)throw new Error('read failed');
+    return source;
+  });
+  t.mock.method(fs,'readdirSync',dir=>[{
+    name:dir==='js'?'app':'application.js',
+    isDirectory:()=>dir==='js',isFile:()=>dir!=='js'
+  }]);
+  const same=scan();
+  assert.deepEqual(same.direct(),collectReadSites('.'));
+  assert.deepEqual(same.repository(),collectReadSites('.',{repository:true}));
+  const changed=scan();
+  changed.direct();
+  source='client.listen("two");';
+  assert.deepEqual(changed.repository().map(site=>site.expression),['client.listen("two")']);
+  const failed=scan();
+  failed.direct();
+  failure=true;
+  assert.throws(()=>failed.repository(),/read failed/);
+  failure=false;
+  source='get(x);\nclient[method]();\nclient[other]();';
+  const dynamic=scan();
+  assert.throws(()=>reconcileReadSites(dynamic.direct(),[],{}),/Direct Firebase read inventory changed/);
+  assert.throws(()=>dynamic.repository(),/Dynamic client method requires review: js\/app\/application\.js:2$/);
+  source='const ?';
+  const invalid=scan();
+  assert.throws(()=>invalid.direct(),SyntaxError);
+  assert.throws(()=>invalid.repository(),SyntaxError);
+});
 test('parsed runtime inventory matches its exact reviewed contract',()=>{
   const actual=collectReadSites(root);
   assert.equal(actual.length,contract.directReadSites.length);
