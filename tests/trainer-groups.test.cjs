@@ -255,3 +255,44 @@ test('completed group review reuses one date formatter per locale and skips inva
   context.renderTrainerGroupResults();
   assert.equal(count,0);
 });
+
+test('group rename checks fresh tags after authority and skips stale sessions',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  vm.runInNewContext(fs.readFileSync('js/domain/trainerPreferences.js','utf8'),{window});
+  const calls=[],group={id:'tag_a',generation:1};
+  let tags={},beforeAuthority=()=>{};
+  const store={
+    readOrganization(){calls.push('organization');return{tags};},
+    read(){calls.push('full');return{tags};}
+  };
+  const context=vm.createContext({
+    auth:{currentUser:{uid:'uid-a'}},cur:'Alice',_sessionTransientGeneration:1,_settingsDraftGeneration:1,
+    trainerGroupState:group,trainerPreferencesDomain:window.PogoDomain.trainerPreferences,
+    ensureTrainerHistoryStore:()=>store,
+    accountSyncMutationAuthority:async()=>{
+      beforeAuthority();
+      return{mode:'canonical',controller:{patchEntity:async({entityId,patch})=>{
+        calls.push([entityId,patch.label]);return{ok:true};
+      }}};
+    },
+    accountSyncAuthorityCurrent:()=>true,
+    renderTrainerQuickLists:()=>calls.push('render')
+  });
+  vm.runInContext(['captureSettingsMutationSession','saveTrainerGroup'].map(appFunction).join('\n'),context);
+  const rename=()=>context.saveTrainerGroup('rename','Changed');
+  beforeAuthority=()=>{tags={tag_a:{normalizedLabel:'old'}};};
+  assert.equal(await rename(),true);
+  assert.deepEqual(calls.splice(0),['organization',['tag_a','Changed'],'render']);
+  beforeAuthority=()=>{tags.tag_b={normalizedLabel:'changed'};};
+  assert.equal(await rename(),false);
+  assert.deepEqual(calls.splice(0),['organization']);
+  delete store.readOrganization;
+  beforeAuthority=()=>{tags={};};
+  assert.equal(await rename(),false);
+  assert.deepEqual(calls.splice(0),['full']);
+  beforeAuthority=()=>{group.generation++;};
+  assert.equal(await rename(),false);
+  beforeAuthority=()=>{context._sessionTransientGeneration++;};
+  assert.equal(await rename(),false);
+  assert.deepEqual(calls,[]);
+});
