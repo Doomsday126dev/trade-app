@@ -193,6 +193,42 @@ test('organization reads preserve saved snapshots during migration and reject ma
   assert.equal(store.read().favorites.length,0);
 });
 
+test('organization favorite lookups migrate saved history and read the latest binding',()=>{
+  const window={};
+  let payloadReads=0;
+  const context=vm.createContext({window,JSON:{parse:JSON.parse,stringify(value){
+    if(value?.lists?.wishlist)payloadReads++;
+    return JSON.stringify(value);
+  }}});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'};
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity});
+  const snapshot={seenAt:12,targetUid:'uid-b',snapshot:{lists:{wishlist:{Pikachu:'H'}}}};
+  storage.setItem(store.key,JSON.stringify({version:1,owner:identity,
+    favorites:[{trainerName:'Bob',targetUid:'uid-b',tagIds:['tag_raid','tag_missing']}],
+    tags:{tag_raid:{label:'Raid'}},snapshots:{bob:snapshot}}));
+  const lookup=()=>store.favoriteFor(' ＢＯＢ ',{organizationOnly:true});
+  const first=lookup();
+  assert.equal(first.targetUid,'uid-b');
+  assert.deepEqual(Array.from(first.tagIds),['tag_raid']);
+  const persisted=JSON.parse(storage.getItem(store.key));
+  assert.equal(persisted.migrationVersion,history.VERSION);
+  assert.deepEqual(persisted.snapshots.bob,snapshot);
+  persisted.favorites[0].targetUid='uid-c';
+  storage.setItem(store.key,JSON.stringify(persisted));
+  payloadReads=0;
+  assert.equal(lookup().targetUid,'uid-c');
+  assert.equal(payloadReads,0);
+  assert.equal(store.favoriteFor('bob').targetUid,'uid-c');
+  assert.ok(payloadReads>0);
+  persisted.snapshots.bob.targetUid={toString:null};
+  storage.setItem(store.key,JSON.stringify(persisted));
+  assert.equal(lookup(),null);
+  assert.equal(store.favoriteFor('bob'),null);
+});
+
 test('empty, absent, and interrupted local migrations are safe and repeatable',()=>{
   const storage=memoryStorage(),identity={uid:'uid-a',username:'Alice'},store=history.createTrainerHistoryStore({storage,identity});
   assert.equal(store.read().favorites.length,0);

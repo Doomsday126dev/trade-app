@@ -9339,7 +9339,7 @@ async function completeUnresolvedFavoriteReview(username,runtime=managedAccountS
 }
 async function queueFavoriteTags(username,tagIds){
   const session=captureSettingsMutationSession();
-  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(username);
+  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(username,{organizationOnly:true});
   const authority=await accountSyncMutationAuthority();
   if(!session.current())return accountSyncModel.failure('account-sync/session-changed','Cross-device sync session changed');
   if(authority.mode==='blocked')return accountSyncModel.failure(authority.code||'account-sync/not-ready','Cross-device sync is not ready');
@@ -9490,7 +9490,8 @@ function captureTrainerOrganizerMutation(){
   return {username,current:()=>session.current()&&generation===trainerOrganizerGeneration&&username===trainerOrganizerState.username};
 }
 async function toggleTrainerOrganizerTag(id){
-  const operation=captureTrainerOrganizerMutation(),store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(operation.username);if(!store||!favorite)return;
+  const operation=captureTrainerOrganizerMutation(),store=ensureTrainerHistoryStore();
+  const favorite=store?.favoriteFor(operation.username,{organizationOnly:true});if(!store||!favorite)return;
   const selected=new Set(favorite.tagIds||[]);selected.has(id)?selected.delete(id):selected.add(id);
   try{
     const queued=await queueFavoriteTags(operation.username,[...selected]);if(!operation.current())return;
