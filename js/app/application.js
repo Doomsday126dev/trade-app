@@ -6087,7 +6087,7 @@ function resolveLegacyFavoriteIdentity(displayName,expectedTargetUid=''){
   if(!targetUid||expectedTargetUid&&targetUid!==expectedTargetUid)return null;
   return Object.freeze({targetUid,canonicalTrainerName});
 }
-async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true}={}){
+async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true,signal}={}){
   if(allowIncidentResolver&&window.PogoDomain?.favoriteCapabilities?.resolverEnabled===true){
     if(!favoriteIdentityResolverSession?.current()){
       const user=auth?.currentUser,generation=_sessionTransientGeneration,username=cur;
@@ -6095,7 +6095,7 @@ async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='
       const client=window.PogoServices.favoriteResolverClient.createFavoriteResolverClient({auth,appCheckReady:firebaseAppCheckReady,loadAppCheckSdk:loadFirebaseAppCheckSdk,enabled:true,sessionCurrent:current});
       favoriteIdentityResolverSession={current,queue:window.PogoServices.favoriteResolverClient.createSessionIdentityQueue({resolve:handles=>client.resolve(handles),sessionCurrent:current})};
     }
-    const row=await favoriteIdentityResolverSession.queue.resolve(displayName);
+    const row=await favoriteIdentityResolverSession.queue.resolve(displayName,signal);
     return row.status==='resolved'&&(!expectedTargetUid||row.targetUid===expectedTargetUid)?Object.freeze({targetUid:row.targetUid,canonicalTrainerName:row.canonicalHandle}):null;
   }
   return PROVIDER_CAPABILITIES.providerPublicReadSupport
@@ -16150,7 +16150,7 @@ function _safeTransferCurrentBinding(){
 async function _safeTransferReadPublicShare(member,options={}){
   if(!member.targetUid)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(member.displayName,options));
   let identity;
-  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid);}
+  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid,{signal:options.signal});}
   catch(error){return{ok:false,error:{code:String(error?.code||'favorite-identity/unavailable')}};}
   if(!identity)return{ok:false,error:{code:'favorite-identity/not-found'}};
   if(!PROVIDER_CAPABILITIES.providerPublicReadSupport)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(identity.canonicalTrainerName,options));
