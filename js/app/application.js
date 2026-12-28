@@ -15465,13 +15465,10 @@ function closeModal(id){
   if(id==='settings-modal'){closeAccountDecision();clearSettingsPinDraft();closeAvatarPicker(false);document.getElementById('background-transfer')?.remove();}
   if(id==='settings-modal'&&options.route!==false&&closeSettingsRoute())return;
   if(_modalActiveId===id)draftRecovery.closing(id,options);
+  // An interrupted save can outlive the editor and retain its full list snapshot.
+  if(id==='combined-editor-modal'&&combinedEditor?.saving)combinedEditor.before=null;
   if(_modalActiveId===id&&id==='import-modal'&&importSaving)setImportWorking(false);
-  if(id==='combined-editor-modal'){
-    wantDecision.clear();
-    // An interrupted save can outlive the editor and retain its full list snapshot.
-    if(combinedEditor?.saving)combinedEditor.before=null;
-    combinedEditor=null;
-  }
+  if(id==='combined-editor-modal'){wantDecision.clear();combinedEditor=null;}
   if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.('closed');
   if(id==='settings-modal'&&document.getElementById(id)?.classList.contains('open')){
     clearWallpaperPreview();_settingsDraftGeneration++;
