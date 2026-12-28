@@ -10,51 +10,9 @@ function expressionKey(source){
 }
 
 function collectReadSites(root,{repository=false}={}){
-  return scanReadSites(root,repository);
-}
-
-function createCliReadInventory(root){
-  const app={};
-  return {
-    direct:()=>{app.source=null;return scanReadSites(root,false,app);},
-    repository:()=>{
-      try{return scanReadSites(root,true,app);}
-      finally{app.source=app.reads=app.error=null;}
-    }
-  };
-}
-
-function scanReadSites(root,repository,app){
   const result=[];
   function inspect(source,file,lineOffset=0){
-    const save=app&&file==='js/app/application.js';
-    if(save&&repository&&typeof source==='string'&&app.source===source){
-      if(app.error)throw new Error(app.error);
-      result.push(...app.reads);
-      return;
-    }
-    if(save&&!repository){app.reads=[];app.error=null;}
-    // Acorn can skip an escaped newline in an invalid tagged-template escape.
-    // Preserve its exact locations there, including diagnostic coordinates.
-    const locations=!app||/\\[\r\n\u2028\u2029]/.test(source);
-    const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations});
-    // Find coordinates only for matching reads when running the CLI.
-    let lines=null;
-    function locate(node){
-      if(node.loc)return node.loc.start;
-      if(!lines){
-        lines=[0];
-        const newline=new RegExp(acorn.lineBreak.source,'g');
-        while(newline.exec(source))lines.push(newline.lastIndex);
-      }
-      let low=0,high=lines.length;
-      while(low+1<high){
-        const mid=(low+high)>>1;
-        if(lines[mid]<=node.start)low=mid;
-        else high=mid;
-      }
-      return {line:low+1,column:node.start-lines[low]};
-    }
+    const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});
     // Only direct reads need a handler fingerprint. Hash each enclosing
     // declaration once, even when it contains several reads.
     const handlerHashes=new WeakMap();
@@ -73,20 +31,12 @@ function scanReadSites(root,repository,app){
         declaration=node;
       }
       if(!repository&&node.type==='CallExpression'&&node.callee.type==='Identifier'&&['get','onValue'].includes(node.callee.name)){
-        const point=locate(node);
-        result.push({file,line:point.line+lineOffset,column:point.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
+        result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
       }
-      if((repository||save)&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
+      if(repository&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
         const method=node.callee.computed?node.callee.property.value:node.callee.property.name;
-        if(node.callee.computed&&typeof method!=='string'){
-          const error=`Dynamic client method requires review: ${file}:${locate(node).line}`;
-          if(repository)throw new Error(error);
-          app.error??=error;
-        }
-        if(['read','listen'].includes(method)){
-          const point=locate(node);
-          (repository?result:app.reads).push({file,line:point.line+lineOffset,column:point.column,handler,operation:method,expression:source.slice(node.start,node.end)});
-        }
+        if(node.callee.computed&&typeof method!=='string')throw new Error(`Dynamic client method requires review: ${file}:${node.loc.start.line}`);
+        if(['read','listen'].includes(method))result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,operation:method,expression:source.slice(node.start,node.end)});
       }
       for(const key of Object.keys(node)){
         if(key==='loc'||key==='start'||key==='end')continue;
@@ -97,7 +47,6 @@ function scanReadSites(root,repository,app){
       }
     }
     visit(tree);
-    if(save&&!repository)app.source=source;
   }
   if(repository){
     function scan(directory){
@@ -132,4 +81,4 @@ function reconcileReadSites(actual,reviewed,handlerHashes){
   });
 }
 
-module.exports={createCliReadInventory,collectReadSites,expressionKey,reconcileReadSites};
+module.exports={collectReadSites,expressionKey,reconcileReadSites};

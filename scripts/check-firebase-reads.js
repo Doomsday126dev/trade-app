@@ -44,15 +44,14 @@ const localApri189Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-13\.1
 const localApri188Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-12\.188';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['8dd1f10e78dbda81ff8bb55b64e4af2a3791d2d1']:null;
 const localCompare186Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-12-12\.(?:186|187)';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['94f90d5767d543288ebc3c5ce36be8731d768267']:null;
 const localExport185Contract=!runtimeSourceSha&&/\bconst RELEASE_ID='2026-11-29\.185';/.test(localReleaseSource)?SOURCE_CALL_CONTRACTS['ced6be69ea5adc969a67eddba9181e4a7a67a732']:null;
-const {createCliReadInventory,reconcileReadSites,expressionKey}=require('./lib/firebase-read-sites.cjs');
-const cliReads=createCliReadInventory(root);
-const actualReadSites=cliReads.direct();
+const {collectReadSites,reconcileReadSites,expressionKey}=require('./lib/firebase-read-sites.cjs');
+const actualReadSites=collectReadSites(root);
 const releaseMarker=/\bconst RELEASE_ID='([0-9.-]+)';/.exec(readFileSync(path.join(root,'js/domain/clientRelease.js'),'utf8'))?.[1];
 const linking=require('./lib/apri-195-reads.cjs').releaseContract(runtimeSourceSha,releaseMarker,SOURCE_CALL_CONTRACTS['67974fd07787b14c75223e3a5fb77fabdcd5cbba']);
 const SOURCE_CALL_CONTRACT=SOURCE_CALL_CONTRACTS[runtimeSourceSha]||linking||localApri194Contract||localApri193Contract||localApri192Contract||localApri191Contract||localApri190Contract||localApri189Contract||localApri188Contract||localCompare186Contract||localExport185Contract||localExport184Contract||localCalendar183Contract||localMaxBackground182Contract||localImage181Contract||localDynamax180Contract||localFavorites179Contract||localCompact178Contract||localAudit177Contract||localBackgroundContract||localCatalogueContract||localRecoveryContract||localControlContract||defaultSourceCallContract;
 const READ_SURFACES=Object.freeze([...releaseSurfaces,...(linking?.localSurfaces||[])]);
 const inventory=reconcileReadSites(actualReadSites,SOURCE_CALL_CONTRACT.directReadSites,SOURCE_CALL_CONTRACT.readHandlerHashes);
-const repositoryInventory=cliReads.repository();
+const repositoryInventory=collectReadSites(root,{repository:true});
 assert.deepEqual(repositoryInventory.map(site=>[site.file,expressionKey(site.expression)]),
   Array.from(SOURCE_CALL_CONTRACT.repositoryCalls,site=>[site.file,expressionKey(site.expression)]),
   'Repository read sites changed; review exact calls, not just file membership');
