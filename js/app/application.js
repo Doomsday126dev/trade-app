@@ -7235,7 +7235,14 @@ function publicShareStatusMessageKey(status){
   return'trainer.sharedUnavailable';
 }
 function clearShareViewSubscriptions(){
+  // An unmatched search leaves its Reset button mounted after exit. Its
+  // handler still closes over the rows even after the browse listener stops.
+  const out=_activeShareView?null:document.getElementById('share-list-out');
+  const resetButton=out?.querySelector('[data-aw-reset]');
   resetShareBrowsing();
+  if(resetButton&&!_activeShareView&&out.querySelector('[data-aw-reset]')===resetButton){
+    resetButton.onclick=null;
+  }
   managedListenerLifecycle.clearSelectedTrainer('share_closed');
   clearSelectedTrainerData();
   allData=getLocal();
