@@ -136,6 +136,10 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
   return state.entries.concat(value.backgroundRequests);
  }
  return Object.freeze({
+  syncHead(){
+   if(typeof structuredClone!=='function'||!current()||!Number.isSafeInteger(state?.head))return null;
+   return {head:state.head,pending:!!state.pending};
+  },
   snapshot:()=>copy(state),
   validate(entries){check();return protocol.validate(entries);},
   async hydrate(){check();if(state.pending)return{ok:false,code:'pending-intent'};const version=mutationVersion,generation=++hydrationGeneration;const head=await readHead();check();const rows=head?await protocol.read('r'+head):[];check();if(state.pending)return{ok:false,code:'pending-intent'};if(version!==mutationVersion||generation!==hydrationGeneration||head<state.head)return{ok:false,code:'stale-hydration'};state={head,entries:rows,pending:null};persist();return{ok:true};},
