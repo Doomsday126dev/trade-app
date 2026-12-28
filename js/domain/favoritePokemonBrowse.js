@@ -22,14 +22,27 @@
   }
   function higherPriority(a,b){return(PRIORITY_ORDER[a]??3)<=(PRIORITY_ORDER[b]??3)?a:b;}
 
-  function projectSnapshot(snapshot){
+  function projectSnapshot(snapshot,decodeString=null){
     const lists=snapshot?.lists&&typeof snapshot.lists==='object'?snapshot.lists:{};
     const projected=new Map();
+    let decoded;
     LIST_TYPES.forEach(category=>{
       Object.entries(lists[category]||{}).forEach(([name,value])=>{
         const canonicalName=normalizedText(name),key=pokemonKey(canonicalName);
         if(!key)return;
-        const priority=priorityFor(value),backgroundId=backgroundFor(value),current=projected.get(key);
+        // Only the app's bound legacy decoder can reuse results within this snapshot.
+        let parsed=null;
+        if(typeof value==='string'&&typeof decodeString==='function'&&root.priorityValues?.parsePri===decodeString){
+          decoded??=new Map();
+          parsed=decoded.get(value);
+          if(!parsed){
+            parsed=decodeString(value);
+            if(decoded.size<16)decoded.set(value,parsed);
+          }
+        }
+        const priority=parsed?parsed.p:priorityFor(value);
+        const backgroundId=parsed?parsed.backgroundId||'':backgroundFor(value);
+        const current=projected.get(key);
         if(!current){projected.set(key,{pokemonKey:key,pokemonName:canonicalName,priority,categories:[category],backgroundIds:backgroundId?[backgroundId]:[]});return;}
         current.priority=higherPriority(current.priority,priority);
         if(!current.categories.includes(category))current.categories.push(category);

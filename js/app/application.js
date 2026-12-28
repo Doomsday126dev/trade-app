@@ -8387,7 +8387,7 @@ function ensureFavoriteShareSessionCache(){
     favoriteShareSessionCache=favoriteShareSessionCacheData.createFavoriteShareSessionCache({
       repository:favoriteRepository,
       validateProjection:publicSharePublicationDomain.publicShareProjectionStatus,
-      projectSnapshot:favoritePokemonBrowseDomain.projectSnapshot,
+      projectSnapshot:snapshot=>favoritePokemonBrowseDomain.projectSnapshot(snapshot,parsePri),
       concurrency:2,readDeadlineMs:35000,maxFavorites:favoriteShareSessionCacheData.DEFAULT_MAX_FAVORITES
     });
   }

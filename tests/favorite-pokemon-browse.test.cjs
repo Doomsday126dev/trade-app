@@ -10,9 +10,9 @@ function load(){
   for(const file of ['js/domain/priorityValues.js','js/domain/favoritePokemonBrowse.js']){
     vm.runInContext(readFileSync(path.join(__dirname,'..',file),'utf8'),context);
   }
-  return window.PogoDomain.favoritePokemonBrowse;
+  return window.PogoDomain;
 }
-const browse=load();
+const browse=load().favoritePokemonBrowse;
 const plain=value=>JSON.parse(JSON.stringify(value));
 
 test('all wanted-list categories are indexed with canonical variants kept distinct',()=>{
@@ -38,6 +38,44 @@ test('published Favorite Pokémon projections retain exact background identities
   const index=browse.buildIndex(new Map([['alpha',{trainerKey:'alpha',displayName:'Alpha',status:'published',entries}]]));
   const [result]=browse.resultsForPokemon(index,'Pikachu',{favorites:[{key:'alpha',displayName:'Alpha'}]});
   assert.deepEqual(plain(result.backgroundIds),['location-gofestnewyorkcity','location-gofestosaka']);
+});
+
+test('a bound decoder reuses up to 16 legacy values within one projection',()=>{
+  const domain=load();
+  const {parsePri}=domain.priorityValues;
+  const calls=[];
+  const decode=value=>{calls.push(value);return parsePri(value);};
+  domain.priorityValues=Object.freeze({...domain.priorityValues,parsePri:decode});
+  const values=Array.from({length:17},(_,i)=>'H[bg:city-'+i+']');
+  const wishlist=Object.fromEntries(values.map((value,i)=>['Row '+i,value]));
+  const snapshot={lists:{wishlist,dynamax:{'row 0':values[0],Other:values[16]},costumes:{Pikachu:{p:'m',backgroundId:'OSAKA'}}}};
+  const expected=plain(browse.projectSnapshot(snapshot));
+  for(let i=0;i<2;i++){
+    calls.length=0;
+    assert.deepEqual(plain(domain.favoritePokemonBrowse.projectSnapshot(snapshot,decode)),expected);
+    assert.deepEqual(calls,[...values,values[16]]);
+  }
+});
+
+test('direct calls and replaced decoders keep separate priority and background reads',()=>{
+  const domain=load();
+  const {parsePri}=domain.priorityValues;
+  const snapshot={lists:{wishlist:{Pikachu:'H',Eevee:'H'}}};
+  let calls=0;
+  domain.priorityValues=Object.freeze({...domain.priorityValues,parsePri:()=>{
+    calls++;
+    return {p:'m',backgroundId:'city-'+calls};
+  }});
+  for(const decoder of [undefined,parsePri]){
+    calls=0;
+    const result=domain.favoritePokemonBrowse.projectSnapshot(snapshot,decoder);
+    assert.equal(calls,4);
+    assert.deepEqual(plain(result.map(row=>[row.priority,row.backgroundIds])),[
+      ['M',['city-2']],['M',['city-4']]
+    ]);
+  }
+  domain.priorityValues=undefined;
+  assert.deepEqual(plain(domain.favoritePokemonBrowse.projectSnapshot(snapshot,parsePri)),plain(browse.projectSnapshot(snapshot)));
 });
 
 test('one trainer is returned once with the highest applicable priority and category context',()=>{
