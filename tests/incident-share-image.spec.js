@@ -179,6 +179,46 @@ async function previewIdentity(page){
   });
 }
 
+test('reopening a pending preview shares its render and still allows export',async({page})=>{
+  await openImageFormat(page);
+  await page.evaluate(()=>{
+    const request=requestProductShareImage;
+    const held=new Promise(resolve=>{window.__releasePreview=resolve;});
+    window.__previewRace={toggles:[],requests:[]};
+    document.getElementById('product-share-preview-wrap').addEventListener('toggle',event=>{
+      __previewRace.toggles.push(event.target.open);
+    });
+    requestProductShareImage=deliver=>{
+      __previewRace.requests.push(deliver);
+      return request(deliver);
+    };
+    loadCanvasImageWithFallback=async()=>{await held;return null;};
+    loadCanvasImage=async()=>null;
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});
+  });
+  const disclosure=page.locator('#product-share-preview-wrap summary');
+  for(const [index,opened] of [true,false,true].entries()){
+    await disclosure.click();
+    await page.waitForFunction(index=>__previewRace.toggles.length>index,index);
+    expect(await page.evaluate(index=>__previewRace.toggles[index],index)).toBe(opened);
+  }
+  expect(await page.evaluate(()=>__previewRace.requests)).toEqual([false]);
+  await expect(page.locator('#product-share-image button')).toHaveAttribute('aria-busy','true');
+  const download=page.waitForEvent('download');
+  await page.locator('#product-share-image button').click();
+  expect(await page.evaluate(()=>__previewRace.requests)).toEqual([false,true]);
+  await page.evaluate(()=>__releasePreview());
+  expect((await download).suggestedFilename()).toBe('pogo-localtrainer-full.png');
+  await expect(page.locator('#share-image-status')).toHaveText('Image exported.');
+  const preview=await previewIdentity(page);
+  await disclosure.click();
+  await page.waitForFunction(()=>__previewRace.toggles.length===4);
+  await disclosure.click();
+  await page.waitForFunction(()=>__previewRace.toggles.length===5);
+  expect(await page.evaluate(()=>__previewRace.requests)).toEqual([false,true,false]);
+  expect((await previewIdentity(page)).url).toBe(preview.url);
+});
+
 test('image preview is opt-in, is the delivered PNG and expires on scope, format and session changes',async({page})=>{
   await openImageFormat(page);
   const disclosure=page.locator('#product-share-preview-wrap summary');

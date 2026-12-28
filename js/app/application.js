@@ -10534,7 +10534,11 @@ function previewProductShareOutput(){
   if(!section)return;
   preview.querySelector('pre')?.remove();section.hidden=false;
   if(!document.getElementById('product-share-preview-wrap').open||!productShareSnapshot.length)return;
-  if(productShareMode==='image'){void requestProductShareImage(false);return;}
+  if(productShareMode==='image'){
+    // A pending preview checks the live disclosure when the image is ready.
+    if(!productShareImageJob?.previewing)void requestProductShareImage(false);
+    return;
+  }
   if(!productShareSnapshotCurrent())return;
   const output=productShareTextFor(productShareMode);
   if(output){
@@ -10573,6 +10577,7 @@ async function requestProductShareImage(deliver){
       return renderProductShareImage(entries,owner,selections);
     })();
   }
+  if(!deliver)job.previewing=true;
   if(deliver&&job.delivering)return;
   if(deliver)job.delivering=true;
   try{
@@ -10602,6 +10607,7 @@ async function requestProductShareImage(deliver){
     status.textContent=i18nCore.t(reason);
   }finally{
     if(deliver)job.delivering=false;
+    else job.previewing=false;
   }
 }
 function productShareImageDetails(entry,section){
