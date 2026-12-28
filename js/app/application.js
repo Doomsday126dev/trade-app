@@ -8096,13 +8096,13 @@ function trainerGroupMembers(state){
 function trainerGroupRecord(item){
   return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
 }
-function trainerGroupModel(scope=trainerGroupState.scope){
+function trainerGroupModel(scope=trainerGroupState.scope,copyEntriesOnly=false){
   const state=ensureTrainerHistoryStore()?.read();
   return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
     const record=trainerGroupRecord(item);
     const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
     return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
-  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  }),{scope,copyEntriesOnly,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
 }
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
@@ -8332,7 +8332,7 @@ document.getElementById('trainer-groups')?.addEventListener('click',async event=
 });
 document.getElementById('trainer-groups')?.addEventListener('click',event=>{
   if(!event.target.closest('[data-contextual-copy]'))return;
-  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel().entries)){
+  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel(undefined,true).entries)){
     event.preventDefault();event.stopImmediatePropagation();renderTrainerGroupResults();toast(groupText('stale'));
   }
 },true);

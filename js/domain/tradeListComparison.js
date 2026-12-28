@@ -134,16 +134,29 @@
     const fresh=Number(member.fetchedAt)>0&&member.fetchedAt<=now&&now-member.fetchedAt<=300000;
     return ['published','published_empty'].includes(member.status)&&fresh;
   }
+  function validCopyRows(rows){
+    if(rows===undefined)return true;
+    if(!Array.isArray(rows))return false;
+    const scalar=value=>value==null||typeof value==='string'||typeof value==='number'||typeof value==='boolean';
+    for(const row of rows)if(!row||typeof row.name!=='string'||!scalar(row.key)||!scalar(row.dn)||
+      !scalar(row.no)||!scalar(row.type)||!scalar(row.p)||!scalar(row.mod)||!scalar(row.gender)||
+      !scalar(row.backgroundId)||!scalar(row.note))return false;
+    return true;
+  }
   function groupWants(members=[],{scope='all',now=Date.now(),...options}={}){
     const rows=new Map();
+    const copyEntriesOnly=options.copyEntriesOnly===true&&(scope==='all'||scope==='top');
     const states=members.map(member=>{
       const available=isFreshPublication(member,now);
       const aged=!(Number(member.updatedAt)>0&&member.updatedAt<=now)||now-member.updatedAt>30*86400000;
       const status=available?'available':['published','published_empty'].includes(member.status)?'stale':member.status==='loading'?'loading':'unavailable';
       // Only the trainer view opts in with already projected rows. Other
       // callers keep the existing validation and comparison callbacks.
-      const changes=!available&&options.skipUnavailableChanges===true
-        ?null:wantsChanges(member.entries,member.previous??null,options);
+      // Whole-group copy compares only aggregate rows. Keep the full comparison
+      // for changed scopes and unexpected rows, including errors on excluded wants.
+      const skipChanges=!available&&options.skipUnavailableChanges===true||
+        copyEntriesOnly&&validCopyRows(member.entries)&&validCopyRows(member.previous??undefined);
+      const changes=skipChanges?null:wantsChanges(member.entries,member.previous??null,options);
       if(available)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;
