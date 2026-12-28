@@ -381,6 +381,61 @@ test('Apri .188 retains .187 read sites and changes only its login fingerprint',
   assert.notEqual(check(dir,release187).status,0);
   assert.notEqual(check(dir,'b'.repeat(40)).status,0);
 });
+test('CLI read inventory reuses only successful scans of unchanged application text',t=>{
+  const {createCliReadInventory}=require('../scripts/lib/firebase-read-sites.cjs');
+  const scan=()=>createCliReadInventory('.');
+  let source='get(x); client.read("one");',failure=false,html='';
+  t.mock.method(fs,'readFileSync',file=>{
+    if(path.basename(file)==='index.html')return html;
+    if(failure)throw new Error('read failed');
+    return source;
+  });
+  t.mock.method(fs,'readdirSync',dir=>[{
+    name:dir==='js'?'app':'application.js',
+    isDirectory:()=>dir==='js',isFile:()=>dir!=='js'
+  }]);
+  const same=scan();
+  assert.deepEqual(same.direct(),collectReadSites('.'));
+  assert.deepEqual(same.repository(),collectReadSites('.',{repository:true}));
+  const changed=scan();
+  changed.direct();
+  source='client.listen("two");';
+  assert.deepEqual(changed.repository().map(site=>site.expression),['client.listen("two")']);
+  const failed=scan();
+  failed.direct();
+  failure=true;
+  assert.throws(()=>failed.repository(),/read failed/);
+  failure=false;
+  source='get(x);\nclient[method]();\nclient[other]();';
+  const dynamic=scan();
+  assert.throws(()=>reconcileReadSites(dynamic.direct(),[],{}),/Direct Firebase read inventory changed/);
+  assert.throws(()=>dynamic.repository(),/Dynamic client method requires review: js\/app\/application\.js:2$/);
+  source='const ?';
+  const invalid=scan();
+  assert.throws(()=>invalid.direct(),SyntaxError);
+  assert.throws(()=>invalid.repository(),SyntaxError);
+  for(const newline of ['\n','\r','\r\n','\u2028','\u2029']){
+    // An invalid escape is legal in a tagged template. Acorn can skip the
+    // following escaped newline when computing locations for that token.
+    const tagged='tag`\\xG\\'+newline+'ok`;';
+    for(const prefix of ['/* comment'+newline+' */',tagged]){
+      html='<script>get(a)</script>\n<script>'+prefix+'onValue(b)</script>';
+      source='function load(){'+prefix+'get(x);client.read(y);client.listen(z)}';
+      const coordinates=scan();
+      assert.deepEqual(coordinates.direct(),collectReadSites('.'));
+      assert.deepEqual(coordinates.repository(),collectReadSites('.',{repository:true}));
+    }
+    source=tagged+'client[method]()';
+    const computed=scan();
+    computed.direct();
+    let message;
+    assert.throws(()=>collectReadSites('.',{repository:true}),error=>{
+      message=error.message;
+      return /Dynamic client method requires review: js\/app\/application\.js:\d+$/.test(message);
+    });
+    assert.throws(computed.repository,{message});
+  }
+});
 test('parsed runtime inventory matches its exact reviewed contract',()=>{
   const actual=collectReadSites(root);
   assert.equal(actual.length,contract.directReadSites.length);
