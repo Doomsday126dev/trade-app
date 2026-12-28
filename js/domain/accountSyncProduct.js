@@ -145,7 +145,14 @@
     for(const entity of current.values())if(entity.deleted!==true&&!wanted.has(entity.entityId))mutations.push(Object.freeze({kind:'delete',entityType:'tradeEntry',entityId:entity.entityId}));
     return Object.freeze(mutations.sort((a,b)=>a.entityId.localeCompare(b.entityId)||a.kind.localeCompare(b.kind)));
   }
-  function projectTradeEntities({entities=[],catalogEntryForId,encodePriority}={}){
+  function projectTradeEntities(options){
+    return projectTradeRows(options,false);
+  }
+  // The owner uses a stable catalog index for the entire synchronous projection.
+  function projectOwnerTradeEntities(options){
+    return projectTradeRows(options,true);
+  }
+  function projectTradeRows({entities=[],catalogEntryForId,encodePriority}={},ownerProjection){
     if(typeof catalogEntryForId!=='function'||typeof encodePriority!=='function')throw new TypeError('Trade projection adapters are incomplete');
     const lists=Object.fromEntries(MY_LIST_LANES.map(lane=>[lane,{}])),orders=Object.fromEntries(MY_LIST_LANES.map(lane=>[lane,{priorities:{H:[],M:[],L:[],U:[]}}]));
     const board={lf:[],ft:[]},intentDeclarations=[],unresolved=[],specialOrders={};
@@ -157,7 +164,12 @@
       intentDeclarations.push({name:catalog.name,no:catalog.no||null,side:entity.identity.lane==='looking-for'?'lf':'ft',entityId:entity.entityId,catalogId:entity.identity.catalogId,deleted:entity.deleted===true,p:values.priority,mod:values.variant,gender:values.gender,backgroundId:values.backgroundId,note:values.note,lucky:values.lucky,shiny:values.shiny,xxl:values.xxl,xxs:values.xxs,mirror:values.mirror,qty:values.quantity,sortOrder:values.sortOrder});
     }
     intentDeclarations.sort((a,b)=>a.sortOrder-b.sortOrder||a.entityId.localeCompare(b.entityId));
-    const active=(entities||[]).filter(entity=>entity?.entityType==='tradeEntry'&&entity.deleted!==true).sort((a,b)=>(a.values?.sortOrder??0)-(b.values?.sortOrder??0)||a.entityId.localeCompare(b.entityId));
+    let active=(entities||[]).filter(entity=>entity?.entityType==='tradeEntry'&&entity.deleted!==true);
+    // Keep the complete pass for missing or invalid names, including its unresolved records.
+    if(ownerProjection&&intentDeclarations.length&&!unresolved.length&&intentDeclarations.every(row=>typeof row.name==='string'&&row.name.trim())){
+      active=active.filter(entity=>entity.deleted||entity.identity?.surface!=='my-list'||(entity.identity.lane!=='looking-for'&&entity.identity.lane!=='for-trade'));
+    }
+    active.sort((a,b)=>(a.values?.sortOrder??0)-(b.values?.sortOrder??0)||a.entityId.localeCompare(b.entityId));
     for(const entity of active){
       const catalog=catalogEntryForId(entity.identity.catalogId,entity.identity)||null;
       const name=String(catalog?.name||'').trim();
@@ -250,6 +262,6 @@
 
   root.accountSyncProduct=Object.freeze({
     CLARIFICATION_CHOICES,clarificationFamily,clarificationPlan,clarificationConfirmed,MY_LIST_LANES,SPECIAL_BOARD_LANES,DEVICE_LOCAL_STATE,TRADE_DEFAULTS,LIST_QUALIFIER_FIELDS,tradeValues,listQualifierValues,rebaseListEdit,listRows,specialBoardRows,
-    changedFields,planTradeMutations,projectTradeEntities,projectAcceptedPublicRows,organizerProjection,favoritePatch,favoriteTagPatch,exactFavoriteTargetUid,normalSyncEligibility,canonicalSyncState
+    changedFields,planTradeMutations,projectTradeEntities,projectOwnerTradeEntities,projectAcceptedPublicRows,organizerProjection,favoritePatch,favoriteTagPatch,exactFavoriteTargetUid,normalSyncEligibility,canonicalSyncState
   });
 })(window);

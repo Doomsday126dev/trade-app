@@ -140,6 +140,37 @@ test('canonical entities project back to My List and Special Board without chang
   assert.ok(api.DEVICE_LOCAL_STATE.includes('recent-trainers'));assert.equal('recent' in projected,false);
 });
 
+test('owner projection resolves active intent rows once and preserves missing catalog evidence',()=>{
+  const {accountSyncProduct:api,accountSyncModel:model}=load().PogoDomain;
+  const row=(surface,lane,catalogId,sortOrder)=>{
+    const identity={surface,lane,catalogId};
+    return active({entityId:model.tradeEntryId(identity),identity,values:api.tradeValues({priority:'H',sortOrder,note:catalogId})});
+  };
+  const lf=row('my-list','looking-for','Pikachu',2),ft=row('my-list','for-trade','Eevee',1);
+  const plain=row('my-list','wishlist','Meowth',0),board=row('special-board','for-trade','Ditto',3);
+  const deleted={...row('my-list','for-trade','Gone',4),deleted:true};
+  const calls=[];
+  const options={
+    entities:[lf,ft,plain,board,deleted],
+    catalogEntryForId:id=>{calls.push(id);return id==='Missing'?null:{name:id};},
+    encodePriority:values=>values.priority
+  };
+  const expected=api.projectTradeEntities(options);
+  assert.deepEqual(calls.splice(0),['Pikachu','Eevee','Meowth','Eevee','Pikachu','Ditto']);
+  assert.deepEqual(api.projectOwnerTradeEntities(options),expected);
+  assert.deepEqual(calls.splice(0),['Pikachu','Eevee','Meowth','Ditto']);
+  const managed={...options,entities:[lf,ft]};
+  const intents=api.projectOwnerTradeEntities(managed).intentDeclarations;
+  assert.deepEqual(Array.from(intents,row=>row.side),['ft','lf']);
+  assert.deepEqual(calls.splice(0),['Pikachu','Eevee']);
+  const malformed={...managed,catalogEntryForId:()=>({name:'  '})};
+  assert.deepEqual(api.projectOwnerTradeEntities(malformed),api.projectTradeEntities(malformed));
+  options.entities.push(row('my-list','looking-for','Missing',5));
+  const blocked=api.projectOwnerTradeEntities(options);
+  assert.equal(blocked.unresolved.length,2);
+  assert.deepEqual(blocked,api.projectTradeEntities(options));
+});
+
 test('accepted public rows project without sync metadata and reject substituted row shapes',()=>{
   const window=load(),api=window.PogoDomain.accountSyncProduct,model=window.PogoDomain.accountSyncModel;
   const identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:25:base'},row={entityType:'tradeEntry',entityId:model.tradeEntryId(identity),identity,values:api.tradeValues({priority:'H',backgroundId:'new-york-city'})};
