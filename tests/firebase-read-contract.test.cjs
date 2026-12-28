@@ -384,9 +384,9 @@ test('Apri .188 retains .187 read sites and changes only its login fingerprint',
 test('CLI read inventory reuses only successful scans of unchanged application text',t=>{
   const {createCliReadInventory}=require('../scripts/lib/firebase-read-sites.cjs');
   const scan=()=>createCliReadInventory('.');
-  let source='get(x); client.read("one");',failure=false;
+  let source='get(x); client.read("one");',failure=false,html='';
   t.mock.method(fs,'readFileSync',file=>{
-    if(path.basename(file)==='index.html')return '';
+    if(path.basename(file)==='index.html')return html;
     if(failure)throw new Error('read failed');
     return source;
   });
@@ -414,6 +414,27 @@ test('CLI read inventory reuses only successful scans of unchanged application t
   const invalid=scan();
   assert.throws(()=>invalid.direct(),SyntaxError);
   assert.throws(()=>invalid.repository(),SyntaxError);
+  for(const newline of ['\n','\r','\r\n','\u2028','\u2029']){
+    // An invalid escape is legal in a tagged template. Acorn can skip the
+    // following escaped newline when computing locations for that token.
+    const tagged='tag`\\xG\\'+newline+'ok`;';
+    for(const prefix of ['/* comment'+newline+' */',tagged]){
+      html='<script>get(a)</script>\n<script>'+prefix+'onValue(b)</script>';
+      source='function load(){'+prefix+'get(x);client.read(y);client.listen(z)}';
+      const coordinates=scan();
+      assert.deepEqual(coordinates.direct(),collectReadSites('.'));
+      assert.deepEqual(coordinates.repository(),collectReadSites('.',{repository:true}));
+    }
+    source=tagged+'client[method]()';
+    const computed=scan();
+    computed.direct();
+    let message;
+    assert.throws(()=>collectReadSites('.',{repository:true}),error=>{
+      message=error.message;
+      return /Dynamic client method requires review: js\/app\/application\.js:\d+$/.test(message);
+    });
+    assert.throws(computed.repository,{message});
+  }
 });
 test('parsed runtime inventory matches its exact reviewed contract',()=>{
   const actual=collectReadSites(root);

@@ -34,7 +34,27 @@ function scanReadSites(root,repository,app){
       return;
     }
     if(save&&!repository){app.reads=[];app.error=null;}
-    const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});
+    // Acorn can skip an escaped newline in an invalid tagged-template escape.
+    // Preserve its exact locations there, including diagnostic coordinates.
+    const locations=!app||/\\[\r\n\u2028\u2029]/.test(source);
+    const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations});
+    // Find coordinates only for matching reads when running the CLI.
+    let lines=null;
+    function locate(node){
+      if(node.loc)return node.loc.start;
+      if(!lines){
+        lines=[0];
+        const newline=new RegExp(acorn.lineBreak.source,'g');
+        while(newline.exec(source))lines.push(newline.lastIndex);
+      }
+      let low=0,high=lines.length;
+      while(low+1<high){
+        const mid=(low+high)>>1;
+        if(lines[mid]<=node.start)low=mid;
+        else high=mid;
+      }
+      return {line:low+1,column:node.start-lines[low]};
+    }
     // Only direct reads need a handler fingerprint. Hash each enclosing
     // declaration once, even when it contains several reads.
     const handlerHashes=new WeakMap();
@@ -53,16 +73,20 @@ function scanReadSites(root,repository,app){
         declaration=node;
       }
       if(!repository&&node.type==='CallExpression'&&node.callee.type==='Identifier'&&['get','onValue'].includes(node.callee.name)){
-        result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
+        const point=locate(node);
+        result.push({file,line:point.line+lineOffset,column:point.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
       }
       if((repository||save)&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
         const method=node.callee.computed?node.callee.property.value:node.callee.property.name;
         if(node.callee.computed&&typeof method!=='string'){
-          const error=`Dynamic client method requires review: ${file}:${node.loc.start.line}`;
+          const error=`Dynamic client method requires review: ${file}:${locate(node).line}`;
           if(repository)throw new Error(error);
           app.error??=error;
         }
-        if(['read','listen'].includes(method))(repository?result:app.reads).push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,operation:method,expression:source.slice(node.start,node.end)});
+        if(['read','listen'].includes(method)){
+          const point=locate(node);
+          (repository?result:app.reads).push({file,line:point.line+lineOffset,column:point.column,handler,operation:method,expression:source.slice(node.start,node.end)});
+        }
       }
       for(const key of Object.keys(node)){
         if(key==='loc'||key==='start'||key==='end')continue;
