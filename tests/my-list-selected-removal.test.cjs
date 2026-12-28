@@ -91,3 +91,94 @@ test('missing sources and a changed list retain selection for a fresh retry',asy
   assert.equal(batches[0][1].expectedRevision,23);
   assert.equal(ctx.combinedSelection.size,0);
 });
+
+test('acknowledged background removal is not repeated after the trade journal rejects a large batch',async t=>{
+  const {ctx,status,entities}=fixture();
+  const {webcrypto:crypto}=require('node:crypto');
+  Object.assign(ctx,{crypto,structuredClone,queueMicrotask,TextEncoder,setTimeout,clearTimeout});
+  for(const file of ['domain/backgroundPersistence','domain/accountSyncMerge','data/accountSyncController','testing/accountSyncHarness']){
+    vm.runInContext(readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8'),ctx);
+  }
+  const {accountSyncModel,accountSyncMerge}=ctx.window.PogoDomain;
+  const {createMemoryJournal,createDeterministicServer}=ctx.window.PogoTesting.accountSyncHarness;
+  const clock=()=>10_000,server=createDeterministicServer({ownerUid:'owner',clock});
+  const journal=createMemoryJournal('owner',undefined,clock);
+  const calls=[];
+  let reject=true;
+  const controller=ctx.window.PogoData.accountSyncController.createAccountSyncController({
+    ownerUid:'owner',repository:server,enabled:true,writesEnabled:true,admitted:true,online:()=>false,crypto,clock,
+    journal:{...journal,enqueueOperations:async(...args)=>{
+      calls.push('journal');
+      if(reject)throw Error('journal unavailable');
+      return journal.enqueueOperations(...args);
+    }}
+  });
+  t.after(()=>controller.deactivate());
+  // The sync model validates plain objects in the application's realm.
+  const identityFor=vm.runInContext('identity=>({...identity})',ctx);
+  for(const [index,row] of entities.entries()){
+    const identity=identityFor(row.identity);
+    const operation=await accountSyncModel.createOperation({
+      ownerUid:'owner',entityType:'tradeEntry',entityId:row.entityId,identity,kind:'add',baseGeneration:0,generation:1,
+      clientAt:index+1,patch:{priority:'H',sortOrder:row.values.sortOrder},baseFieldRevisions:{priority:0,sortOrder:0}
+    },{crypto});
+    assert.ok(operation.ok);
+    server.entities.set('tradeEntry|'+row.entityId,accountSyncMerge.mergeOperation(null,operation.value).value);
+  }
+  await controller.activate();
+  assert.ok((await controller.waitForListenerReady()).ok);
+  ctx.accountSyncCanonicalEntities=controller.activeEntities();
+  ctx.accountSyncMutationAuthority=async()=>({mode:'canonical',controller});
+  vm.runInContext(appFunction('applyAccountSyncTradeMutations'),ctx);
+
+  const token='bgs_'+'a'.repeat(32),storage=new Map(),slots={};
+  let head=0;
+  const protocol=ctx.BackgroundProtocol.createProtocol({token,bounded:true,isEligible:()=>true,db:async(method,target,changes)=>{
+    if(method==='GET'&&target.endsWith('/snapshotSlots'))return{status:200,value:slots};
+    assert.equal(method,'PATCH');
+    head=changes.head;
+    for(const key of Object.keys(changes))if(key.startsWith('snapshotSlots/'))slots[key.split('/')[1]]=changes[key];
+    calls.push('background');
+    return{status:200};
+  }});
+  const repository=ctx.BackgroundRepository.createRepository({
+    uid:'owner',token,protocol,readHead:async()=>head,currentSession:()=>({uid:'owner',generation:1}),
+    storage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
+  });
+  const adapter=ctx.BackgroundEditorAdapter.createEditorAdapter({
+    repository,uid:'owner',currentUid:()=>ctx.auth.currentUser.uid,catalogForId:ctx.accountSyncCatalogEntryForId
+  });
+  await adapter.addMany('owner',[{catalogId:'species-0',backgroundId:'bg-1',shiny:true}]);
+  assert.equal(head,1);
+  calls.length=0;
+  Object.assign(ctx,{backgroundCatalogueReady:()=>true,backgroundV2PrototypeAdapter:adapter,
+    backgroundOwnerRuntime:{uid:'owner'},publishSavedBackgroundChange:async()=>{}});
+  // Mirror the redraw's removal of selected keys that disappeared from the list.
+  ctx.renderMyList=()=>{
+    const visible=new Set(ctx.productDeclarations().entries.map(ctx.productSelectionKey));
+    for(const key of ctx.combinedSelection)if(!visible.has(key))ctx.combinedSelection.delete(key);
+  };
+  ctx.selectAllMatchingWants();
+  assert.equal(ctx.combinedSelection.size,513);
+  await ctx.removeSelectedWants();
+  assert.equal(status.textContent,'removal.incomplete');
+  assert.equal(ctx.combinedSelection.size,512);
+  assert.equal(repository.snapshot().head,2);
+  assert.equal(repository.snapshot().pending,null);
+  assert.equal(adapter.list('owner').length,0);
+  assert.equal((await journal.listOperations()).length,0);
+  assert.equal(controller.activeEntities().length,1024);
+  assert.deepEqual(calls,['background','journal']);
+
+  reject=false;
+  await ctx.removeSelectedWants();
+  assert.equal(status.textContent,'removal.queued');
+  assert.equal(ctx.combinedSelection.size,0);
+  assert.equal(head,2);
+  assert.deepEqual(calls,['background','journal','journal']);
+  const operations=await journal.listOperations();
+  assert.equal(operations.length,1024);
+  assert.equal(controller.activeEntities().length,0);
+  assert.deepEqual(new Set(operations.map(row=>row.operation.entityId)),new Set(entities.map(row=>row.entityId)));
+  assert.ok(operations.every(row=>row.operation.kind==='delete'));
+});
