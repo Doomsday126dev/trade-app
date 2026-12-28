@@ -165,8 +165,11 @@
     }
     intentDeclarations.sort((a,b)=>a.sortOrder-b.sortOrder||a.entityId.localeCompare(b.entityId));
     let active=(entities||[]).filter(entity=>entity?.entityType==='tradeEntry'&&entity.deleted!==true);
-    // Keep the complete pass for missing or invalid names, including its unresolved records.
-    if(ownerProjection&&intentDeclarations.length&&!unresolved.length&&intentDeclarations.every(row=>typeof row.name==='string'&&row.name.trim())){
+    // Malformed pending values can affect the order of other rows in the full sort.
+    if(ownerProjection&&intentDeclarations.length&&!unresolved.length&&
+      intentDeclarations.every(row=>typeof row.name==='string'&&row.name.trim())&&
+      active.every(entity=>typeof entity.entityId==='string'&&
+        (entity.values?.sortOrder==null||model.fieldValueValid('tradeEntry','sortOrder',entity.values.sortOrder)))){
       active=active.filter(entity=>entity.deleted||entity.identity?.surface!=='my-list'||(entity.identity.lane!=='looking-for'&&entity.identity.lane!=='for-trade'));
     }
     active.sort((a,b)=>(a.values?.sortOrder??0)-(b.values?.sortOrder??0)||a.entityId.localeCompare(b.entityId));

@@ -171,6 +171,20 @@ test('owner projection resolves active intent rows once and preserves missing ca
   assert.deepEqual(blocked,api.projectTradeEntities(options));
 });
 
+test('malformed pending order retains the full sort across managed and ordinary rows',()=>{
+  const {accountSyncProduct:api,accountSyncModel:model}=load().PogoDomain;
+  const entities=Array.from({length:20},(_,i)=>{
+    const identity={surface:'my-list',lane:i%3===0?'looking-for':'wishlist',catalogId:'pokemon:'+(i+1)+':base'};
+    // The optimistic journal can replay raw values before remote validation.
+    const values={...api.tradeValues({priority:'H',sortOrder:(i*7)%11})};
+    if(i%5===0)values.sortOrder='bogus';
+    return active({entityId:model.tradeEntryId(identity),identity,values});
+  });
+  const options={entities,catalogEntryForId:id=>({name:id}),encodePriority:value=>value.priority};
+  const original=api.projectTradeEntities(options);
+  assert.deepEqual(api.projectOwnerTradeEntities(options),original);
+});
+
 test('accepted public rows project without sync metadata and reject substituted row shapes',()=>{
   const window=load(),api=window.PogoDomain.accountSyncProduct,model=window.PogoDomain.accountSyncModel;
   const identity={surface:'my-list',lane:'wishlist',catalogId:'pokemon:25:base'},row={entityType:'tradeEntry',entityId:model.tradeEntryId(identity),identity,values:api.tradeValues({priority:'H',backgroundId:'new-york-city'})};
