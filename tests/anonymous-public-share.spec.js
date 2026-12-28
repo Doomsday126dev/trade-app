@@ -635,6 +635,36 @@ test('a burst of V3 updates reads only the newest background revision and still 
   await assertPublicPrivacy(page,['publicShares/PublicTrainer',path('r1'),path('r4'),path('r5')]);
 });
 
+test('a restored V3 startup sharing a pending catalog reads the background revision once',async({page})=>{
+  const token='bgs_'+'f'.repeat(32);
+  const projection={...publicProjection,version:3,backgroundRef:token,backgroundRevision:'r1',declarationCount:1,
+    declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}]};
+  await installPublicFirebase(page,{projection,backgroundSnapshot:{entriesJson:'[]'},live:true});
+  let release,catalogRequests=0;
+  const blocked=new Promise(resolve=>{release=resolve;});
+  await page.route('**/data/background-runtime-catalog.json*',async route=>{
+    catalogRequests++;
+    await blocked;
+    await route.continue();
+  });
+  const requested=page.waitForRequest('**/data/background-runtime-catalog.json*');
+  const path='publicShares/PublicTrainer';
+  try{
+    await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
+    await requested;
+    expect(await page.evaluate(()=>window.__publicShareReads)).toEqual([path]);
+    await page.evaluate(()=>{
+      dispatchEvent(new Event('pagehide'));
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    await page.waitForFunction(()=>window.__publicShareReads?.length===2);
+  }finally{release();}
+  await expect(page.locator('#share-list-out .share-pcard-name')).toHaveText(['Pikachu']);
+  expect(catalogRequests).toBe(1);
+  expect(await page.evaluate(()=>window.__livePublicSubscriptions)).toBe(1);
+  expect(await page.evaluate(()=>window.__publicShareReads)).toEqual([path,path,`backgroundStores/${token}/snapshots/r1`]);
+});
+
 test('missing published background snapshot fails closed without showing an incomplete public list',async({page})=>{
   const projection={...publicProjection,version:3,backgroundRef:'bgs_'+'f'.repeat(32),backgroundRevision:'r1',declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'M',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}],declarationCount:1};
   await installPublicFirebase(page,{projection,backgroundSnapshot:null});await page.goto('./?view=PublicTrainer&list=wishlist');

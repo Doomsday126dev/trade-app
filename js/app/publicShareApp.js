@@ -399,7 +399,7 @@
       const key={not_published:'trainer.notPublished',projection_incomplete:'trainer.shareNeedsRepublishing',projection_unsupported:'trainer.sharedMalformed'}[projection.status]||'trainer.sharedUnavailable';
       publicError(key,'trainer.publicHint');return;
     }
-    const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database);
+    const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database,()=>generation===publicReadGeneration);
     if(generation!==publicReadGeneration)return;
     state.snapshot=projection.snapshot;state.backgroundRows=backgroundRows;
     setInitialCategory(state.snapshot,request.type);
