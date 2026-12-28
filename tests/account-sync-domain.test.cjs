@@ -20,6 +20,54 @@ function identity(window,catalogId,lane='wishlist',surface='my-list'){
   const value={surface,lane,catalogId};return{entityType:'tradeEntry',entityId:window.PogoDomain.accountSyncModel.tradeEntryId(value),identity:value};
 }
 
+test('large sync payloads preserve canonical UTF-8 bytes and Base64URL at the native threshold',async()=>{
+  const window=load(),model=window.PogoDomain.accountSyncModel;
+  const sizes=[];
+  window.TextEncoder=class extends TextEncoder{
+    encode(text){sizes.push(text.length);return super.encode(text);}
+  };
+  const candidates=Array.from({length:16},(_,index)=>({
+    ...identity(window,'pokemon:'+index),schemaVersion:model.SCHEMA_VERSION,ownerUid:'uid-owner',
+    candidateId:'candidate_'+String(index).padStart(64,'0'),source:'runtime',reason:'preserved',
+    values:{priority:'H',note:'ポケモン 🌟 e\u0301 \u0000'}
+  }));
+  const receipt=model.canonicalJson([model.SCHEMA_VERSION,'pogo-account-sync-recovery-review','uid-owner',candidates]);
+  assert.ok(receipt.length>=4096);
+  for(const text of ['a'.repeat(4095),'a'.repeat(4096),'a'.repeat(4094)+'🌟',receipt]){
+    sizes.length=0;
+    const expected=Buffer.from(text,'utf8');
+    const crypto={subtle:{digest(algorithm,bytes){
+      assert.deepEqual(Buffer.from(bytes),expected);
+      return webcrypto.subtle.digest(algorithm,bytes);
+    }}};
+    const digest=await model.sha256Hex(text,crypto);
+    assert.equal(digest,Buffer.from(await webcrypto.subtle.digest('SHA-256',expected)).toString('hex'));
+    assert.equal(model.base64Url(text),expected.toString('base64url'));
+    assert.deepEqual(sizes,text.length<4096?[]:[text.length,text.length]);
+  }
+});
+
+test('large sync payloads retain malformed UTF-16 errors and legacy encoding when native features are missing',async()=>{
+  const text='交換🔹'.repeat(1200);
+  const expected=Buffer.from(text,'utf8').toString('base64url');
+  const window=load(),model=window.PogoDomain.accountSyncModel;
+  assert.equal(model.base64Url(text),expected);
+  window.TextEncoder=TextEncoder;
+  for(const lone of ['\ud800','\udfff']){
+    const malformed=text+lone;
+    assert.throws(()=>model.base64Url(malformed),{name:'URIError'});
+    await assert.rejects(model.sha256Hex(malformed),{name:'URIError'});
+    const canonical=model.canonicalJson({note:malformed});
+    assert.equal(model.base64Url(canonical),Buffer.from(canonical,'utf8').toString('base64url'));
+  }
+  const old={crypto:webcrypto,btoa,TextEncoder:class{constructor(){throw Error('unsupported encoder');}}};
+  const context=vm.createContext({window:old});
+  vm.runInContext('delete String.prototype.isWellFormed;',context);
+  vm.runInContext(readFileSync(path.join(root,files[0]),'utf8'),context);
+  assert.equal(old.PogoDomain.accountSyncModel.base64Url(text),expected);
+  assert.equal(await old.PogoDomain.accountSyncModel.sha256Hex(text),await model.sha256Hex(text));
+});
+
 test('provider profiles normalize only the exact bounded UID-rooted value contract',()=>{
   const window=load(),model=window.PogoDomain.accountSyncModel;
   const normalized=model.normalizeProfileValues({friendCode:'000011112222',bio:'  Available downtown  ',discord:'trainer.126',avatarPokemon:'pokemon:150:base'});
