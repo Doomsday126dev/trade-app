@@ -1167,8 +1167,8 @@ async function removeWantsGroups(keys,opener){
   if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
   const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
-  let byId;
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
+  let byId;
   const status=document.getElementById('wants-removal-status');
   const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
   wantsRemovalBusy=true;tell('removal.working');
