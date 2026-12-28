@@ -10570,7 +10570,11 @@ async function requestProductShareImage(deliver){
       const snapshot=JSON.stringify(entries);
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
         JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
-      return renderProductShareImage(entries,owner,selections);
+      // Sprite loads begin synchronously, before the renderer's first await.
+      // Capture this job only during setup so direct exports stay independent.
+      job.preparing=true;
+      try{return renderProductShareImage(entries,owner,selections);}
+      finally{delete job.preparing;}
     })();
   }
   if(deliver&&job.delivering)return;
@@ -11642,6 +11646,8 @@ function confirmRemove(name,dn){
 
 const canvasImageCache=new Map();
 const canvasImageQueue=[];
+const queuedConsumers=new WeakMap();
+let stalePrefix=0;
 let canvasImageActive=0;
 const CANVAS_IMAGE_CONCURRENCY=6;
 const CANVAS_IMAGE_TIMEOUT_MS=10000;
@@ -11679,16 +11685,34 @@ function exportSpriteFallbackUrls(e){
 function drainCanvasImageQueue(){
   while(canvasImageActive<CANVAS_IMAGE_CONCURRENCY&&canvasImageQueue.length){
     canvasImageActive++;
-    canvasImageQueue.shift()();
+    // A superseded job never becomes current again. Skip its queued work
+    // until a live consumer joins, then resume warming the cache in order.
+    while(stalePrefix<canvasImageQueue.length&&!canvasImageQueue[stalePrefix].needed())stalePrefix++;
+    const index=stalePrefix===canvasImageQueue.length?0:stalePrefix;
+    if(index===0&&stalePrefix)stalePrefix--;
+    const [start]=canvasImageQueue.splice(index,1);
+    start();
   }
 }
-function loadCanvasImage(url){
+function loadCanvasImage(url,isLive){
   if(!url)return Promise.resolve(null);
-  if(canvasImageCache.has(url))return canvasImageCache.get(url);
+  if(canvasImageCache.has(url)){
+    const cached=canvasImageCache.get(url);
+    const consumers=queuedConsumers.get(cached);
+    if(consumers){
+      // A new caller can revive an earlier URL in the skipped prefix.
+      consumers.add(isLive);
+      stalePrefix=0;
+    }
+    return cached;
+  }
   let complete;
   const pending=new Promise(resolve=>{complete=resolve;});
   canvasImageCache.set(url,pending);
-  canvasImageQueue.push(()=>{
+  const consumers=new Set([isLive]);
+  queuedConsumers.set(pending,consumers);
+  const start=()=>{
+    queuedConsumers.delete(pending);
     const img=new Image();
     let settled=false;
     const finish=value=>{
@@ -11702,14 +11726,21 @@ function loadCanvasImage(url){
     img.onload=()=>finish(img);
     img.onerror=()=>finish(null);
     try{img.src=url;}catch{finish(null);}
-  });
+  };
+  start.needed=()=>{
+    for(const check of consumers)if(!check||check())return true;
+    return false;
+  };
+  canvasImageQueue.push(start);
   drainCanvasImageQueue();
   return pending;
 }
 // Load with cascading fallback — try each URL in order until one succeeds
 async function loadCanvasImageWithFallback(urls){
+  const job=productShareImageJob?.preparing?productShareImageJob:null;
+  const isLive=job?()=>job===productShareImageJob:undefined;
   for(const url of urls){
-    const img=await loadCanvasImage(url);
+    const img=await loadCanvasImage(url,isLive);
     if(img&&canvasImageHasVisiblePixels(img))return img;
   }
   return null;

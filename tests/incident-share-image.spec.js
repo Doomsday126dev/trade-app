@@ -206,6 +206,60 @@ test('image preview is opt-in, is the delivered PNG and expires on scope, format
   expect(await page.evaluate(()=>__shareTest.writes.length)).toBe(0);
 });
 
+test('a replacement preview promotes its shared queued artwork without displaying an expired preview',async({page})=>{
+  await openImageFormat(page);
+  const result=await page.evaluate(async()=>{
+    await backgroundCatalogueLoading;
+    await backgroundRuntimeLoading;
+    const NativeImage=window.Image,original=loadCanvasImageWithFallback;
+    const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+    const held=[],started=[],requested=[];
+    let replacing=false;
+    const target='queue-fixture-7';
+    // Synthetic failures exercise the real queue and PNG rendering without
+    // relying on sprite servers. Keep only the first wave in flight.
+    window.Image=function(){
+      const image=new NativeImage();
+      Object.defineProperty(image,'src',{get(){return src.get.call(image);},set(url){
+        if(url.startsWith('blob:'))return src.set.call(image,url);
+        started.push(url);
+        if(held.length<6)held.push(image);
+        else queueMicrotask(()=>image.onerror?.());
+      }});
+      return image;
+    };
+    loadCanvasImageWithFallback=urls=>{
+      const url=replacing?target:'queue-fixture-'+requested.length;
+      requested.push(url);
+      return original([url]);
+    };
+    try{
+      document.getElementById('product-share-preview-wrap').open=true;
+      const full=requestProductShareImage(false);
+      const firstCount=requested.length;
+      const before=started.length;
+      replacing=true;
+      productShareSelection=new Set([productSelectionKey(productShareSnapshot[0])]);
+      document.getElementById('product-share-scope').value='selected';
+      refreshProductShare();
+      const replacement=requestProductShareImage(false);
+      held[0].onerror();
+      const promoted=started[6];
+      for(const image of held.slice(1))image.onerror();
+      await Promise.all([full,replacement]);
+      return {firstCount,before,promoted,shared:started.filter(url=>url===target).length,
+        previewCount:__previewFiles.size,selected:productShareSnapshot.length};
+    }finally{
+      window.Image=NativeImage;
+      loadCanvasImageWithFallback=original;
+    }
+  });
+  expect(result).toEqual({firstCount:9,before:6,promoted:'queue-fixture-7',shared:1,previewCount:1,selected:1});
+  await expect(page.locator('#product-share-image button')).toHaveAttribute('aria-busy','false');
+  await expect(page.locator('.share-image-preview')).toHaveCount(1);
+  await previewIdentity(page);
+});
+
 test('a failed preview explains the failure and a fresh user action retries the same wants',async({page})=>{
   await openImageFormat(page);
   await page.evaluate(()=>{
