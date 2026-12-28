@@ -1,12 +1,13 @@
+const {retryClock}=require('./helpers/publication-retry-clock.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function until(fn,ms=4000){const start=Date.now();while(!await fn()){if(Date.now()-start>ms)throw Error('condition timed out');await sleep(10);}}
-function setup(writer,{state,online=true}={}){
+async function until(fn,ms=4000,clock){const now=clock?.now??Date.now,start=now();while(!await fn()){if(now()-start>ms)throw Error('condition timed out');await (clock?.advance??sleep)(10);}}
+function setup(writer,{state,online=true,clock}={}){
  const window={crypto:webcrypto,navigator:{onLine:online}};
- const context=vm.createContext({window,console,setTimeout,clearTimeout,queueMicrotask,Uint8Array,unescape,encodeURIComponent});
+ const context=vm.createContext({window,console,setTimeout,clearTimeout,queueMicrotask,Uint8Array,unescape,encodeURIComponent,...clock?.timers});
  for(const f of ['js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncController.js','js/testing/accountSyncHarness.js'])vm.runInContext(fs.readFileSync(f,'utf8'),context);
  const api=window.PogoTesting.accountSyncHarness,owner='uid-owner';state=state||api.createMemoryJournalState();
  const journal=api.createMemoryJournal(owner,state),base=api.createDeterministicServer({ownerUid:owner});let listener;
@@ -36,8 +37,8 @@ test('transient failure automatically converges in seconds without another edit'
  await until(async()=>calls===2&&!(await h.controller.snapshot()).lastProjectionError);assert.equal(await h.journal.getMeta('public-publication-pending-v1'),null);await h.controller.deactivate();
 });
 test('offline retry pauses, reconnect resumes, and stopped sessions never publish',async()=>{
- let calls=0,fail=true;const h=setup(async()=>{calls++;if(fail)throw Error('offline');return {ok:true,status:'published'};});await h.start();await h.controller.publishAcceptedProjection();h.window.navigator.onLine=false;await sleep(1100);assert.equal(calls,1);
- fail=false;h.reconnect();await until(async()=>calls===2&&!(await h.controller.snapshot()).lastProjectionError);await h.controller.deactivate();await sleep(1100);assert.equal(calls,2);
+ const clock=retryClock();let calls=0,fail=true;const h=setup(async()=>{calls++;if(fail)throw Error('offline');return {ok:true,status:'published'};},{clock});await h.start();await h.controller.publishAcceptedProjection();h.window.navigator.onLine=false;await clock.advance(1100);assert.equal(calls,1);
+ fail=false;h.reconnect();await until(async()=>calls===2&&!(await h.controller.snapshot()).lastProjectionError,4000,clock);await h.controller.deactivate();await clock.advance(1100);assert.equal(calls,2);
 });
 test('failed publication survives runtime restart without retaining stale public rows',async()=>{
  const first=setup(async()=>{throw Error('network failure');});await first.start();await first.controller.publishAcceptedProjection();await first.controller.deactivate();assert.deepEqual(Object.keys(await first.journal.getMeta('public-publication-pending-v1')).sort(),['ownerUid','pending','schemaVersion']);

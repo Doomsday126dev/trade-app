@@ -10,8 +10,30 @@ function expressionKey(source){
 }
 
 function collectReadSites(root,{repository=false}={}){
+  return scanReadSites(root,repository);
+}
+
+function createCliReadInventory(root){
+  const app={};
+  return {
+    direct:()=>{app.source=null;return scanReadSites(root,false,app);},
+    repository:()=>{
+      try{return scanReadSites(root,true,app);}
+      finally{app.source=app.reads=app.error=null;}
+    }
+  };
+}
+
+function scanReadSites(root,repository,app){
   const result=[];
   function inspect(source,file,lineOffset=0){
+    const save=app&&file==='js/app/application.js';
+    if(save&&repository&&typeof source==='string'&&app.source===source){
+      if(app.error)throw new Error(app.error);
+      result.push(...app.reads);
+      return;
+    }
+    if(save&&!repository){app.reads=[];app.error=null;}
     const tree=acorn.parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});
     // Only direct reads need a handler fingerprint. Hash each enclosing
     // declaration once, even when it contains several reads.
@@ -33,10 +55,14 @@ function collectReadSites(root,{repository=false}={}){
       if(!repository&&node.type==='CallExpression'&&node.callee.type==='Identifier'&&['get','onValue'].includes(node.callee.name)){
         result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,handlerHash:hashHandler(declaration),operation:node.callee.name,expression:source.slice(node.start,node.end)});
       }
-      if(repository&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
+      if((repository||save)&&node.type==='CallExpression'&&node.callee.type==='MemberExpression'&&node.callee.object.name==='client'){
         const method=node.callee.computed?node.callee.property.value:node.callee.property.name;
-        if(node.callee.computed&&typeof method!=='string')throw new Error(`Dynamic client method requires review: ${file}:${node.loc.start.line}`);
-        if(['read','listen'].includes(method))result.push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,operation:method,expression:source.slice(node.start,node.end)});
+        if(node.callee.computed&&typeof method!=='string'){
+          const error=`Dynamic client method requires review: ${file}:${node.loc.start.line}`;
+          if(repository)throw new Error(error);
+          app.error??=error;
+        }
+        if(['read','listen'].includes(method))(repository?result:app.reads).push({file,line:node.loc.start.line+lineOffset,column:node.loc.start.column,handler,operation:method,expression:source.slice(node.start,node.end)});
       }
       for(const key of Object.keys(node)){
         if(key==='loc'||key==='start'||key==='end')continue;
@@ -47,6 +73,7 @@ function collectReadSites(root,{repository=false}={}){
       }
     }
     visit(tree);
+    if(save&&!repository)app.source=source;
   }
   if(repository){
     function scan(directory){
@@ -81,4 +108,4 @@ function reconcileReadSites(actual,reviewed,handlerHashes){
   });
 }
 
-module.exports={collectReadSites,expressionKey,reconcileReadSites};
+module.exports={createCliReadInventory,collectReadSites,expressionKey,reconcileReadSites};
