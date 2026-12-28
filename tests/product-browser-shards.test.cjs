@@ -10,6 +10,27 @@ test('wrapper selects only a validated numeric shard and retains the normal seri
 
 test('native Playwright lists are relative to tests root while evidence IDs stay repository-relative',()=>{const p=plan(),s=p.shards[0];assert.equal(testListLines(p,s)[0],s.cases[0].replace(' › tests/',' › '));assert.ok(s.cases[0].includes(' › tests/'));});
 
+test('omit the headless shell only for reviewed full-Chromium desktop selections',()=>{
+ const {canOmitChromiumShell}=require('../scripts/ci/product-browser-shards.cjs');
+ const config=require('../playwright.config.js');
+ const known=['anonymous-public-share','trusted-readiness','normal-sync-product',
+   'signed-in-boot-dependencies','apri151-fidelity','incident-share-image'].map(name=>'tests/'+name+'.spec.js');
+ const inventory=files=>makePlan(files.map(file=>({id:'[desktop] › '+file+' › case',file,title:'case'})),{sourceSha:sha,base,files});
+ const p=inventory(known);
+ assert.equal(canOmitChromiumShell(p,config),true);
+ assert.equal(canOmitChromiumShell(p,{projects:[{name:'desktop',use:{}}]}),false);
+ assert.equal(canOmitChromiumShell(inventory([]),config),false);
+ for(const name of ['favorite-addition-emulator','saving-favorites-emulator','ui-consolidation','future']){
+   const mixed=inventory([...known,'tests/'+name+'.spec.js']);
+   assert.equal(canOmitChromiumShell(mixed,config),false);
+   // Even if the current batch has only ordinary cases, all files are loaded.
+   const batch={...p,files:mixed.files};batch.planDigest=digest(batch);
+   assert.equal(canOmitChromiumShell(batch,config),false);
+ }
+ p.files.pop();
+ assert.throws(()=>canOmitChromiumShell(p,config),/Invalid\/changed browser shard plan/);
+});
+
 // Emulator ownership is attached to the exact selected cases; nothing is dropped.
 test('authenticated background cases require the real local emulator on precisely their shard',()=>{
  const extra={id:'[desktop] › tests/background-authenticated-editor.spec.js › persisted save',file:'tests/background-authenticated-editor.spec.js',title:'persisted save'};
