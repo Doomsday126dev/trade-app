@@ -11590,8 +11590,14 @@ function toggleMyListPrioritySection(priority){
 }
 function expandMyListPrioritiesReceivingEntries(type,username,before,after){
   Object.keys(after||{}).forEach(name=>{
-    const nextPriority=parsePri(after[name]||'').p;
-    const previousPriority=Object.prototype.hasOwnProperty.call(before||{},name)?parsePri(before[name]||'').p:'';
+    const next=after[name],encoded=typeof next==='string';
+    // Non-string coercion can affect the previous value. Keep its original order.
+    let nextPriority=encoded?'':parsePri(next||'').p;
+    const hadPrevious=Object.prototype.hasOwnProperty.call(before||{},name);
+    const previous=hadPrevious?before[name]:undefined;
+    if(encoded&&next===previous)return;
+    if(encoded)nextPriority=parsePri(next).p;
+    const previousPriority=hadPrevious?parsePri(previous||'').p:'';
     if(['H','M','L'].includes(nextPriority)&&nextPriority!==previousPriority){
       myListCollapsedPrioritySections.delete(myListPriorityCollapseKey(nextPriority,type,username));
     }

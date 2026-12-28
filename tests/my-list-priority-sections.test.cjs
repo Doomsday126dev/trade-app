@@ -108,3 +108,31 @@ test('order uses prior priority then dex, explicit positions, and merges separat
   const published=priority.mergePublished([{no:384},{no:150},{no:25,isBackgroundV2:true,sortOrder:50001},{no:133,isBackgroundV2:true,sortOrder:50000}]);
   assert.deepEqual(ids(priority.tradeSections(published)[0].entries),[133,25,384,150]);
 });
+
+test('priority expansion skips only unchanged own strings and reads each entry once',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const parsed=[],collapsed=new Set();
+  const context=vm.createContext({
+    myListCollapsedPrioritySections:collapsed,
+    parsePri:value=>{parsed.push(value);return priority.parsePri(value);}
+  });
+  vm.runInContext(['myListPriorityCollapseKey','expandMyListPrioritiesReceivingEntries'].map(appFunction).join('\n'),context);
+  const key=p=>context.myListPriorityCollapseKey(p,'wishlist','Owner');
+  const expand=(before,after)=>context.expandMyListPrioritiesReceivingEntries('wishlist','Owner',before,after);
+  for(const p of ['H','M','L'])collapsed.add(key(p));
+  const before=Object.create({inherited:'M'});
+  Object.assign(before,{unchanged:'H[xxl]',changed:'H',toString:'H'});
+  const after={unchanged:'H[xxl]',changed:'L',inherited:'M',toString:'H', ['__proto__']:'M'};
+  expand(before,after);
+  assert.deepEqual([...collapsed],[key('H')]);
+  assert.deepEqual(parsed.splice(0),['L','H','M','M']);
+
+  const reads=[];
+  expand({get name(){reads.push('before');return 'H';}}, {get name(){reads.push('after');return 'M';}});
+  assert.deepEqual(reads,['after','before']);
+  assert.deepEqual(parsed.splice(0),['M','H']);
+  const old={name:'H'};
+  expand(old,{name:{toString(){old.name='L';return 'L';}}});
+  assert.deepEqual(parsed.slice(-1),['L']);
+  assert.throws(()=>expand({name:'H'},{name:{toString:null}}),{name:'TypeError'});
+});
