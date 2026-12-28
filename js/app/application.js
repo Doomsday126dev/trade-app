@@ -15460,7 +15460,9 @@ function closeModal(id){
     resetProductShareImage();
     for(const field of ['product-share-preview','share-background-choices','share-search-output'])document.getElementById(field).replaceChildren();
     productShareSelection=null;productShareSnapshot=[];productShareBackgroundSelections.clear();
-    publicLinkAttempt++;clearPublicLinkFeedback();
+    publicLinkAttempt++;
+    publicLinkBusy?.release?.();
+    clearPublicLinkFeedback();
   }
   if(id==='settings-modal'){closeAccountDecision();clearSettingsPinDraft();closeAvatarPicker(false);document.getElementById('background-transfer')?.remove();}
   if(id==='settings-modal'&&options.route!==false&&closeSettingsRoute())return;
@@ -17131,7 +17133,9 @@ async function copyShareLink(){
   const payloadCurrent=()=>currentPublicLinkConfirmation()?.contentKey===state.contentKey&&publicLinkPublicationState(true).contentKey===state.contentKey;
   const url=`${location.origin}${location.pathname}?view=${encodeURIComponent(username)}&list=${myListType}`;
   const input=document.getElementById('share-public-url');if(input){input.value='';input.hidden=true;}
-  const busy={token,uid,username,attempt,copyOnly:state.kind==='current'};publicLinkBusy=busy;refreshPublicLinkAction();
+  // After close, a stalled operation no longer needs the attempt's serialized list.
+  const busy={token,uid,username,attempt,copyOnly:state.kind==='current',release:()=>{state.contentKey=null;}};
+  publicLinkBusy=busy;refreshPublicLinkAction();
   try{
     if(provider&&state.kind==='current'){
       // The sync UI may still be showing its last notification on clipboard retry.
