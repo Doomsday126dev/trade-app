@@ -129,9 +129,11 @@ test('browser batches are derived only from discovery and have distinct artifact
  }
 });
 
-test('unfiltered desktop discovery lists every browser spec without loading Node emulator suites',()=>{
+test('desktop discovery lists every spec without browser binaries or Node emulator suites',t=>{
   const {reportCases}=require('../scripts/ci/product-browser-shards.cjs');
-  const env={...process.env};
+  const empty=fs.mkdtempSync(path.join(os.tmpdir(),'discovery-only-'));
+  t.after(()=>fs.rmSync(empty,{recursive:true,force:true}));
+  const env={...process.env,PLAYWRIGHT_BROWSERS_PATH:empty};
   for(const key of ['FIRESTORE_EMULATOR_HOST','FIREBASE_AUTH_EMULATOR_HOST','PLAYWRIGHT_JSON_OUTPUT_FILE','PLAYWRIGHT_JSON_OUTPUT_NAME']) delete env[key];
   const listing=execFileSync(process.execPath,[require.resolve('@playwright/test/cli'),'test','--list','--project=desktop','--reporter=json'],{
     cwd:root,encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024,env
