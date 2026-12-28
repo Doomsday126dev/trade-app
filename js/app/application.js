@@ -1488,8 +1488,10 @@ function combinedBackgroundBatchRows(){
   const draft=combinedEditor;if(!draft)return [];
   const flags=Object.fromEntries(['shiny','lucky','xxl','xxs'].map(field=>[field,document.getElementById('combined-'+field).checked]));
   const gender=document.getElementById('combined-gender').value,variant=document.getElementById('combined-mod').value;
-  const records=backgroundOwnerRuntime&&backgroundOwnerRuntime.uid===draft.uid?backgroundOwnerRuntime.repository.snapshot().entries:[];
-  const existing=new Set(records.map(BackgroundTransitions.recordKey));
+  const runtime=backgroundOwnerRuntime&&backgroundOwnerRuntime.uid===draft.uid?backgroundOwnerRuntime:null;
+  const matched=runtime?.repository?.activeRequestKeysForCatalogIds?.((draft.backgroundChoices||[]).map(choice=>choice.catalogId));
+  const records=matched==null&&runtime?runtime.repository.snapshot().entries:[];
+  const existing=matched??new Set(records.map(BackgroundTransitions.recordKey));
   return (draft.backgroundChoices||[]).map(choice=>({...choice,value:backgroundChoiceValue(choice),exists:existing.has(BackgroundTransitions.recordKey({catalogId:choice.catalogId,backgroundId:choice.id,gender,variant,...flags}))}));
 }
 function renderCombinedBackgroundBatch(){
