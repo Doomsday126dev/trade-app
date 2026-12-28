@@ -8012,6 +8012,16 @@ function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
 }
+function matchesCheckedListSnapshot(snapshot,checked){
+  if(!snapshot?.lists||!checked?.lists||snapshot.declarations!==undefined||checked.declarations!==undefined||
+    snapshot.updatedAt!==checked.updatedAt)return false;
+  return PUBLIC_SHARE_TYPES.every(type=>{
+    const list=snapshot.lists[type],previous=checked.lists[type];
+    if(!list||!previous||typeof list!=='object'||typeof previous!=='object'||Array.isArray(list)||Array.isArray(previous))return false;
+    const keys=Object.keys(list),oldKeys=Object.keys(previous);
+    return keys.length===oldKeys.length&&keys.every((key,i)=>key===oldKeys[i]&&typeof list[key]==='string'&&list[key]===previous[key]);
+  });
+}
 function renderTrainerGroups(history){
   const host=document.getElementById('trainer-groups'),store=ensureTrainerHistoryStore();
   if(!host||!store)return;
@@ -8060,6 +8070,9 @@ function renderTrainerGroups(history){
     const model=tradeListComparisonDomain.groupWants(state.favorites.map(member=>{
       const record=cache?.peek?.(member),bound=record?.targetUid===(member.targetUid||'');
       const baseline=state.snapshots[member.key],sameTarget=baseline&&baseline.targetUid===(member.targetUid||'');
+      // Identical checked lists cannot contribute an updated badge.
+      if(bound&&sameTarget&&['published','published_empty'].includes(record.status)&&
+        matchesCheckedListSnapshot(record.listSnapshot,baseline.snapshot))return {...member,status:'unavailable'};
       // An update needs a published share and a previous check for this trainer.
       if(!bound||!sameTarget||!['published','published_empty'].includes(record.status))return {...member,status:'unavailable'};
       return {...member,...record,
