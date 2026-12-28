@@ -17157,7 +17157,15 @@ async function copyShareLink(){
     if(!payloadCurrent()){linkPublicationStatus('share.publicationPending');return;}
     if(input){input.value=url;input.hidden=false;}
     linkPublicationStatus('share.linkReady',{state:'product.published'});
-    try{await copyText(url,{isCurrent:()=>current()&&payloadCurrent()});if(current())linkPublicationStatus(payloadCurrent()?'share.linkCopied':'share.publicationPending',{state:payloadCurrent()?'product.publishedCopied':'share.publicationPending'});}
+    try{
+      await copyText(url,{isCurrent:()=>current()&&payloadCurrent()});
+      if(current()){
+        const copied=payloadCurrent();
+        // A background transition marker can change across tabs between reads.
+        const stillCurrent=backgroundOwnerRuntime?payloadCurrent():copied;
+        linkPublicationStatus(copied?'share.linkCopied':'share.publicationPending',{state:stillCurrent?'product.publishedCopied':'share.publicationPending'});
+      }
+    }
     catch{if(current()){if(!payloadCurrent())linkPublicationStatus('share.publicationPending');else{linkPublicationStatus('share.linkCopyFailed',{state:'product.publishedCopyFailed'});input?.focus();input?.select();}}}
   }catch(error){if(current()){publicLinkPublicationError={token,contentKey:state.contentKey};linkPublicationStatus('share.publicationUnconfirmed',{state:'product.publishFailed'});}}
   finally{if(publicLinkBusy===busy){publicLinkBusy=null;refreshPublicLinkAction();}}
