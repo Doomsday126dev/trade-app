@@ -237,6 +237,7 @@ test('group copy validates the live aggregate after projection and skips only un
     toast:()=>redraws.push('toast'),groupText:String
   });
   const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','groupSnapshotEntries','productDeclarations','contextualIntentSearchHtml'];
+  if(source.includes('function trainerGroupInputs()'))names.push('trainerGroupInputs','trainerGroupModelFromInputs');
   vm.runInContext(names.map(appFunction).join('\n')+'\n'+source.slice(start,end),context);
   const record=member('alice',{targetUid:'alice',entries:[entry({no:25})]});
   state.records=[record];
@@ -263,6 +264,7 @@ test('group copy validates the live aggregate after projection and skips only un
     assert.equal(writes.at(-1),button.dataset.contextualCopy);
     assert.equal(projections,1);
     assert.equal(lookups,scope==='all'||scope==='top'?1:3);
+    assert.equal(state.scope,scope);
   }
   assert.equal(writes.length,4);
   button=paint('top');
@@ -279,6 +281,17 @@ test('group copy validates the live aggregate after projection and skips only un
   record.entries.push(entry({p:'M',mod:{toString:null}}));
   await assert.rejects(click(),/Cannot convert object to primitive value/);
   assert.equal(writes.length,4);
+
+  // An older domain without the copy scope helper still performs full validation.
+  record.entries.pop();
+  context.tradeListComparisonDomain={groupWants:domain.tradeListComparison.groupWants};
+  button=paint('top');
+  lookups=projections=0;
+  assert.equal(await click(),false);
+  assert.equal(lookups,3);
+  assert.equal(projections,1);
+  assert.equal(writes.at(-1),button.dataset.contextualCopy);
+  assert.equal(state.scope,'top');
 });
 
 test('empty scopes and source data remain unchanged',()=>{

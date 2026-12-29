@@ -143,9 +143,16 @@
       !scalar(row.backgroundId)||!scalar(row.note))return false;
     return true;
   }
+  const COPY_ALL=Symbol('copy-all'),COPY_TOP=Symbol('copy-top');
+  function groupCopyScope(scope){
+    if(scope==='all')return COPY_ALL;
+    if(scope==='top')return COPY_TOP;
+    return scope;
+  }
   function groupWants(members=[],{scope='all',now=Date.now(),...options}={}){
     const rows=new Map();
-    const copyEntriesOnly=options.copyEntriesOnly===true&&(scope==='all'||scope==='top');
+    const copyEntriesOnly=scope===COPY_ALL||scope===COPY_TOP;
+    if(copyEntriesOnly)scope=scope===COPY_ALL?'all':'top';
     const states=members.map(member=>{
       const available=isFreshPublication(member,now);
       const aged=!(Number(member.updatedAt)>0&&member.updatedAt<=now)||now-member.updatedAt>30*86400000;
@@ -245,5 +252,5 @@
     }
     return {ids:[...ids],unknown};
   }
-  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,isFreshPublication,groupWants,whoWants});
+  root.tradeListComparison=Object.freeze({demand,differences,identify,FLAG_KEYS,cleanEntry,qualifierKey,wantedIntentKey,compareWantedLists,declarationKey,unifyDeclarations,compareDeclarations,wantsChanges,isFreshPublication,groupWants,groupCopyScope,whoWants});
 })(window);
