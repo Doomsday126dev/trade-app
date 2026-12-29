@@ -16190,9 +16190,19 @@ function _ensureSafeTransferController(){
 }
 async function _refreshSafeTransferCandidate(){
   if(!SAFE_TRANSFER_GENERATION_ENABLED)return null;
-  if(!_safeTransferSelected?.size){_safeTransferController?.invalidate('explicit_scope_required');return null;}
+  const invalidateScope=()=>{
+    const previous=_safeTransferLoadGeneration;
+    _safeTransferController?.invalidate('explicit_scope_required');
+    // A synchronous subscriber can start a new load during invalidation.
+    if(previous===_safeTransferLoadGeneration){
+      _safeTransferLoadGeneration=0;
+      _safeTransferLiveSourceVersions={};
+    }
+    return null;
+  };
+  if(!_safeTransferSelected?.size)return invalidateScope();
   const request=_safeTransferOwnerRequest();
-  if(!request.account||!request.universe||!request.selection.length){_safeTransferController?.invalidate('explicit_scope_required');return null;}
+  if(!request.account||!request.universe||!request.selection.length)return invalidateScope();
   _safeTransferLiveSourceVersions={};return _ensureSafeTransferController().start(request);
 }
 function computeSafeTransferString(){
