@@ -5,6 +5,48 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 
+test('image export trims exact alpha edges and keeps the full image on failed readback',()=>{
+  const app=fs.readFileSync(path.join(root,'js/app/application.js'),'utf8');
+  let reads=0;
+  const document={createElement(){
+    let image;
+    return {getContext:()=>({
+      drawImage(img){image=img;},
+      getImageData(){
+        reads++;
+        if(image.blocked)throw Error('Readback unavailable');
+        return {width:image.naturalWidth,height:image.naturalHeight,data:image.data};
+      }
+    })};
+  }};
+  const code=app.slice(app.indexOf('function drawImageContain('),app.indexOf('function drawSpriteFallback('));
+  const {drawImageContain,imageTrimBox}=vm.runInNewContext(code+'\n({drawImageContain,imageTrimBox})',{document});
+  const image=(width,height,pixels)=>{
+    const data=new Uint8ClampedArray(width*height*4);
+    for(const [x,y,alpha] of pixels)data[(y*width+x)*4+3]=alpha;
+    return {naturalWidth:width,naturalHeight:height,data};
+  };
+  const bounds=img=>({...imageTrimBox(img)});
+  for(const [x,y] of [[0,0],[0,4],[6,0],[6,4],[3,2]]){
+    assert.deepEqual(bounds(image(7,5,[[x,y,11]])),{sx:x,sy:y,sw:1,sh:1});
+  }
+  const sparse=image(7,5,[[0,0,10],[4,1,11],[1,2,255],[5,3,128],[6,4,10]]);
+  assert.deepEqual(bounds(sparse),{sx:1,sy:1,sw:5,sh:3});
+  let draw;
+  const before=reads;
+  drawImageContain({drawImage(...args){draw=args;}},sparse,10,20,100,100);
+  assert.equal(reads,before);
+  assert.deepEqual(draw.slice(0,5),[sparse,1,1,5,3]);
+  assert.ok(Math.abs(draw[5]-14)<1e-9&&Math.abs(draw[6]-42.4)<1e-9);
+  assert.ok(Math.abs(draw[7]-92)<1e-9&&Math.abs(draw[8]-55.2)<1e-9);
+  assert.deepEqual(bounds(image(1,5,[[0,1,11],[0,3,20]])),{sx:0,sy:1,sw:1,sh:3});
+  assert.deepEqual(bounds(image(5,1,[[2,0,11],[4,0,20]])),{sx:2,sy:0,sw:3,sh:1});
+  const full={sx:0,sy:0,sw:7,sh:5};
+  assert.deepEqual(bounds(image(7,5,[[1,2,10]])),full);
+  assert.deepEqual(bounds({...sparse,blocked:true}),full);
+  assert.deepEqual(bounds({naturalWidth:0,naturalHeight:5}),{sx:0,sy:0,sw:1,sh:5});
+});
+
 function imageHarness(locale='en'){
   const drawn=[],artRequests=[],window={};
   const context=vm.createContext({window,Date,Promise,Intl});

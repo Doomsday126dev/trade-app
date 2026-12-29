@@ -11774,16 +11774,24 @@ function imageTrimBox(img){
     const g=c.getContext('2d',{willReadFrequently:true});
     g.drawImage(img,0,0);
     const {data,width,height}=g.getImageData(0,0,c.width,c.height);
-    let minX=width,minY=height,maxX=-1,maxY=-1;
-    for(let py=0;py<height;py++){
-      for(let px=0;px<width;px++){
-        if(data[(py*width+px)*4+3]>10){
-          if(px<minX)minX=px;if(px>maxX)maxX=px;
-          if(py<minY)minY=py;if(py>maxY)maxY=py;
-        }
-      }
+    // Each edge stops at its first visible pixel. The vertical bounds
+    // exclude transparent rows when looking for the left and right edges.
+    let minX=0,minY=0,maxX=width-1,maxY=height-1;
+    top:for(;minY<height;minY++){
+      for(let x=0;x<width;x++)if(data[(minY*width+x)*4+3]>10)break top;
     }
-    if(maxX>=minX&&maxY>=minY)box={sx:minX,sy:minY,sw:maxX-minX+1,sh:maxY-minY+1};
+    if(minY<height){
+      bottom:for(;maxY>minY;maxY--){
+        for(let x=0;x<width;x++)if(data[(maxY*width+x)*4+3]>10)break bottom;
+      }
+      left:for(;minX<width;minX++){
+        for(let y=minY;y<=maxY;y++)if(data[(y*width+minX)*4+3]>10)break left;
+      }
+      right:for(;maxX>minX;maxX--){
+        for(let y=minY;y<=maxY;y++)if(data[(y*width+maxX)*4+3]>10)break right;
+      }
+      box={sx:minX,sy:minY,sw:maxX-minX+1,sh:maxY-minY+1};
+    }
   }catch{}
   imageTrimCache.set(img,box);
   return box;
