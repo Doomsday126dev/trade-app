@@ -154,6 +154,39 @@ function queueRuntimeHarness({setAdapter=async()=>{},updateAdapter=async()=>{},s
   return context;
 }
 
+test('enqueue refreshes once unless an eligible local receipt needs another check',async()=>{
+  const enqueue=[
+    h=>h.queueSync('users/TrainerA/lastSeen',10),
+    h=>h.queueMyListUpdate('wishlist','TrainerA',{Pikachu:'H'}).ok,
+    h=>h.queueAccountSyncProfileFields('TrainerA',{bio:'updated'})
+  ];
+  for(const submit of enqueue)for(const [eligible,hasReceipt] of [[false,true],[true,false],[true,true]]){
+    const h=queueRuntimeHarness(),dots=[];
+    let refreshes=0,reads=0,removed=0;
+    const receipt={remove(){removed++;}};
+    h.document={getElementById:id=>id==='sqd'?{classList:{toggle:(_name,show)=>dots.push(show)}}
+      :id==='want-local-note'&&hasReceipt?receipt:null};
+    h.accountSyncUiState={eligible,state:'saved',count:0};
+    h.managedAccountSyncRuntime={async snapshot(){return {state:++reads===1?'offline':'saved'};}};
+    h.refreshSyncUi=()=>{
+      refreshes++;
+      h.refreshWantReceipt(eligible?h.accountSyncUiState:null);
+    };
+    vm.runInContext([
+      between('function showSyncDot',"window.addEventListener('online'"),
+      between('function refreshWantReceipt','function appContentBounds'),
+      between('function accountSyncQueuedProfileBoardItem','function acknowledgeAccountSyncProfileFields')
+    ].join('\n'),h);
+    assert.equal(submit(h),true);
+    await Promise.resolve();
+    assert.deepEqual(dots,[true]);
+    const retry=eligible&&hasReceipt;
+    assert.equal(refreshes,retry?2:1);
+    assert.equal(reads,retry?2:0);
+    assert.equal(removed,retry?1:0);
+  }
+});
+
 test('profile edits and offline recovery never write the local Special trade order index',async()=>{
   const writes=[],record=async(path,data)=>writes.push([path,data]);
   const h=queueRuntimeHarness({setAdapter:record,updateAdapter:record});
