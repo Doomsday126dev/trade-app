@@ -143,15 +143,23 @@
     document.getElementById('preauth-pg')?.setAttribute('hidden','');
     document.getElementById('share-view')?.classList.add('active');
   }
-  function publicError(message,detail='share.publicTryAgain'){
+  function detachPublicBrowse(){
     document.getElementById('aw-browse')?.remove();
+    const out=document.getElementById('share-list-out');
+    if(out){
+      out._browseController?.abort();
+      delete out._browseController;
+    }
+  }
+  function publicError(message,detail='share.publicTryAgain'){
+    detachPublicBrowse();
     state.snapshot=null;state.backgroundRows=[];document.getElementById('share-list-tabs')?.replaceChildren();
     wants.shareNoticeHeader(state.request?.username||'',false);
     const out=document.getElementById('share-list-out');
     if(out)out.innerHTML=`<div class="empty empty-state public-share-empty" role="status"><div class="empty-i" aria-hidden="true"></div><h3 data-i18n="${attr(message)}">${esc(t(message))}</h3><p data-i18n="${attr(detail)}">${esc(t(detail))}</p><button type="button" class="btn btn-secondary" data-i18n="share.publicRetry" data-public-share-action="retry">${esc(t('share.publicRetry'))}</button></div>`;
   }
   function loadingShell(username){
-    document.getElementById('aw-browse')?.remove();
+    detachPublicBrowse();
     hidePrivateShell();translate(document);
     wants.shareNoticeHeader(username,true);
     const tabs=document.getElementById('share-list-tabs');if(tabs)tabs.replaceChildren();
