@@ -8879,6 +8879,17 @@ function favoriteWantRow({entry,match}){
   </li>`;
 }
 function favoriteWantGroups(model){
+  let formatter, dateLocale;
+  const formatUpdatedAt=value=>{
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return '';
+    const locale=i18nCore.getLocale();
+    if(!formatter||locale!==dateLocale){
+      formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
+      dateLocale=locale;
+    }
+    return formatter.format(date);
+  };
   // The limit is on rendered wants. A trainer with several forms has a single
   // link and heading, even if a page break falls between two public variants.
   const trainers=new Map(model.members.map(member=>[member.key,member]));
@@ -8891,17 +8902,6 @@ function favoriteWantGroups(model){
   }
   let remaining=favoriteLookupLimit;
   const articles=[];
-  let formatter, dateLocale;
-  const formatUpdatedAt=value=>{
-    const date=new Date(value);
-    if(Number.isNaN(date.getTime()))return '';
-    const locale=i18nCore.getLocale();
-    if(!formatter||locale!==dateLocale){
-      formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
-      dateLocale=locale;
-    }
-    return formatter.format(date);
-  };
   for(const [key,rows] of groups){
     if(remaining<=0)break;
     const member=trainers.get(key),id='who-trainer-'+articles.length;
