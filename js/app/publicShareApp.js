@@ -342,6 +342,12 @@
     translate(document);
     renderHeader(state.snapshot);renderTabs(state.snapshot);renderList(state.snapshot);
   }
+  function visibleSnapshot(snapshot){
+    if(snapshot.version!==2&&snapshot.version!==3)return snapshot;
+    // Declarations drive the view. Keep the complete projection for listener comparisons.
+    const {lists,...view}=snapshot;
+    return view;
+  }
   async function readProjection(){
     const generation=++publicReadGeneration;stopPublicUpdates();
     const request=state.request;
@@ -399,7 +405,7 @@
     }
     const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database);
     if(generation!==publicReadGeneration)return;
-    state.snapshot=projection.snapshot;state.backgroundRows=backgroundRows;
+    state.snapshot=visibleSnapshot(projection.snapshot);state.backgroundRows=backgroundRows;
     setInitialCategory(state.snapshot,request.type);
     state.status='ready';render();publicUpdatesStatus();
     // One exact public projection; no directory/root/private fallback or polling.
@@ -414,7 +420,7 @@
         signature=nextSignature;const currentSerial=++updateSerial;
         void resolveBackgroundRows(next.snapshot,databaseSdk,database).then(rows=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          state.snapshot=next.snapshot;state.backgroundRows=rows;render();publicUpdatesStatus();
+          state.snapshot=visibleSnapshot(next.snapshot);state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
           publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');

@@ -28,6 +28,30 @@ function representativePublicProjection(){
 
 test.describe('anonymous public share bootstrap',()=>{
 
+test('compatibility-only updates refresh a V2 list once and duplicate deliveries preserve the cards',async({page})=>{
+  const projection=representativePublicProjection();
+  await installPublicFirebase(page,{projection,live:true});
+  await page.goto('./?view=PublicTrainer&list=wishlist');
+  const cards=page.locator('#share-list-out .share-pcard');
+  await expect(cards).toHaveCount(projection.declarations.length);
+  const changed={...projection,lists:{...projection.lists,wishlist:{...projection.lists.wishlist,Charmander:'L'}}};
+  const sameCard=await page.evaluate(async value=>{
+    const card=()=>document.querySelector('#share-list-out .share-pcard');
+    const deliver=async()=>{
+      __livePublicData({exists:()=>true,val:()=>value});
+      await Promise.resolve();
+    };
+    const before=card();
+    await deliver();
+    const after=card();
+    await deliver();
+    return [before===after,after===card()];
+  },changed);
+  expect(sameCard).toEqual([false,true]);
+  await expect(cards).toHaveCount(projection.declarations.length);
+  await expect(page.locator('#share-list-out')).not.toContainText('Charmander');
+});
+
 test('public scripts download ahead of a failed prerequisite and execute in order on retry',async({page})=>{
   await installPublicFirebase(page);
   let release,unavailable=true;
