@@ -64,8 +64,22 @@
             const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);
             const pixels=context.getImageData(0,0,width,height).data;
             let top=height,bottom=-1,left=width,right=-1;
-            for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>60){
-              if(y<top)top=y;if(y>bottom)bottom=y;if(x<left)left=x;if(x>right)right=x;
+            // Find the outer rows in RGBA order, then probe only those rows for the column edges.
+            const stride=width*4,limit=stride*height;
+            let first=3;
+            for(;first<limit;first+=4)if(pixels[first]>60)break;
+            if(first<limit){
+              let last=limit-1;
+              for(;last>first;last-=4)if(pixels[last]>60)break;
+              top=Math.floor(first/stride);bottom=Math.floor(last/stride);
+              const start=top*stride+3,end=(bottom+1)*stride;
+              left=0;right=width-1;
+              leftEdge:for(;left<width;left++){
+                for(let i=start+left*4;i<end;i+=stride)if(pixels[i]>60)break leftEdge;
+              }
+              rightEdge:for(;right>=left;right--){
+                for(let i=start+right*4;i<end;i+=stride)if(pixels[i]>60)break rightEdge;
+              }
             }
             if(right>=left&&bottom>=top){
               const fill=Math.max(right-left+1,bottom-top+1)/Math.max(width,height);
