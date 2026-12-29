@@ -7004,7 +7004,12 @@ function resetShareBrowsing(){
   document.getElementById('aw-browse')?.remove();
   document.querySelector('#share-view .share-match-overview')?.remove();
   const out=document.getElementById('share-list-out');
-  if(out){out.onclick=null;delete out._recipientWants;}
+  if(out){
+    out._browseController?.abort();
+    delete out._browseController;
+    out.onclick=null;
+    delete out._recipientWants;
+  }
   if(_activeTradeMatch)closeTradeMatchModal(false);
 }
 let _publicShareRequestGeneration=0;
@@ -7352,7 +7357,14 @@ function publicShareStatusMessageKey(status){
   return'trainer.sharedUnavailable';
 }
 function clearShareViewSubscriptions(){
+  // An unmatched search leaves its Reset button mounted after exit. Its
+  // handler still closes over the rows even after the browse listener stops.
+  const out=_activeShareView?null:document.getElementById('share-list-out');
+  const resetButton=out?.querySelector('[data-aw-reset]');
   resetShareBrowsing();
+  if(resetButton&&!_activeShareView&&out.querySelector('[data-aw-reset]')===resetButton){
+    resetButton.onclick=null;
+  }
   managedListenerLifecycle.clearSelectedTrainer('share_closed');
   clearSelectedTrainerData();
   allData=getLocal();

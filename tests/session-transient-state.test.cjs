@@ -260,6 +260,80 @@ test('runtime cleanup removes User A undo, toast, modal, selection, and queued U
   assert.equal(vm.runInContext('activeCanonicalIdentity',h.context),null);
 });
 
+test('share browsing remains live for the same owner and releases listeners at logout',()=>{
+  const {context,elements}=transientHarness();
+  vm.runInContext(between('function resetShareBrowsing','let _publicShareRequestGeneration'),context);
+  context.shareBrowsing={q:'pika',priority:'all'};
+  const controller=new AbortController();
+  const out=elements['share-list-out']=new EventTarget();
+  out._browseController=controller;
+  let clicks=0;
+  out.addEventListener('click',()=>clicks++,{signal:controller.signal});
+
+  vm.runInContext("resetTransientUiBeforeSessionActivation('uid-a','TrainerA')",context);
+  out.dispatchEvent(new Event('click'));
+  assert.equal(clicks,1);
+  assert.equal(context.shareBrowsing.q,'pika');
+
+  vm.runInContext("resetSessionTransientUi('logout'); resetShareBrowsing()",context);
+  out.dispatchEvent(new Event('click'));
+  assert.equal(clicks,1);
+  assert.equal(controller.signal.aborted,true);
+  assert.equal('_browseController' in out,false);
+  assert.equal(context.shareBrowsing,null);
+});
+
+test('leaving an unmatched share releases only the old reset action',()=>{
+  const {context,elements}=transientHarness();
+  const out=elements['share-list-out']={
+    querySelector(selector){return selector==='[data-aw-reset]'?this.button:null;}
+  };
+  const view=elements['share-view']={classList:classList(['active'])};
+  Object.assign(context,{
+    _activeShareView:{username:'TrainerB',type:'wishlist'},
+    _publicShareRequestGeneration:0,_pendingShareRequest:null,
+    managedListenerLifecycle:{clearSelectedTrainer(){}},
+    clearSelectedTrainerData(){},getLocal:()=>({users:{}}),
+    reconcileUpdateNotice(){},history:{replaceState(){}},location:{pathname:'/'},
+    checkSession:()=>null,showLogin(){},goToTrainerParent:()=>true
+  });
+  vm.runInContext([
+    between('function resetShareBrowsing','let _publicShareRequestGeneration'),
+    between('function clearShareViewSubscriptions','let backgroundShareSubscriptionGeneration'),
+    between('function exitShareView','const PUBLIC_SHARE_LIST_KEYS')
+  ].join('\n'),context);
+
+  let resets=0;
+  const button=out.button={onclick:()=>resets++};
+  out._browseController=new AbortController();
+  context.exitShareView();
+  button.onclick();
+  assert.equal(resets,1);
+  assert.equal(view.classList.contains('active'),true);
+
+  context.goToTrainerParent=()=>false;
+  context.exitShareView();
+  assert.equal(view.classList.contains('active'),false);
+  assert.equal(out.button,button);
+  assert.equal(button.onclick,null);
+
+  const replacement=out.button={onclick:()=>resets++};
+  context._activeShareView={username:'TrainerC',type:'wishlist'};
+  context.clearShareViewSubscriptions();
+  replacement.onclick();
+  assert.equal(resets,2);
+
+  context._activeShareView=null;
+  out._browseController=new AbortController();
+  out._browseController.signal.addEventListener('abort',()=>{
+    out.button={onclick:()=>resets++};
+    context._activeShareView={username:'TrainerD',type:'wishlist'};
+  });
+  context.clearShareViewSubscriptions();
+  out.button.onclick();
+  assert.equal(resets,3);
+});
+
 test('runtime generation guard suppresses callbacks captured before cleanup',()=>{
   const h=transientHarness();
   vm.runInContext('var callbackRan=false; var pending=sessionTransientCallback(()=>{callbackRan=true;});',h.context);
