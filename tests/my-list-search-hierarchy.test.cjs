@@ -136,6 +136,52 @@ test('custom search scopes preserve priority, special and compound membership an
   assert.equal(panel.innerHTML,'');
 });
 
+test('closing empty Combine searches clears stale controls without projecting ordinary rows',()=>{
+  const nodes=new Map(),result={};
+  const document={getElementById(id){
+    if(!nodes.has(id))nodes.set(id,{classList:{toggle(){}},replaceChildren(){this.innerHTML='';}});
+    return nodes.get(id);
+  }};
+  const panel=document.getElementById('wants-custom-search');
+  panel.querySelector=()=>result;
+  panel.querySelectorAll=()=>[];
+  const details=document.getElementById('wants-combine');
+  const profile={},rows=[{name:'Pikachu',p:'H'}];
+  let projections=0;
+  const context={
+    document,cur:'Trainer',allData:{users:{Trainer:profile},wishlist:{Trainer:{Pikachu:'H'}}},
+    backgroundExportCatalog:{coverageComplete:true},backgroundV2PrototypeAdapter:null,
+    OWNED_MY_LIST_TYPES:['wishlist'],combinedSelection:new Set(),wantsSelectionMode:false,
+    wantsPriorityFilter:'ALL',wantsCustomScopes:new Set(['H']),
+    i18nCore:{t,getLocale:()=>'en'},escHtml:String,escAttr:String,wantSectionLabel:section=>section.key,
+    priorityValueDomain:{tradeSectionKey:row=>row.p,isSpecialTradeWant:()=>false},
+    productDeclarations(){projections++;return{entries:rows};},
+    updateWantsSearch(host,entries){host.innerHTML=entries.map(row=>row.name).join(',');}
+  };
+  const source=html.slice(html.indexOf('function removeWantsGroup('),html.indexOf('function closeWantsListTools('));
+  vm.runInNewContext(source,context);
+  details.open=true;
+  context.refreshCombinedSearch();
+  assert.equal(result.innerHTML,'Pikachu');
+  details.open=false;
+  context.refreshCombinedSearch();
+  assert.equal(projections,1);
+  assert.equal(panel.innerHTML,'');
+  assert.equal(document.getElementById('combined-search').hidden,true);
+  assert.equal(document.getElementById('wants-selection-share').hidden,true);
+  rows[0].name='Raichu';
+  details.open=true;
+  context.refreshCombinedSearch();
+  assert.equal(result.innerHTML,'Raichu');
+  details.open=false;
+  context.backgroundV2PrototypeAdapter={testOnly:true};
+  context.productDeclarations=()=>{throw Error('session-changed');};
+  assert.throws(()=>context.refreshCombinedSearch(),/session-changed/);
+  context.backgroundV2PrototypeAdapter=null;
+  profile.intentDeclarations=[null];
+  assert.throws(()=>context.refreshCombinedSearch(),/session-changed/);
+});
+
 test('split and omitted searches explain exceptions without exposing raw syntax by default',()=>{
   const split=searchMarkup(['25','133']);assert.match(split,/<details class="contextual-details wants-search-details">/);assert.doesNotMatch(split,/<details[^>]* open/);
   assert.match(split,/workflow\.splitSearch/);assert.equal((split.match(/data-contextual-copy=/g)||[]).length,2);

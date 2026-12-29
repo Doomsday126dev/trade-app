@@ -1214,7 +1214,24 @@ async function removeWantsGroups(keys,opener){
     }
   }
 }
-function refreshCombinedSearch(model=productDeclarations()){
+function needsClosedSearchProjection(){
+  // An enrolled store can reject the current session or an unknown catalogue
+  // entry. Keep those checks and the original handling of malformed rows.
+  if(!backgroundExportCatalog||backgroundV2PrototypeAdapter?.testOnly===true)return true;
+  const profile=allData.users?.[cur],managed=profile?.intentDeclarations,board=profile?.specialTradeBoard?.lf;
+  if(Array.isArray(profile?.publicDeclarations))return true;
+  const nonScalar=value=>value!=null&&typeof value!=='string'&&typeof value!=='number'&&typeof value!=='boolean';
+  const unexpected=row=>!row||typeof row!=='object'||Object.values(row).some(nonScalar);
+  if(Array.isArray(managed)){
+    for(const row of managed)if(unexpected(row))return true;
+  }
+  if(board&&(!Array.isArray(board)||board.some(unexpected)))return true;
+  return OWNED_MY_LIST_TYPES.some(type=>Object.values(allData[type]?.[cur]||{}).some(nonScalar));
+}
+function refreshCombinedSearch(model){
+  if(model===undefined&&(combinedSelection.size||document.getElementById('wants-combine')?.open||needsClosedSearchProjection())){
+    model=productDeclarations();
+  }
   const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
