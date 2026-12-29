@@ -98,3 +98,42 @@ test('wanted-list dialog exposes a title, Escape handling, focus trap, and discl
   assert.match(html,/aria-expanded="false"/);
   assert.match(source,/setAttribute\('aria-expanded'/);
 });
+
+test('Compare resolves art once per lane, then refreshes labels after a catalog change',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const art=id=>({id,catalogId:'catalog',category:'wishlist',shiny:false,url:'assets/backgrounds/'+id+'.png',label:'First '+id});
+  const catalog=records=>({records:Object.freeze(records.map(Object.freeze))});
+  const card=id=>({name:'Pikachu',dn:'Pikachu',type:'wishlist',backgroundId:id});
+  const model={availability:{wants:true},both:[card('a')],onlyMine:[],onlyTheirs:[card('b')]};
+  const node=()=>({classList:{toggle(){}},setAttribute(){},focus(){}});
+  const panel=node(),search=node(),output=node();
+  const modal={querySelector:selector=>({'#aw-lookup':search,'.aw-output':output}[selector]||panel),addEventListener(){},remove(){}};
+  let markup,reads=0;
+  const context={
+    _activeTradeMatch:{them:'Other',owner:'Me',generation:1,expanded:new Set()},_sessionTransientGeneration:1,
+    _tradeMatchKeyHandler:null,cur:'Me',selectedTrainerRuntime:{publicData:{users:{Other:{}}}},
+    i18nCore:{t:key=>key,getLocale:()=> 'en',formatNumber:String},
+    wantsView:{brand:()=>'',themeButton:()=>'',search:()=>'',tabs:()=>'',matches:()=>true},
+    document:{body:{insertAdjacentHTML:(_,html)=>{markup=html;}},getElementById:()=>modal,addEventListener(){}},
+    trainerTradeListsAvailable:()=>true,computeTradeMatchSummary:()=>model,publicationLabel:()=>'',uiIconMarkup:()=>'',
+    tradeMatchSearchHtml:()=>'',catalogueVariantReleaseLabel:()=>'',tradeIntentFreeform:()=>'',entryGender:()=>'',
+    escAttr:String,escHtml:String,backgroundCatalogueReady:()=>true,backgroundExportCatalog:catalog([art('a'),art('b')]),
+    BackgroundEditorAdapter:{intrinsicBinding:()=>null},
+    pokemonCatalogDomain:{normalizeCatalogKey:String,decorateCatalogEntry:row=>row},
+    listSource:()=>{reads++;return [{name:'Pikachu',catalogId:'catalog'}];}
+  };
+  vm.runInNewContext([
+    block('function createShareBackgroundIndex','function selectProductShareBackground'),
+    ...['tradeIntentQualifierTokens','wantsLabel','renderTradeMatchSummary','renderTradeMatchModal'].map(appFunction)
+  ].join('\n'),context);
+  context.renderTradeMatchModal();
+  assert.equal(reads,1);
+  assert.match(markup,/First a[\s\S]*First b/);
+  context.backgroundExportCatalog=catalog([{...art('a'),label:'Updated'}]);
+  search.value='Pikachu';
+  search.oninput();
+  assert.equal(reads,2);
+  assert.match(output.innerHTML,/Updated/);
+  assert.doesNotMatch(output.innerHTML,/First a|First b/);
+  assert.equal(Object.getOwnPropertySymbols(model.both[0]).length,0);
+});

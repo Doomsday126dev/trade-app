@@ -10325,6 +10325,7 @@ function shareBackgroundNames(lane){
   }
   return names;
 }
+const comparisonArtScopeKey=Symbol('comparisonArtScope');
 const shareArtLookups=new WeakMap();
 function shareArtRecords(catalogId){
   const records=backgroundExportCatalog.records;
@@ -10347,6 +10348,16 @@ function productShareBackgroundChoices(entry,index){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
+  if(!index&&!catalogId&&entry.backgroundId&&entry[comparisonArtScopeKey]&&Object.isFrozen(backgroundExportCatalog.records)){
+    const scope=entry[comparisonArtScopeKey];
+    if(scope.records!==backgroundExportCatalog.records||scope.locale!==i18nCore.getLocale()||scope.owner!==cur){
+      scope.records=backgroundExportCatalog.records;
+      scope.locale=i18nCore.getLocale();
+      scope.owner=cur;
+      scope.index=createShareBackgroundIndex();
+    }
+    index=scope.index;
+  }
   if(!catalogId){
     let names=index?.namesByLane.get(lane);
     if(!names){
@@ -15850,6 +15861,19 @@ function renderTradeMatchModal(){
     closeTradeMatchModal(false);return;
   }
   const m=computeTradeMatchSummary(them),l=wantsLabel,t=i18nCore.t;
+  const renderSummary=()=>{
+    // Compare rows lack catalog IDs. Share alias lookup only within this draw.
+    const sources=[m.both,m.onlyMine,m.onlyTheirs];
+    let count=0;
+    for(const rows of sources){
+      for(const row of rows)if(row.backgroundId&&++count===2)break;
+      if(count===2)break;
+    }
+    if(count<2)return renderTradeMatchSummary(them,m,state);
+    const key=comparisonArtScopeKey,scope={};
+    const wrap=rows=>rows.map(row=>row.backgroundId?{...row,[key]:scope}:row);
+    return renderTradeMatchSummary(them,{...m,both:wrap(m.both),onlyMine:wrap(m.onlyMine),onlyTheirs:wrap(m.onlyTheirs)},state);
+  };
   const existing=document.getElementById('trade-match-modal');
   const prev=existing?.querySelector('.trade-match-modal')?.scrollTop||0;
   const searchFocused=document.activeElement?.id==='aw-lookup';
@@ -15865,7 +15889,7 @@ function renderTradeMatchModal(){
         <div class="aw-title"><h1 id="trade-match-title">${escHtml(l('heading',{trainer:them}))}</h1><p>${escHtml(summary)}</p><p class="aw-publication">${escHtml(publicationLabel(selectedTrainerRuntime.publicData?.users?.[them]?.publishedAt))}</p></div>
         ${m.availability.wants?`<div class="aw-lookup">${wantsView.search('aw-lookup',l('lookup'),state.q)}
           <button type="button" aria-expanded="${state.filters}" aria-label="${escAttr(l('filters'))}" aria-controls="aw-options" class="aw-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12m4 0h4M16 3v6M2 12h4m4 0h12M8 9v6M2 18h12m4 0h4M16 15v6"/></svg></button></div>`:''}
-        <div class="aw-output">${renderTradeMatchSummary(them,m,state)}</div>
+        <div class="aw-output">${renderSummary()}</div>
       </div>
       <div class="aw-return">
         <button type="button" class="diff-hdr-close" title="${escAttr(t('tradeMatch.backToList'))}" onclick="closeTradeMatchModal()">${uiIconMarkup('chevron-left')}${escHtml(l('shared'))}</button>
@@ -15890,7 +15914,7 @@ function renderTradeMatchModal(){
   }
   function refresh(selector){
     state.expanded.clear();
-    modal.querySelector('.aw-output').innerHTML=renderTradeMatchSummary(them,m,state);
+    modal.querySelector('.aw-output').innerHTML=renderSummary();
     toggle?.classList.toggle('active',state.facet!=='all');
     panel.scrollTop=0;
     if(selector)restore(selector);
