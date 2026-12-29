@@ -21010,7 +21010,7 @@ async function previewPreservedFavorites(candidateIds){
           [plan.total+' '+t(plan.total===1?'request':'wants'),m.aged?groupAgeLabel(m):m.updatedAt?i18nCore.formatDate(new Date(m.updatedAt),{dateStyle:'medium'}):'',plan.unresolved?t('manual')+' '+plan.unresolved:''].filter(Boolean).join(' · ');
         caption.append(element('div',status,'type-meta'));
         if(!plan||plan.unresolved)continue;
-        const signature=JSON.stringify([m.targetUid,m.listSnapshot,plan.locale]);
+        let signature=JSON.stringify([m.targetUid,m.listSnapshot,plan.locale]);
         plan.parts.forEach((part,index)=>{
           const slot=JSON.stringify([m.key,filter,index]),remembered=marks.get(slot);
           const title=m.displayName+' · '+label(filter)+(plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'');
@@ -21036,8 +21036,11 @@ async function previewPreservedFavorites(candidateIds){
               feedback(t('copied')+' · '+title,true);
             }catch{if(current()&&b.isConnected)feedback(t('failed'));}
           },'btn btn-secondary prep-copy');
-          paintCopy(remembered===signature);
-          if(remembered&&remembered!==signature)caption.append(element('small',t('changed')));
+          // Reuse the marked string so the copy handlers retain only one equal signature.
+          const copied=remembered===signature;
+          if(copied)signature=remembered;
+          paintCopy(copied);
+          if(remembered&&!copied)caption.append(element('small',t('changed')));
           row.append(b);
         });
       }
