@@ -20064,12 +20064,20 @@ function parseImportString(previous=importReviewSnapshot()){
 
 // Filtering changes the visible rows and the scope of the master checkbox.
 // Only explicit selections enter the draft. A new preview always shows them all.
+const priorImportWord=new WeakMap();
 function filterImportRows({keepPosition=false}={}){
+  const prior=priorImportWord.get(importMatches);
+  priorImportWord.delete(importMatches);
   const scope=document.getElementById('import-scope').value;
   const value=document.getElementById('import-filter').value;
-  const query=value.trim(),dex=autocompleteMatchingDomain.acDexNumber(normalizeAcText(query));
+  const query=value.trim(),normalized=normalizeAcText(query);
+  const dex=autocompleteMatchingDomain.acDexNumber(normalized);
+  // Only a single word across all rows can narrow the previous result.
+  const word=!scope&&/^[a-z]+$/.test(normalized)?normalized:'';
+  const refining=prior&&word.startsWith(prior);
   const score=autocompleteMatchingDomain.autocompleteScorer(query);
   importMatches.forEach((row,i)=>{
+    if(refining&&row.hidden)return;
     const inScope=!scope||(scope==='selected'?row.checked:String(row.dex)===scope);
     const hidden=!inScope||!!query&&(dex?String(row.dex)!==dex:score(row)<0);
     if(hidden===!!row.hidden)return;
@@ -20079,6 +20087,7 @@ function filterImportRows({keepPosition=false}={}){
   if(!keepPosition)document.getElementById('import-preview-list').scrollTop=0;
   document.getElementById('import-filter-clear').hidden=!value;
   updateImportCount();
+  if(word)priorImportWord.set(importMatches,word);
 }
 function clearImportFilter(){
   const field=document.getElementById('import-filter');
