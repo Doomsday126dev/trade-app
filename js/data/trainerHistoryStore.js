@@ -157,7 +157,11 @@
       const {favorites,tags}=readState(true);
       return{favorites,tags};
     }
-    function favoriteFor(username){const item=trainerRef(username);return read().favorites.find(value=>value.key===item.key)||null;}
+    function favoriteFor(username,options={}){
+      const item=trainerRef(username);
+      const state=readState(options?.organizationOnly===true);
+      return state.favorites.find(value=>value.key===item.key)||null;
+    }
     function rememberCheckedBatch(checks){
       if(!checks.length)return{ok:true};
       const state=read(),favorites=new Map(state.favorites.map(item=>[item.key,item]));
