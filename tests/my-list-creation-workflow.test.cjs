@@ -104,6 +104,17 @@ test('gender refresh updates background choices once unless the selected gender 
   assert.equal(summaries,1);
   assert.equal(contexts,1);
   assert.equal(select.value,'f');
+
+  const hint=fields['combined-gender-hint'];
+  hint.hidden=false;
+  hint.textContent='costume.genderConflict';
+  summaries=contexts=0;
+  vm.runInContext(change,context);
+  assert.equal(summaries,2);
+  assert.equal(contexts,0);
+  assert.equal(hint.hidden,true);
+  assert.equal(hint.textContent,'');
+
   select.value='m';
   context.combinedEditor.sessionGeneration++;
   summaries=contexts=0;
