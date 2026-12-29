@@ -1585,8 +1585,8 @@ function combinedAllowedGenders(name){
   // This also covers their existing standard entries; saved conflicts survive.
   return [480,481,482].includes(window.PogoDomain.publicPokemonDex.dex(name))?[]:['f','m'];
 }
-function refreshCombinedGenderOptions(savedValue){
-  refreshCombinedShinyAvailability();
+function refreshCombinedGenderOptions(savedValue,deferPreview=false){
+  if(!deferPreview)refreshCombinedShinyAvailability();
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
   const previousGender=select.value;
   const allowed=combinedAllowedGenders(name);
@@ -1603,6 +1603,7 @@ function refreshCombinedGenderOptions(savedValue){
   select.value=preserve||allowed.includes(value)?value:'';
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
+  if(deferPreview&&!preserve)return;
   renderCombinedPokemonSummary();
   // Shiny availability already refreshed the choices for the previous gender.
   if(select.value!==previousGender)refreshCombinedBackgroundChoices();
@@ -2114,7 +2115,9 @@ function openCombinedEditor(index,options={}){
   document.getElementById('combined-preferences').open=false;
   prepareWantsCatalog();
   for(const field of ['mod','note','gender'])document.getElementById('combined-'+field).value=entry[field]||'';
-  refreshCombinedGenderOptions(entry.gender||'');
+  // The saved editor refreshes the preview after applying its flags below.
+  const deferPreview=entries?.length===1&&!entry.isBackgroundV2&&!entry.shiny&&!document.getElementById('combined-shiny').checked;
+  refreshCombinedGenderOptions(entry.gender||'',deferPreview);
   for(const field of ['shiny','lucky','xxl','xxs'])document.getElementById('combined-'+field).checked=entry[field]===true;
   refreshCombinedSize();
   combinedEditor.initialValues=Object.fromEntries(['mod','note','gender','shiny','lucky','xxl','xxs'].map(field=>{const input=document.getElementById('combined-'+field);return [field,input.type==='checkbox'?input.checked:input.value];}));
