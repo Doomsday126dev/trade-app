@@ -10268,7 +10268,9 @@ function renderBackgroundTransfer(){
    apply.disabled=cancel.disabled=true;message('working');
    let msg;
    try{
-    const result=await runtime.adapter.importData(text);
+    const writing=runtime.adapter.importData(text);
+    text='';
+    const result=await writing;
     if(!ownsBackgroundTools(runtime))return;
     renderMyList();
     msg=result.ok?'saved':'rescue';
