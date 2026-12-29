@@ -16370,8 +16370,13 @@ async function _safeTransferLoadSnapshot(request,context={}){
   const loadGeneration=context.generation;_safeTransferLoadGeneration=loadGeneration;
   const sources=await Promise.all(request.selection.map(async(member,index)=>{
     const result=await _safeTransferReadPublicShare(member,{signal:context.signal,isCurrent:context.isCurrent,operationId:`${loadGeneration}:${index}`});
+    // A superseded controller discards this snapshot. Keep the source shape
+    // without validating and fingerprinting a response it can no longer use.
+    const superseded=loadGeneration!==_safeTransferLoadGeneration&&
+      typeof AbortSignal!=='undefined'&&context.signal instanceof AbortSignal&&context.signal.aborted===true&&
+      typeof context.isCurrent==='function'&&context.isCurrent()===false;
     return safeTransferRestorationDomain.sourceFromRepositoryResult({
-      trainerId:member.id,label:member.displayName,result
+      trainerId:member.id,label:member.displayName,result:superseded?{ok:false,error:{code:'obsolete'}}:result
     },{validateProjection:publicSharePublicationDomain.publicShareProjectionStatus,intentEntries:publicSharePublicationDomain.intentEntries});
   }));
   const current=_safeTransferOwnerRequest();
