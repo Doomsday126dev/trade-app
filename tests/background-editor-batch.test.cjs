@@ -483,3 +483,79 @@ test('preview checks the production schema and exact identities without writing 
   assert.throws(()=>f.repository.previewImport(text),/duplicate/);
   assert.equal(f.patches().length,1);
 });
+
+test('the batch picker matches committed identities without copying the journal or exposing mutable rows',async()=>{
+  const other='pokemon:383:standard:legacy:Groudon';
+  const entries=[row('bg-a'),row('bg-a',{shiny:true}),row('bg-b',{catalogId:other})];
+  const f=fixture({entries}),keys=ids=>f.repository.activeRequestKeysForCatalogIds(ids);
+  const expected=entries.slice(0,2).map(context.BackgroundTransitions.recordKey);
+  assert.deepEqual([...keys([catalogId,catalogId])],expected);
+  assert.deepEqual([...keys([other])],[context.BackgroundTransitions.recordKey(entries[2])]);
+  assert.equal(keys([]).size,0);
+  assert.equal(keys([42]),null);
+  keys([catalogId]).clear();
+  const transitions=context.BackgroundTransitions;
+  try{
+    context.BackgroundTransitions={recordKey(item){
+      const result=transitions.recordKey(item);
+      item.variant='mutated';
+      return result;
+    }};
+    assert.deepEqual([...keys([catalogId])],expected);
+    assert.deepEqual(clone(f.repository.snapshot().entries),entries);
+    context.BackgroundTransitions=undefined;
+    assert.equal(keys([catalogId]),null);
+  }finally{context.BackgroundTransitions=transitions;}
+  f.controls.patch='offline';
+  assert.equal((await f.repository.replace([row('bg-c')])).pending,true);
+  assert.deepEqual([...keys([catalogId])],expected);
+  f.controls.patch='success';
+  assert.equal((await f.repository.flush()).ok,true);
+  assert.deepEqual([...keys([catalogId])],[transitions.recordKey(row('bg-c'))]);
+  f.session.generation++;
+  assert.equal(keys([catalogId]),null);
+  assert.throws(()=>f.repository.validate([]),/session-changed/);
+  f.session.generation--;
+  f.session.uid='other';
+  assert.equal(keys([catalogId]),null);
+});
+
+test('the picker uses exact keys for dense lists and the original snapshot path for older and malformed journals',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const entries=Array.from({length:900},(_,i)=>row('bg-a',{variant:'v'+i}));
+  entries[0].variant='';
+  const f=fixture({entries});
+  f.protocol.validate(entries);
+  const draft={uid:'owner',backgroundChoices:[{catalogId,id:'bg-a'},{catalogId,id:'bg-b'}]};
+  const runtime={uid:'owner',repository:f.repository};
+  const result=vm.runInNewContext(appFunction('backgroundChoiceValue')+'\n'+appFunction('combinedBackgroundBatchRows')+'\ncombinedBackgroundBatchRows',{
+    combinedEditor:draft,backgroundOwnerRuntime:runtime,BackgroundTransitions:context.BackgroundTransitions,
+    BackgroundEditorAdapter:context.BackgroundEditorAdapter,document:{getElementById:()=>({value:'',checked:false})}
+  });
+  let snapshots=0;
+  const snapshot=()=>{snapshots++;return f.repository.snapshot();};
+  runtime.repository={...f.repository,snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,0);
+  runtime.repository={snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,1);
+  runtime.uid='other';
+  assert.deepEqual(Array.from(result(),item=>item.exists),[false,false]);
+  assert.equal(snapshots,1);
+  runtime.uid='owner';
+  f.session.generation++;
+  runtime.repository={...f.repository,snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,2);
+  f.session.generation--;
+  for(const invalid of [[null],[row('bg-a',{shiny:'no'})],{broken:true}]){
+    f.journal.set(journalKey,JSON.stringify({head:1,entries:invalid,pending:null}));
+    const {repository}=f.open();
+    assert.equal(repository.activeRequestKeysForCatalogIds([catalogId]),null);
+    runtime.repository=repository;
+    if(invalid[0]===null)assert.throws(result,/catalogId/);
+    else if(Array.isArray(invalid))assert.equal(result()[0].exists,false);
+    else assert.throws(result,/records\.map is not a function/);
+  }
+});
