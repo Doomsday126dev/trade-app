@@ -833,13 +833,15 @@ test('public listener restores the same projection after failure and ignores dup
     await emit(publicProjection);
     await checkDuplicate();
   }
-  // Deliver a newer projection before the missing background read rejects.
-  await page.evaluate(({pending,current})=>{
-    __livePublicData({exists:()=>true,val:()=>pending});
-    __livePublicData({exists:()=>true,val:()=>current});
-  },{pending:missingBackground,current:publicProjection});
+  // Wait for an in-flight read. A superseded notification still awaiting the catalog skips the read.
+  await page.evaluate(()=>{
+    window.__pendingBackgroundRead=new Promise(resolve=>{window.__finishBackgroundRead=resolve;});
+  });
+  await emit(missingBackground);
   const path='backgroundStores/'+missingBackground.backgroundRef+'/snapshots/r1';
   await page.waitForFunction(key=>__publicShareReads.filter(value=>value===key).length===2,path);
+  await emit(publicProjection);
+  await page.evaluate(()=>__finishBackgroundRead());
   await expect(retry).toHaveCount(0);
   await checkDuplicate();
 });
