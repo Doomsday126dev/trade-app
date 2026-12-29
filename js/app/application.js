@@ -1585,7 +1585,7 @@ function combinedAllowedGenders(name){
   // This also covers their existing standard entries; saved conflicts survive.
   return [480,481,482].includes(window.PogoDomain.publicPokemonDex.dex(name))?[]:['f','m'];
 }
-function refreshCombinedGenderOptions(savedValue){
+function refreshCombinedGenderOptions(savedValue,genderControl=false){
   refreshCombinedShinyAvailability();
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
   const previousGender=select.value;
@@ -1603,7 +1603,15 @@ function refreshCombinedGenderOptions(savedValue){
   select.value=preserve||allowed.includes(value)?value:'';
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
-  renderCombinedPokemonSummary();
+  const skipSummary=genderControl&&!preserve&&select.value===previousGender&&
+    combinedEditor?.entries?.length===1&&!combinedEditor.entries[0].isBackgroundV2&&
+    combinedEditor.owner===cur&&combinedEditor.uid===auth?.currentUser?.uid&&combinedEditor.sessionGeneration===_sessionTransientGeneration&&
+    !combinedEditor.backgroundBatch&&!combinedEditor.backgroundAddOrigin&&!combinedEditor.saving&&
+    name===combinedEditor.entries[0].name&&document.getElementById('combined-name').readOnly&&
+    !!document.getElementById('combined-background-help')&& !!document.getElementById('combined-background-field')&&
+    document.getElementById('combined-name-field')?.hidden&&!!document.getElementById('combined-identity-art')?.firstElementChild;
+  if(!skipSummary)renderCombinedPokemonSummary();
+  else renderWantContext();
   // Shiny availability already refreshed the choices for the previous gender.
   if(select.value!==previousGender)refreshCombinedBackgroundChoices();
   if(preserve&&select.closest('details'))select.closest('details').open=true;
