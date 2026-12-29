@@ -20196,7 +20196,7 @@ async function confirmImport(){
   if(importSaving||cur!==importOwner||auth?.currentUser?.uid!==importUid){toast(i18nCore.t('product.editSyncRequired'));return;}
   const session=importSession;
   const existingNames=listedImportNames(importCategory);
-  const toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
+  let toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
   if(!toAdd.length){parseImportString();document.getElementById('import-save-error').textContent=i18nCore.t('import.nothingSelected');return;}
   const names=new Set(),conflicts=new Set();
   for(const {name} of toAdd){
@@ -20206,6 +20206,9 @@ async function confirmImport(){
   if(conflicts.size)return revealImportConflicts(conflicts);
   const previousList=allData[importCategory]?.[cur]||{},list={...previousList};
   toAdd.forEach(function(e){list[e.name]=importPri+['shiny','lucky','xxl','xxs'].filter(f=>e[f]).map(f=>'['+f+']').join('')+(e.mod?'('+e.mod+')':'');});
+  const count=toAdd.length;
+  // Hide clears the preview while the save is pending. Keep only its count here.
+  toAdd=null;
   const current=()=>session===importSession&&cur===importOwner&&auth?.currentUser?.uid===importUid&&_modalActiveId==='import-modal';
   const status=document.getElementById('import-save-error');
   const finish=draftRecovery.submittingImport();
@@ -20216,7 +20219,7 @@ async function confirmImport(){
     if(!current())return;
     if(!saved){status.textContent=i18nCore.t('apri.importRetry');return;}
     closeModal('import-modal',{saved:true});
-    toast(i18nCore.t('import.completed',{count:i18nCore.formatNumber(toAdd.length),priority:wantSectionLabel({priority:importPri})}));
+    toast(i18nCore.t('import.completed',{count:i18nCore.formatNumber(count),priority:wantSectionLabel({priority:importPri})}));
   }catch{
     if(current())status.textContent=i18nCore.t('apri.importRetry');
   }finally{
