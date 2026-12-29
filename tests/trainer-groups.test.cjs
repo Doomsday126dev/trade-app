@@ -349,3 +349,58 @@ test('completed group review reuses one date formatter per locale and skips inva
   context.renderTrainerGroupResults();
   assert.equal(count,0);
 });
+
+test('pending Favorites reads fresh bindings for the shell, pending list and cache',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const host={setAttribute(){},querySelector:()=>null,querySelectorAll:()=>[],contains:()=>false,
+    closest:()=>({classList:{toggle(){}},dataset:{}})};
+  const pending={querySelector:()=>null};
+  const nodes={'trainer-groups':host,'trainer-group-results':pending,'trainer-group-status':{}};
+  const owner={uid:'owner',username:'Owner'};
+  const reads=[],requested=[];
+  let pendingHtml;
+  const roster=targetUid=>({favorites:[{key:targetUid,displayName:targetUid,targetUid,tagIds:[]}],tags:{}});
+  const store={
+    read(){reads.push('full');return {...roster('fallback'),owner,snapshots:{}};},
+    readOrganization(){
+      reads.push('organization');
+      return roster(['shell','pending','cache'][reads.length-1]);
+    }
+  };
+  const context=vm.createContext({
+    auth:{currentUser:owner},cur:owner.username,trainerGroupState:{generation:0},trainerDiscoveryMode:'favorites',
+    trainerGroupExpiry:null,clearTimeout(){},ensureTrainerHistoryStore:()=>store,
+    document:{getElementById:id=>nodes[id],querySelector:()=>null,querySelectorAll:()=>[]},
+    groupText:String,i18nCore:{t:String,formatNumber:String},uiIconMarkup:String,escHtml:String,escAttr:String,
+    trainerGroupViews:new Map(),trainerGroupModel:()=>({members:[],entries:[]}),trainerGroupReviewSignature:String,groupWantRow:String,
+    ensureFavoriteShareSessionCache:()=>({
+      syncFavorites(){pendingHtml=pending.innerHTML;},
+      readFavorite(item){requested.push(item.targetUid);return {status:'unavailable'};}
+    })
+  });
+  const names=['renderTrainerGroups','trainerGroupMembers','trainerGroupRecord','renderTrainerGroupResults','openTrainerGroup'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  await context.openTrainerGroup('favorites');
+  assert.deepEqual(reads,['organization','organization','organization','full']);
+  assert.deepEqual(requested,['cache']);
+  assert.match(pendingHtml,/data-pending-member="pending">pending</);
+
+  reads.length=0;
+  context.trainerGroupState.busy=true;
+  context.renderTrainerGroups({owner,favorites:[],tags:{}});
+  assert.doesNotMatch(host.innerHTML,/group-actions/);
+  assert.deepEqual(reads,['organization']);
+  assert.match(pending.innerHTML,/data-pending-member="shell"/);
+
+  reads.length=0;
+  context.renderTrainerGroups({owner:{...owner,uid:'other'},favorites:[],tags:{}});
+  assert.match(host.innerHTML,/group-actions/);
+  assert.deepEqual(reads,['organization','organization']);
+  assert.match(pending.innerHTML,/data-pending-member="pending"/);
+
+  reads.length=0;
+  delete store.readOrganization;
+  await context.openTrainerGroup('favorites');
+  assert.deepEqual(reads,['full','full','full','full']);
+  assert.deepEqual(requested,['cache','fallback']);
+});

@@ -8015,7 +8015,9 @@ function groupText(key,params){
 function renderTrainerGroups(history){
   const host=document.getElementById('trainer-groups'),store=ensureTrainerHistoryStore();
   if(!host||!store)return;
-  const state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:store.read();
+  let state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:null;
+  if(!state&&trainerGroupState.busy&&trainerGroupState.id==='favorites')state=store.readOrganization?.();
+  state??=store.read();
   if(trainerDiscoveryMode==='compare'){
     // Preserve the actual controls when a shared list closes or a shell
     // render repeats. Invalidate them on a new fetch, account or membership.
@@ -8197,8 +8199,8 @@ function renderTrainerGroupResults({expired=false}={}){
     document.getElementById('trainer-group-status').textContent=i18nCore.t('prep.loading');
     if(!comparing){
       // The pending list only needs names and bindings, before history is compared.
-      const pending=[];
-      for(const item of trainerGroupMembers(ensureTrainerHistoryStore()?.read())){
+      const pending=[],store=ensureTrainerHistoryStore();
+      for(const item of trainerGroupMembers(store?.readOrganization?.()??store?.read())){
         const record=trainerGroupRecord(item);
         if(!record||record.status==='loading')pending.push({...item,...record});
       }
@@ -8251,7 +8253,7 @@ async function openTrainerGroup(id,{force=true}={}){
   trainerGroupState.id=id;trainerGroupState.records=[];trainerGroupState.busy=!!id;trainerGroupState.limit=120;
   renderTrainerGroups();if(!id)return;
   const current=()=>token===trainerGroupState.generation&&owner===cur&&uid===auth?.currentUser?.uid;
-  const store=ensureTrainerHistoryStore(),state=store?.read(),cache=ensureFavoriteShareSessionCache();
+  const store=ensureTrainerHistoryStore(),state=store?.readOrganization?.()??store?.read(),cache=ensureFavoriteShareSessionCache();
   const members=(state?.favorites||[]).filter(item=>id==='favorites'||item.tagIds.includes(id));
   try{
     if(cache){
