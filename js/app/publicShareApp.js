@@ -452,9 +452,11 @@
     }
     const path=`publicShares/${request.username}`;
     diagnostics.readPaths.push(path);diagnostics.events.push(`read:${path}`);
-    const snapshot=await databaseSdk.get(databaseSdk.ref(database,path));
+    let snapshot=await databaseSdk.get(databaseSdk.ref(database,path));
     if(generation!==publicReadGeneration)return;
     const projection=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(snapshot.exists()?snapshot.val():null,{username:request.username});
+    // Only the validated projection is needed while background artwork loads.
+    snapshot=null;
     if(!projection.ok){
       const key={not_published:'trainer.notPublished',projection_incomplete:'trainer.shareNeedsRepublishing',projection_unsupported:'trainer.sharedMalformed'}[projection.status]||'trainer.sharedUnavailable';
       publicError(key,'trainer.publicHint');return;
