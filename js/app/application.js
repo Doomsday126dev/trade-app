@@ -9458,7 +9458,7 @@ function observeFavoritePublications(){
   // The history store already normalizes display names and deduplicates favorites.
   const byName=new Map(favorites.map(item=>[item.displayName,item]));
   const current=()=>auth?.currentUser===user&&cur===username&&cache===favoriteShareSessionCache&&trainerDiscoveryMode==='favorites'&&activeTabName()==='find';
-  const load=async card=>{
+  const load=async (card,batch)=>{
     const favorite=byName.get(card.dataset.trainer);
     if(!favorite)return;
     const retries=favoritePublicationRetries.get(cache)||new Set();favoritePublicationRetries.set(cache,retries);
@@ -9469,7 +9469,13 @@ function observeFavoritePublications(){
     try{await cache.readFavorite(favorite,{force:retry});}catch{return;}
     if(!current()||!card.isConnected)return;
     const field=card.querySelector('.favorite-publication');if(!field)return;
-    const markup=favoritePublicationHtml(favorite);if(field.outerHTML===markup){scheduleFavoritePublicationOrder();return;}
+    // Share only callbacks that settle together. Later reads can see a new time zone.
+    if(batch&&!batch.formatters&&typeof queueMicrotask==='function'){
+      batch.formatters={};
+      queueMicrotask(()=>{batch.formatters=undefined;});
+    }
+    const markup=favoritePublicationHtml(favorite,batch?.formatters);
+    if(field.outerHTML===markup){scheduleFavoritePublicationOrder();return;}
     const focused=field===document.activeElement;field.outerHTML=markup;
     layoutFavoriteTimes(card.closest('#favorite-trainers-list'),[card]);
     if(focused)card.querySelector('.favorite-publication:not([hidden])')?.focus({preventScroll:true});
@@ -9477,7 +9483,15 @@ function observeFavoritePublications(){
   };
   const cards=[...document.querySelectorAll('#favorite-trainers-list .favorite-card-shell')];
   if(typeof IntersectionObserver==='function'){
-    const observer=new IntersectionObserver(entries=>{if(!current()){observer.disconnect();return;}for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);void load(entry.target);}},{rootMargin:'160px 0px'});
+    const observer=new IntersectionObserver(entries=>{
+      if(!current()){observer.disconnect();return;}
+      const batch={};
+      for(const entry of entries){
+        if(!entry.isIntersecting)continue;
+        observer.unobserve(entry.target);
+        void load(entry.target,batch);
+      }
+    },{rootMargin:'160px 0px'});
     favoritePublicationObserver=observer;cards.forEach(card=>observer.observe(card));
   }else cards.filter(card=>{const r=card.getBoundingClientRect();return r.bottom>=0&&r.top<=innerHeight;}).forEach(card=>void load(card));
 }
