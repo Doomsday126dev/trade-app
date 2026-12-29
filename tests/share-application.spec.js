@@ -61,17 +61,58 @@ test('unverified readback offers no URL; a subsequent hydration failure blocks b
   expect(await counts(page)).toEqual([1,1,0]);
 });
 
+async function trackPendingLinkRelease(page){
+  expect(await page.evaluate(()=>{
+    const busy=publicLinkBusy;
+    const release=busy?.release;
+    if(typeof release!=='function')return false;
+    __shareTest.releases=0;
+    __shareTest.pending=busy;
+    busy.release=()=>{
+      release();
+      __shareTest.releases++;
+    };
+    return true;
+  })).toBe(true);
+}
+
 test('only one delayed publication runs; closing and reopening cannot complete the stale clipboard request',async({page})=>{
   await open(page);
   await page.evaluate(()=>{__shareTest.holdWrite=true;__shareTest.operation=Promise.all([copyShareLink(),copyShareLink()]);});
   await expect.poll(()=>counts(page)).toEqual([1,0,0]);
   await expect(action(page)).toBeDisabled();
-  await page.keyboard.press('Escape');await trigger(page).click();
+  await trackPendingLinkRelease(page);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>__shareTest.releases===1&&publicLinkBusy===__shareTest.pending)).toBe(true);
+  await trigger(page).click();
   await page.evaluate(async()=>{__shareTest.resolveWrite();await __shareTest.operation;});
   await expect(action(page)).toHaveText('Copy link');
   await expect(status(page)).toBeEmpty();
   await expect(url(page)).toHaveValue('');
   expect(await counts(page)).toEqual([1,1,0]);
+
+  await page.evaluate(()=>{
+    __shareTest.holdClipboard=true;
+    __shareTest.proof=currentPublicLinkConfirmation();
+    __shareTest.operation=copyShareLink();
+  });
+  await page.waitForFunction(()=>typeof __shareTest.rejectClipboard==='function');
+  await trackPendingLinkRelease(page);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>__shareTest.releases===1&&publicLinkBusy===__shareTest.pending)).toBe(true);
+  await trigger(page).click();
+  await page.evaluate(async()=>{
+    __shareTest.holdClipboard=false;
+    __shareTest.rejectClipboard(new Error('Synthetic delayed denial'));
+    await __shareTest.operation;
+  });
+  expect(await page.evaluate(()=>__shareTest.fallbacks===0&&currentPublicLinkConfirmation()===__shareTest.proof)).toBe(true);
+  await expect(status(page)).toBeEmpty();
+  await expect(url(page)).toHaveValue('');
+  expect(await counts(page)).toEqual([1,1,1]);
+  await action(page).click();
+  await expect(status(page)).toHaveAttribute('data-state','product.publishedCopied');
+  expect(await counts(page)).toEqual([1,1,2]);
 });
 
 for(const scope of ['selected','top']){
