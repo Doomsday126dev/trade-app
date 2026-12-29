@@ -8377,7 +8377,7 @@ document.getElementById('trainer-groups')?.addEventListener('click',async event=
 });
 document.getElementById('trainer-groups')?.addEventListener('click',event=>{
   if(!event.target.closest('[data-contextual-copy]'))return;
-  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel().entries)){
+  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel(tradeListComparisonDomain.groupCopyScope?.(trainerGroupState.scope)??trainerGroupState.scope).entries)){
     event.preventDefault();event.stopImmediatePropagation();renderTrainerGroupResults();toast(groupText('stale'));
   }
 },true);
