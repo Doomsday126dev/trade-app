@@ -53,3 +53,56 @@ test('publication observation resolves exact card names from a single history sn
  assert.equal(historyReads,1);
  assert.deepEqual(reads,[['Trainer2','target-2'],[favorite.displayName,'']]);
 });
+
+test('publication dates share formatters within one delivery and release them before the next',async()=>{
+ const h=harness(async name=>({ok:true,value:{...share(),username:name,updatedAt:1700000000000}}));
+ const favorites=['Alpha','Beta','Gamma','Delta'].map(displayName=>({displayName,key:displayName.toLowerCase()}));
+ await h.cache.hydrate(favorites);
+ const list={classList:{toggle(){}},querySelector:()=>null};
+ const cards=favorites.map(({displayName})=>{
+  const field={outerHTML:'',parentElement:list};
+  return{
+   dataset:{trainer:displayName},isConnected:true,querySelector:()=>field,closest:()=>list,
+   getBoundingClientRect:()=>({top:0,bottom:40})
+  };
+ });
+ let deliver,constructions=0;
+ Object.assign(h.c,{
+  ensureTrainerHistoryStore:()=>({read:()=>({favorites})}),
+  document:{querySelectorAll:()=>cards,activeElement:null},
+  i18nCore:{getLocale:()=>'en',t:key=>key},escHtml:String,escAttr:String,innerHeight:600,
+  Intl:{DateTimeFormat:function(...args){constructions++;return new Intl.DateTimeFormat(...args);}},
+  IntersectionObserver:class{
+   constructor(callback){deliver=items=>callback(items.map(target=>({target,isIntersecting:true})));}
+   observe(){}
+   unobserve(){}
+   disconnect(){}
+  }
+ });
+ vm.runInContext(app.slice(app.indexOf('function favoritePublicationTimestamp('),app.indexOf('function orderFavoritesByPublication('))+
+  app.slice(app.indexOf('function favoritePublicationHtml('),app.indexOf('function observeFavoritePublications(')),h.c);
+ h.c.observeFavoritePublications();
+ deliver(cards.slice(0,2));
+ await flush();
+ assert.equal(constructions,2);
+ deliver(cards.slice(2));
+ await flush();
+ assert.equal(constructions,4);
+ const labels=cards.map(card=>card.querySelector().outerHTML);
+ for(const label of labels)assert.match(label,/datetime="2023-11-14T22:13:20.000Z"/);
+
+ // Separate deliveries may arrive before the first batch's microtasks finish.
+ deliver(cards.slice(0,2));
+ deliver(cards.slice(2));
+ await flush();
+ assert.equal(constructions,8);
+ h.c.queueMicrotask=undefined;
+ deliver(cards);
+ await flush();
+ assert.equal(constructions,16);
+ h.c.queueMicrotask=queueMicrotask;
+ h.c.IntersectionObserver=undefined;
+ await h.enter();
+ assert.equal(constructions,24);
+ assert.deepEqual(cards.map(card=>card.querySelector().outerHTML),labels);
+});
