@@ -9765,12 +9765,12 @@ async function createLocalTrainerTag(){
   if(authority.mode==='blocked'){if(status)status.textContent=organizerMessage('saveFailed');return;}
   if(!accountSyncAuthorityCurrent(authority)){if(status)status.textContent=organizerMessage('saveFailed');return;}
   if(authority.mode==='canonical'){
-    const state=store?.read();
+    const tags=store?.read()?.tags;
     if(!label){if(status)status.textContent=organizerMessage('tag-empty');return;}
     if(Array.from(label).length>40){if(status)status.textContent=organizerMessage('tag-too-long');return;}
-    let tag=Object.values(state?.tags||{}).find(item=>item.label.normalize('NFKC').toLocaleLowerCase('en-US')===label.toLocaleLowerCase('en-US')),created=false;
+    let tag=Object.values(tags||{}).find(item=>item.label.normalize('NFKC').toLocaleLowerCase('en-US')===label.toLocaleLowerCase('en-US')),created=false;
     if(!tag){
-      if(Object.keys(state?.tags||{}).length>=trainerHistoryStoreData.MAX_TAGS){if(status)status.textContent=organizerMessage('tag-limit');return;}
+      if(Object.keys(tags||{}).length>=trainerHistoryStoreData.MAX_TAGS){if(status)status.textContent=organizerMessage('tag-limit');return;}
       const favorite=store.favoriteFor(operation.username),id=accountSyncModel.newTagId(),patch=accountSyncProduct.favoriteTagPatch(favorite?.tagIds||[],[...(favorite?.tagIds||[]),id]);
       if(!favorite?.targetUid){if(status)status.textContent=organizerMessage('saveFailed');return;}
       const queued=await authority.controller.mutateBatch([
