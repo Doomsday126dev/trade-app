@@ -256,6 +256,43 @@ test('a shared link opens only a compact language picker, including after transl
     await assertPublicPrivacy(page);
   });
 
+  test('public fold batches mixed sections and restores keyboard focus with the current filters',async({page})=>{
+    const projection=representativePublicProjection();
+    const declarations=projection.declarations.slice(0,3).map(row=>({...row,shiny:false,note:'batch'}));
+    await installPublicFirebase(page,{projection:{...projection,declarations,declarationCount:declarations.length}});
+    await page.goto('./?view=PublicTrainer&list=wishlist');
+    const search=page.locator('#aw-find'),filter=page.locator('#aw-browse .aw-filter');
+    const fold=page.locator('#aw-browse .order-open'),out=page.locator('#share-list-out');
+    const toggles=out.locator('.share-section-toggle');
+    await search.fill('batch');
+    await filter.selectOption('EVERYDAY');
+    await expect(toggles).toHaveCount(3);
+    await toggles.first().click();
+    await expect(toggles.first()).toHaveAttribute('aria-expanded','false');
+    await out.evaluate(host=>{
+      window.__foldDraws=0;
+      window.__oldFold=document.querySelector('#aw-browse .order-open');
+      const observer=new MutationObserver(changes=>{
+        for(const change of changes){
+          if([...change.addedNodes].some(node=>node.matches?.('.share-section')))window.__foldDraws++;
+        }
+      });
+      observer.observe(host,{childList:true});
+    });
+    await fold.press('Enter');
+    await expect(out.locator('.share-section-toggle[aria-expanded="false"]')).toHaveCount(3);
+    await expect(toggles.last()).toBeFocused();
+    await expect(toggles.last()).toBeInViewport();
+    await page.evaluate(()=>window.__oldFold.click());
+    expect(await page.evaluate(()=>window.__foldDraws)).toBe(1);
+    await fold.press('Space');
+    await expect(out.locator('.share-section-toggle[aria-expanded="true"]')).toHaveCount(3);
+    await expect(toggles.last()).toBeFocused();
+    await expect(search).toHaveValue('batch');
+    await expect(filter).toHaveValue('EVERYDAY');
+    expect(await page.evaluate(()=>window.__foldDraws)).toBe(2);
+  });
+
   test('one thousand public wants stay bounded and section copy includes entries beyond the visible page',async({page})=>{
     const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
     wishlist.Snorlax='H';
