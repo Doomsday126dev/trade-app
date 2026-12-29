@@ -103,6 +103,36 @@ test('Up next selects the first non-expired event in each supported category',()
   assert.deepEqual(Array.from(events.UP_NEXT_CATEGORIES),['spotlight_hour','max_monday','raid_day','community_day']);
 });
 
+test('featured event species use managed rows only when the projection is unambiguous',()=>{
+  const source=html.slice(html.indexOf('function eventWantedIds('),html.indexOf('function eventWantsHtml('));
+  const rows=Array.from({length:100},(_,index)=>({
+    side:'lf',deleted:false,entityId:String(index),name:'Species '+index,
+    catalogId:'species:'+index,no:index+1,p:'H',mod:'',gender:'',note:'',backgroundId:'',qty:1
+  }));
+  const profile={intentDeclarations:rows};
+  let projections=0;
+  const wanted=vm.runInNewContext(source+'\neventWantedIds',{
+    cur:'Owner',allData:{users:{Owner:profile}},OWNED_MY_LIST_TYPES:['wishlist'],
+    backgroundV2PrototypeAdapter:null,
+    accountSyncCatalogEntryForName:(_lane,name)=>({no:Number(name.split(' ')[1])+1}),
+    pokemonCatalogDomain:{catalogKey:name=>name==='Species 99'?'Species 0':name},
+    productDeclarations(){
+      projections++;
+      // The full projection stringifies managed keys and deduplicates aliases.
+      for(const row of rows)String(row.entityId);
+      return {entries:rows.slice(0,99).map(row=>({...row,intent:'lf'}))};
+    }
+  });
+  assert.deepEqual([...wanted()],rows.slice(0,99).map(row=>row.no));
+  assert.equal(projections,1);
+  rows[99]={...rows[0],entityId:'duplicate'};
+  assert.deepEqual([...wanted()],rows.slice(0,99).map(row=>row.no));
+  assert.equal(projections,1);
+  rows[50].entityId={toString:null};
+  assert.throws(wanted,TypeError);
+  assert.equal(projections,2);
+});
+
 test('calendar marks meaningful starts while selected-date filtering retains multi-day occupancy',()=>{
   const events=loadDomain(),now=Date.parse('2026-08-09T12:00:00Z');
   const fixture=[

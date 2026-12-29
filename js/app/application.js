@@ -18102,7 +18102,37 @@ function eventsSourceHtml(){
   return`<div class="events-source${stale?' is-stale':''}" role="status"><div>${stale?`<strong>${escHtml(i18nCore.t('events.staleFeed'))}</strong>`:''}<p class="events-checked">${escHtml(i18nCore.t(saved?'events.savedSchedule':'events.checked',{date}))}</p></div><button type="button" class="btn btn-secondary" data-event-action="retry" ${_eventLoadState==='refreshing'?'disabled':''}>${escHtml(i18nCore.t(_eventLoadState==='refreshing'?'events.refreshing':'events.refresh'))}</button></div>`;
 }
 function eventWantedIds(){
-  return new Set(cur?productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean):[]);
+  if(!cur)return new Set();
+  const data=allData,profile=data.users?.[cur],rows=profile?.intentDeclarations;
+  // Only a large, managed-only list can skip projection. Mixed sources,
+  // malformed cached rows and conflicting aliases need full reconciliation.
+  if(Array.isArray(rows)&&rows.length>=100&&!Array.isArray(profile.publicDeclarations)&&
+     (profile.specialTradeBoard?.lf==null||
+      Array.isArray(profile.specialTradeBoard.lf)&&!profile.specialTradeBoard.lf.length)&&
+     !backgroundV2PrototypeAdapter&&
+     !OWNED_MY_LIST_TYPES.some(type=>Object.keys(data[type]?.[cur]||{}).length)){
+    const resolved=row=>{
+      if(!row||typeof row.entityId!=='string'||typeof row.p!=='string'||
+         typeof row.mod!=='string'||typeof row.gender!=='string'||typeof row.note!=='string'||
+         typeof row.backgroundId!=='string'||!Number.isSafeInteger(row.qty)||
+         typeof row.name!=='string'||typeof row.catalogId!=='string'||
+         !Number.isSafeInteger(row.no)||row.no<=0||row.deleted!==false||row.side!=='lf')return false;
+      return accountSyncCatalogEntryForName('wishlist',row.name)?.no===row.no;
+    };
+    const ids=new Set(),catalog=new Map();
+    const last=rows.length-1;
+    let valid=resolved(rows[last]);
+    for(let i=0;valid&&i<=last;i++){
+      const row=rows[i];
+      if(i!==last&&!resolved(row)){valid=false;break;}
+      const key=pokemonCatalogDomain.catalogKey(row.name);
+      if(catalog.has(key)&&catalog.get(key)!==row.no){valid=false;break;}
+      catalog.set(key,row.no);
+      ids.add(row.no);
+    }
+    if(valid)return ids;
+  }
+  return new Set(productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean));
 }
 function eventWantsHtml(event,getWantedIds){
   const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>getWantedIds().has(id));
