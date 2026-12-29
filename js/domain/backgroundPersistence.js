@@ -135,11 +135,17 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
      !Array.isArray(value.backgroundRequests)||!value.backgroundRequests.length)throw Error('invalid-import');
   return state.entries.concat(value.backgroundRequests);
  }
+ function createView(){
  return Object.freeze({
   snapshot:()=>copy(state),
   validate(entries){check();return protocol.validate(entries);},
   async hydrate(){check();if(state.pending)return{ok:false,code:'pending-intent'};const version=mutationVersion,generation=++hydrationGeneration;const head=await readHead();check();const rows=head?await protocol.read('r'+head):[];check();if(state.pending)return{ok:false,code:'pending-intent'};if(version!==mutationVersion||generation!==hydrationGeneration||head<state.head)return{ok:false,code:'stale-hydration'};state={head,entries:rows,pending:null};persist();return{ok:true};},
   async replace(entries,{operationId}={}){check();if(operationId!==undefined&&!/^[a-zA-Z0-9_-]{1,80}$/.test(operationId))throw Error('invalid-operation-id');if(state.pending)throw Error('pending-intent');protocol.validate(entries);state.pending={base:state.head,entries:copy(entries),...(protocol.operationIds?{opId:operationId||globalThis.crypto.randomUUID()}:{})};persist();return flush();},flush,
+  pendingReview(){
+   if(this!==repository||typeof structuredClone!=='function'||!current()||!Number.isSafeInteger(state?.head))return null;
+   const draft=state.pending;
+   return Object.freeze({pending:!!draft,matches:live=>current()&&JSON.stringify(copy(draft))===JSON.stringify(live)});
+  },
   exportData({includePending=false}={}){check();return JSON.stringify({schemaVersion:1,backgroundRequests:includePending&&state.pending?state.pending.entries:state.entries});},
   async keepRemote(){check();if(saving)return{ok:false,code:'save-in-flight'};const version=mutationVersion;const head=await readHead();check();const entries=head?await protocol.read('r'+head):[];check();if(saving||version!==mutationVersion||head<state.head)return{ok:false,code:'state-changed'};state={head,entries,pending:null};persist();return{ok:true};},
   previewImport(text){
@@ -150,6 +156,9 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
   async importData(text){return this.replace(mergedImport(text));},
   async shareReference(){check();if(state.pending)throw Error('pending-intent');const revision='r'+state.head;const result=await protocol.publish(revision);check();if(result.status!==200)throw Error('publication-failed');return{backgroundRef:token,backgroundRevision:revision};}
  });
+ }
+ const repository=createView();
+ return repository;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={createRepository};else globalThis.BackgroundRepository={createRepository};
 

@@ -10052,7 +10052,8 @@ function renderBackgroundRecovery(){
  const hide=()=>{host.hidden=true;host.replaceChildren();};
  if(!ownsBackgroundTools(runtime)){hide();return;}
  const transition=localStorage.getItem('background-transition-v1:'+runtime.uid);
- const draft=runtime.repository.snapshot().pending,waiting=!!(transition||draft);
+ const review=runtime.repository.pendingReview?.();
+ const draft=review?review.pending:runtime.repository.snapshot().pending,waiting=!!(transition||draft);
  if(!waiting&&!runtime.remoteUnavailable&&!runtime.paused){hide();return;}
  const details=document.createElement('details'),actions=document.createElement('div'),info=document.createElement('p');
  details.open=waiting||!!host.querySelector('details')?.open;
@@ -10091,7 +10092,7 @@ function renderBackgroundRecovery(){
     if(!current())return;
     // Confirmation belongs only to this exact pending write.
     if(transition!==localStorage.getItem('background-transition-v1:'+runtime.uid)||
-       JSON.stringify(draft)!==JSON.stringify(runtime.repository.snapshot().pending)){
+       (review?!review.matches(runtime.repository.snapshot().pending):JSON.stringify(draft)!==JSON.stringify(runtime.repository.snapshot().pending))){
      renderBackgroundRecovery();return;
     }
     void retryBackgroundDraft(runtime,'cloud');
