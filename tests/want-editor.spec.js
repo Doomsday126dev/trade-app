@@ -9,6 +9,42 @@ async function size(page,value){await page.locator(`input[name="combined-size"][
 async function declarations(page){return page.evaluate(()=>productDeclarations().entries);}
 async function openPreferences(page){const box=page.locator('#combined-preferences');if(await box.getAttribute('open')===null)await box.locator('summary').click();}
 
+test('picker selection refreshes the blank preview once and preserves the new draft on Back',async({page})=>{
+  await install(page);
+  const before=await entities(page);
+  await addDialog(page,'Eevee');
+  await page.locator('#combined-shiny').check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(modal)).toBeHidden();
+  await page.evaluate(()=>{
+    const refresh=refreshCombinedShinyAvailability;
+    window.__lookupRefreshes=[];
+    refreshCombinedShinyAvailability=()=>{
+      window.__lookupRefreshes.push(document.getElementById('combined-name').value);
+      refresh();
+    };
+  });
+  const lookup=page.locator('#wants-add-name');
+  await lookup.fill('Squir');
+  await page.locator('#wants-add-name-suggestions').getByRole('option',{name:/^Squirtle(?:#|$)/}).click();
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-identity-name')).toHaveText('Squirtle');
+  await expect(page.locator('#combined-shiny')).toBeEnabled();
+  await expect(page.locator('#combined-shiny')).not.toBeChecked();
+  expect(await page.evaluate(()=>window.__lookupRefreshes)).toEqual(['','Squirtle']);
+  await priority(page,'M');
+  await openPreferences(page);
+  await page.locator('#combined-note').fill('Keep this request');
+  await page.goBack();
+  await expect(page.locator(modal)).toBeHidden();
+  await page.locator('[data-draft-action=resume]').click();
+  await expect(page.locator('#combined-close')).toBeFocused();
+  await expect(page.locator('#combined-name')).toHaveValue('Squirtle');
+  await expect(page.locator('#combined-priorities input:checked')).toHaveValue('M');
+  await expect(page.locator('#combined-note')).toHaveValue('Keep this request');
+  expect(await entities(page)).toEqual(before);
+});
+
 test('ordinary reviewed add and independent special-only wants persist through IndexedDB reopen',async({page,context})=>{
   await install(page);
   await page.locator('#wants-add-name').fill('Charmander');await page.locator('.wants-add-form [type="submit"]').click();

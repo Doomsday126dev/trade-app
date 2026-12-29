@@ -2173,7 +2173,13 @@ function openCombinedEditor(index,options={}){
   for(const field of ['shiny','lucky','xxl','xxs'])document.getElementById('combined-'+field).checked=entry[field]===true;
   refreshCombinedSize();
   combinedEditor.initialValues=Object.fromEntries(['mod','note','gender','shiny','lucky','xxl','xxs'].map(field=>{const input=document.getElementById('combined-'+field);return [field,input.type==='checkbox'?input.checked:input.value];}));
-  refreshCombinedShinyAvailability();
+  // The gender pass already refreshed a blank lookup. The picker applies
+  // the chosen name immediately after opening, with the new flags in place.
+  if(index!==undefined||!options.fromLookup||!document.getElementById('wants-add-name')?.value||
+    input.value||document.getElementById('combined-background')?.value||
+    !document.getElementById('combined-shiny-hint')?.hidden||document.getElementById('combined-shiny')?.disabled){
+    refreshCombinedShinyAvailability();
+  }
   if(entry.isBackgroundV2)document.getElementById('combined-background').value=backgroundChoiceValue({id:entry.backgroundId,catalogId:entry.catalogId});
   const priorities=new Set((entries||[]).filter(e=>e.intent==='lf').map(e=>e.p||''));
   setCombinedPriority([...priorities][0]||'');
