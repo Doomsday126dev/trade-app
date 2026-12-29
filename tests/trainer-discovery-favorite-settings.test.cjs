@@ -191,6 +191,40 @@ test('Favorite creation is idempotent and saves stable tag assignments',()=>{
   const favorite=value.favoriteFor('ScoopskiPotat0');assert.equal(value.read().favorites.length,1);assert.deepEqual(Array.from(favorite.tagIds),[raid.id]);assert.equal('note' in favorite,false);
 });
 
+test('Organizer checks membership and reads fresh tags after label refresh without loading history',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const history=store(),tag=history.ensureTag('Raid');
+  history.saveFavoriteOrganization('Trainer',{tagIds:[tag.id]});
+  const window={};
+  vm.runInNewContext(readFileSync(path.join(root,'js/domain/favoritePokemonBrowse.js'),'utf8'),{window});
+  const nodes=new Map(),opened=[];
+  let reads=0;
+  const displayStore={readOrganization(){reads++;return history.readOrganization();}};
+  const context=vm.createContext({
+    favoritePokemonBrowseDomain:window.PogoDomain.favoritePokemonBrowse,
+    trainerOrganizerState:{},trainerOrganizerGeneration:0,ensureTrainerHistoryStore:()=>displayStore,
+    document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);}},
+    closeFavoriteCardActions:()=>{},renderInterimProductLabels:()=>history.renameTag(tag.id,'Fresh'),
+    hideTrainerTagCreator:()=>{},openModal:id=>opened.push(id),escHtml:String
+  });
+  const open=vm.runInContext(['renderTrainerOrganizer','openTrainerOrganizer'].map(appFunction).join('\n')+'\nopenTrainerOrganizer',context);
+  open(' ＴＲＡＩＮＥＲ ');
+  assert.equal(reads,2);
+  assert.deepEqual(opened,['trainer-organizer-modal']);
+  assert.equal(nodes.get('organizer-trainer-name').textContent,'Trainer');
+  const assignment=nodes.get('organizer-tag-assignment');
+  assert.match(assignment.innerHTML,/aria-pressed="true".*Fresh/);
+  history.toggleFavorite('Trainer');
+  open('Trainer');
+  assert.equal(reads,3);
+  assert.equal(opened.length,1);
+  history.saveFavoriteOrganization('Trainer');
+  context.ensureTrainerHistoryStore=()=>({isFavorite:history.isFavorite,read:history.read});
+  open('Trainer');
+  assert.equal(opened.length,2);
+  assert.match(assignment.innerHTML,/aria-pressed="false".*Fresh/);
+});
+
 test('Favorite filtering reuses a same-owner snapshot only for the supplied render',()=>{
   const storage=memoryStorage(),value=store({storage}),raid=value.ensureTag('Raid');
   value.saveFavoriteOrganization('First',{tagIds:[raid.id]});

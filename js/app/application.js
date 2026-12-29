@@ -9541,7 +9541,7 @@ function renderTrainerOrganizer(){
   const store=ensureTrainerHistoryStore();
   if(!store)return closeTrainerOrganizer(true);
   const key=favoritePokemonBrowseDomain.trainerKey(trainerOrganizerState.username);
-  const state=store.read();
+  const state=store.readOrganization?.()??store.read();
   const favorite=state.favorites.find(item=>item.key===key);
   if(!favorite)return closeTrainerOrganizer(true);
   const tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
@@ -9565,7 +9565,11 @@ async function toggleTrainerOrganizerTag(id){
   }catch(error){if(operation.current()){const status=document.getElementById('organizer-status');if(status)status.textContent=organizerMessage('saveFailed');}}
 }
 function openTrainerOrganizer(username,returnFocus=document.activeElement){
-  const store=ensureTrainerHistoryStore();if(!store?.isFavorite(username))return;
+  const store=ensureTrainerHistoryStore();
+  if(store?.readOrganization){
+    const key=favoritePokemonBrowseDomain.trainerKey(username);
+    if(!store.readOrganization().favorites.some(item=>item.key===key))return;
+  }else if(!store?.isFavorite(username))return;
   trainerOrganizerGeneration++;closeFavoriteCardActions();trainerOrganizerState.username=username;renderInterimProductLabels();renderTrainerOrganizer();hideTrainerTagCreator();document.getElementById('organizer-status').textContent='';openModal('trainer-organizer-modal',{returnFocus});
 }
 function closeTrainerOrganizer(){trainerOrganizerGeneration++;hideTrainerTagCreator();closeModal('trainer-organizer-modal');}
