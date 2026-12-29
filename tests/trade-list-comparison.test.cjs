@@ -95,3 +95,34 @@ test('reciprocal results require explicit exact For Trade declarations',()=>{
   assert.equal(comparison.compareDeclarations({mine,theirs:[{...want,gender:'m',intent:'ft'}],offersAvailable:true}).theyOffer.length,0);
   assert.equal(comparison.compareDeclarations({mine,theirs:[want],offersAvailable:true}).theyOffer.length,0);
 });
+
+test('want changes keep first representatives and count losses per identity',()=>{
+  const pikachu={name:'Pikachu',intent:'lf',p:'H',note:'Saturday'};
+  const eevee={name:'Eevee',intent:'lf',p:'M'};
+  const promotion={...eevee,p:'H'};
+  const added={...eevee,name:'Snom',p:'H'};
+  const previous=[pikachu,{...pikachu,note:'Sunday'},{...pikachu,name:'PIKACHU'},eevee];
+  const current=[promotion,{...promotion,name:'EEVEE'},pikachu,eevee,added,{...added}];
+  const result=comparison.wantsChanges(current,previous);
+  assert.equal(result.removed,1);
+  assert.equal(result.added.length,1);
+  assert.equal(result.added[0],added);
+  for(const rows of [result.changed,result.newTop]){
+    assert.equal(rows.length,2);
+    assert.equal(rows[0],promotion);
+    assert.equal(rows[1],added);
+  }
+});
+
+test('want changes read prior priorities after normalizing current names',()=>{
+  const prior={intent:'lf',name:'Pikachu',p:'M'};
+  const current={...prior,name:'PIKACHU',p:'H'};
+  const result=comparison.wantsChanges([current],[prior],{
+    nameKey:name=>{
+      if(name===current.name)prior.p='H';
+      return key(name);
+    }
+  });
+  assert.equal(result.newTop.length,0);
+  assert.equal(result.changed[0],current);
+});

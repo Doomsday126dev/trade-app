@@ -103,30 +103,29 @@
     const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
     const unique=(rows=[])=>{
-      const exact=new Map();
+      const exact=new Map(),counts=new Map();
       for(const entry of rows)if(entry.intent==='lf'){
         const id=key(entry),semantic=signature(entry),exactKey=JSON.stringify([id,semantic]);
-        if(!exact.has(exactKey))exact.set(exactKey,{entry,id,semantic});
+        if(exact.has(exactKey))continue;
+        exact.set(exactKey,{entry,id});
+        counts.set(id,(counts.get(id)||0)+1);
       }
-      return[...exact.values()];
+      return{exact,counts};
     };
-    const beforeEntries=unique(previous||[]),entries=unique(current);
-    const beforeExact=new Set(beforeEntries.map(item=>JSON.stringify([item.id,item.semantic])));
-    const beforeIds=new Set(beforeEntries.map(item=>item.id));
-    const beforeTopIds=new Set(beforeEntries.filter(item=>item.entry.p==='H').map(item=>item.id));
-    const added=entries.filter(item=>!beforeIds.has(item.id)).map(item=>item.entry);
-    const newTop=entries.filter(item=>item.entry.p==='H'&&!beforeTopIds.has(item.id)).map(item=>item.entry);
-    const changed=entries.filter(item=>!beforeExact.has(JSON.stringify([item.id,item.semantic]))).map(item=>item.entry);
+    const before=unique(previous||[]),after=unique(current);
+    // Read priorities after both scans, since a key callback can update a prior row.
+    const beforeTopIds=new Set();
+    for(const {id,entry} of before.exact.values())if(entry.p==='H')beforeTopIds.add(id);
+    const added=[],newTop=[],changed=[];
+    for(const [exactKey,{id,entry}] of after.exact){
+      if(!before.counts.has(id))added.push(entry);
+      if(entry.p==='H'&&!beforeTopIds.has(id))newTop.push(entry);
+      if(!before.exact.has(exactKey))changed.push(entry);
+    }
+    // Shared signatures cancel from both counts within each identity.
     let removed=0;
-    const currentById=new Map();
-    for(const item of entries){if(!currentById.has(item.id))currentById.set(item.id,new Set());currentById.get(item.id).add(item.semantic);}
-    const beforeById=new Map();
-    for(const item of beforeEntries){if(!beforeById.has(item.id))beforeById.set(item.id,new Set());beforeById.get(item.id).add(item.semantic);}
-    for(const[id,signatures]of beforeById){
-      const currentSignatures=currentById.get(id)||new Set();
-      const beforeUnmatched=[...signatures].filter(value=>!currentSignatures.has(value)).length;
-      const currentUnmatched=[...currentSignatures].filter(value=>!signatures.has(value)).length;
-      removed+=Math.max(0,beforeUnmatched-currentUnmatched);
+    for(const [id,count] of before.counts){
+      removed+=Math.max(0,count-(after.counts.get(id)||0));
     }
     return{first:false,added,newTop,changed,removed,updated:changed.length>0||removed>0};
   }
