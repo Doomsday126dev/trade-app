@@ -671,6 +671,21 @@ test('migration compares normalized list values and preserves distinct identitie
   assert.equal(plan.recoveryCandidates[0].reason,'ambiguous-local-cache');
 });
 
+test('migration compares non-scalar custom order results by their canonical contents',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  const order=['Pikachu'];
+  order.indexOf=()=>({rank:0,valueOf(){return this.rank;}});
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-order',
+    orders:{wishlist:{priorities:{H:order}}},
+    legacyRemoteLists:{wishlist:{Pikachu:{priority:'H'}}},
+    legacyLocalLists:{wishlist:{Pikachu:{priority:'H'}}}
+  });
+  assert.equal(plan.ok,true);
+  assert.equal(plan.tradeSeeds[0].values.sortOrder.rank,0);
+  assert.equal(plan.recoveryCandidates.length,0);
+});
+
 test('migration retains canonical comparison for both board lanes with irregular getters',async()=>{
   const migration=load().PogoDomain.accountSyncMigration;
   function board(order){

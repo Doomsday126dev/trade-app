@@ -72,7 +72,15 @@
   function canonicalKey(value){return`${String(value?.entityType||'')}|${String(value?.entityId||'')}`;}
   function sameLegacyRecord(a,b){
     const keys=Object.keys(a);
-    return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&a[key]===b[key]);
+    if(keys.length!==Object.keys(b).length)return false;
+    for(const key of keys){
+      const value=a[key];
+      if(!Object.hasOwn(b,key)||value!==b[key]||
+        (typeof value!=='string'&&typeof value!=='boolean'&&!Number.isFinite(value))){
+        return model.canonicalJson(a)===model.canonicalJson(b);
+      }
+    }
+    return true;
   }
   function partitionCanonicalRows(rows=[]){
     const grouped=new Map();
