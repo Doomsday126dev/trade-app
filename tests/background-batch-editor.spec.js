@@ -206,6 +206,48 @@ for(const shiny of [false,true])test(`Edit can add multiple ${shiny?'shiny':'reg
  await page.locator('#combined-shiny').setChecked(!shiny);for(const id of ids)await expect(choice(page,id)).toBeEnabled();
 });
 
+test('keyboard return restores the saved background and closed note context offline',async({page})=>{
+ await setup(page);
+ await page.route('**/assets/backgrounds/**',route=>route.abort('connectionreset'));
+ await addDialog(page,'Groudon');
+ await page.locator('#combined-background').selectOption(ids[0]);
+ await page.locator('#combined-save').click();
+ await expect(page.locator(modal)).toBeHidden();
+ const saved=await rows(page);
+ await edit(page,'Groudon');
+ const preferences=page.locator('#combined-preferences');
+ const addMore=page.locator('#combined-background-add-more');
+ const art=page.locator('#combined-identity-art');
+ const background=await art.evaluate(node=>node.style.backgroundImage);
+ expect(background).toContain('assets/backgrounds/');
+ await preferences.locator('summary').click();
+ await page.locator('#combined-note').fill('Original unsaved note');
+ await preferences.locator('summary').click();
+ await addMore.press('Enter');
+ await choice(page,ids[1]).check();
+ await preferences.locator('summary').click();
+ await page.locator('#combined-note').fill('Discarded batch note');
+ await page.locator('input[name=combined-size][value=xxl]').check();
+ await page.evaluate(()=>{
+   __localBackgroundTransport.failWrites=true;
+   window.__returnPasses=0;
+   const render=renderCombinedBackgroundHelp;
+   renderCombinedBackgroundHelp=()=>{window.__returnPasses++;render();};
+ });
+ await page.locator('#combined-close').press('Enter');
+ await expect(addMore).toBeFocused();
+ await expect(preferences).not.toHaveAttribute('open','');
+ await expect(page.locator('#combined-note')).toHaveValue('Original unsaved note');
+ await expect(page.locator('.combined-identity-copy .want-context')).toContainText(await page.evaluate(()=>i18nCore.t('want.hasNote')));
+ await expect(page.locator('#combined-background')).toHaveValue(ids[0]);
+ await expect(page.locator('#combined-background-batch')).toBeHidden();
+ await expect(page.locator('#combined-xxl')).not.toBeChecked();
+ await expect(page.locator('#combined-save')).toHaveText('Save changes');
+ expect(await art.evaluate(node=>node.style.backgroundImage)).toBe(background);
+ expect(await page.evaluate(()=>window.__returnPasses)).toBe(2);
+ expect(await rows(page)).toEqual(saved);
+});
+
 // Exercise priorities through an ordinary species, where the controls are
 // available before selecting backgrounds. Keep earlier batches immutable.
 test('a new background batch cannot replace previously chosen High, Medium or Low',async({page})=>{
