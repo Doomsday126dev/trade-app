@@ -208,3 +208,47 @@ test('publication timestamps reuse formatters within a render and follow the cur
   assert.equal(translated,format(item));
   assert.equal(constructions,6);
 });
+
+test('signed recipient tabs read fresh Favorite membership without loading saved lists',()=>{
+  const window={};
+  vm.runInNewContext(readFileSync(path.join(root,'js/domain/favoritePokemonBrowse.js'),'utf8'),{window});
+  const store=createStore(),username='Trainer';
+  const nodes=new Map();
+  let reads=0;
+  const context={
+    cur:'LocalTrainer',_activeShareView:null,_activeTradeMatch:null,shareBrowsing:null,
+    selectedTrainerRuntime:{username,publicData:{users:{[username]:{}}}},
+    favoritePokemonBrowseDomain:window.PogoDomain.favoritePokemonBrowse,
+    ensureTrainerHistoryStore:()=>({
+      readOrganization(){reads++;return store.readOrganization();},
+      isFavorite(){assert.fail('A tab switch should not normalize saved snapshots');}
+    }),
+    document:{getElementById(id){
+      if(!nodes.has(id))nodes.set(id,{});
+      return nodes.get(id);
+    }},
+    productDeclarations:()=>({entries:['wishlist','costumes'].map(category=>({category,intent:'lf'}))}),
+    computeTradeMatchSummary:()=>null,userAvatarHtml:()=>'',publicationLabel:()=>'',publicShareListLabel:String,
+    escHtml:String,escAttr:String,i18nCore:{t:key=>key,formatNumber:String},
+    wantsView:{friendCode:()=>'',sharedHeader(){},attachBrowse(){}},openActiveShareComparison(){}
+  };
+  const action=vm.runInNewContext(
+    html.slice(html.indexOf('function publicShareAction('),html.indexOf("document.getElementById('share-hdr')?.addEventListener('click',publicShareAction)"))+
+    html.slice(html.indexOf('function renderShareView('),html.indexOf('function renderSignedShareSections('))+
+    '\npublicShareAction',context);
+  const open=(listType,favorite)=>{
+    action({target:{closest:()=>({dataset:{shareAction:'list',username,listType}})}});
+    assert.equal(context._activeShareView.type,listType);
+    const header=nodes.get('share-hdr').innerHTML;
+    assert.ok(header.includes(`data-share-action="${favorite?'favorite-remove':'favorite'}" data-username="Trainer" aria-pressed="${favorite}"`));
+  };
+  store.toggleFavorite(' Ｔｒａｉｎｅｒ ',{targetUid:'old'});
+  open('wishlist',true);
+  store.toggleFavorite(username);
+  open('costumes',false);
+  store.toggleFavorite('TRAINER',{targetUid:'new'});
+  open('wishlist',true);
+  assert.equal(reads,3);
+  context.ensureTrainerHistoryStore=()=>({isFavorite:name=>store.isFavorite(name)});
+  open('costumes',true);
+});

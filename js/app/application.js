@@ -17485,7 +17485,11 @@ function renderShareView(username,type,intent){
   if(username!==cur&&!source?.users?.[username])return renderUnavailableShareView(username,'trainer.sharedReadFailed');
   const ud=(source||allData).users?.[username]||{};
   const declarations=productDeclarations(username,source).entries.filter(entry=>entry.intent===intent),list=declarations.filter(entry=>entry.category===type);
-  const favorite=ensureTrainerHistoryStore()?.isFavorite(username)||false;
+  const store=ensureTrainerHistoryStore();
+  const favoriteKey=store?.readOrganization?favoritePokemonBrowseDomain.trainerKey(username):null;
+  const favorite=favoriteKey!==null
+    ?store.readOrganization().favorites.some(item=>item.key===favoriteKey)
+    :store?.isFavorite(username)||false;
   const hdr=document.getElementById('share-hdr');
   const bioHtml=ud.bio?`<div class="share-hdr-bio">${escHtml(ud.bio)}</div>`:'';
   const matchSummary=cur&&cur!==username?computeTradeMatchSummary(username):null;
