@@ -15174,17 +15174,38 @@ const draftRecovery=(()=>{
     note.textContent=i18nCore.t(message)+'\n'+edit+describe(data);
     note.focus();
   }
-  function restoreWantFields(data){
+  function restoreWantFields(data,resuming=false){
     for(const name of ['mod','note'])field('combined-'+name).value=data[name]||'';
     for(const name of flags)field('combined-'+name).checked=data[name]===true;
     setCombinedPriority(data.priority,!!data.chosen);
     refreshCombinedGenderOptions(['m','f'].includes(data.gender)?data.gender:'');
     refreshCombinedSize();
     if(data.reviewed&&!data.source&&!data.origin)finishCombinedPokemonChoice();
+    // The gender refresh already drew the plain preview before we restored the background fields.
+    const unchanged=resuming&&
+      !!data.source&&
+      !data.origin&&
+      data.background===''&&
+      data.batch===false&&
+      Array.isArray(data.selection)&&
+      !data.selection.length&&
+      !backgroundOwnerRuntime&&
+      !combinedEditor.saving&&
+      combinedEditor.owner===cur&&
+      combinedEditor.uid===auth?.currentUser?.uid&&
+      combinedEditor.sessionGeneration===_sessionTransientGeneration&&
+      combinedEditor.entries.length===1&&
+      !combinedEditor.entries[0].isBackgroundV2&&
+      !combinedEditor.backgroundAddOrigin&&
+      !combinedEditor.backgroundBatch&&
+      !combinedEditor.backgroundSelection?.length&&
+      field('combined-background').value===''&&
+      !!field('combined-background-field')&&
+      !!field('combined-background-help');
     field('combined-background').value=data.background||'';
     combinedEditor.backgroundBatch=data.batch===true;
     combinedEditor.backgroundSelection=Array.isArray(data.selection)?[...data.selection]:[];
-    renderCombinedBackgroundHelp();
+    if(!unchanged)renderCombinedBackgroundHelp();
     field('combined-preferences').open=data.details===true;
   }
   async function resume(item,row){
@@ -15228,7 +15249,7 @@ const draftRecovery=(()=>{
         restoreWantFields(target);
         addMoreCombinedBackgrounds();
       }
-      restoreWantFields(data);
+      restoreWantFields(data,true);
       if(!field('combined-name-field').hidden)input.focus();
       else field('combined-close').focus({preventScroll:true});
     }else if(item.kind==='Import'){
