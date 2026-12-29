@@ -1155,7 +1155,12 @@ function removeSelectedWants(opener){
 function selectAllMatchingWants(){
   if(wantsRemovalBusy)return;
   const query=normalizeAcText(document.getElementById('combined-filter')?.value||'');
-  for(const group of combinedGroups()){
+  const model=productDeclarations();
+  if(!query&&wantsPriorityFilter==='ALL'&&!Array.isArray(allData.users?.[cur]?.publicDeclarations)&&model.entries.every(entry=>entry.declarationKey&&entry.mirror!==true&&(entry.qty??1)===1)){
+    for(const item of model.entries)combinedSelection.add(productSelectionKey(item));
+    wantsSelectionMode=true;renderMyList();return;
+  }
+  for(const group of combinedGroups(model)){
     const entry=group[0];
     if(!priorityValueDomain.tradeFilter(entry,wantsPriorityFilter))continue;
     if(query&&!combinedSearchText(entry).includes(query))continue;

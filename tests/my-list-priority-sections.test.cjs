@@ -136,3 +136,52 @@ test('priority expansion skips only unchanged own strings and reads each entry o
   assert.deepEqual(parsed.slice(-1),['L']);
   assert.throws(()=>expand({name:'H'},{name:{toString:null}}),{name:'TypeError'});
 });
+
+test('Select all matching preserves grouped order and skips grouping only for unique local wants',()=>{
+  vm.runInNewContext(fs.readFileSync(path.join(root,'js/domain/autocompleteText.js'),'utf8'),{window});
+  const app=fs.readFileSync(path.join(root,'js/app/application.js'),'utf8');
+  const block=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+  const pokemonCatalogDomain=window.PogoDomain.pokemonCatalog;
+  const context={
+    allData:{users:{Owner:{}}},cur:'Owner',combinedSelection:new Set(),
+    wantsRemovalBusy:false,wantsSelectionMode:false,wantsPriorityFilter:'ALL',
+    document:{getElementById:()=>({value:context.query})},query:'',
+    priorityValueDomain:priority,tradeListComparisonDomain:declarations,pokemonCatalogDomain,
+    normalizeTradeQualifier:priority.normalizeTradeQualifier,
+    normalizeAcText:window.PogoDomain.autocompleteText.normalizeAcText,
+    productShareDescription:()=>'',pokemonNamesI18n:window.PogoI18n.pokemonNames,
+    productDeclarations:()=>context.model,renderMyList:()=>{context.renders++;}
+  };
+  vm.runInNewContext(
+    block('function combinedKey(', 'const combinedRowCache=')+
+    block('function productSelectionKey(', 'function productScopeEntries(')+
+    block('function selectAllMatchingWants(', 'async function removeWantsGroups('),context);
+  const groups=context.combinedGroups;
+  context.combinedGroups=(...args)=>{context.groupings++;return groups(...args);};
+  const rows=['Pikachu','Eevee','Pikachu'].map((name,i)=>({name,key:String(i),intent:'lf',type:'wishlist',p:'H'}));
+  const local=entries=>declarations.unifyDeclarations(entries,{
+    nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:priority.normalizeTradeQualifier
+  });
+  const select=(model,indices,groupings)=>{
+    context.model=model;context.groupings=context.renders=0;context.combinedSelection.clear();
+    context.selectAllMatchingWants();
+    assert.deepEqual([...context.combinedSelection],indices.map(i=>context.productSelectionKey(rows[i])));
+    assert.equal(context.groupings,groupings);
+    assert.equal(context.renders,1);
+    assert.equal(context.wantsSelectionMode,true);
+  };
+  select(local(rows),[0,1],0);
+  for(const variant of [{qty:2},{mirror:true}]){
+    select(local([rows[0],rows[1],{...rows[2],...variant}]),[0,2,1],1);
+  }
+  context.allData.users.Owner.publicDeclarations=rows;
+  select({entries:rows.map(row=>({...row,declarationKey:row.key}))},[0,2,1],1);
+  delete context.allData.users.Owner.publicDeclarations;
+  context.query=' ＰＩＫＡ ';
+  select(local(rows),[0],1);
+  context.query='';context.wantsPriorityFilter='M';
+  select(local(rows),[],1);
+  context.wantsRemovalBusy=true;
+  context.selectAllMatchingWants();
+  assert.equal(context.renders,1);
+});
