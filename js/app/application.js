@@ -6264,6 +6264,7 @@ function stopAccountSyncRuntime(){
   accountSyncRuntimeGeneration++;
   managedFavoriteAdditions?.close();managedFavoriteAdditions=null;favoriteAdditionUiState=null;if(typeof managedFavoriteRecoveryPreview!=='undefined')managedFavoriteRecoveryPreview=null;
   const runtime=managedAccountSyncRuntime,pending=accountSyncRuntimeStartPromise;
+  if(lateLegacyPublicAcknowledgement?.runtime===runtime)lateLegacyPublicAcknowledgement=null;
   managedAccountSyncRuntime=null;accountSyncRuntimeStartPromise=null;accountSyncRuntimeStartBinding='';accountSyncEligibleUid='';accountSyncCanonicalEntities=[];accountSyncInitialProviderProfile={};
   const stopping=(async()=>{if(runtime)await runtime.stop();else await pending?.catch(()=>{});})();
   accountSyncRuntimeStopPromise=stopping;

@@ -229,7 +229,7 @@ test('auth transitions invalidate stale sync starts before publishing account st
         snapshot:async()=>{await wait(stage.endsWith('snapshot')?stage:'new-snapshot');return{state:'owner-saved'};},
         stop:async()=>{calls.stopped++;await wait('disabled-stop');}};
       const context={window:{PogoDomain:{favoriteCapabilities:{resolverEnabled:false}}},managedFavoriteAdditions:null,favoriteAdditionUiState:null,auth:{currentUser:{uid:'uid-a'}},cur:'TrainerA',_sessionTransientGeneration:1,
-        accountSyncRuntimeGeneration:1,accountSyncRuntimeStopPromise:null,accountSyncRuntimeStartPromise:null,accountSyncRuntimeStartBinding:'',
+        accountSyncRuntimeGeneration:1,accountSyncRuntimeStopPromise:null,accountSyncRuntimeStartPromise:null,accountSyncRuntimeStartBinding:'',lateLegacyPublicAcknowledgement:null,
         managedAccountSyncRuntime:['existing-snapshot','disabled-stop'].includes(stage)?runtime:null,accountSyncUiState:initialState,
         accountSyncInitialProviderProfile:{},accountSyncCanonicalEntities:[],accountSyncClone:structuredClone,
         accountSyncRolloutEligible:async()=>{await wait('eligibility');return stage!=='disabled-stop';},
@@ -288,6 +288,26 @@ test('auth transitions invalidate stale sync starts before publishing account st
       if(stage==='eligibility')assert.equal(calls.created,0);
     });
   }
+});
+
+test('stopping a runtime releases only its own late public write proof',async()=>{
+  const stopping=deferred();
+  const runtime={ownerUid:'uid-a',stop:()=>stopping.promise};
+  const replacement={ownerUid:'uid-a'};
+  const context={
+    managedAccountSyncRuntime:runtime,managedFavoriteAdditions:null,accountSyncRuntimeGeneration:1,
+    accountSyncRuntimeStopPromise:null,accountSyncRuntimeStartPromise:null,
+    lateLegacyPublicAcknowledgement:{runtime,snapshot:{username:'TrainerA'}}
+  };
+  vm.runInNewContext(appFunction('stopAccountSyncRuntime'),context);
+  const pending=context.stopAccountSyncRuntime();
+  assert.equal(context.lateLegacyPublicAcknowledgement,null);
+  const freshProof={runtime:replacement,snapshot:{username:'TrainerA'}};
+  context.managedAccountSyncRuntime=replacement;
+  context.lateLegacyPublicAcknowledgement=freshProof;
+  stopping.resolve();
+  await pending;
+  assert.equal(context.lateLegacyPublicAcknowledgement,freshProof);
 });
 
 test('recovery presentation is bound to session, coordinator, and runtime generations',()=>{
