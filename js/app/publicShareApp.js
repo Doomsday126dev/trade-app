@@ -454,7 +454,10 @@
       const stop=databaseSdk.onValue(databaseSdk.ref(database,path),value=>{
         if(generation!==publicReadGeneration)return;
         const next=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(value.exists()?value.val():null,{username:request.username});
-        if(!next.ok){updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;}
+        if(!next.ok){
+          // With no displayed snapshot, the next valid projection must render even if it repeats the last one.
+          signature=null;updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;
+        }
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
@@ -463,6 +466,7 @@
           state.snapshot=next.snapshot;state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
+          signature=null;
           publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');
         });
       },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');});

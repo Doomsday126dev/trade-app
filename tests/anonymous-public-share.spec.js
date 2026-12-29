@@ -714,6 +714,42 @@ test('exact public listener updates, clears unavailable data and releases on pag
   await page.evaluate(()=>dispatchEvent(new Event('pagehide')));expect(await page.evaluate(()=>__livePublicSubscriptions)).toBe(0);
 });
 
+test('public listener restores the same projection after failure and ignores duplicates and stale rejections',async({page})=>{
+  await installPublicFirebase(page,{live:true,backgroundSnapshot:null});
+  await page.goto('./?view=PublicTrainer');
+  const cards=page.locator('#share-list-out .share-pcard');
+  const retry=page.locator('#share-list-out [data-public-share-action="retry"]');
+  await expect(cards).toHaveCount(2);
+  const missingBackground={
+    ...representativePublicProjection(),version:3,backgroundRef:'bgs_'+'f'.repeat(32),backgroundRevision:'r1'
+  };
+  const emit=projection=>page.evaluate(value=>__livePublicData({exists:()=>value!==null,val:()=>value}),projection);
+  const checkDuplicate=async()=>{
+    await expect(cards).toHaveCount(2);
+    expect(await cards.first().evaluate(async(card,projection)=>{
+      __livePublicData({exists:()=>true,val:()=>projection});
+      await Promise.resolve();
+      return card.isConnected&&__livePublicSubscriptions===1;
+    },publicProjection)).toBe(true);
+  };
+  for(const failure of [null,{...publicProjection,version:99},missingBackground]){
+    await emit(failure);
+    await expect(retry).toBeVisible();
+    await expect(cards).toHaveCount(0);
+    await emit(publicProjection);
+    await checkDuplicate();
+  }
+  // Deliver a newer projection before the missing background read rejects.
+  await page.evaluate(({pending,current})=>{
+    __livePublicData({exists:()=>true,val:()=>pending});
+    __livePublicData({exists:()=>true,val:()=>current});
+  },{pending:missingBackground,current:publicProjection});
+  const path='backgroundStores/'+missingBackground.backgroundRef+'/snapshots/r1';
+  await page.waitForFunction(key=>__publicShareReads.filter(value=>value===key).length===2,path);
+  await expect(retry).toHaveCount(0);
+  await checkDuplicate();
+});
+
 test('late initial rejection cannot erase a successful bfcache-resumed public view',async({page})=>{
  await installPublicFirebase(page,{live:true,deferredFirst:true});await page.goto('./?view=PublicTrainer');await page.waitForFunction(()=>typeof __rejectFirstPublic==='function');
  await page.evaluate(()=>{dispatchEvent(new Event('pagehide'));dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});await expect(page.locator('#share-list-out')).toContainText('Pikachu');
