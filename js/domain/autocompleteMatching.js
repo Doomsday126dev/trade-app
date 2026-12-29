@@ -86,12 +86,13 @@
       if(aliases.some(alias=>alias.startsWith(query)))return 4;
       if(wordPrefix(display,query)||aliases.some(alias=>wordPrefix(alias,query)))return 5;
       if(display.includes(query)||aliases.some(alias=>alias.includes(query)))return 6;
+      const search=e.search;
       // A repeated label and decimal Dex number add no new word matches.
       // Keep the full search for endings that can join across labels (ph d, g max, d max).
-      if(oneWord&&!e.search&&typeof e.name==='string'&&e.name===e.dn&&/^[A-Za-z0-9 ()-]+$/.test(e.name)&&!/(?:ph|g|d)[ -]*$/i.test(e.name)&&
+      if(oneWord&&!search&&typeof e.name==='string'&&e.name===e.dn&&/^[A-Za-z0-9 ()-]+$/.test(e.name)&&!/(?:ph|g|d)[ -]*$/i.test(e.name)&&
         Array.isArray(e.legacyAliases)&&e.legacyAliases.length===1&&e.legacyAliases[0]===e.name&&!e.searchAliases&&!e.aliases&&
         (typeof e.no==='number'||typeof e.no==='string')&&/^\d+$/.test(no))return -1;
-      const text=e.search||acItemSearchText(e);
+      const text=search||acItemSearchText(e);
       if(!tokens.every(t=>text.includes(t)))return -1;
       if(numbers.length){
         // “Spinda 2” must match Form 2, not every card indexed with #327.
