@@ -481,10 +481,10 @@ test('a shared link opens only a compact language picker, including after transl
     const requests=await installPublicFirebase(page,{exists:false});
     await page.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js',route=>route.fulfill({
       contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
-      body:`const projection=${JSON.stringify(publicProjection)};
+      body:`globalThis.__providerProjection=${JSON.stringify(publicProjection)};
         export function getFunctions(app,region){return{app,region}}
         export function httpsCallable(_functions,name,options){return async body=>{
-          globalThis.__providerPublicCall={name,options,body};return{data:{code:'SUCCESS',share:projection}};
+          globalThis.__providerPublicCall={name,options,body};return{data:{code:'SUCCESS',share:globalThis.__providerProjection}};
         }}`
     }));
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
@@ -504,6 +504,27 @@ test('a shared link opens only a compact language picker, including after transl
     expect(evidence.diagnostics.readPaths).toEqual(['gateway:trainer-handle']);
     expect(evidence.authLoaded).toBe(false);
     expect(requests.some(url=>/firebase-auth\.js/.test(url))).toBe(false);
+
+    // A V2 response can carry older compatibility lists. Only declarations drive its cards.
+    const declarations=representativePublicProjection().declarations.slice(0,2);
+    declarations[0]={...declarations[0],name:'Bulbasaur',gender:'',shiny:false,note:''};
+    declarations[1]={...declarations[1],name:'Charmander',category:'dynamax',mod:''};
+    const refresh=projection=>page.evaluate(value=>{
+      window.__providerProjection=value;
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    },projection);
+    await refresh({...publicProjection,version:2,declarations,declarationCount:declarations.length});
+    const cards=page.locator('#share-list-out .share-pcard-name');
+    await expect(cards).toHaveText(['Bulbasaur']);
+    await page.locator('#aw-find').fill('Pikachu');
+    await expect(cards).toHaveCount(0);
+    await page.locator('#aw-find').fill('');
+    await page.locator('#share-list-tabs [data-list-type="dynamax"]').click();
+    await expect(cards).toHaveText(['Charmander']);
+    await page.locator('#share-list-tabs [data-list-type="wishlist"]').click();
+    await refresh(publicProjection);
+    await expect(cards).toHaveText(['Eevee','Pikachu']);
+    expect(await page.evaluate(()=>window.__publicShareReads||[])).toEqual([]);
   });
 
   test('costume art stays exact and transparent-canvas sprites normalize without shifting cards',async({page})=>{

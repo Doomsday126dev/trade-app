@@ -379,7 +379,11 @@
       if(provider.ok){
         const backgroundRows=await resolveBackgroundRows(provider.snapshot,databaseSdk,database);
         if(generation!==publicReadGeneration)return;
-        state.snapshot=provider.snapshot;
+        if(provider.snapshot.version===2){
+          // Only declarations drive the V2 display. Release the validated compatibility lists.
+          const {lists,...view}=provider.snapshot;
+          state.snapshot=view;
+        }else state.snapshot=provider.snapshot;
         state.backgroundRows=backgroundRows;
         setInitialCategory(state.snapshot,request.type);
         state.status='ready';render();publicUpdatesStatus('share.refreshCopy');
