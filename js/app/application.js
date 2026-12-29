@@ -10519,6 +10519,7 @@ async function copyProductShareText(){
 }
 function resetProductShareImage(){
   if(productShareImageJob?.url)URL.revokeObjectURL(productShareImageJob.url);
+  productShareImageJob?.releaseSnapshot?.();
   productShareImageJob=null;
   document.querySelector('#product-share-preview .share-image-preview')?.remove();
   document.getElementById('product-share-preview')?.classList.remove('image-ready');
@@ -10577,7 +10578,9 @@ async function requestProductShareImage(deliver){
       }
       if(!productShareSnapshot.length)return;
       const entries=accountSyncClone(productShareSnapshot),selections=new Map(productShareBackgroundSelections);
-      const snapshot=JSON.stringify(entries);
+      let snapshot=JSON.stringify(entries);
+      // Pending renders and share callbacks can outlive the preview that started them.
+      job.releaseSnapshot=()=>{snapshot=null;};
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
         JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
       return renderProductShareImage(entries,owner,selections);
