@@ -501,7 +501,12 @@ function foldWants(){
 }
 function specialOrderSnapshot(){
   const entries=productDeclarations().entries.filter(priorityValueDomain.isSpecialTradeWant);
-  return JSON.stringify(entries.map(e=>[e,e.isBackgroundV2?e.revision:combinedSourceEntity(e)?.revision]));
+  // Index only this snapshot. A later save check must see the current revisions.
+  const byId=entries.length>=512?new Map():null;
+  if(byId)for(const entity of accountSyncCanonicalEntities){
+    if(!entity.deleted&&!byId.has(entity.entityId))byId.set(entity.entityId,entity);
+  }
+  return JSON.stringify(entries.map(e=>[e,e.isBackgroundV2?e.revision:combinedSourceEntity(e,byId)?.revision]));
 }
 function openSpecialOrder(restored=null){
   if(document.getElementById('special-order'))return false;
@@ -2329,12 +2334,14 @@ async function removeClarifiedOriginal(){
     renderMyList();closeModal('combined-editor-modal');
   }catch{if(clarificationSessionCurrent(draft))clarificationMessage('failed');}finally{if(clarificationSessionCurrent(draft))button.disabled=false;}
 }
-function combinedSourceEntity(entry){
-  const ref=entry.ref;if(!ref)return null;if(ref.managed)return accountSyncCanonicalEntities.find(e=>e.entityId===ref.entityId&&!e.deleted);
+function combinedSourceEntity(entry,byId){
+  // Array.map also supplies an index as the second argument.
+  const ref=entry.ref;if(!ref)return null;
+  if(ref.managed)return byId instanceof Map?byId.get(ref.entityId):accountSyncCanonicalEntities.find(e=>e.entityId===ref.entityId&&!e.deleted);
   const catalog=accountSyncCatalogIdentity(ref?.type||'wishlist',entry.name,entry);if(!catalog)return null;
   const identity={surface:ref.surface,lane:ref.surface==='special-board'?(entry.intent==='lf'?'looking-for':'for-trade'):ref.type,catalogId:catalog.catalogId};
   const id=accountSyncModel.tradeEntryId(identity);
-  return accountSyncCanonicalEntities.find(e=>e.entityId===id&&!e.deleted);
+  return byId instanceof Map?byId.get(id):accountSyncCanonicalEntities.find(e=>e.entityId===id&&!e.deleted);
 }
 // The editor keeps its inputs mounted while the user checks an earlier
 // change or confirms removal. Neither decision submits the underlying form.
