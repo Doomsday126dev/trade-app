@@ -16235,7 +16235,8 @@ let _safeTransferCandidateMount=null;
 let _safeTransferLiveSourceVersions={};
 let _safeTransferLoadGeneration=0;
 function _safeTransferScopeModel(){
-  const state=ensureTrainerHistoryStore()?.read?.()||{favorites:[],tags:{}};
+  const store=ensureTrainerHistoryStore();
+  const state=(store?.readOrganization?.()??store?.read?.())||{favorites:[],tags:{}};
   const activeGroup=trainerGroupState.id==='favorites'||state.tags?.[trainerGroupState.id]?trainerGroupState.id:'';
   const members=(state.favorites||[]).filter(item=>!activeGroup||activeGroup==='favorites'||item.tagIds.includes(activeGroup));
   const groupLabel=activeGroup==='favorites'?groupText('favorites'):state.tags?.[activeGroup]?.label||'';
