@@ -51,8 +51,8 @@
     }
     function serialize(task){const result=work.then(task);work=result.catch(()=>{});return result;}
     async function processRows(rows,{explicit=false}={}){
-      const operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
-      const retained=new Set(operations.map(record=>record.operationId));
+      let operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
+      let retained=new Set(operations.map(record=>record.operationId));
       const todo=[];
       for(const row of rows){
         if(retained.has(row.operationId)){const operation=operations.find(record=>record.operationId===row.operationId);if(!explicit&&operation?.status==='blocked'&&model.blockedRetryEligible(operation)){await controller.retry(row.operationId);current();}continue;}
@@ -61,6 +61,8 @@
         if(cancelled.has(row.handle)){row.state='cancelled';await save(row);continue;}
         row.state='resolving';row.code='';await save(row);todo.push(row);
       }
+      operations=null;
+      retained=null;
       await refresh();
       for(let offset=0;offset<todo.length;offset+=50){
         current();const batch=todo.slice(offset,offset+50).filter(row=>!cancelled.has(row.handle));if(!batch.length)continue;
