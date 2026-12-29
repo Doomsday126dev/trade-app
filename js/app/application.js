@@ -15663,7 +15663,15 @@ function closeModal(id){
   if(_modalActiveId===id)draftRecovery.closing(id,options);
   if(_modalActiveId===id&&id==='import-modal'&&importSaving)setImportWorking(false);
   if(id==='combined-editor-modal'){wantDecision.clear();combinedEditor=null;}
-  if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.('closed');
+  if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined'){
+    const generation=_safeTransferLoadGeneration;
+    _safeTransferController?.invalidate?.('closed');
+    // Retire late reads and release the full source fingerprints unless a subscriber started a new load.
+    if(generation===_safeTransferLoadGeneration){
+      _safeTransferLoadGeneration=0;
+      _safeTransferLiveSourceVersions={};
+    }
+  }
   if(id==='settings-modal'&&document.getElementById(id)?.classList.contains('open')){
     clearWallpaperPreview();_settingsDraftGeneration++;
   }
