@@ -3547,8 +3547,11 @@ async function flushSyncQueue(){
     toast(i18nCore.t('storage.editsDidNotSync',{count:i18nCore.formatNumber(permanentDrops)}),5000);
   }
   saveSyncQueue();
-  if(!Object.keys(syncQueue).length)showSyncDot(false);
-  else syncFlushTimer=setTimeout(flushSyncQueue,5000);
+  if(!Object.keys(syncQueue).length){
+    showSyncDot(false);
+    // The dot already refreshed the UI. Keep the extra receipt check for account sync.
+    if(!accountSyncUiState?.eligible)return;
+  }else syncFlushTimer=setTimeout(flushSyncQueue,5000);
   refreshSyncUi();
 }
 function showSyncDot(show){document.getElementById('sqd')?.classList.toggle('show',show);refreshSyncUi();}
