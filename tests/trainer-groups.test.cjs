@@ -59,6 +59,7 @@ test('group overview skips expired pairs and rechecks freshness across clock cha
     pokemonCatalogDomain:{catalogKey:String},normalizeTradeQualifier:String,
     groupText:String,i18nCore:{t:String,formatNumber:String},escHtml:String,escAttr:String,uiIconMarkup:String
   });
+  vm.runInContext(appFunction('matchesCheckedListSnapshot'),context);
   vm.runInContext(appFunction('renderTrainerGroups'),context);
   for(const [fetchedAt,start,end,expected,updated] of [
     [now-300001,now,now,0,false],
