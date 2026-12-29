@@ -5511,7 +5511,7 @@ function renderOwnerShareRepublishNotice(){
   el.classList.add('visible');
   el.innerHTML=`<div class="owner-share-notice-copy"><div class="owner-share-notice-title">${escHtml(i18nCore.t('share.ownerTitle'))}</div><div class="owner-share-notice-body">${escHtml(i18nCore.t(ownerShareNoticeKey(state.status)))} ${escHtml(i18nCore.t('share.ownerPrivateSafe'))}</div></div><button class="bsave" onclick="republishOwnPublicShare()" ${state.busy?'disabled':''}>${escHtml(i18nCore.t(state.busy?'share.ownerRepublishing':'share.ownerRepublishAction'))}</button>`;
 }
-async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrationToken){
+async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrationToken,deferOwned=false){
   if(!token||token!==activePublicShareHydrationToken||!publicShareSessionMatches(token.username)||managedPublicSharePublication.snapshot().surfaces.profile!=='loaded')return{ok:false,status:'not_ready'};
   const readiness=managedPublicSharePublication.authorize(token,'explicit_share');
   if(!readiness.ok)return readiness;
@@ -5520,12 +5520,17 @@ async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrat
   // A confirmed write, a new inspection or a session change supersedes this
   // lookup. The notice and the copy action must use the same observation.
   const epoch=++publicLinkConfirmationEpoch;
+  const current=()=>epoch===publicLinkConfirmationEpoch&&token===activePublicShareHydrationToken&&publicShareSessionMatches(token.username)&&
+    (provider?providerPublicProjectionSessionMatches(provider):!providerOnlyIdentityActive());
+  if(deferOwned&&!provider){
+    // A single packet can notify several owned surfaces in the same turn.
+    await Promise.resolve();
+    if(!current())return{ok:false,status:'stale'};
+  }
   let result;
   try{
     result=provider?await ensureProviderPublicShareClient().read(token.username):await managedPublicShareRepository.read(token.username);
   }catch{result={ok:false};}
-  const current=()=>epoch===publicLinkConfirmationEpoch&&token===activePublicShareHydrationToken&&publicShareSessionMatches(token.username)&&
-    (provider?providerPublicProjectionSessionMatches(provider):!providerOnlyIdentityActive());
   if(!current())return{ok:false,status:'stale'};
   const snapshot=provider?result?.snapshot:result?.value;
   // A deleted projection alone does not establish the owner's intent. Only
@@ -7172,10 +7177,10 @@ function _onOwnedDataSnapshot({surface,path,value}){
       const pendingPublication=flushPendingPublicSharePublication();
       if(typeof pendingPublication?.then==='function'){
         pendingPublication.then(
-          result=>{if(result?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken);},
-          ()=>inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken)
+          result=>{if(result?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true);},
+          ()=>inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true)
         );
-      }else if(pendingPublication?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken);
+      }else if(pendingPublication?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true);
     }
   }
   _pathLoadState[path]='loaded';

@@ -284,3 +284,47 @@ test('accepted canonical lists require a current hydrated profile but no legacy 
   assert.equal(publication.buildPublicShareSnapshot({...args,canonical:false}).error.code,'share-publication/not-ready');
   h.gate.invalidate();assert.equal(publication.buildPublicShareSnapshot(args).ok,false);
 });
+
+test('owned hydration dispatches only the current inspection in a synchronous burst',async()=>{
+  const {gate,token,identity}=hydratedHarness();
+  const reads=[],confirmed=[];
+  const context={
+    cur:identity.username,auth:{currentUser:{uid:identity.uid}},activePublicShareHydrationToken:token,
+    managedPublicSharePublication:gate,publicSharePublicationDomain:publication,
+    PUBLIC_SHARE_TYPES:publication.REQUIRED_LIST_SURFACES,OWNED_MY_LIST_TYPES:publication.REQUIRED_LIST_SURFACES,
+    publicLinkConfirmationEpoch:0,ownerPublicShareReview:{},BACKGROUND_ROLLOUT:{enabled:false},
+    providerPublicProjectionSession:()=>null,providerOnlyIdentityActive:()=>false,
+    getLocal:()=>shareSource(),accountSyncProjectionReady:()=>false,hasCachedListProjection:()=>false,
+    cacheAdapterDomain:{applyExactRecord:data=>data},normalizeData:data=>data,saveLocal(){},
+    runtimeDataWithSelectedTrainer:data=>data,syncQueue:{},managedAccountSyncRuntime:null,
+    _pathLoadState:{},setSyncStatus(){},showSyncDot(){},queueRefreshAll(){},
+    managedPublicShareRepository:{read(username){
+      reads.push(username);
+      const value=publication.buildPublicShareSnapshot({gate,token,trigger:'explicit_share',username,source:shareSource()}).snapshot;
+      return Promise.resolve({ok:true,value});
+    }},
+    rememberPublicLinkConfirmation(snapshot){confirmed.push(snapshot.username);return true;}
+  };
+  vm.runInNewContext(
+    between('function publicShareSessionMatches(','function publicShareSnapshotForUser(')+
+    between('function flushPendingPublicSharePublication(','async function publishPublicShareNow(')+
+    between('async function inspectOwnPublicShareAfterHydration(','async function republishOwnPublicShare(')+
+    between('function _onOwnedDataSnapshot(','function _onOwnedDataError('),context);
+  const notify=surface=>context._onOwnedDataSnapshot({surface,path:surface+'/'+identity.username,value:{}});
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  publication.REQUIRED_SOURCE_SURFACES.forEach(notify);
+  notify('wishlist');
+  notify('profile');
+  assert.equal(context.publicLinkConfirmationEpoch,3);
+  await settle();
+  assert.deepEqual(reads,[identity.username]);
+  assert.deepEqual(confirmed,[identity.username]);
+  notify('wishlist');
+  await settle();
+  assert.equal(reads.length,2);
+  assert.equal(confirmed.length,2);
+  const direct=context.inspectOwnPublicShareAfterHydration(token);
+  assert.equal(reads.length,3);
+  await direct;
+  assert.equal(confirmed.length,3);
+});
