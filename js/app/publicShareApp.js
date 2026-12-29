@@ -91,20 +91,40 @@
       let resolveTask;const promise=new Promise(resolve=>{resolveTask=resolve;});
       inflight.set(url,promise);queue.push({url,resolve:resolveTask});drain();return promise;
     }
+    const pending=new Set();
+    function releaseDetached(){
+      if(typeof WeakRef!=='function')return;
+      for(const consumer of pending){
+        if(consumer.img.isConnected===false){
+          consumer.ref=new WeakRef(consumer.img);
+          consumer.img=null;
+          pending.delete(consumer);
+        }
+      }
+    }
     function normalizeImage(img){
       const url=img?.dataset?.srcKey||img?.getAttribute?.('src')||'';
       if(!url)return Promise.resolve(null);
       if(cache[url]){apply(img,cache[url]);return Promise.resolve(cache[url]);}
-      return detect(url).then(entry=>{if((img.dataset.srcKey||img.getAttribute('src'))===url)apply(img,entry);return entry;});
+      const consumer={img};
+      pending.add(consumer);
+      img=null;
+      return detect(url).then(entry=>{
+        pending.delete(consumer);
+        const target=consumer.img||consumer.ref?.deref();
+        if(target&&(target.dataset.srcKey||target.getAttribute('src'))===url)apply(target,entry);
+        return entry;
+      },error=>{pending.delete(consumer);throw error;});
     }
     function observe(container=document){
       if(!container)return;
+      if(container.id==='share-list-out')releaseDetached();
       container.querySelectorAll?.('img[data-optical-sprite]').forEach(img=>{if(img.complete&&img.naturalWidth>1)normalizeImage(img);});
       if(document.documentElement.dataset.spriteOpticalObserved)return;
       document.documentElement.dataset.spriteOpticalObserved='true';
       document.addEventListener('load',event=>{if(event.target?.matches?.('img[data-optical-sprite]'))normalizeImage(event.target);},true);
     }
-    return Object.freeze({TARGET_FILL,MAX_SCALE,CONCURRENCY,detect,normalizeImage,observe});
+    return Object.freeze({TARGET_FILL,MAX_SCALE,CONCURRENCY,detect,normalizeImage,observe,releaseDetached});
   })();
   global.__pogoPublicShareDiagnostics=diagnostics;
 
@@ -295,6 +315,7 @@
     const out=document.getElementById('share-list-out');if(!out)return;
     if(!list.length){
       out.innerHTML=`<div class="empty public-share-empty"><div class="empty-icon" aria-hidden="true">📋</div><h3>${esc(t('share.emptyTitle'))}</h3><p>${esc(t('share.emptyHelp'))}</p></div>${ctaHtml()}`;
+      spriteOptical.releaseDetached();
       return;
     }
     const sections=global.PogoDomain.priorityValues.tradeSections(list).map(section=>{
