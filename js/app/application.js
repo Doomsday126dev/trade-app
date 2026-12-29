@@ -13535,10 +13535,10 @@ function adminUserRows(){
     return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,google:adminGoogleReport(u,d,now),canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
   });
 }
-function adminSignInBadge(user){
+function adminSignInBadge(user,label=key=>escHtml(i18nCore.t(key))){
   const style=user.unassessed?'':user.authOk?'ok':'warn';
   const key=user.unassessed?'admin.providerManaged':user.authOk?'admin.loginReady':'admin.needsRepair';
-  return `<span class="acct-pill ${style}">${escHtml(i18nCore.t(key))}</span>`;
+  return `<span class="acct-pill ${style}">${label(key)}</span>`;
 }
 function adminUserAction(event){
   const shortcut=event.target.closest('[data-admin-filter]');
@@ -13567,6 +13567,14 @@ function renderAdmin(){
     setAdminSection(adminSection);
     return;
   }
+  // Reuse static captions for this render only. Missing keys must still be reported on every lookup.
+  const labels=Object.create(null);
+  const label=key=>{
+    if(labels[key]!==undefined)return labels[key];
+    const text=i18nCore.t(key),escaped=escHtml(text);
+    if(text!==key)labels[key]=escaped;
+    return escaped;
+  };
   const users=adminUserRows();
   renderAdminSummary(users);
   renderGoogleProgress(users);
@@ -13575,25 +13583,25 @@ function renderAdmin(){
     const roleClass=user.owner?' owner':user.admin?' admin':'';
     return`<article class="admin-member-row" ${adminRowData(user)}>
       <div class="admin-member-identity"><div class="av" aria-hidden="true">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
-      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
+      <div class="admin-member-status">${adminSignInBadge(user,label)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
       <div class="admin-member-meta"><span>${escHtml(i18nCore.t(user.canonical?'admin.canonicalEntries':'admin.legacyEntries',{count:i18nCore.formatNumber(user.listed)}))}</span><span>${escHtml(!user.canonical&&!user.updated?i18nCore.t('admin.earlierUpdateUnknown'):i18nCore.t(user.canonical?'admin.updated':'admin.legacyUpdated',{time:adminRelativeTime(user.updated)}))}</span><span>${escHtml(i18nCore.t('admin.viewed',{time:adminRelativeTime(user.viewed)}))}</span></div>
-      <span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span>
+      <span class="admin-role-badge${roleClass}">${label(roleKey)}</span>
     </article>`;
   }).join(''):emptyHtml(i18nCore.t('admin.noMembers'),i18nCore.t('admin.membersHelp'),'users');
   const roleList=document.getElementById('admin-role-list');
   if(roleList)roleList.innerHTML=users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
-    return`<article class="admin-role-row"${action?' data-role-action':''} ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
+    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${label(user.admin?'admin.removeAdmin':'admin.makeAdmin')}</button>`:'';
+    return`<article class="admin-role-row"${action?' data-role-action':''} ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+label('admin.ownerProtected')+'</span>':''}</div><span class="admin-role-badge${roleClass}">${label(roleKey)}</span><div class="admin-role-actions">${action}</div></article>`;
   }).join('');
   const maintenanceList=document.getElementById('admin-maintenance-list');
   if(maintenanceList)maintenanceList.innerHTML=[...users].sort((a,b)=>Number(a.authOk)-Number(b.authOk)).map(user=>{
     const name=escHtml(user.u),attrs=adminRowData(user);
-    const badge=adminSignInBadge(user);
-    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div>${badge}</article>`;
+    const badge=adminSignInBadge(user,label);
+    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${label('join.googleOnly')}</span></div>${badge}</article>`;
     if(!user.legacy)return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong></div>${badge}</article>`;
-    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${escHtml(i18nCore.t(key))}</button>`;
+    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${label(key)}</button>`;
     const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?button('reset-existing','admin.resetPin'):user.canMaintain&&!user.established?button('reset','admin.resetPin'):'';
     const repairAction=!user.canMaintain||user.authOk?'':!user.established?button('repair','admin.repairAccount'):
       allData.users?.[cur]?.isAdmin?button('inspect','admin.viewIssue'):'';
