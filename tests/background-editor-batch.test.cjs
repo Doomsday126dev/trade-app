@@ -7,6 +7,39 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/domain/backgroundPers
 const {createProtocol}=context.BackgroundProtocol;
 const {createRepository}=context.BackgroundRepository;
 const {createEditorAdapter}=context.BackgroundEditorAdapter;
+
+test('Share skips the legacy index for V2 rows and restores the selector for mixed rows',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  let builds=0,visible=true;
+  const host={innerHTML:'stale',parentElement:{classList:{toggle:(_,value)=>{visible=value;}}}};
+  const env={
+    document:{getElementById:()=>host},
+    productShareSnapshot:[{isBackgroundV2:true},{isBackgroundV2:true}],
+    backgroundCatalogueReady:()=>true,
+    createShareBackgroundIndex:()=>++builds,
+    productShareBackgroundChoices:(entry,index)=>{
+      assert.equal(index,1);
+      return [{id:'bg-a',label:'Park'}];
+    },
+    productShareBackgroundSelections:new Map([['Pikachu','bg-a']]),
+    productSelectionKey:entry=>entry.name,productShareDescription:entry=>entry.name,
+    i18nCore:{t:key=>key},escHtml:String,escAttr:String
+  };
+  const render=vm.runInNewContext('('+appFunction('renderProductShareBackgroundChoices')+')',env);
+  render();
+  assert.equal(builds,0);
+  assert.equal(host.innerHTML,'');
+  assert.equal(host.hidden,true);
+  assert.equal(visible,false);
+  env.productShareSnapshot.push({name:'Pikachu'});
+  render();
+  assert.equal(builds,1);
+  assert.equal(host.hidden,false);
+  assert.equal(visible,true);
+  assert.match(host.innerHTML,/selectProductShareBackground\(2,this.value\)/);
+  assert.match(host.innerHTML,/value="bg-a" selected>Park/);
+});
+
 const clone=value=>structuredClone(value);
 const token='bgs_'+'a'.repeat(32),root='backgroundStores/'+token;
 const catalogId='pokemon:25:standard:legacy:Pikachu';
