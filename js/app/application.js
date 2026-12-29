@@ -1321,8 +1321,8 @@ function clearWantsSelection(){
 }
 function shareWantsSelection(){openProductShare('image',combinedSelection,document.getElementById('wants-selection-share'));}
 function selectCombinedGroup(index,selected,checkbox){
-  const model=productDeclarations(),groups=combinedGroups(model);
-  const group=typeof index==='string'?groups.find(g=>combinedKey(g[0])===index):groups[index];
+  const model=productDeclarations();
+  const group=typeof index==='string'?model.entries.filter(entry=>combinedKey(entry)===index):combinedGroups(model)[index];
   for(const entry of group||[]){const key=productSelectionKey(entry);if(selected)combinedSelection.add(key);else combinedSelection.delete(key);}
   wantsSelectionMode=true;
   document.querySelectorAll('#combined-list .wants-row').forEach(row=>{const input=row.querySelector('input');if(input.dataset.group===(typeof index==='string'?index:combinedKey(group?.[0]||{})))input.checked=selected;row.classList.toggle('wants-selected',input.checked);});
