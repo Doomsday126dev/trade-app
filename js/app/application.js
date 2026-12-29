@@ -1166,7 +1166,8 @@ async function removeWantsGroups(keys,opener){
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
   if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
-  const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
+  let before=JSON.stringify(productDeclarations().entries);
+  const backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
   const status=document.getElementById('wants-removal-status');
   const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
@@ -1186,6 +1187,8 @@ async function removeWantsGroups(keys,opener){
     if(!current())return;
     if(authority.mode!=='canonical'||!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
     if(before!==JSON.stringify(productDeclarations().entries))throw Error('source-changed');
+    // The pending writes no longer need the serialized list after this check.
+    before=null;
     // Two independent stores cannot commit atomically. Stop on any failure;
     // completed entries disappear, and remaining selection stays available.
     const runtime=backgroundOwnerRuntime,adapter=backgroundV2PrototypeAdapter;
