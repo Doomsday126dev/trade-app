@@ -19972,6 +19972,17 @@ function importRowKey(row){
 }
 function listedImportNames(category){
   const names=new Set([...Object.keys(allData[category]?.[cur]||{}),...Object.keys(getLocal()?.[category]?.[cur]||{})]);
+  // Plain legacy lists already supplied every name. Keep projection for
+  // other declaration sources and for validation of unexpected list values.
+  const profile=allData.users?.[cur],managed=profile?.intentDeclarations,board=profile?.specialTradeBoard?.lf;
+  if(!Array.isArray(profile?.publicDeclarations)&&
+     (managed==null||Array.isArray(managed)&&!managed.length&&managed[Symbol.iterator]===Array.prototype[Symbol.iterator])&&
+     (board==null||Array.isArray(board)&&!board.length&&board.entries===Array.prototype.entries)&&
+     !backgroundV2PrototypeAdapter&&OWNED_MY_LIST_TYPES.every(type=>{
+       const list=allData[type]?.[cur];
+       return list==null||typeof list==='object'&&!Array.isArray(list)&&
+         Object.values(list).every(value=>typeof value==='string');
+     }))return names;
   for(const entry of productDeclarations().entries)if(entry.intent==='lf'&&entry.category===category)names.add(entry.name);
   return names;
 }
