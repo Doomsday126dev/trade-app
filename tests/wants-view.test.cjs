@@ -104,3 +104,57 @@ test('public-to-app handoff is one-shot, expiring and limited to navigation stat
     assert.equal(ui.takeContinuation(),null);assert.equal(ui.takeContinuation(),null);
   }
 });
+
+test('browse search follows edits, translations and replacement lists',()=>{
+  const input={},filter={replaceChildren(){}},empty={};
+  const root={
+    querySelector:selector=>selector==='input'?input:filter,
+    append(){},addEventListener(){},getBoundingClientRect:()=>({top:10})
+  };
+  const elements={
+    'main-content':{classList:{toggle(){}}},'share-view':{classList:{contains:()=>false}},
+    'aw-browse':root,'share-list-tabs':{classList:{toggle(){}},querySelector:()=>null},
+    'share-list-out':{querySelectorAll:()=>[],querySelector:()=>empty,addEventListener(){}}
+  };
+  let shiny='Shiny',selected;
+  const window={
+    addEventListener(){},
+    PogoDomain:{searchStrings:{},priorityValues:{tradeFilter:()=>true}},
+    PogoUtils:{textSafety:{escHtml:String,escAttr:String}},
+    PogoI18n:{
+      core:{t:key=>key==='share.flagShiny'?shiny:key},
+      pokemonNames:{regionalSearchName:row=>row.name==='A-Raichu'?'Alolan Raichu':''}
+    }
+  };
+  const context=vm.createContext({
+    window,AbortController,Option:class{},MutationObserver:class{observe(){}},
+    document:{getElementById:id=>elements[id],createElement:()=>({})}
+  });
+  vm.runInContext(read('ui/stringHtml'),context);
+  const row={name:'A-Raichu',no:26,note:'Café',shiny:true};
+  const attach=rows=>window.PogoUi.wantsView.attachBrowse({
+    state:{q:'',priority:'all'},rows,render:results=>{selected=results;}
+  });
+  const search=(value,expected)=>{
+    selected=[];
+    input.oninput({target:{value}});
+    assert.equal(selected.length,expected,value);
+  };
+  attach([row]);
+  search('cafe 26 alolan',1);
+  search('2',0);
+  row.note='Park';
+  search('cafe',0);
+  search('park',1);
+  shiny='Chromatique';
+  search('shiny',0);
+  search('chromatique',1);
+  let note='Green';
+  row.note={toString:()=>note};
+  search('green',1);
+  note='Blue';
+  search('blue',1);
+  attach([{name:'Pikachu',no:25}]);
+  search('alolan',0);
+  search('25 pika',1);
+});

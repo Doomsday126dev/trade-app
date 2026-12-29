@@ -125,13 +125,31 @@
   const label=(key,params)=>t('wantsView.'+key,params);
   const pri=p=>t(({H:'priority.high',M:'priority.medium',L:'priority.low'})[p]||'workflow.priorityNotSet');
   const normal=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  function matches(row,query){
-    const words=normal(query).split(' ').filter(Boolean);
+  function searchTerms(query){
+    return normal(query).split(' ').filter(Boolean);
+  }
+  function matchesTerms(row,words,cache){
     if(!words.length)return true;
-    const haystack=normal([row.name,row.dn,global.PogoI18n.pokemonNames.regionalSearchName(row),row.note,row.mod,row.backgroundId,row.no,
+    // Compare the current values, including translations, before reusing search text.
+    const fields=[row.name,row.dn,row.note,row.mod,row.backgroundId,row.no,
       row.shiny?t('share.flagShiny'):'',row.lucky?t('share.flagLucky'):'',
-      row.xxs?'XXS':'',row.xxl?'XXL':'',row.gender?t(row.gender==='f'?'share.flagFemale':'share.flagMale'):''].join(' '));
-    return words.every(word=>/^\d+$/.test(word)?haystack.split(' ').includes(word):haystack.includes(word));
+      row.xxs?'XXS':'',row.xxl?'XXL':'',row.gender?t(row.gender==='f'?'share.flagFemale':'share.flagMale'):''];
+    const previous=cache?.get(row);
+    let haystack;
+    if(previous&&fields.every((value,i)=>value===previous.fields[i])){
+      haystack=previous.haystack;
+    }else{
+      const regional=global.PogoI18n.pokemonNames.regionalSearchName(row);
+      haystack=normal([fields[0],fields[1],regional,...fields.slice(2)].join(' '));
+      if(cache&&typeof row==='object'&&fields.every(value=>value==null||['string','number','boolean'].includes(typeof value))){
+        cache.set(row,{fields,haystack});
+      }
+    }
+    let numeric;
+    return words.every(word=>/^\d+$/.test(word)?(numeric??=haystack.split(' ')).includes(word):haystack.includes(word));
+  }
+  function matches(row,query){
+    return matchesTerms(row,searchTerms(query));
   }
   function search(id,name,value){
     return '<label class="aw-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'+
@@ -1230,8 +1248,10 @@ body .cpbtn.copied,body .diff-copy-chip.copied,#events-out .event-card .event-cu
     out.addEventListener('click',()=>queueMicrotask(syncFold),options);
     root.addEventListener('focusin',()=>requestAnimationFrame(revealBrowseFocus),options);
     (global.visualViewport||global).addEventListener('resize',revealBrowseFocus,options);
+    const searchCache=new WeakMap();
     function draw(reset){
-      const hits=rows.filter(row=>matches(row,state.q));
+      const words=searchTerms(state.q);
+      const hits=rows.filter(row=>matchesTerms(row,words,searchCache));
       const matchesScope=(row,key)=>global.PogoDomain.priorityValues.tradeFilter(row,key);
       const labels={all:label('all'),EVERYDAY:t('order.everyday'),SHINY:t('order.special'),BACKGROUND:t('share.backgrounds'),SPARKLE:t('share.flagShiny')};
       const groups=browseFilters.map(key=>[key,labels[key]||pri(key),
