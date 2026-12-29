@@ -40,6 +40,47 @@ test('pending group review uses current bindings without projecting saved lists'
 });
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
+test('group overview skips expired pairs and rechecks freshness across clock changes',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorite={key:'alice',displayName:'Alice',targetUid:'uid',tagIds:[]};
+  const state={favorites:[favorite],tags:{},snapshots:{alice:{targetUid:'uid',snapshot:[entry({p:'L'})]}}};
+  const record={targetUid:'uid',status:'published',listSnapshot:[entry()]};
+  const host={setAttribute(){},querySelectorAll:()=>[],contains:()=>false,
+    closest:()=>({classList:{toggle(){}},dataset:{}})};
+  let times,projections;
+  const context=vm.createContext({
+    auth:{currentUser:{uid:'owner'}},cur:'Owner',accountSyncProjectionReady:()=>false,
+    trainerPreferencesDomain:{MAX_TAG_LABEL_LENGTH:80},
+    Date:{now:()=>times.shift()},trainerGroupState:{id:''},trainerDiscoveryMode:'favorites',
+    ensureTrainerHistoryStore:()=>({read:()=>state}),ensureFavoriteShareSessionCache:()=>({peek:()=>record}),
+    document:{getElementById:()=>host,querySelectorAll:()=>[]},renderTrainerGroupResults(){},
+    groupSnapshotEntries:(name,rows)=>{projections++;return rows;},
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{catalogKey:String},normalizeTradeQualifier:String,
+    groupText:String,i18nCore:{t:String,formatNumber:String},escHtml:String,escAttr:String,uiIconMarkup:String
+  });
+  vm.runInContext(appFunction('renderTrainerGroups'),context);
+  for(const [fetchedAt,start,end,expected,updated] of [
+    [now-300001,now,now,0,false],
+    [now-300000,now,now,2,true],
+    [now-300000,now,now+1,2,false],
+    [now+1,now,now+1,2,true],
+    [now-300001,now,now-1,2,true]
+  ]){
+    record.fetchedAt=fetchedAt;times=[start,end];projections=0;
+    context.renderTrainerGroups();
+    assert.equal(projections,expected);
+    assert.equal(host.innerHTML.includes('group-update'),updated);
+  }
+  // A damaged saved list cannot contribute an update after its share expires.
+  state.snapshots.alice.snapshot=[null];
+  times=[now,now];record.fetchedAt=now-300001;projections=0;
+  context.renderTrainerGroups();
+  assert.equal(projections,0);
+  assert.doesNotMatch(host.innerHTML,/group-update/);
+  times=[now,now];record.fetchedAt=now;
+  assert.throws(()=>context.renderTrainerGroups(),{name:'TypeError'});
+});
 test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
   const {whoWants,wantedIntentKey}=window.PogoDomain.tradeListComparison;
   const entries=[entry({no:25}),entry({no:25,shiny:true,gender:'f'}),entry({no:25,type:'gmax'}),entry({no:25,name:'Pikachu (Costume)',mod:'unknown detail'}),entry({no:133,name:'Eevee'}),entry({no:25,intent:'ft'})];
