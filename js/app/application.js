@@ -9429,7 +9429,7 @@ function observeFavoritePublications(){
   if(trainerDiscoveryMode!=='favorites'||activeTabName()!=='find')return;
   const cache=ensureFavoriteShareSessionCache(),store=ensureTrainerHistoryStore(),user=auth?.currentUser,username=cur;
   if(!cache||!store||!user)return;
-  const favorites=store.read().favorites;cache.syncFavorites(favorites);
+  const favorites=(store.readOrganization?.()??store.read()).favorites;cache.syncFavorites(favorites);
   // The history store already normalizes display names and deduplicates favorites.
   const byName=new Map(favorites.map(item=>[item.displayName,item]));
   const current=()=>auth?.currentUser===user&&cur===username&&cache===favoriteShareSessionCache&&trainerDiscoveryMode==='favorites'&&activeTabName()==='find';
