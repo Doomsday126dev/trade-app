@@ -5068,13 +5068,17 @@ function publishedSnapshotContentKey(snapshot,username){
   const {updatedAt,...content}=normalized.snapshot;return accountSyncModel.canonicalJson(content);
 }
 function observePublicWriteCompletion(write,username,uid,{snapshot,provider=false}={}){
-  const runtime=managedAccountSyncRuntime;let uncertain=false,completed=false,repairRequested=false;
+  // A raw write can outlive the session. Keep its identity without retaining
+  // the retired runtime and its account data while the transport is pending.
+  const weak=typeof WeakRef==='function'&&!!managedAccountSyncRuntime;
+  const runtime=weak?new WeakRef(managedAccountSyncRuntime):managedAccountSyncRuntime;
+  let uncertain=false,completed=false,repairRequested=false;
   const issuedSnapshot=snapshot?JSON.parse(JSON.stringify(snapshot)):null;
   // A deadline cannot cancel Firebase's issued write. Observe its actual
   // completion even after the caller or its runtime has stopped waiting.
   function repairIfNeeded(){
     const current=managedAccountSyncRuntime;
-    if(!completed||repairRequested||!uncertain&&runtime===current)return;
+    if(!completed||repairRequested||!uncertain&&(weak?runtime.deref():runtime)===current)return;
     if(!current?.projectionReady||current.ownerUid!==uid||current.username!==username||auth?.currentUser?.uid!==uid||cur!==username)return;
     repairRequested=true;
     if(issuedSnapshot)lateLegacyPublicAcknowledgement={uid,username,runtime:current,snapshot:issuedSnapshot,expiresAt:Date.now()+30000};
