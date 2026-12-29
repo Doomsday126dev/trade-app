@@ -54,9 +54,11 @@
       return new Promise(resolve=>{
         const image=new Image();image.crossOrigin='anonymous';
         const fallback=()=>({scale:fallbackScale(url),cx:0.5,cy:0.5,t:Date.now()});
-        const timeout=setTimeout(()=>resolve(fallback()),5000);
+        let timedOut=false;
+        const timeout=setTimeout(()=>{timedOut=true;resolve(fallback());},5000);
         image.onerror=()=>{clearTimeout(timeout);resolve(fallback());};
         image.onload=()=>{
+          if(timedOut)return;
           clearTimeout(timeout);let scale=fallbackScale(url),cx=0.5,cy=0.5;
           try{
             const width=image.naturalWidth||1,height=image.naturalHeight||1;

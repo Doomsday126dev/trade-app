@@ -173,3 +173,40 @@ test('standard Shiny requests preserve color and gender without normal-color fal
  assert.ok(Array.from(sprites.publicSpriteUrls('Eevee','f',133,false)).every(u=>!u.includes('/shiny/')));
  for(const shiny of [false,true])assert.ok(Array.from(sprites.publicSpriteUrls('Oinkologne','f',916,shiny)).every(url=>url.includes('/female/')||url.includes('oinkologne-female')),'Female Oinkologne must never fall back to male art');
 });
+
+test('public optical probes skip late canvas reads after the timeout fallback',async()=>{
+  const images=[],timeouts=[],writes=[];
+  let reads=0;
+  const global={
+    localStorage:{getItem:()=>null,setItem:(_key,value)=>writes.push(value)},
+    addEventListener(){}
+  };
+  const document={
+    baseURI:'https://fixture.test/',addEventListener(){},
+    createElement:()=>({getContext:()=>({
+      drawImage(){},
+      getImageData(){reads++;return {data:new Uint8Array([0,0,0,255,...Array(12).fill(0)])};}
+    })})
+  };
+  class Image{
+    set src(url){this.url=url;this.naturalWidth=this.naturalHeight=2;images.push(this);}
+  }
+  const source=opticalRuntime.slice(opticalRuntime.indexOf('const spriteOptical='),opticalRuntime.indexOf('global.__pogoPublicShareDiagnostics='));
+  const optical=vm.runInNewContext(source+'spriteOptical',{
+    global,document,Image,URL,clearTimeout(){},
+    setTimeout(fn,delay){if(delay===5000)timeouts.push(fn);return timeouts.length;}
+  });
+  const late=optical.detect('late.png'),active=optical.detect('active.png');
+  assert.equal(timeouts.length,2);
+  timeouts[0]();
+  const fallback=await late;
+  assert.deepEqual([fallback.scale,fallback.cx,fallback.cy],[1.2,0.5,0.5]);
+  images[0].onload();
+  assert.equal(reads,0);
+  assert.equal(await optical.detect('late.png'),fallback);
+  images[1].onload();
+  const measured=await active;
+  assert.equal(reads,1);
+  assert.deepEqual([measured.scale,measured.cx,measured.cy],[1.56,0.25,0.25]);
+  assert.equal(writes.at(-1),JSON.stringify({'late.png':fallback,'active.png':measured}));
+});
