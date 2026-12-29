@@ -6343,15 +6343,18 @@ async function publishAccountSyncProjection(acceptedRows,operation,activity){
     if(currentSession())rememberPublicLinkConfirmation(snapshot,token);
     return result;
   }
-  const projected=accountSyncProduct.projectAcceptedPublicRows({rows:acceptedRows,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
-  if(projected.unresolved.length)throw Object.assign(new Error('Accepted public projection could not be resolved'),{code:'account-sync/public-projection-unresolved'});
-  const source=accountSyncClone(getLocal());
-  for(const type of OWNED_MY_LIST_TYPES){
-    if(!source[type])source[type]={};
-    source[type][username]=accountSyncClone(projected.lists[type]);
-  }
-  source.users[username]={...source.users[username],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
-  const built=publicShareSnapshotForUser(username,source,'owned_list_edit',true);
+  // Release the projected rows and private cache copy before waiting on the network.
+  const built=(()=>{
+    const projected=accountSyncProduct.projectAcceptedPublicRows({rows:acceptedRows,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
+    if(projected.unresolved.length)throw Object.assign(new Error('Accepted public projection could not be resolved'),{code:'account-sync/public-projection-unresolved'});
+    const source=accountSyncClone(getLocal());
+    for(const type of OWNED_MY_LIST_TYPES){
+      if(!source[type])source[type]={};
+      source[type][username]=accountSyncClone(projected.lists[type]);
+    }
+    source.users[username]={...source.users[username],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
+    return publicShareSnapshotForUser(username,source,'owned_list_edit',true);
+  })();
   if(built.ok&&activity&&Number(activity.updatedAt)>=0)try{
     built.snapshot.profile.lastUpdated=Number(activity.updatedAt);
     const summary={schemaVersion:1,updatedAt:Number(activity.updatedAt),listed:built.snapshot.declarations.length};
