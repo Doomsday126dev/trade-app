@@ -8980,7 +8980,7 @@ function renderFavoriteBrowseResults(){
 async function hydrateFavoriteBrowse({force=false,retry=false}={}){
   const store=ensureTrainerHistoryStore(),cache=ensureFavoriteShareSessionCache(),output=document.getElementById('favorite-browse-results');
   if(!store||!cache||!output||!favoriteBrowseState.selected)return;
-  const favorites=store.read().favorites||[],generation=++favoriteBrowseState.generation;favoriteBrowseState.busy=true;favoriteBrowseState.error=false;
+  const favorites=(store.readOrganization?.()??store.read()).favorites||[],generation=++favoriteBrowseState.generation;favoriteBrowseState.busy=true;favoriteBrowseState.error=false;
   if(!favorites.length){favoriteBrowseState.busy=false;renderFavoriteBrowseResults();return;}
   favoriteBrowseState.copySignature=null;
   output.setAttribute('aria-busy','true');
