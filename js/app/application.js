@@ -15883,7 +15883,7 @@ function ownTradeListsAvailable(){
 function trainerTradeListsAvailable(them){
   return selectedTrainerRuntime.username===them&&!!selectedTrainerRuntime.publicData?.users?.[them];
 }
-function computeTradeMatchSummary(them){
+function computeTradeMatchSummary(them,{countsOnly=false}={}){
   const availability={wants:!!cur&&cur!==them&&ownTradeListsAvailable()&&trainerTradeListsAvailable(them)};
   if(!availability.wants)return{both:[],onlyMine:[],onlyTheirs:[],availability};
   // Comparison and annotation revisit the same names and qualifiers. Reuse
@@ -15906,6 +15906,11 @@ function computeTradeMatchSummary(them){
   const theirs=read(productDeclarations(them,selectedTrainerRuntime.publicData).entries);
   const options={nameKey:memoize(pokemonCatalogDomain.catalogKey),normalizeQualifier:memoize(normalizeTradeQualifier)};
   const {both,onlyMine,onlyTheirs}=tradeListComparisonDomain.compareDeclarations({mine,theirs},options);
+  if(countsOnly){
+    // The profile only displays counts. Legacy notes may still require coercion.
+    const noteIsPlain=row=>row.note==null||typeof row.note==='string';
+    if(mine.every(noteIsPlain)&&theirs.every(noteIsPlain))return{both,onlyMine,onlyTheirs,availability};
+  }
   // Metadata is deliberately outside identity. Two distinct notes on an
   // identical request must not create two wants or silently overwrite either.
   const key=row=>tradeListComparisonDomain.wantedIntentKey(row,options);
@@ -17717,7 +17722,7 @@ function renderShareView(username,type,intent){
   const favorite=ensureTrainerHistoryStore()?.isFavorite(username)||false;
   const hdr=document.getElementById('share-hdr');
   const bioHtml=ud.bio?`<div class="share-hdr-bio">${escHtml(ud.bio)}</div>`:'';
-  const matchSummary=cur&&cur!==username?computeTradeMatchSummary(username):null;
+  const matchSummary=cur&&cur!==username?computeTradeMatchSummary(username,{countsOnly:true}):null;
   const hasVisibleMatches=!!(matchSummary&&(matchSummary.both.length||matchSummary.onlyMine.length||matchSummary.onlyTheirs.length));
   const matchOverview=hasVisibleMatches?`<div class="share-match-overview" aria-label="${escAttr(i18nCore.t('tradeMatch.detailsLabel'))}">${tradeMatchMetric(i18nCore.t('tradeMatch.bothWant'),matchSummary.both,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyIWant'),matchSummary.onlyMine,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyTheyWant',{trainer:username}),matchSummary.onlyTheirs,matchSummary.availability.wants)}</div>`:'';
   hdr.innerHTML=`${userAvatarHtml(username,64)}
