@@ -68,11 +68,24 @@
     if(normalizeSpeciesLookup(base)===normalizeSpeciesLookup(englishSpecies))return'';
     return null;
   }
+  let costumeLabels;
   function costumeDisplayName(entry,{locale='en'}={}){
-    const record=global.PogoDomain?.costumeSpriteCatalog?.resolve({names:[entry?.name,entry?.displayName]});
+    const catalog=global.PogoDomain?.costumeSpriteCatalog;
+    const record=catalog?.resolve({names:[entry?.name,entry?.displayName]});
     if(!record||[201,327,666,774].includes(record.no)||record.names.some(name=>/\((?:Dynamax|Gigantamax)\)/i.test(name)))return null;
     const primary=record.names[0],english=String(catalogs.en?.[String(record.no)]||'');
     if(!english)return null;
+    // Allocate slots only after sorting begins. A replaced catalog can be collected.
+    if(costumeLabels&&!costumeLabels.has(catalog)){
+      const rows=Array.isArray(catalog.records)?catalog.records.filter(row=>row&&typeof row==='object'&&Object.isFrozen(row)):[];
+      const slots=new WeakMap(rows.map(row=>[row,{last:null}]));
+      costumeLabels=new WeakMap([[catalog,slots]]);
+    }
+    const lang=localeKey(locale),known=structuredEntries[`${record.no}|${primary}`];
+    const species=speciesName({no:record.no},lang)||english,candidate=known?.labels?.[lang];
+    const slot=costumeLabels?.get(catalog)?.get(record),prior=slot?.last;
+    if(prior?.lang===lang&&prior.primary===primary&&prior.english===english&&prior.species===species&&prior.candidate===candidate)
+      return Object.freeze({text:prior.text,status:prior.status,category:'app-specific-costume'});
     const region=primary.match(/^([AGHP])[-_]/)?.[1]||(/^Galarian /.test(primary)?'G':'');
     const start=primary.indexOf('(');
     let descriptor=start>=0&&primary.endsWith(')')?primary.slice(start+1,-1):primary.replace(/^Galarian /,'').replace(/^([AGHP])[-_]\s*/,'');
@@ -82,12 +95,13 @@
     descriptor=descriptor.replace(/^\(([^()]+)\)\s+(.*)$/u,'$1 $2');
     if(record.no===163&&record.sourceLabel==='New Year Hat')descriptor=record.sourceLabel;
     if(!descriptor||descriptor===english)return null;
-    const lang=localeKey(locale),known=structuredEntries[`${record.no}|${primary}`];
-    const species=speciesName({no:record.no},lang)||english,candidate=known?.labels?.[lang];
     const translated=lang!=='en'&&candidate?candidate:'';
     const base=region?regionalLabel(species,region,lang):species,detail=translated||descriptor;
     const fullTranslation=translated&&normalizeSpeciesLookup(translated).includes(normalizeSpeciesLookup(species));
-    return Object.freeze({text:fullTranslation?translated:composedVariantLabel(base,detail,lang),status:lang==='en'||translated?'full':'partial',category:'app-specific-costume'});
+    const text=fullTranslation?translated:composedVariantLabel(base,detail,lang);
+    const status=lang==='en'||translated?'full':'partial';
+    if(slot&&(candidate==null||typeof candidate==='string'))slot.last={lang,primary,english,species,candidate,text,status};
+    return Object.freeze({text,status,category:'app-specific-costume'});
   }
   function isSpeciesLabel(entry,original,english){
     if(!english)return false;
@@ -151,6 +165,7 @@
   // Four immutable locale comparators; no per-comparison Intl allocation.
   const displayCollators=Object.freeze(Object.fromEntries(supported.map(lang=>[lang,new Intl.Collator(lang,{numeric:true,sensitivity:'base'})])));
   function compareDisplay(a,b,{locale='en'}={}){
+    costumeLabels??=new WeakMap();
     return displayCollators[localeKey(locale)].compare(displayName(a,{locale}),displayName(b,{locale}));
   }
 
