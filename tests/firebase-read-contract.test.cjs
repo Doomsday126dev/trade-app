@@ -66,7 +66,7 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
-const batchRuntime=marker==='2026-12-29.202';
+const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203';
 const journeysRuntime=marker==='2026-12-26.201';
 if(journeysRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'35dcf46a0cdec2293c2e220f6e08dba62ff606ed');
 if(editorRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
