@@ -179,7 +179,9 @@
       const recordsById=new Map();
       for(const record of catalog.records){
         if(!recordsById.has(record.catalogId))recordsById.set(record.catalogId,[]);
-        recordsById.get(record.catalogId).push(record);
+        // Keep only fields used by the public reader. The bucket already holds the catalog ID.
+        const {id,shiny,category,gender,label,url}=record;
+        recordsById.get(record.catalogId).push(Object.freeze({id,shiny,category,gender,label,url}));
       }
       return recordsById;
     })().catch(error=>{backgroundCatalogPromise=null;throw error;});

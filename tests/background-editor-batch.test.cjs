@@ -57,6 +57,38 @@ function fixture({entries=[],head=entries.length?1:0,isEligible=()=>true}={}){
   return{...open(),open,store,journal,journalWrites,requests,session,controls,protocol,replaceCalls:()=>replaceCalls,patches:()=>requests.filter(r=>r.method==='PATCH'),remoteRows:()=>JSON.parse(store.snapshots['r'+store.head].entriesJson)};
 }
 
+test('anonymous V3 resolves exact artwork before neutral fallback and validates every catalog record',async()=>{
+  const publicApp=fs.readFileSync(path.join(__dirname,'../js/app/publicShareApp.js'),'utf8');
+  const base={id:'bg-a',catalogId,category:'wishlist',shiny:false};
+  const art=(label,gender,hex)=>({...base,label,gender,sha256:hex.repeat(64),url:'assets/backgrounds/'+hex.repeat(64)+'.png'});
+  const neutral=art('Neutral','','a'),female=art('Female','f','b');
+  const rows=['f','m'].map(gender=>row(base.id,{gender}));
+  const reads=[];
+  let fetches=0;
+  const context=vm.createContext({structuredClone,fetch:async()=>{
+    fetches++;
+    const records=fetches===1?[neutral,female,{...neutral,id:'other',sha256:'invalid'}]:[neutral,female];
+    return{ok:true,json:async()=>({schemaVersion:1,coverageComplete:false,releaseScope:'verified-subset',records})};
+  }});
+  context.window=context;
+  for(const file of ['backgroundPersistence','publicSharePublication']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/domain/'+file+'.js'),'utf8'),context);
+  }
+  const source=publicApp.slice(publicApp.indexOf('function backgroundName('),publicApp.indexOf('function spriteHtml('));
+  vm.runInContext('const global=window,diagnostics={events:[]};let backgroundCatalogPromise=null;'+source,context);
+  const sdk={ref:(_,key)=>key,get:async key=>{
+    reads.push(key);
+    return{exists:()=>true,val:()=>({entriesJson:JSON.stringify(rows)})};
+  }};
+  const read=()=>context.resolveBackgroundRows({version:3,backgroundRef:token,backgroundRevision:'r1'},sdk,{});
+  await assert.rejects(read(),/background-catalogue-record-invalid/);
+  assert.deepEqual(reads,[]);
+  const result=await read();
+  assert.deepEqual(Array.from(result,item=>[item.backgroundArt.label,item.backgroundArt.url]),[['Female',female.url],['Neutral',neutral.url]]);
+  assert.deepEqual(reads,[root+'/snapshots/r1']);
+  assert.equal(fetches,2);
+});
+
 test('three backgrounds append in one replace, one durable operation, and one snapshot revision',async()=>{
   const existing=row('bg-existing',{priority:'L',note:'Original',quantity:4,mirror:true,sortOrder:8,plainIdentity:{surface:'my-list',lane:'wishlist',catalogId}});
   const f=fixture({entries:[existing]});
