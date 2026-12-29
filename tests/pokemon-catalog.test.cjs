@@ -41,6 +41,23 @@ const extraCostumes=JSON.parse(html.match(/const EXTRA_COSTUME_ENTRIES=(\[.*?\])
 const extraPikachu=extraCostumes.filter(entry=>entry.no===25);
 const selectablePikachu=catalog.canonicalizeEntries([...dbPikachu,...extraPikachu,...catalog.verifiedMissingEntries]);
 
+test('nameless catalog singletons still normalize and freeze their alias arrays',()=>{
+  const aliases=['old','old'];
+  const [entry,missing]=catalog.canonicalizeEntries([
+    {name:'',catalogId:'old',legacyAliases:aliases,searchAliases:aliases,spriteLookupKeys:aliases},
+    {catalogId:'missing'}
+  ]);
+  aliases.push('changed');
+  for(const key of ['legacyAliases','searchAliases','spriteLookupKeys']){
+    assert.deepEqual(Array.from(entry[key]),['old']);
+    assert.ok(Object.isFrozen(entry[key]));
+    assert.ok(Object.isFrozen(missing[key]));
+  }
+  assert.deepEqual(Array.from(missing.legacyAliases),[undefined]);
+  assert.deepEqual(Array.from(missing.searchAliases),[]);
+  assert.deepEqual(Array.from(missing.spriteLookupKeys),[undefined]);
+});
+
 test('reviewed duplicate inventory has the exact accepted relationship counts',()=>{
   const groups=catalog.VERIFIED_IDENTITIES.filter(def=>def.aliases.length>1);
   const pairRelationships=groups.reduce((sum,def)=>sum+(def.aliases.length*(def.aliases.length-1))/2,0);
