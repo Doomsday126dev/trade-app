@@ -9190,7 +9190,8 @@ function scheduleFavoritePublicationOrder(){
     const cards=[...grid.querySelectorAll(':scope > .favorite-card-shell')],state=cache?.snapshot();
     if(state?.activeReads||state?.queuedReads)return;
     if(grid.contains(document.activeElement)||grid.querySelector('.menu-open,.swipe-open')||favoriteSwipeGesture||favoritePointerHover&&cards.some(card=>card.matches(':hover')))return;
-    const favorites=ensureTrainerHistoryStore()?.read().favorites||[];
+    const store=ensureTrainerHistoryStore();
+    const favorites=(store?.readOrganization?.()??store?.read())?.favorites||[];
     const byName=new Map(favorites.map((item,rank)=>[item.displayName,{item,rank}]));
     const sorted=cards.map((card,index)=>{
       const favorite=byName.get(card.dataset.trainer);

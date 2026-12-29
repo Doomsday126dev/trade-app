@@ -208,3 +208,35 @@ test('publication timestamps reuse formatters within a render and follow the cur
   assert.equal(translated,format(item));
   assert.equal(constructions,6);
 });
+
+test('deferred publication ordering reads the fresh roster with an older-store fallback',()=>{
+  const store=createStore();
+  for(const name of ['Alpha','Bravo','Charlie'])store.toggleFavorite(name);
+  const cards=['Charlie','Bravo','Alpha'].map(trainer=>({dataset:{trainer}}));
+  const grid={
+    querySelectorAll:()=>cards,querySelector:()=>null,contains:()=>false,
+    append(...sorted){cards.splice(0,cards.length,...sorted);}
+  };
+  let timer,organizationReads=0,fullReads=0;
+  const older={read(){fullReads++;return store.read();}};
+  let reader={...older,readOrganization(){organizationReads++;return store.readOrganization();}};
+  const context={
+    cur:'LocalTrainer',auth:{currentUser:{uid:'uid-local'}},trainerDiscoveryMode:'favorites',activeTabName:()=>'find',
+    favoritePublicationSortTimer:0,favoritePublicationSortPending:false,favoriteSwipeGesture:null,favoritePointerHover:false,
+    ensureTrainerHistoryStore:()=>reader,document:{querySelector:()=>grid,activeElement:null},
+    favoriteShareSessionCache:{snapshot:()=>({}),peek:item=>({
+      targetUid:'',status:'published',updatedAt:item.displayName==='Bravo'?20:10
+    })},
+    clearTimeout(){},setTimeout(fn,delay){assert.equal(delay,120);timer=fn;return 1;}
+  };
+  vm.runInNewContext(html.slice(html.indexOf('function favoritePublicationTimestamp('),html.indexOf('function favoritePublicationHtml(')),context);
+  const sort=()=>{context.scheduleFavoritePublicationOrder();timer();return cards.map(card=>card.dataset.trainer);};
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,0]);
+  reader=older;
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,1]);
+  reader=null;
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,1]);
+});
