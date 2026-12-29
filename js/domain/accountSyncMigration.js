@@ -70,6 +70,10 @@
     return Object.freeze({present,board:emptyBoard(value)});
   }
   function canonicalKey(value){return`${String(value?.entityType||'')}|${String(value?.entityId||'')}`;}
+  function sameLegacyRecord(a,b){
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&a[key]===b[key]);
+  }
   function partitionCanonicalRows(rows=[]){
     const grouped=new Map();
     for(const row of rows){const key=canonicalKey(row),values=grouped.get(key)||[];values.push(row);grouped.set(key,values);}
@@ -157,7 +161,12 @@
       if(knownQueued)continue;
       if(!input.canonicalInitialized&&!current&&!remote&&!seeds.has(key)){seeds.set(key,row);rememberSeed(row);continue;}
       if(current&&!current.deleted&&model.canonicalJson(current.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(current.values)===model.canonicalJson(row.values)){rememberSeed(row);continue;}
-      if(remote&&model.canonicalJson(remote.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(remote.values)===model.canonicalJson(row.values))continue;
+      if(remote){
+        const bothLists=remote.identity.surface==='my-list'&&row.identity.surface==='my-list';
+        if(bothLists
+          ?sameLegacyRecord(remote.identity,row.identity)&&sameLegacyRecord(remote.values,row.values)
+          :model.canonicalJson(remote.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(remote.values)===model.canonicalJson(row.values))continue;
+      }
       recoveryCandidates.push(await candidate(ownerUid,input.canonicalInitialized?'stale-device-cache':'ambiguous-local-cache',row,sourceFingerprint));
     }
     for(const [queueKey,encoded] of queued){

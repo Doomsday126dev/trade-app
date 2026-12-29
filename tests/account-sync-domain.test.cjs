@@ -658,6 +658,35 @@ test('public projection contains only active product values and no journal metad
   for(const forbidden of ['ownerUid','revision','fieldRevisions','fieldMutations','fieldMutationHashes','lifecycleMutation','inputHash','deleted'])assert.equal(forbidden in projection[0],false,forbidden);
 });
 
+test('migration compares normalized list values and preserves distinct identities sharing an entry ID',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-list',
+    legacyRemoteLists:{wishlist:{Pikachu:{priority:'H',note:'é'},Eevee:{priority:'M'}}},
+    legacyLocalLists:{wishlist:{Pikachu:{p:'H',note:'e\u0301'},Eevee:{priority:'M',alias:true}}}
+  },{catalogIdentity:(_type,name,raw)=>({catalogId:raw.alias?name+' ':name})});
+  assert.equal(plan.ok,true);
+  assert.equal(plan.recoveryCandidates.length,1);
+  assert.equal(plan.recoveryCandidates[0].identity.catalogId,'Eevee ');
+  assert.equal(plan.recoveryCandidates[0].reason,'ambiguous-local-cache');
+});
+
+test('migration retains canonical comparison for both board lanes with irregular getters',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  function board(order){
+    let orderReads=0,priorityReads=0;
+    return {lf:[{name:'Eevee',get sortOrder(){return ++orderReads<=2?3:order;}}],
+      ft:[{name:'Pikachu',get priority(){return priorityReads++?{label:'H'}:'H';}}]};
+  }
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-board',
+    legacyRemoteBoard:board(Infinity),legacyLocalBoard:board(NaN)
+  });
+  assert.equal(plan.ok,true);
+  assert.equal(plan.tradeSeeds.length,2);
+  assert.equal(plan.recoveryCandidates.length,0);
+});
+
 test('migration unions safe records, replays known queue intent, and quarantines stale-device cache',async()=>{
   const window=load(),migration=window.PogoDomain.accountSyncMigration,parse=value=>({priority:String(value||'').charAt(0)}),catalog=(_type,name)=>({catalogId:`pokemon:${name.toLowerCase()}`});
   const initial=await migration.buildMigrationPlan({ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-a',legacyRemoteLists:{wishlist:{Pikachu:'H',Eevee:'L'}},legacyLocalLists:{wishlist:{Pikachu:'H',Rayquaza:'M'}},legacyQueue:{queued:{kind:'my-list-update',path:'wishlist/Owner',data:{Pikachu:'M',Eevee:null}}},favorites:[{displayName:'Friend',tagIds:['old']}],tags:{old:{label:'Raid'}},canonicalInitialized:false},{parseListValue:parse,catalogIdentity:catalog,resolveFavoriteUid:async()=> 'uid-friend'});
