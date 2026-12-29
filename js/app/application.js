@@ -14691,8 +14691,26 @@ function accountSyncConflictItemName(detail){
 }
 function accountSyncConflictReviewPlan(details){
   const normalized=Array.isArray(details)?details:[];
-  const fieldless=normalized.filter(detail=>!Array.isArray(detail?.fields)||detail.fields.length===0);
-  return Object.freeze({fieldless:Object.freeze(fieldless),canReapply:normalized.length>0&&fieldless.length===0});
+  // Only primitive field values can safely bypass formatting.
+  const scalar=value=>value==null||typeof value==='string'||typeof value==='number'||typeof value==='boolean';
+  const fieldless=[];
+  let previewOnly=true;
+  let fieldCount=0,fieldlessCount=0;
+  for(const detail of normalized){
+    if(!detail)previewOnly=false;
+    if(Array.isArray(detail?.fields)&&detail.fields.length){
+      fieldCount+=detail.fields.length;
+      if(previewOnly&&detail.fields.some(field=>!field||typeof field.path!=='string'||!scalar(field.deviceValue)||!scalar(field.accountValue)))previewOnly=false;
+    }
+    else{
+      fieldlessCount++;
+      fieldless.push(detail);
+    }
+  }
+  return Object.freeze({
+    previewOnly,fieldless:Object.freeze(previewOnly?fieldless.slice(0,Math.max(0,5-fieldCount)):fieldless),
+    total:fieldCount+fieldlessCount,canReapply:normalized.length>0&&fieldlessCount===0
+  });
 }
 async function reviewAccountSyncConflicts(){
   const plan=accountSyncCurrentRecoveryPlan();
@@ -14700,7 +14718,15 @@ async function reviewAccountSyncConflicts(){
   const runtime=managedAccountSyncRuntime,details=await runtime?.conflictDetails?.();
   if(!details?.length){toast(i18nCore.t('accountSync.noConflicts'),3500);return;}
   const reviewPlan=accountSyncConflictReviewPlan(details);
-  const fieldRows=details.flatMap(detail=>(Array.isArray(detail.fields)?detail.fields:[]).map(field=>({key:`${accountSyncConflictItemName(detail)} · ${accountSyncConflictFieldLabel(field.path)}`,local:accountSyncConflictValue(field.path,field.deviceValue),remote:accountSyncConflictValue(field.path,field.accountValue)})));
+  const fieldRows=[];
+  for(const detail of details){
+    if(reviewPlan.previewOnly&&fieldRows.length===5)break;
+    if(!Array.isArray(detail.fields))continue;
+    for(const field of detail.fields){
+      if(reviewPlan.previewOnly&&fieldRows.length===5)break;
+      fieldRows.push({key:`${accountSyncConflictItemName(detail)} · ${accountSyncConflictFieldLabel(field.path)}`,local:accountSyncConflictValue(field.path,field.deviceValue),remote:accountSyncConflictValue(field.path,field.accountValue)});
+    }
+  }
   const itemRows=reviewPlan.fieldless.map(detail=>({key:`${accountSyncConflictItemName(detail)} · ${i18nCore.t('accountSync.itemState')}`,local:i18nCore.t('accountSync.earlierDeviceAction'),remote:i18nCore.t('accountSync.currentSavedItem')}));
   const rows=[...fieldRows,...itemRows];
   if(!rows.length){toast(i18nCore.t('accountSync.conflictDetail'),4500);return;}
@@ -14710,7 +14736,7 @@ async function reviewAccountSyncConflicts(){
   }:null,async()=>{
     const results=await Promise.all(details.map(detail=>runtime.acceptConflict(detail.conflictId)));
     toast(i18nCore.t(results.every(result=>result?.ok)?'accountSync.accountValuesAccepted':'accountSync.retryFailed'),4500);
-  },{savedOnly:!reviewPlan.canReapply});
+  },{savedOnly:!reviewPlan.canReapply},reviewPlan.total);
 }
 let _modalPrevFocus=null;
 let _modalKeyHandler=null;
@@ -19748,16 +19774,16 @@ function renderBackupReminder(){
 }
 
 // ── CONFLICT DETECTION (#13) ──────────────────────────────────
-function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
+function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={},total=conflicts.length){
   const previousFocus=document.activeElement;
   const canKeepDevice=typeof onLocal==='function'&&!savedOnly;
   const html=conflicts.slice(0,5).map(c=>`<div><strong>${escHtml(c.key)}</strong><br>${escHtml(i18nCore.t('conflict.onDevice'))}: <code>${escHtml(c.local)}</code><br>${escHtml(i18nCore.t('conflict.savedCopy'))}: <code>${escHtml(c.remote)}</code></div>`).join('');
-  const more=conflicts.length>5?`<div style="margin-top:4px;color:var(--muted)">${escHtml(i18nCore.t('conflict.more',{count:conflicts.length-5}))}</div>`:'';
+  const more=total>5?`<div style="margin-top:4px;color:var(--muted)">${escHtml(i18nCore.t('conflict.more',{count:total-5}))}</div>`:'';
   const id='conflict-toast-'+Date.now();
   const keepDeviceButton=canKeepDevice?`<button class="bsave" id="${id}-local">${escHtml(i18nCore.t('conflict.keepDevice'))}</button>`:'';
   const el=document.createElement('div');
   el.className='conflict-notice';el.setAttribute('role','alertdialog');el.setAttribute('aria-labelledby',`${id}-title`);el.setAttribute('aria-describedby',`${id}-help`);
-  el.innerHTML=`<h2 id="${id}-title">${escHtml(i18nCore.t('conflict.title',{count:conflicts.length}))}</h2>
+  el.innerHTML=`<h2 id="${id}-title">${escHtml(i18nCore.t('conflict.title',{count:total}))}</h2>
     <p id="${id}-help">${escHtml(i18nCore.t(savedOnly?'accountSync.savedOnlyConflictHelp':'conflict.help'))}</p>
     <div class="conflict-preview">${html}${more}</div>
     <div class="conflict-actions">

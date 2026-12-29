@@ -319,6 +319,37 @@ test('unsafe canonical state outranks conflict presentation and conflict actions
   assert.match(review,/plan\.category==='unsafe-evidence'\|\|plan\.action!=='review-conflict'/);
 });
 
+test('conflict preview counts hidden fields and respects lifecycle conflicts beyond the first five',async()=>{
+  const fields=Array.from({length:6},(_,index)=>({path:'note',deviceValue:'note '+index,accountValue:'saved'}));
+  const details=[{conflictId:'first',fields},{conflictId:'hidden',fields:[]}];
+  const accepted=[];
+  let modal;
+  const context=vm.createContext({
+    accountSyncCurrentRecoveryPlan:()=>({action:'review-conflict'}),
+    managedAccountSyncRuntime:{
+      conflictDetails:async()=>details,
+      acceptConflict:async id=>{accepted.push(id);return{ok:true};}
+    },
+    accountSyncConflictItemName:()=> 'Trainer',accountSyncConflictFieldLabel:path=>path,
+    accountSyncConflictValue:(_,value)=>String(value),i18nCore:{t:key=>key},toast:()=>{},
+    showConflictModal:(rows,local,remote,options,total)=>{modal={rows,local,remote,options,total};}
+  });
+  const review=vm.runInContext([appFunction('accountSyncConflictReviewPlan'),
+    appFunction('reviewAccountSyncConflicts'),'reviewAccountSyncConflicts'].join('\n'),context);
+  await review();
+  assert.equal(modal.total,7);
+  assert.equal(modal.rows.length,5);
+  assert.equal(modal.rows[4].local,'note 4');
+  assert.equal(modal.local,null);
+  assert.equal(modal.options.savedOnly,true);
+  await modal.remote();
+  assert.deepEqual(accepted,['first','hidden']);
+  modal=null;
+  fields[5].deviceValue={toString:null};
+  await assert.rejects(review(),/Cannot convert object to primitive value/);
+  assert.equal(modal,null);
+});
+
 test('fieldless lifecycle conflicts expose saved-copy-only review instead of a dead-end toast',()=>{
   const review=html.slice(html.indexOf('async function reviewAccountSyncConflicts'),html.indexOf('let _modalPrevFocus'));
   assert.match(review,/const reviewPlan=accountSyncConflictReviewPlan\(details\)/);
