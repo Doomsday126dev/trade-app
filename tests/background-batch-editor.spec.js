@@ -9,6 +9,51 @@ async function setup(page){await install(page,null,{backgroundRollout:false});aw
 async function batch(page){await addDialog(page,'Groudon');await expect(page.locator('.combined-priority-field')).toBeHidden();await page.locator('#combined-shiny').check();await page.locator('#combined-preferences summary').click();await page.locator('#combined-background-batch-toggle').click();}
 async function rows(page){return page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().entries);}
 
+test('an empty batch keeps the reviewed identity, draft and priority across keyboard toggles',async({page})=>{
+ // A synthetic 16×16 PNG exercises loading and identity, not artwork accuracy.
+ // Only this Treecko fallback is served after the fixture blocks remote images.
+ const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/252.png';
+ const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGklEQVR4nGNgGAUYQKRiwX98eNSAkWHACAQAjWeKwWFOc3cAAAAASUVORK5CYII=','base64');
+ await install(page,null,{backgroundRollout:false,spriteFixtures:new Map([[home,image]])});
+ await enableLocalBackgrounds(page);
+ await addDialog(page,'Treecko');
+ await priority(page,'L');
+ await page.locator('#combined-preferences summary').click();
+ const note=page.locator('#combined-note');
+ await note.fill('Unsaved trade note');
+ const toggle=page.locator('#combined-background-batch-toggle');
+ const art=page.locator('#combined-identity-art img');
+ await expect(art).toHaveCount(1);
+ await expect.poll(()=>art.evaluate(img=>img.naturalWidth>1?img.currentSrc:'')).toBe(home);
+ await art.evaluate(img=>img.decode());
+ await expect(art).toHaveAttribute('data-src-key',home);
+ await expect(art).toHaveAttribute('data-catalog-id','pokemon:252:standard:legacy:Treecko');
+ await page.evaluate(()=>{
+  window.__batchPreview=document.querySelector('#combined-identity-art img');
+  window.__batchReads=0;
+  const read=_specialAllItems;
+  _specialAllItems=(...args)=>{window.__batchReads++;return read(...args);};
+ });
+ await toggle.focus();
+ await page.keyboard.press('Space');
+ await expect(toggle).toBeFocused();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(page.locator('#combined-background-batch')).toBeVisible();
+ await expect(page.locator('.combined-priority-field')).toBeHidden();
+ await expect(page.locator('.want-context')).toHaveText(await page.evaluate(()=>i18nCore.t('order.special')));
+ await expect(page.locator('#combined-save')).toBeDisabled();
+ await page.keyboard.press('Space');
+ await expect(toggle).toBeFocused();
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('.combined-priority-field')).toBeVisible();
+ await expect(page.locator('.want-context')).toBeHidden();
+ await expect(page.locator('#combined-priority')).toHaveValue('L');
+ await expect(note).toHaveValue('Unsaved trade note');
+ expect(await page.evaluate(()=>window.__batchReads)).toBe(0);
+ expect(await art.evaluate(img=>img===window.__batchPreview)).toBe(true);
+ expect(await rows(page)).toHaveLength(0);
+});
+
 test('adds three shiny backgrounds together, preserving shared preferences with one revision',async({page})=>{
  await setup(page);await batch(page);
  await page.locator('#combined-lucky').check();await page.locator('#combined-mod').fill('Best friend');await page.locator('#combined-note').fill('Trade at event');
