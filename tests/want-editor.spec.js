@@ -256,7 +256,7 @@ test('changing a Normal type refreshes the tile and session reset clears the las
   await expect(page.locator('#wants-remove')).not.toHaveAttribute('aria-label',/Pikachu/);
 });
 
-test('saved size changes keep the current identity and refresh stale editor controls',async({page})=>{
+test('saved size and Lucky changes keep the current identity and refresh stale editor controls',async({page})=>{
   // Install after the login fixture's catch-all. The real sprite chain
   // falls back from the blocked Pokémon Database image to this HOME model.
   const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
@@ -282,6 +282,37 @@ test('saved size changes keep the current identity and refresh stale editor cont
   await expect(page.locator('#combined-priority')).toHaveValue('H');
   expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
   expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await openPreferences(page);
+  const lucky=page.locator('#combined-lucky');
+  const note=page.locator('#combined-note');
+  await note.fill('Keep this draft');
+  await lucky.focus();
+  await page.keyboard.press('Space');
+  await expect(lucky).toBeChecked();
+  await expect(lucky).toBeFocused();
+  await expect(note).toHaveValue('Keep this draft');
+  await expect(page.locator('#combined-xxl')).toBeChecked();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
+  expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(lucky).not.toBeChecked();
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
+  // A stale label must force the full identity refresh on Lucky too.
+  const name=page.locator('#combined-identity-name');
+  const savedName=await name.textContent();
+  await name.evaluate(node=>{node.textContent='Stale identity';});
+  await page.keyboard.press('Space');
+  await expect(lucky).toBeChecked();
+  await expect(lucky).toBeFocused();
+  await expect(name).toHaveText(savedName);
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(lucky).not.toBeChecked();
+  await expect(note).toHaveValue('Keep this draft');
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  await radio.focus();
   await page.evaluate(()=>{
     document.getElementById('combined-identity-release').textContent='Old release';
     document.getElementById('combined-identity-release').hidden=false;
@@ -296,9 +327,25 @@ test('saved size changes keep the current identity and refresh stale editor cont
   await expect(page.locator('#combined-identity-release')).toBeHidden();
   await expect(page.locator('#combined-identity-form')).toBeHidden();
   await expect(page.locator('.combined-priority-field')).toBeVisible();
-  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(2);
   await page.keyboard.press('Escape');
   await expect(page.locator(modal)).toBeHidden();
+});
+
+test('removing the last Lucky flag on a new want restores a visible priority',async({page})=>{
+  await install(page);
+  await addDialog(page,'Bulbasaur');
+  const none=page.locator('#combined-priorities input[value=""]');
+  await expect(none).toBeHidden();
+  await openPreferences(page);
+  const lucky=page.locator('#combined-lucky');
+  await lucky.check();
+  await expect(none).toBeVisible();
+  await priority(page,'');
+  await lucky.uncheck();
+  await expect(none).toBeHidden();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  await expect(page.locator('#combined-priorities input[value="H"]')).toBeChecked();
 });
 
 test('keyboard stays contained, native radio and checkbox selection work, Escape restores the trigger',async({page})=>{

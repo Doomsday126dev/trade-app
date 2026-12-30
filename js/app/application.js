@@ -1869,7 +1869,10 @@ function setCombinedSize(value){
   document.getElementById('combined-xxl').checked=value==='xxl';
   document.getElementById('combined-xxs').checked=value==='xxs';
   refreshCombinedSize();
-  // Size alone cannot change a saved ordinary want's identity. Keep the full
+  refreshSavedWantPreferences();
+}
+function refreshSavedWantPreferences(){
+  // Size and Lucky cannot change a saved ordinary want's identity. Keep the full
   // summary for new, ambiguous or stale drafts and for other catalog lanes.
   const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
   const host=document.getElementById('combined-identity'),field=document.getElementById('combined-name-field');
