@@ -490,27 +490,34 @@
     // One exact public projection; no directory/root/private fallback or polling.
     if(typeof databaseSdk.onValue==='function'){
       let signature=JSON.stringify(projection.snapshot),updateSerial=0;
+      // Only the newest notification can publish after a background read.
+      let pendingSnapshot=null;
       const stop=databaseSdk.onValue(databaseSdk.ref(database,path),value=>{
         if(generation!==publicReadGeneration)return;
         const next=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(value.exists()?value.val():null,{username:request.username});
         if(!next.ok){
+          pendingSnapshot=null;
           // With no displayed snapshot, the next valid projection must render even if it repeats the last one.
           signature=null;updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;
         }
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
+        pendingSnapshot=next.snapshot;
+        const {version,backgroundRef,backgroundRevision}=pendingSnapshot;
         const isCurrent=()=>generation===publicReadGeneration&&currentSerial===updateSerial;
-        void resolveBackgroundRows(next.snapshot,databaseSdk,database,isCurrent).then(rows=>{
+        void resolveBackgroundRows({version,backgroundRef,backgroundRevision},databaseSdk,database,isCurrent).then(rows=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          state.snapshot=visibleSnapshot(next.snapshot);state.backgroundRows=rows;render();publicUpdatesStatus();
+          state.snapshot=visibleSnapshot(pendingSnapshot);pendingSnapshot=null;
+          state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          signature=null;
+          signature=null;pendingSnapshot=null;
           publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');
         });
       },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');});
-      if(generation===publicReadGeneration)unsubscribePublic=stop;else stop();
+      const dispose=()=>{pendingSnapshot=null;stop();};
+      if(generation===publicReadGeneration)unsubscribePublic=dispose;else dispose();
     }
     global.__pogoShellReady=true;global.__pogoBootComplete=true;
     global.__pogoStartup.protectedReadyAt=performance.now();
