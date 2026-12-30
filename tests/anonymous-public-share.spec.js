@@ -395,48 +395,53 @@ test('a shared link opens only a compact language picker, including after transl
     await expect(high.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(0);
   });
 
-  test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
-    const requests=await installOrdinaryPage(page);
-    await page.addInitScript(()=>{
-      window.__spriteLoads=new WeakSet();
-      document.addEventListener('load',event=>{
-        const image=event.target;
-        if(image.matches?.('img.public-share-pokemon-sprite'))window.__spriteLoads.add(image);
-      },true);
-    });
-    let unavailable=true;
-    const primary='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
-    const fallback='https://img.pokemondb.net/sprites/home/normal/pikachu.png';
-    const attempts=[];
-    const sprite=fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'));
-    for(const url of [primary,fallback])await page.route(url,route=>{
-      attempts.push(url);
-      return unavailable?route.fulfill({status:404,body:'Unavailable'}):route.fulfill({
-        contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:sprite
+  test.describe(()=>{
+    // A worker can claim the page between sprite attempts and bypass page.route.
+    test.use({serviceWorkers:'block'});
+
+    test('show more retries exhausted sprite URLs after recovery and focuses the new card',async({page})=>{
+      const requests=await installOrdinaryPage(page);
+      await page.addInitScript(()=>{
+        window.__spriteLoads=new WeakSet();
+        document.addEventListener('load',event=>{
+          const image=event.target;
+          if(image.matches?.('img.public-share-pokemon-sprite'))window.__spriteLoads.add(image);
+        },true);
       });
+      let unavailable=true;
+      const primary='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+      const fallback='https://img.pokemondb.net/sprites/home/normal/pikachu.png';
+      const attempts=[];
+      const sprite=fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'));
+      for(const url of [primary,fallback])await page.route(url,route=>{
+        attempts.push(url);
+        return unavailable?route.fulfill({status:404,body:'Unavailable'}):route.fulfill({
+          contentType:'image/png',headers:{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'},body:sprite
+        });
+      });
+      await page.goto('./?view=PublicTrainer&list=wishlist');
+      const high=page.locator('[data-want-section="H"]');
+      const pikachu=high.locator('.share-pcard').filter({hasText:'Pikachu'});
+      const exhausted=high.locator('span.public-share-pokemon-mark[aria-hidden="true"]');
+      await expect(high.locator('.share-pcard')).toHaveCount(80);
+      await high.locator('img[data-optical-sprite]').evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
+      await expect(pikachu.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(1);
+      expect(attempts).toEqual([primary,fallback]);
+      expect(requests.filter(url=>url===primary||url===fallback)).toEqual([primary,fallback]);
+      await expect(exhausted).toHaveCount(1);
+      unavailable=false;
+      await high.locator('[data-public-share-action="more-section"]').press('Enter');
+      await expect(high.locator('.share-pcard')).toHaveCount(81);
+      await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
+      const recovered=pikachu.locator('img[data-optical-sprite]');
+      await recovered.evaluate(image=>{image.loading='eager';});
+      await expect(recovered).toHaveAttribute('src',primary);
+      await expect.poll(()=>recovered.evaluate(image=>image.complete&&image.naturalWidth>1)).toBe(true);
+      await expect(recovered).toHaveAttribute('data-optical-ready','true');
+      // A cached response can load without a second route callback. Observe the new DOM image itself.
+      await expect.poll(()=>recovered.evaluate(image=>window.__spriteLoads.has(image))).toBe(true);
+      await expect(exhausted).toHaveCount(0);
     });
-    await page.goto('./?view=PublicTrainer&list=wishlist');
-    const high=page.locator('[data-want-section="H"]');
-    const pikachu=high.locator('.share-pcard').filter({hasText:'Pikachu'});
-    const exhausted=high.locator('span.public-share-pokemon-mark[aria-hidden="true"]');
-    await expect(high.locator('.share-pcard')).toHaveCount(80);
-    await high.locator('img[data-optical-sprite]').evaluateAll(nodes=>nodes.forEach(image=>{image.loading='eager';}));
-    await expect(pikachu.locator('span.public-share-pokemon-mark[aria-hidden="true"]')).toHaveCount(1);
-    expect(attempts).toEqual([primary,fallback]);
-    expect(requests.filter(url=>url===primary||url===fallback)).toEqual([primary,fallback]);
-    await expect(exhausted).toHaveCount(1);
-    unavailable=false;
-    await high.locator('[data-public-share-action="more-section"]').press('Enter');
-    await expect(high.locator('.share-pcard')).toHaveCount(81);
-    await expect(high.locator('.share-pcard').nth(80)).toBeFocused();
-    const recovered=pikachu.locator('img[data-optical-sprite]');
-    await recovered.evaluate(image=>{image.loading='eager';});
-    await expect(recovered).toHaveAttribute('src',primary);
-    await expect.poll(()=>recovered.evaluate(image=>image.complete&&image.naturalWidth>1)).toBe(true);
-    await expect(recovered).toHaveAttribute('data-optical-ready','true');
-    // A cached response can load without a second route callback. Observe the new DOM image itself.
-    await expect.poll(()=>recovered.evaluate(image=>window.__spriteLoads.has(image))).toBe(true);
-    await expect(exhausted).toHaveCount(0);
   });
 
   test('legacy FT remains inert while public wants copy is localized and scoped',async({page})=>{
