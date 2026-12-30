@@ -6699,12 +6699,15 @@ function queueListEntryDiff(type,u,previous,next){
   return queueMyListUpdate(type,u,patch);
 }
 async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={}){
-  const requested={...(list||{})},base={...(previousList||getLocal()?.[type]?.[u]||{})},session={uid:String(auth?.currentUser?.uid||''),username:cur};
-  const prior=writeList.pending||Promise.resolve(),task=prior.then(()=>writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}));
+  const snapshot={requested:{...(list||{})},base:{...(previousList||getLocal()?.[type]?.[u]||{})}};
+  pendingListSnapshots.add(snapshot);
+  const session={uid:String(auth?.currentUser?.uid||''),username:cur};
+  const prior=writeList.pending||Promise.resolve(),task=prior.then(()=>writeListSerialized(type,u,undefined,{orderModel,session,addOnly},snapshot));
   writeList.pending=task.then(()=>undefined,()=>undefined);
   return task;
 }
-async function writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}={}){
+const pendingListSnapshots=new WeakSet();
+async function writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}={},snapshot){
   if(session?.username!==cur||session?.uid!==String(auth?.currentUser?.uid||''))return false;
   const authority=u===cur?await accountSyncMutationAuthority():Object.freeze({mode:'legacy'});
   if(session?.username!==cur||session?.uid!==String(auth?.currentUser?.uid||''))return false;
@@ -6713,6 +6716,8 @@ async function writeListSerialized(type,u,requested,{base,orderModel,session,add
   const s=getLocal();
   if(!s[type])s[type]={};
   const cachedPrevious={...(s[type][u]||{})};
+  if(!pendingListSnapshots.delete(snapshot))snapshot=undefined;
+  if(snapshot)({requested,base}=snapshot);
   // Import was reviewed against a different point in time. Apply its
   // additions to the latest list, and fail closed if another writer won.
   const additions=addOnly?new Set(Object.keys(requested).filter(name=>!Object.hasOwn(base,name))):null;
@@ -6722,6 +6727,13 @@ async function writeListSerialized(type,u,requested,{base,orderModel,session,add
     decode:value=>parsePri(value),
     encode:value=>priValue(value.priority,value.variant,value.lucky,value.xxl,value.xxs,value.shiny,value.backgroundId)
   });
+  // Only queued writes own these copies. Release them before waiting for the controller.
+  if(snapshot){
+    snapshot.requested=null;
+    snapshot.base=null;
+    requested=null;
+    base=null;
+  }
   if(authority.mode==='canonical'){
     const result=await writeAccountSyncList(type,list||{},{orderModel,authority,additions});
     if(!result?.ok||!accountSyncAuthorityCurrent(authority)){toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);return false;}
