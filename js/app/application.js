@@ -9236,8 +9236,10 @@ async function hydrateFavoriteBrowse({force=false,retry=false}={}){
   const scope=retry&&favoriteLookupScope?favorites.filter(item=>item.tagIds.includes(favoriteLookupScope)):favorites;
   progress({completed:0,total:retry?cache.summary(scope).failed:favorites.length});
   try{
-    if(retry)await cache.retryUnavailable(favorites,{onProgress:progress,onlyKeys:new Set(scope.map(item=>item.key))});
-    else await cache.hydrate(favorites,{force,onProgress:progress});
+    const options=retry?{onProgress:progress,onlyKeys:new Set(scope.map(item=>item.key))}:{force,onProgress:progress};
+    if(typeof cache.hydrateForDisplay==='function')await cache.hydrateForDisplay(favorites,options,retry);
+    else if(retry)await cache.retryUnavailable(favorites,options);
+    else await cache.hydrate(favorites,options);
   }
   catch(error){if(generation===favoriteBrowseState.generation&&error?.code!=='favorite-cache/session-changed')favoriteBrowseState.error=true;}
   if(generation!==favoriteBrowseState.generation)return;
