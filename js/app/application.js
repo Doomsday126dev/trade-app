@@ -3516,7 +3516,10 @@ async function flushSyncQueue(){
   }
   const entries=Object.entries(syncQueue);
   let permanentDrops=0;
-  for(const[path,item] of entries){
+  for(const pair of entries){
+    const [path,item]=pair;
+    // Release the private copy before a later write waits on the network.
+    pair[1]=null;
     if(isDerivedProfileQueuePath(item?.path||path)){if(queueItemIsCurrent(path,item))delete syncQueue[path];continue;}
     if(providerOnlyLegacyWritePath(item?.path||path)){
       if(queueItemIsCurrent(path,item))delete syncQueue[path];
