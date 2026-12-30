@@ -10533,12 +10533,10 @@ function previewProductShareOutput(){
   const preview=document.getElementById('product-share-preview'),section=preview.querySelector('section');
   if(!section)return;
   preview.querySelector('pre')?.remove();section.hidden=false;
+  // A pending preview checks the live disclosure when the image is ready.
+  if(productShareMode==='image'&&productShareImageJob?.previewing)return;
   if(!document.getElementById('product-share-preview-wrap').open||!productShareSnapshot.length)return;
-  if(productShareMode==='image'){
-    // A pending preview checks the live disclosure when the image is ready.
-    if(!productShareImageJob?.previewing)void requestProductShareImage(false);
-    return;
-  }
+  if(productShareMode==='image'){void requestProductShareImage(false);return;}
   if(!productShareSnapshotCurrent())return;
   const output=productShareTextFor(productShareMode);
   if(output){
