@@ -67,8 +67,8 @@ const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
 const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203';
-if(marker==='2026-12-29.203')assert.equal(requestedRuntimeSha,'','Unregistered .203 is local only');
-if(batchRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'cb13d89e43c873454caae481190a6dda278eb963');
+if(marker==='2026-12-29.203'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
+if(marker==='2026-12-29.202'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'cb13d89e43c873454caae481190a6dda278eb963');
 const journeysRuntime=marker==='2026-12-26.201';
 if(journeysRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'35dcf46a0cdec2293c2e220f6e08dba62ff606ed');
 if(editorRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
@@ -1044,8 +1044,9 @@ test('Apri .200 preserves every .199 read site and refuses older or mismatched r
   assert.deepEqual(inventory(editorSource,settingsSource),inventory(settingsSource,editorSource));
 });
 
-test('Apri .201 and .202 preserve every .200 read site and refuse mismatched release IDs',t=>{
-  const {batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+test('Apri .201 through .203 preserve every .200 read site and refuse mismatched release IDs',t=>{
+  const {secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(secondBatchSource,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
   assert.equal(batchSource,'cb13d89e43c873454caae481190a6dda278eb963');
   assert.equal(journeysSource,'35dcf46a0cdec2293c2e220f6e08dba62ff606ed');
   function inventory(sha){
@@ -1059,7 +1060,7 @@ test('Apri .201 and .202 preserve every .200 read site and refuse mismatched rel
     const sites=JSON.parse(exact.stdout).directReads;
     assert.equal(sites.length,35);
     assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
-    for(const wrong of [batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
+    for(const wrong of [secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
       if(wrong===sha)continue;
       const result=check(dir,wrong);
       assert.notEqual(result.status,0);
@@ -1072,4 +1073,5 @@ test('Apri .201 and .202 preserve every .200 read site and refuse mismatched rel
   const rollbackSites=inventory(journeysSource);
   assert.deepEqual(rollbackSites,inventory(editorSource));
   assert.deepEqual(inventory(batchSource),rollbackSites);
+  assert.deepEqual(inventory(secondBatchSource),rollbackSites);
 });
