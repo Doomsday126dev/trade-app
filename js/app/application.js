@@ -9112,6 +9112,17 @@ function favoriteWantRow({entry,match}){
   </li>`;
 }
 function favoriteWantGroups(model){
+  let formatter, dateLocale;
+  const formatUpdatedAt=value=>{
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return '';
+    const locale=i18nCore.getLocale();
+    if(!formatter||locale!==dateLocale){
+      formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
+      dateLocale=locale;
+    }
+    return formatter.format(date);
+  };
   // The limit is on rendered wants. A trainer with several forms has a single
   // link and heading, even if a page break falls between two public variants.
   const trainers=new Map(model.members.map(member=>[member.key,member]));
@@ -9141,7 +9152,7 @@ function favoriteWantGroups(model){
   for(const [key,rows] of groups){
     if(remaining<=0)break;
     const member=trainers.get(key),id='who-trainer-'+articles.length;
-    const detail=[member.aged?groupAgeLabel(member):'',member.updatedAt?i18nCore.formatDate(new Date(member.updatedAt),{dateStyle:'medium'}):'',...member.groups].filter(Boolean);
+    const detail=[member.aged?groupAgeLabel(member):'',member.updatedAt?formatUpdatedAt(member.updatedAt):'',...member.groups].filter(Boolean);
     articles.push(`<article class="who-trainer" aria-labelledby="${id}">
       <div class="favorite-browse-main">
         <button type="button" class="btn btn-ghost" id="${id}" data-trainer="${escAttr(member.displayName)}" data-trainer-action="open">${escHtml(member.displayName)}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</button>
