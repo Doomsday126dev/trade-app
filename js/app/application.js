@@ -7187,16 +7187,30 @@ function _onOwnedDataSnapshot({surface,path,value}){
     s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:profile?.specialTradeBoard||{lf:[],ft:[]},
       specialOrders:profile?.specialOrders||{},intentDeclarations:profile?.intentDeclarations||[]};
   }
-  saveLocal(s);
+  const saved=saveLocal(s);
   allData=runtimeDataWithSelectedTrainer(s);
-  Object.values(syncQueue||{}).forEach(item=>{
+  const pending=Object.values(syncQueue||{});
+  // Compare before replay. An early lastSeen echo can arrive before the
+  // write is acknowledged, with the pending value already on disk.
+  let alreadySaved=false;
+  if(saved&&pending.length===1&&surface==='profile'&&path===`users/${cur}`&&!selectedTrainerRuntime.username){
+    const item=pending[0],lastSeenPath=`users/${cur}/lastSeen`;
+    const uid=auth?.currentUser?.uid,current=allData.users?.[cur];
+    if(item?.kind==='set'&&item.path===lastSeenPath&&syncQueue[lastSeenPath]===item&&
+        Number.isFinite(item.data)&&value?.lastSeen===item.data&&current?.lastSeen===item.data&&
+        uid&&value.authUid===uid&&current.authUid===uid){
+      const {activeOwner}=managedSessionCache.snapshot();
+      alreadySaved=activeOwner?.uid===uid&&activeOwner.username===cur;
+    }
+  }
+  pending.forEach(item=>{
     if(canonicalActive&&(
       (item?.kind===sessionCacheBoundaryData.MY_LIST_UPDATE_KIND&&OWNED_MY_LIST_TYPES.some(type=>item.path===`${type}/${cur}`))||
       item?.path===`users/${cur}/specialTradeBoard`
     ))return;
     applyQueuedData(allData,item);
   });
-  if(Object.keys(syncQueue||{}).length)saveLocal(allData);
+  if(pending.length&&!alreadySaved)saveLocal(allData);
   if(canonicalActive)applyAccountSyncCanonicalEntities(accountSyncCanonicalEntities);
   if((surface==='profile'||PUBLIC_SHARE_TYPES.includes(surface))&&activePublicShareHydrationToken){
     const marked=managedPublicSharePublication.markLoaded(activePublicShareHydrationToken,surface);

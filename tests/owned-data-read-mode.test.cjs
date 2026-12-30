@@ -40,6 +40,47 @@ test('owned-data errors use a translation key and preserve offline cache',()=>{
   assert.doesNotMatch(callback,/saveLocal\(|managedSessionCache\.clear/);
 });
 
+test('only an already saved lastSeen echo can skip the second profile write',()=>{
+  const vm=require('node:vm');
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const owner={username:'Trainer',uid:'one'};
+  const path='users/Trainer';
+  const key=path+'/lastSeen';
+  const callback=['hasCachedListProjection','_onOwnedDataSnapshot','runtimeDataWithSelectedTrainer',
+    'applyDataPath','applyQueuedData','isDerivedProfileQueuePath','isDerivedProfileField']
+    .map(appFunction).join('\n');
+  for(const scenario of ['matching','different','pending','peer','owner','failed']){
+    const writes=[],refreshes=[];
+    const env={
+      cur:owner.username,auth:{currentUser:{uid:owner.uid}},accountSyncProjectionReady:()=>false,
+      ACCOUNT_SYNC_ROLLOUT:{enabled:false},selectedTrainerRuntime:{username:''},
+      syncQueue:{[key]:{kind:'set',path:key,data:123}},sessionCacheBoundaryData:{MY_LIST_UPDATE_KIND:'my-list-update'},
+      getLocal:()=>({users:{}}),normalizeData:data=>data,
+      saveLocal(data){
+        writes.push(JSON.stringify(data));
+        return scenario!=='failed'||writes.length>1;
+      },
+      managedSessionCache:{snapshot:()=>({activeOwner:scenario==='owner'?null:owner})},
+      activePublicShareHydrationToken:null,_pathLoadState:{},PUBLIC_SHARE_TYPES:[],
+      setSyncStatus:()=>{},showSyncDot:()=>{},queueRefreshAll:reason=>refreshes.push(reason),
+      window:{}
+    };
+    const value={authUid:owner.uid,lastSeen:scenario==='different'?122:123};
+    if(scenario==='pending')env.syncQueue[path+'/bio']={kind:'set',path:path+'/bio',data:'queued'};
+    if(scenario==='peer')env.selectedTrainerRuntime={username:'Peer',publicData:{users:{Peer:{lastSeen:1}}}};
+    vm.createContext(env);
+    vm.runInContext(readFileSync(require.resolve('../js/domain/cacheAdapters.js'),'utf8'),env);
+    env.cacheAdapterDomain=env.window.PogoDomain.cacheAdapters;
+    vm.runInContext(callback,env);
+    env._onOwnedDataSnapshot({surface:'profile',path,value});
+    assert.equal(writes.length,scenario==='matching'?1:2,scenario);
+    assert.equal(writes.at(-1),JSON.stringify(env.allData),scenario);
+    assert.equal(env.allData.users.Trainer.lastSeen,123,scenario);
+    assert.equal(env.syncQueue[key].data,123,scenario);
+    assert.deepEqual(refreshes,['snapshot:profile'],scenario);
+  }
+});
+
 test('deferred write and broad discovery surfaces are not migrated',()=>{
   const coordinator=readFileSync(path.join(__dirname,'..','js/data/ownedDataCoordinator.js'),'utf8');
   for(const forbidden of ['offers','trades','requests','communities','communityRequests']){
