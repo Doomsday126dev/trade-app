@@ -8470,7 +8470,7 @@ async function saveTrainerGroup(kind,label){
   const store=ensureTrainerHistoryStore(),id=trainerGroupState.id,generation=trainerGroupState.generation;
   const authority=await accountSyncMutationAuthority();
   if(!session.current()||!store||generation!==trainerGroupState.generation||authority.mode==='blocked'||!accountSyncAuthorityCurrent(authority))return false;
-  const normalized=trainerPreferencesDomain.normalizeTagLabel(label),state=store.read();
+  const normalized=trainerPreferencesDomain.normalizeTagLabel(label),state=store.readOrganization?.()??store.read();
   if(kind!=='delete'&&(!normalized.ok||Object.values(state.tags).some(tag=>tag.id!==(kind==='rename'?id:'')&&tag.normalizedLabel===normalized.normalizedLabel)))return false;
   if(kind==='create'&&Object.keys(state.tags).length>=trainerHistoryStoreData.MAX_TAGS)return false;
   if(kind!=='create'&&!state.tags[id])return false;
