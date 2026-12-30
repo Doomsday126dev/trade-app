@@ -8107,6 +8107,23 @@ function resetTrainerGroups(){
   document.querySelector('#trainer-group-results .prep-summary')?.release?.();
   document.getElementById('trainer-groups')?.replaceChildren();
 }
+function samePublishedDeclarations(current,previous){
+  const rows=current?.declarations,checked=previous?.declarations;
+  if(!Array.isArray(rows)||!Array.isArray(checked)||rows.length!==checked.length||current.updatedAt!==previous.updatedAt)return false;
+  const keys=publicSharePublicationDomain.DECLARATION_FIELDS;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],prior=checked[i];
+    if(!row||!prior||Object.getPrototypeOf(row)!==Object.prototype||Object.getPrototypeOf(prior)!==Object.prototype||
+      Object.getOwnPropertyNames(row).length!==keys.length||Object.getOwnPropertyNames(prior).length!==keys.length)return false;
+    for(const key of keys){
+      const field=Object.getOwnPropertyDescriptor(row,key),saved=Object.getOwnPropertyDescriptor(prior,key);
+      if(!field?.enumerable||!saved?.enumerable||!Object.hasOwn(field,'value')||!Object.hasOwn(saved,'value'))return false;
+      const value=field.value;
+      if((typeof value!=='string'&&typeof value!=='boolean')||value!==saved.value)return false;
+    }
+  }
+  return true;
+}
 function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
@@ -8185,7 +8202,11 @@ function renderTrainerGroups(history){
     const startedAt=Date.now(),members=projectMembers(startedAt);
     const now=Date.now();
     // A backwards clock adjustment can revive an excluded share.
-    const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
+    const projected=now<startedAt?projectMembers(now):members;
+    const comparable=projected.filter(member=>!(member.status==='published'||member.status==='published_empty')||
+      !Array.isArray(member.listSnapshot?.declarations)||
+      !samePublishedDeclarations(member.listSnapshot,state.snapshots[member.key]?.snapshot));
+    const model=tradeListComparisonDomain.groupWants(comparable,{
       now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
     });
     for(const member of model.members){
