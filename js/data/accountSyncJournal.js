@@ -175,13 +175,15 @@
         const store=transaction.objectStore('entities');
         // Another tab may have saved optimistic data since the last listener
         // delivery. Compare against the journal under the same write lock.
-        const stored=await requestResult(store.index('ownerUid').getAll(owner));
+        let stored=await requestResult(store.index('ownerUid').getAll(owner));
         requireWritable();
-        const byKey=new Map(stored.map(record=>[record.key,record]));
+        let byKey=new Map(stored.map(record=>[record.key,record]));
         for(const entity of entities){
           const record=entityRecord(entity),prior=byKey.get(record.key);
           if(!prior||JSON.stringify(prior)!==JSON.stringify(record))store.put(record);
         }
+        // Release the detached records while the transaction finishes.
+        stored=null;byKey=null;
         await done;
       }catch(error){
         // A synchronous clone or owner error can follow already queued puts.
