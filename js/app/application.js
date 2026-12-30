@@ -14773,7 +14773,12 @@ async function renderAccountSyncPreservedDetails(){
 function accountSyncPreservedBackgroundLabel(identity,values,id){
   try{
     const entry=accountSyncCatalogEntryForId(identity?.catalogId,identity);
-    const choice=entry&&productShareBackgroundChoices({...entry,...values,catalogId:identity?.catalogId}).find(item=>item.id===id);
+    if(!entry)return String(id);
+    const selection={...entry,...values,catalogId:identity?.catalogId};
+    // Every loaded catalog record has a category. Without a lane the share filter cannot match.
+    if(!selection.category&&!selection.type&&backgroundExportCatalog.loaded===true&&
+      Array.isArray(backgroundExportCatalog.records)&&Object.isFrozen(backgroundExportCatalog.records))return String(id);
+    const choice=productShareBackgroundChoices(selection).find(item=>item.id===id);
     return choice?.label||String(id);
   }catch{return String(id);}
 }
