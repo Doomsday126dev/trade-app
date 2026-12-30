@@ -15825,13 +15825,14 @@ function openModal(id,options={}){
     const closed=element.closest('details:not([open])');
     return (!closed||element===closed.querySelector(':scope > summary'))&&getComputedStyle(element).visibility==='visible';
   };
-  const controls=()=>[...m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]')].filter(el=>el.tabIndex>=0&&visible(el));
+  const candidates=()=>m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]');
+  const eligible=el=>el.tabIndex>=0&&visible(el);
   _modalFocusTimer=setTimeout(()=>{
     _modalFocusTimer=null;
     if(_modalActiveId!==id||!m.classList.contains('open'))return;
     if(m.contains(document.activeElement))return;
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
-    const target=visible(preferred)?preferred:controls()[0];
+    const target=visible(preferred)?preferred:[...candidates()].filter(eligible)[0];
     // These dialogs reveal focus within their own pane. Browser centering
     // can scroll the title out of view even when the first control fits.
     const revealInPane=id==='settings-modal'||(id==='combined-editor-modal'&&(!window.visualViewport||window.visualViewport.scale===1));
@@ -15850,7 +15851,21 @@ function openModal(id,options={}){
     if(ev.key==='Escape'&&id==='combined-editor-modal'&&wantDecision.open()){ev.preventDefault();wantDecision.back();return;}
     if(ev.key==='Escape'){if(id==='settings-modal'&&settingsDetailIsOpenOnMobile()){showSettingsSectionList();return;}if(id==='trainer-organizer-modal')closeTrainerOrganizer();else closeModal(id);return;}
     if(ev.key!=='Tab')return;
-    const focusables=controls();
+    const nodes=candidates();
+    const preview=id==='import-modal'&&m.classList.contains('show-preview');
+    const focusables=preview?[]:[...nodes].filter(eligible);
+    if(preview){
+      // WebKit can skip every checkbox and button on Tab. Stop at the next
+      // eligible control instead of measuring all rows in a large preview.
+      const step=ev.shiftKey?-1:1;
+      let index=Array.prototype.indexOf.call(nodes,document.activeElement);
+      if(index<0&&ev.shiftKey)index=0;
+      for(let count=0;count<nodes.length;count++){
+        index=(index+step+nodes.length)%nodes.length;
+        if(!eligible(nodes[index]))continue;
+        ev.preventDefault();nodes[index].focus();return;
+      }
+    }
     if(!focusables.length){
       ev.preventDefault();
       if(!m.contains(document.activeElement)){m.tabIndex=-1;m.focus({preventScroll:true});}
