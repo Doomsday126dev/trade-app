@@ -25,7 +25,7 @@ test('pending group review uses current bindings without projecting saved lists'
     groupSnapshotEntries:()=>{projections++;return[];},
     groupText:String,i18nCore:{t:String},escHtml:String,escAttr:String
   });
-  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupInputs','trainerGroupModel','trainerGroupModelFromInputs','renderTrainerGroupResults'];
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','renderTrainerGroupResults'];
   vm.runInContext(names.map(appFunction).join('\n'),context);
   context.renderTrainerGroupResults();
   assert.equal(status.textContent,'prep.loading');
@@ -40,6 +40,38 @@ test('pending group review uses current bindings without projecting saved lists'
 });
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
+test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
+  const {whoWants,wantedIntentKey}=window.PogoDomain.tradeListComparison;
+  const entries=[entry({no:25}),entry({no:25,shiny:true,gender:'f'}),entry({no:25,type:'gmax'}),entry({no:25,name:'Pikachu (Costume)',mod:'unknown detail'}),entry({no:133,name:'Eevee'}),entry({no:25,intent:'ft'})];
+  const broad=whoWants(entries,{selected:{name:'Pikachu',no:25}});assert.equal(broad.entries.length,4);assert.equal(broad.exact,false);
+  const key=wantedIntentKey(entries[1]);const exact=whoWants(entries,{selected:{no:25},variantKey:key});assert.equal(exact.entries.length,1);assert.equal(exact.entries[0].gender,'f');
+  assert.equal(whoWants(entries.filter(e=>!e.shiny),{selected:{no:25},variantKey:key}).entries.length,0);
+  assert.equal(whoWants(entries).entries.length,0);
+  assert.equal(whoWants(entries,{selected:{name:'Unknown'}}).entries.length,0);
+  const permitted=groupWants([member('private',{status:'not_published',entries}),member('expired',{fetchedAt:now-300001,entries}),member('old',{updatedAt:now-31*86400000,entries})],{now});
+  assert.equal(whoWants(permitted.entries,{selected:{no:25}}).entries.every(e=>e.members.length===1&&e.members[0].key==='old'),true);
+});
+test('only projected trainer views skip changes for excluded members',()=>{
+  const expired=member('expired',{fetchedAt:now-300001,previous:[entry({p:'L'})]});
+  const current=member('current',{previous:[entry({p:'L'})]});
+  const expected=groupWants([expired,current],{now,scope:'newTop'});
+  const seen=[];
+  const result=groupWants([expired,current],{now,scope:'newTop',skipUnavailableChanges:true,
+    nameKey:name=>{seen.push(name);return name.toLowerCase();}});
+  assert.deepEqual(result,expected);
+  assert.equal(result.members[0].changes,null);
+  assert.equal(result.members[1].changes.updated,true);
+  assert.equal(seen.length,3);
+  const failure=new Error('invalid comparison');
+  assert.throws(()=>groupWants([expired],{now,nameKey:()=>{throw failure;}}),error=>error===failure);
+  assert.throws(()=>groupWants([{...expired,entries:[null]}],{now}),{name:'TypeError'});
+});
+test('aggregate preserves exact variants and trainer attribution, excludes FT and inactive BG',()=>{
+  const result=groupWants([member('A',{entries:[entry(),entry({shiny:true}),entry({intent:'ft',name:'Mewtwo'})]}),member('B',{entries:[entry({p:'M',backgroundId:'old-test-bg'})]})],{now});
+  assert.equal(result.entries.length,2);assert.equal(result.entries[0].members.length,2);assert.equal(result.entries[0].backgroundId,'');
+  const top=groupWants([member('A'),member('B',{entries:[entry({p:'M'})]})],{now,scope:'top'});
+  assert.equal(top.entries[0].members.length,1);assert.equal(top.entries[0].members[0].key,'A');
+});
 test('single trainer Quick Copy projects only the selected plan and rejects stale bindings',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   const now=Date.now();
@@ -110,38 +142,6 @@ test('single trainer Quick Copy projects only the selected plan and rejects stal
   assert.throws(()=>context.canCopy(),/intent/);
   records[1].entries=[entry({mod:{toString:null}})];
   assert.throws(()=>context.canCopy(),/primitive value/);
-});
-test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
-  const {whoWants,wantedIntentKey}=window.PogoDomain.tradeListComparison;
-  const entries=[entry({no:25}),entry({no:25,shiny:true,gender:'f'}),entry({no:25,type:'gmax'}),entry({no:25,name:'Pikachu (Costume)',mod:'unknown detail'}),entry({no:133,name:'Eevee'}),entry({no:25,intent:'ft'})];
-  const broad=whoWants(entries,{selected:{name:'Pikachu',no:25}});assert.equal(broad.entries.length,4);assert.equal(broad.exact,false);
-  const key=wantedIntentKey(entries[1]);const exact=whoWants(entries,{selected:{no:25},variantKey:key});assert.equal(exact.entries.length,1);assert.equal(exact.entries[0].gender,'f');
-  assert.equal(whoWants(entries.filter(e=>!e.shiny),{selected:{no:25},variantKey:key}).entries.length,0);
-  assert.equal(whoWants(entries).entries.length,0);
-  assert.equal(whoWants(entries,{selected:{name:'Unknown'}}).entries.length,0);
-  const permitted=groupWants([member('private',{status:'not_published',entries}),member('expired',{fetchedAt:now-300001,entries}),member('old',{updatedAt:now-31*86400000,entries})],{now});
-  assert.equal(whoWants(permitted.entries,{selected:{no:25}}).entries.every(e=>e.members.length===1&&e.members[0].key==='old'),true);
-});
-test('only projected trainer views skip changes for excluded members',()=>{
-  const expired=member('expired',{fetchedAt:now-300001,previous:[entry({p:'L'})]});
-  const current=member('current',{previous:[entry({p:'L'})]});
-  const expected=groupWants([expired,current],{now,scope:'newTop'});
-  const seen=[];
-  const result=groupWants([expired,current],{now,scope:'newTop',skipUnavailableChanges:true,
-    nameKey:name=>{seen.push(name);return name.toLowerCase();}});
-  assert.deepEqual(result,expected);
-  assert.equal(result.members[0].changes,null);
-  assert.equal(result.members[1].changes.updated,true);
-  assert.equal(seen.length,3);
-  const failure=new Error('invalid comparison');
-  assert.throws(()=>groupWants([expired],{now,nameKey:()=>{throw failure;}}),error=>error===failure);
-  assert.throws(()=>groupWants([{...expired,entries:[null]}],{now}),{name:'TypeError'});
-});
-test('aggregate preserves exact variants and trainer attribution, excludes FT and inactive BG',()=>{
-  const result=groupWants([member('A',{entries:[entry(),entry({shiny:true}),entry({intent:'ft',name:'Mewtwo'})]}),member('B',{entries:[entry({p:'M',backgroundId:'old-test-bg'})]})],{now});
-  assert.equal(result.entries.length,2);assert.equal(result.entries[0].members.length,2);assert.equal(result.entries[0].backgroundId,'');
-  const top=groupWants([member('A'),member('B',{entries:[entry({p:'M'})]})],{now,scope:'top'});
-  assert.equal(top.entries[0].members.length,1);assert.equal(top.entries[0].members[0].key,'A');
 });
 test('access expiration excludes results but publication age does not revoke public wants',()=>{
   const result=groupWants([member('private',{status:'not_published'}),member('expired',{fetchedAt:now-300001}),member('old',{updatedAt:now-31*86400000}),member('unknown',{updatedAt:null}),member('future',{updatedAt:now+1})],{now});

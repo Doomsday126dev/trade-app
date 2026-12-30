@@ -8096,6 +8096,19 @@ function trainerGroupMembers(state){
 function trainerGroupRecord(item){
   return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
 }
+function trainerGroupModel(scope=trainerGroupState.scope){
+  const state=ensureTrainerHistoryStore()?.read();
+  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+    const record=trainerGroupRecord(item);
+    const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
+    return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
+  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+}
+function groupSnapshotEntries(username,snapshot){
+  const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
+  for(const type of PUBLIC_SHARE_TYPES)source[type]={[username]:snapshot?.lists?.[type]||{}};
+  return productDeclarations(username,source).entries.map(e=>priorityValueDomain.isSpecialTradeWant(e)?{...e,p:''}:e);
+}
 function trainerGroupInputs(){
   const state=ensureTrainerHistoryStore()?.read();
   return trainerGroupMembers(state).map(item=>{
@@ -8105,9 +8118,6 @@ function trainerGroupInputs(){
     const saved=baseline?.targetUid===(item.targetUid||'')?baseline.snapshot:null;
     return{member,item,saved};
   });
-}
-function trainerGroupModel(scope=trainerGroupState.scope){
-  return trainerGroupModelFromInputs(trainerGroupInputs(),scope);
 }
 function trainerGroupModelFromInputs(inputs,scope){
   const members=inputs.map(({member,item,saved})=>{
@@ -8138,11 +8148,6 @@ function trainerGroupCopyMembers(){
     return member;
   });
   return tradeListComparisonDomain.groupWants(members,{skipUnavailableChanges:true}).members;
-}
-function groupSnapshotEntries(username,snapshot){
-  const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
-  for(const type of PUBLIC_SHARE_TYPES)source[type]={[username]:snapshot?.lists?.[type]||{}};
-  return productDeclarations(username,source).entries.map(e=>priorityValueDomain.isSpecialTradeWant(e)?{...e,p:''}:e);
 }
 function groupChangeLabel(member){
   const changes=member.changes;if(!changes)return groupText(member.status);
