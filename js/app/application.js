@@ -1677,7 +1677,8 @@ function refreshCombinedGenderOptions(savedValue,deferPreview=false){
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
   const previousGender=select.value;
   const allowed=combinedAllowedGenders(name);
-  const value=savedValue===undefined?select.value:savedValue,conflict=value&&!allowed.includes(value);
+  const genderControl=savedValue===select;
+  const value=genderControl||savedValue===undefined?select.value:savedValue,conflict=value&&!allowed.includes(value);
   const preserve=conflict&&combinedEditor?.entries?.length>0;
   const label=g=>g==='f'?'♀':'♂';
   select.replaceChildren(new Option(i18nCore.t(allowed.length?'wantEditor.anyGender':'wantEditor.genderless'),''),
@@ -1688,6 +1689,17 @@ function refreshCombinedGenderOptions(savedValue,deferPreview=false){
     select.append(saved);
   }
   select.value=preserve||allowed.includes(value)?value:'';
+  const skipSummary=genderControl&&!preserve&&select.value===previousGender&&
+    combinedEditor?.entries?.length===1&&!combinedEditor.entries[0].isBackgroundV2&&
+    combinedEditor.owner===cur&&combinedEditor.uid===auth?.currentUser?.uid&&combinedEditor.sessionGeneration===_sessionTransientGeneration&&
+    !combinedEditor.backgroundBatch&&!combinedEditor.backgroundAddOrigin&&!combinedEditor.saving&&
+    name===combinedEditor.entries[0].name&&document.getElementById('combined-name').readOnly&&
+    !!document.getElementById('combined-background-help')&& !!document.getElementById('combined-background-field')&&
+    document.getElementById('combined-name-field')?.hidden&&!!document.getElementById('combined-identity-art')?.firstElementChild;
+  if(skipSummary&&allowed.length===2){
+    const existingHint=document.getElementById('combined-gender-hint');
+    if(existingHint?.hidden&&existingHint.textContent==='')return renderWantContext();
+  }
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
   if(deferPreview&&!preserve)return;
