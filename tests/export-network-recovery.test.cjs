@@ -5,6 +5,25 @@ const vm=require('node:vm');
 const app=fs.readFileSync(require('node:path').join(__dirname,'../js/app/application.js'),'utf8');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 function section(source,start,end){return source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));}
+test('CSV and Markdown preserve category and reuse localized preview category labels',async()=>{
+  let copied='';
+  const entries=['wishlist','dynamax','gmax'].map(category=>({name:'Bulbasaur',dn:'Bulbasaur',category,no:1,p:'H'}));
+  const ctx=vm.createContext({productDeclarations:()=>({entries}),i18nCore:{t:key=>({'list.dynamax':'Dynamax','list.gigantamax':'Gigantamax','wants.title':'Wants'}[key]||key)},allData:{users:{}},cur:'Tester',copyText:async text=>{copied=text;},toast(){}});
+  vm.runInContext(section(app,'function productShareCategoryLabel(','function productShareDescription('),ctx);
+  vm.runInContext(section(app,'function productTextRows(){','function exportMyListCSV(){'),ctx);
+  const rows=ctx.productTextRows();assert.deepEqual(Array.from(rows,x=>x.category),['wishlist','dynamax','gmax']);
+  assert.deepEqual(Array.from(rows,x=>x.name),['Bulbasaur','Bulbasaur · Dynamax','Bulbasaur · Gigantamax']);
+  await ctx.exportMyListMarkdown();assert.match(copied,/Bulbasaur · Dynamax/);assert.match(copied,/Bulbasaur · Gigantamax/);
+  entries[1].dn='Dynamax Bulbasaur';assert.equal(ctx.productTextRows()[1].name,'Dynamax Bulbasaur');
+});
+function imageHarness(){
+  const images=[],timers=new Map();let id=0;
+  class Image{constructor(){images.push(this);}set src(v){this.url=v;}removeAttribute(){this.url='';}}
+  const ctx=vm.createContext({Image,setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:i=>timers.delete(i)});
+  vm.runInContext(section(app,'const canvasImageCache=new Map();','const canvasImageUsableCache='),ctx);
+  vm.runInContext(section(app,'function drainCanvasImageQueue(){','// Load with cascading fallback'),ctx);
+  return {ctx,images,timers};
+}
 test('full exports stop when a second projection differs from the visible preview',async()=>{
   for(const format of ['markdown','csv']){
     const entries=[{name:'Bulbasaur',category:'wishlist',p:'H',note:'preview'}];
@@ -31,25 +50,6 @@ test('full exports stop when a second projection differs from the visible previe
     assert.deepEqual(events,['refresh','share.reviewChanges'],format);
   }
 });
-test('CSV and Markdown preserve category and reuse localized preview category labels',async()=>{
-  let copied='';
-  const entries=['wishlist','dynamax','gmax'].map(category=>({name:'Bulbasaur',dn:'Bulbasaur',category,no:1,p:'H'}));
-  const ctx=vm.createContext({productDeclarations:()=>({entries}),i18nCore:{t:key=>({'list.dynamax':'Dynamax','list.gigantamax':'Gigantamax','wants.title':'Wants'}[key]||key)},allData:{users:{}},cur:'Tester',copyText:async text=>{copied=text;},toast(){}});
-  vm.runInContext(section(app,'function productShareCategoryLabel(','function productShareDescription('),ctx);
-  vm.runInContext(section(app,'function productTextRows(){','function exportMyListCSV(){'),ctx);
-  const rows=ctx.productTextRows();assert.deepEqual(Array.from(rows,x=>x.category),['wishlist','dynamax','gmax']);
-  assert.deepEqual(Array.from(rows,x=>x.name),['Bulbasaur','Bulbasaur · Dynamax','Bulbasaur · Gigantamax']);
-  await ctx.exportMyListMarkdown();assert.match(copied,/Bulbasaur · Dynamax/);assert.match(copied,/Bulbasaur · Gigantamax/);
-  entries[1].dn='Dynamax Bulbasaur';assert.equal(ctx.productTextRows()[1].name,'Dynamax Bulbasaur');
-});
-function imageHarness(){
-  const images=[],timers=new Map();let id=0;
-  class Image{constructor(){images.push(this);}set src(v){this.url=v;}removeAttribute(){this.url='';}}
-  const ctx=vm.createContext({Image,setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:i=>timers.delete(i)});
-  vm.runInContext(section(app,'const canvasImageCache=new Map();','const canvasImageUsableCache='),ctx);
-  vm.runInContext(section(app,'function drainCanvasImageQueue(){','// Load with cascading fallback'),ctx);
-  return {ctx,images,timers};
-}
 test('artwork failed requests can retry, concurrent requests deduplicate, success caches',async()=>{
   const {ctx,images}=imageHarness();const p=ctx.loadCanvasImage('a');assert.equal(ctx.loadCanvasImage('a'),p);assert.equal(images.length,1);
   images[0].onerror();assert.equal(await p,null);const retry=ctx.loadCanvasImage('a');assert.equal(images.length,2);images[1].onload();assert.equal(await retry,images[1]);assert.equal(await ctx.loadCanvasImage('a'),images[1]);assert.equal(images.length,2);
