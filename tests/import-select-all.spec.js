@@ -55,6 +55,42 @@ async function openPreview(page,raw){
   return original;
 }
 
+test('import preview wraps Tab at the current enabled actions and skips filtered rows',async({page})=>{
+  await openPreview(page,'25,133,201');
+  const scope=page.locator('#import-scope');
+  const confirm=page.locator('#import-confirm-btn');
+  const back=page.locator('#import-step2 .bghost');
+  const rows=page.locator('.import-preview-row:visible input:enabled');
+  await expect(confirm).toBeDisabled();
+  await expect(page.locator('#import-summary')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(scope).toBeFocused();
+
+  await scope.selectOption('201');
+  await rows.first().check();
+  await expect(confirm).toBeEnabled();
+  await scope.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(scope).toBeFocused();
+
+  await rows.first().focus();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(rows.first()).toBeFocused();
+  await scope.selectOption('selected');
+  await expect(rows).toHaveCount(1);
+  await rows.first().focus();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#import-modal')).toBeHidden();
+});
+
 test('number review shows exact shiny art, single size and distinct unmatched numbers',async({page})=>{
   const before=await openPreview(page,'466&shiny&xxs,9999,9999');
   const costume=page.locator('.import-preview-row').filter({hasText:'Spark motif'});
