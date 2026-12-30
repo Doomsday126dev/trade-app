@@ -15774,15 +15774,19 @@ function openModal(id,options={}){
     if(ev.key==='Escape'){if(id==='settings-modal'&&settingsDetailIsOpenOnMobile()){showSettingsSectionList();return;}if(id==='trainer-organizer-modal')closeTrainerOrganizer();else closeModal(id);return;}
     if(ev.key!=='Tab')return;
     const nodes=candidates();
-    const focusables=id==='import-modal'?[]:[...nodes].filter(eligible);
-    if(id==='import-modal'){
-      // A preview can contain thousands of checkboxes. Only its boundaries
-      // and the active control matter for wrapping the native tab order.
-      let start=0,end=nodes.length-1;
-      while(start<=end&&!eligible(nodes[start]))start++;
-      while(end>start&&!eligible(nodes[end]))end--;
-      if(start<=end)focusables.push(nodes[start]);
-      if(end>start)focusables.push(nodes[end]);
+    const preview=id==='import-modal'&&m.classList.contains('show-preview');
+    const focusables=preview?[]:[...nodes].filter(eligible);
+    if(preview){
+      // WebKit can skip every checkbox and button on Tab. Stop at the next
+      // eligible control instead of measuring all rows in a large preview.
+      const step=ev.shiftKey?-1:1;
+      let index=Array.prototype.indexOf.call(nodes,document.activeElement);
+      if(index<0&&ev.shiftKey)index=0;
+      for(let count=0;count<nodes.length;count++){
+        index=(index+step+nodes.length)%nodes.length;
+        if(!eligible(nodes[index]))continue;
+        ev.preventDefault();nodes[index].focus();return;
+      }
     }
     if(!focusables.length){
       ev.preventDefault();
@@ -15799,13 +15803,8 @@ function openModal(id,options={}){
       ev.preventDefault();available[next].focus();return;
     }
     const first=focusables[0],last=focusables[focusables.length-1];
-    if(ev.shiftKey){
-      const active=document.activeElement;
-      const inOrder=id==='import-modal'
-        ?Array.prototype.includes.call(nodes,active)&&eligible(active)
-        :focusables.includes(active);
-      if(active===first||!inOrder){last.focus();ev.preventDefault();}
-    }else if(document.activeElement===last||!m.contains(document.activeElement)){first.focus();ev.preventDefault();}
+    if(ev.shiftKey&&(document.activeElement===first||!focusables.includes(document.activeElement))){last.focus();ev.preventDefault();}
+    else if(!ev.shiftKey&&(document.activeElement===last||!m.contains(document.activeElement))){first.focus();ev.preventDefault();}
   };
   document.addEventListener('keydown',_modalKeyHandler);
 }
