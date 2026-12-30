@@ -4,6 +4,21 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/domain/backgroundPers
 const{createRepository}=ctx.BackgroundRepository;
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};}
 function fixture(protocol,readHead){const map=new Map(),storage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};const open=()=>createRepository({uid:'owner',token:'bgs_'+'a'.repeat(32),protocol,readHead,storage,currentSession:()=>({uid:'owner',generation:1})});return{open,map};}
+test('pending eligibility follows the live journal through failed writes and recovery',async()=>{
+ const attempt=deferred();
+ const f=fixture({validate(){},read:async()=>[],save:()=>attempt.promise},async()=>0);
+ const repo=f.open();
+ assert.equal(repo.hasPending(),false);
+ const write=repo.replace([{note:'pending'}]);
+ assert.equal(repo.hasPending(),true);
+ attempt.resolve({ok:false,code:'offline'});
+ await write;
+ assert.equal(repo.hasPending(),true);
+ assert.equal(f.open().hasPending(),true);
+ await repo.keepRemote();
+ assert.equal(repo.hasPending(),false);
+ assert.equal(f.open().hasPending(),false);
+});
 test('late hydration cannot erase a durable pending edit after an uncertain save',async()=>{
  const old=deferred(),save=deferred();let heads=0;const protocol={validate(){},read:async()=>[{note:'cloud'}],save:()=>save.promise};
  const f=fixture(protocol,()=>++heads===1?old.promise:Promise.resolve(0)),repo=f.open();const hydration=repo.hydrate(),write=repo.replace([{note:'new local note'}]);
