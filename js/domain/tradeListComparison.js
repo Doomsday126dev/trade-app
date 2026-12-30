@@ -165,7 +165,7 @@
       const skipChanges=!available&&options.skipUnavailableChanges===true||
         copyEntriesOnly&&validCopyRows(member.entries)&&validCopyRows(member.previous??undefined);
       const changes=skipChanges?null:wantsChanges(member.entries,member.previous??null,options);
-      if(available)for(const raw of member.entries||[]){
+      if(available&&options.membersOnly!==true)for(const raw of member.entries||[]){
         if(raw.intent!=='lf'||scope==='top'&&raw.p!=='H')continue;
         if(scope==='new'&&!changes.changed.includes(raw)||scope==='newTop'&&!changes.newTop.includes(raw))continue;
         const entry={...raw,backgroundId:raw.isBackgroundV2===true?raw.backgroundId:''},key=wantedIntentKey(entry,options)+'|'+JSON.stringify(entry.note||'');

@@ -108,6 +108,22 @@ test('only projected trainer views skip changes for excluded members',()=>{
   assert.throws(()=>groupWants([expired],{now,nameKey:()=>{throw failure;}}),error=>error===failure);
   assert.throws(()=>groupWants([{...expired,entries:[null]}],{now}),{name:'TypeError'});
 });
+test('group overview can keep member changes without building aggregate wants',()=>{
+  const members=[
+    member('Alice',{previous:[entry({p:'L'})]}),
+    member('Bob',{previous:[entry()]}),
+    member('Cora',{fetchedAt:now-300001,previous:[]})
+  ];
+  const full=groupWants(members,{now});
+  const summary=groupWants(members,{now,membersOnly:true});
+  assert.deepEqual(summary.members,full.members);
+  assert.equal(summary.members[0].changes.updated,true);
+  assert.equal(summary.members[1].changes.updated,false);
+  assert.equal(summary.members[2].status,'stale');
+  assert.equal(summary.entries.length,0);
+  assert.equal(full.entries.length,1);
+  assert.equal(full.entries[0].members.length,2);
+});
 test('aggregate preserves exact variants and trainer attribution, excludes FT and inactive BG',()=>{
   const result=groupWants([member('A',{entries:[entry(),entry({shiny:true}),entry({intent:'ft',name:'Mewtwo'})]}),member('B',{entries:[entry({p:'M',backgroundId:'old-test-bg'})]})],{now});
   assert.equal(result.entries.length,2);assert.equal(result.entries[0].members.length,2);assert.equal(result.entries[0].backgroundId,'');
