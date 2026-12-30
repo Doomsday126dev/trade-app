@@ -17984,8 +17984,35 @@ function renderShareView(username,type,intent){
   wantsView.sharedHeader();
   if(shareBrowsing?.owner!==cur||shareBrowsing?.username!==username)shareBrowsing={owner:cur,username,q:'',priority:'all'};
   wantsView.attachBrowse({state:shareBrowsing,rows:list,render:rows=>renderSignedShareSections(username,type,rows),
+    foldSections:createSignedShareFold(username,type),
     compare:cur&&cur!==username?openActiveShareComparison:null});
   if(_activeTradeMatch?.them===username)renderTradeMatchModal();
+}
+function createSignedShareFold(username,type){
+  const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
+  const current=()=>owner===cur&&uid===auth?.currentUser?.uid&&generation===_sessionTransientGeneration&&
+    _activeShareView?.username===username&&_activeShareView?.type===type&&!_activeShareView.notice;
+  return (keys,collapse)=>{
+    const out=document.getElementById('share-list-out'),sections=out?._recipientWants;
+    if(!current()||sections?.key!==JSON.stringify([username,type]))return;
+    const previous=new Set(sections.collapsed);
+    for(const key of keys){
+      if(collapse)sections.collapsed.add(key);else sections.collapsed.delete(key);
+    }
+    renderShareView(username,type);
+    if(!current()||out._recipientWants!==sections)return;
+    // A fresh list can lose a section. The first click always applies, but
+    // subsequent clicks would have skipped sections no longer on screen.
+    const visible=new Map([...out.querySelectorAll('[data-want-section]')].map(node=>[node.dataset.wantSection,node]));
+    let target;
+    for(const key of keys){
+      if(visible.has(key))target=visible.get(key);
+      else if(key!==keys[0]){
+        if(previous.has(key))sections.collapsed.add(key);else sections.collapsed.delete(key);
+      }
+    }
+    wantsView.focusSharedSection(target,-1);
+  };
 }
 function renderSignedShareSections(username,type,list){
   // Body — render in same style as user-str-block

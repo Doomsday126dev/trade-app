@@ -246,6 +246,53 @@ test('recipient commands retain exact protection through collapse, special group
   expect(await page.evaluate(()=>JSON.stringify(productDeclarations().entries))).toEqual(before);
 });
 
+test('signed Fold All redraws once and focuses the last current section',async({page})=>{
+  await require('./helpers/ui-review-fixture.cjs').installReviewFixture(page);
+  await page.evaluate(()=>{
+    managedSessionCache.activate({uid:auth.currentUser.uid,username:cur});saveLocal(allData);
+    const declarations=publicSharePublicationDomain.publicDeclarations([
+      {name:'Pikachu',p:'H'},{name:'Eevee',p:'M'},{name:'Bulbasaur',p:'L'}
+    ].map(row=>({intent:'lf',category:'wishlist',note:'batch',...row})));
+    loadPublicShareData=async username=>{
+      const snapshot={version:2,username,profile:{},publishedListTypes:[...PUBLIC_SHARE_TYPES],
+        lists:{wishlist:{},gmax:{},dynamax:{},costumes:{}},declarations,declarationCount:declarations.length};
+      if(!applyPublicShareSnapshot(selectedTrainerData(username),snapshot))throw Error('Invalid fixture');
+      allData=runtimeDataWithSelectedTrainer(allData);
+      return{ok:true,username,snapshot};
+    };
+  });
+  await page.locator('#nav-find').click();
+  const input=page.locator('#find-trainer-input');await input.fill('Blair');await input.press('Enter');
+  const search=page.locator('#aw-find'),filter=page.locator('#aw-browse .aw-filter');
+  const fold=page.locator('#aw-browse .order-open'),out=page.locator('#share-list-out');
+  const toggles=out.locator('.share-section-toggle');
+  await search.fill('batch');
+  await filter.selectOption('EVERYDAY');
+  await expect(toggles).toHaveCount(3);
+  await toggles.first().click();
+  await expect(toggles.first()).toHaveAttribute('aria-expanded','false');
+  await out.evaluate(host=>{
+    window.__signedFoldDraws=0;
+    window.__previousFold=document.querySelector('#aw-browse .order-open');
+    new MutationObserver(changes=>{
+      for(const change of changes){
+        if([...change.addedNodes].some(node=>node.matches?.('.share-section')))window.__signedFoldDraws++;
+      }
+    }).observe(host,{childList:true});
+  });
+  await fold.press('Enter');
+  await expect(out.locator('.share-section-toggle[aria-expanded="false"]')).toHaveCount(3);
+  await expect(toggles.last()).toBeFocused();
+  await page.evaluate(()=>window.__previousFold.click());
+  expect(await page.evaluate(()=>window.__signedFoldDraws)).toBe(1);
+  await fold.press('Space');
+  await expect(out.locator('.share-section-toggle[aria-expanded="true"]')).toHaveCount(3);
+  await expect(toggles.last()).toBeFocused();
+  await expect(search).toHaveValue('batch');
+  await expect(filter).toHaveValue('EVERYDAY');
+  expect(await page.evaluate(()=>window.__signedFoldDraws)).toBe(2);
+});
+
 test('native clipboard availability and actual local text and verified-link copying',async({page,context,browserName,browser},testInfo)=>{
   await installShareApplication(page);
   if(browserName==='chromium')await context.grantPermissions(['clipboard-read','clipboard-write']);
