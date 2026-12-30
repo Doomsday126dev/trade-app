@@ -8261,7 +8261,7 @@ function renderTrainerGroups(history){
     const now=Date.now();
     // A backwards clock adjustment can revive an excluded share.
     const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
-      now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+      now,membersOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
     });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
