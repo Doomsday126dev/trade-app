@@ -255,15 +255,19 @@
       if(new Set(ids).size!==ids.length)throw new TypeError('Recovery candidate review contains duplicate IDs');
       const expected=[...ids].sort(),db=await database(),transaction=writeTransaction(db,'recoveryCandidates'),done=transactionDone(transaction),store=transaction.objectStore('recoveryCandidates'),index=store.index('ownerUid'),range=global.IDBKeyRange?.only?global.IDBKeyRange.only(owner):owner;
       try{
-        const records=await requestResult(index.getAll(range)),unresolved=records.filter(item=>item.resolved!==true),actual=unresolved.map(item=>item.candidateId).sort();
+        let records=await requestResult(index.getAll(range)),unresolved=records.filter(item=>item.resolved!==true);
+        const actual=unresolved.map(item=>item.candidateId).sort();
         requireWritable();
         if(actual.length!==expected.length||actual.some((id,index)=>id!==expected[index]))throw Object.assign(new Error('Recovery candidate set changed before review'),{code:'account-sync/recovery-review-changed'});
         // A scoped review must still see the entire set that was checked,
         // and may write only the one record the user actually reviewed.
-        const reviewed=only===undefined?unresolved:unresolved.filter(record=>record.candidateId===only);
+        let reviewed=only===undefined?unresolved:unresolved.filter(record=>record.candidateId===only);
         if(!reviewed.length||(only!==undefined&&confirm?.(unresolved)!==true))throw Object.assign(new Error('The reviewed entry changed'),{code:'account-sync/recovery-review-changed'});
         const time=Number(now());for(const record of reviewed)store.put({...record,resolved:true,resolvedAt:time});
-        await done;return reviewed.length;
+        // The queued writes no longer need the detached candidate records.
+        const count=reviewed.length;
+        records=null;unresolved=null;reviewed=null;
+        await done;return count;
       }catch(error){try{transaction.abort();}catch{}await done.catch(()=>{});throw error;}
     }
     async function snapshot(){
