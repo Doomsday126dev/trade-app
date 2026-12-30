@@ -752,11 +752,11 @@ test('a temporary read failure keeps the exact variant and cannot announce it as
 test('Who wants this recovers from an interrupted batch without showing missing variants or an empty result as certain',async({page})=>{
   await fixture(page);
   await page.evaluate(()=>{
-    const current=ensureFavoriteShareSessionCache(),hydrate=current.hydrate;
+    const current=ensureFavoriteShareSessionCache();
     let fail=true;
-    ensureFavoriteShareSessionCache=()=>({...current,hydrate(...args){
+    ensureFavoriteShareSessionCache=()=>({...current,hydrateForDisplay(...args){
       if(fail){fail=false;throw new Error('fixture interruption');}
-      return hydrate(...args);
+      return current.hydrateForDisplay(...args);
     }});
   });
   await page.getByRole('tab',{name:'Who wants this?',exact:true}).click();
