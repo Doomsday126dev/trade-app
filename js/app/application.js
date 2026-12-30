@@ -17571,8 +17571,10 @@ function productTextRowsFor(entries){
   }));
 }
 async function exportMyListMarkdown({isCurrent=()=>true,expected}={}){
-  const entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
+  let entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
   const text=productMarkdownText(entries);
+  // The clipboard can stay pending after Share closes. Only the text is needed now.
+  entries=null;
   if(expected!==undefined&&text!==expected){refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;}
   try{await copyText(text,{isCurrent});if(isCurrent())toast(i18nCore.t('export.markdownCopied'));}
   catch{if(isCurrent())toast(i18nCore.t('strings.copyFailed'));}
