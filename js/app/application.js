@@ -6310,7 +6310,7 @@ function accountSyncEncodedPriority(values={}){
 }
 function applyAccountSyncCanonicalEntities(entities){
   if(accountSyncProjectionApplying||!managedAccountSyncRuntime?.projectionReady||managedAccountSyncRuntime.ownerUid!==auth?.currentUser?.uid)return false;
-  const projected=accountSyncProduct.projectTradeEntities({entities,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
+  const projected=accountSyncProduct.projectOwnerTradeEntities({entities,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
   if(projected.unresolved.length){
     accountSyncMigrationState='blocked';
     accountSyncUiState=Object.freeze({...accountSyncUiState,state:'sync-error',projectionReady:false,controllerHealthy:false,lastError:'account-sync/catalog-projection-unresolved',lastErrorCategory:'canonical'});
