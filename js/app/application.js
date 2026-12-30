@@ -1869,7 +1869,10 @@ function setCombinedSize(value){
   document.getElementById('combined-xxl').checked=value==='xxl';
   document.getElementById('combined-xxs').checked=value==='xxs';
   refreshCombinedSize();
-  // Size alone cannot change a saved ordinary want's identity. Keep the full
+  refreshSavedWantPreferences();
+}
+function refreshSavedWantPreferences(){
+  // Size and Lucky cannot change a saved ordinary want's identity. Keep the full
   // summary for new, ambiguous or stale drafts and for other catalog lanes.
   const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
   const host=document.getElementById('combined-identity'),field=document.getElementById('combined-name-field');
@@ -6245,7 +6248,7 @@ function resolveLegacyFavoriteIdentity(displayName,expectedTargetUid=''){
   if(!targetUid||expectedTargetUid&&targetUid!==expectedTargetUid)return null;
   return Object.freeze({targetUid,canonicalTrainerName});
 }
-async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true}={}){
+async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true,signal}={}){
   if(allowIncidentResolver&&window.PogoDomain?.favoriteCapabilities?.resolverEnabled===true){
     if(!favoriteIdentityResolverSession?.current()){
       const user=auth?.currentUser,generation=_sessionTransientGeneration,username=cur;
@@ -6253,7 +6256,7 @@ async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='
       const client=window.PogoServices.favoriteResolverClient.createFavoriteResolverClient({auth,appCheckReady:firebaseAppCheckReady,loadAppCheckSdk:loadFirebaseAppCheckSdk,enabled:true,sessionCurrent:current});
       favoriteIdentityResolverSession={current,queue:window.PogoServices.favoriteResolverClient.createSessionIdentityQueue({resolve:handles=>client.resolve(handles),sessionCurrent:current})};
     }
-    const row=await favoriteIdentityResolverSession.queue.resolve(displayName);
+    const row=await favoriteIdentityResolverSession.queue.resolve(displayName,signal);
     return row.status==='resolved'&&(!expectedTargetUid||row.targetUid===expectedTargetUid)?Object.freeze({targetUid:row.targetUid,canonicalTrainerName:row.canonicalHandle}):null;
   }
   return PROVIDER_CAPABILITIES.providerPublicReadSupport
@@ -16622,7 +16625,7 @@ function _safeTransferCurrentBinding(){
 async function _safeTransferReadPublicShare(member,options={}){
   if(!member.targetUid)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(member.displayName,options));
   let identity;
-  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid);}
+  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid,{signal:options.signal});}
   catch(error){return{ok:false,error:{code:String(error?.code||'favorite-identity/unavailable')}};}
   if(!identity)return{ok:false,error:{code:'favorite-identity/not-found'}};
   if(!PROVIDER_CAPABILITIES.providerPublicReadSupport)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(identity.canonicalTrainerName,options));
@@ -18025,8 +18028,35 @@ function renderShareView(username,type,intent){
   wantsView.sharedHeader();
   if(shareBrowsing?.owner!==cur||shareBrowsing?.username!==username)shareBrowsing={owner:cur,username,q:'',priority:'all'};
   wantsView.attachBrowse({state:shareBrowsing,rows:list,render:rows=>renderSignedShareSections(username,type,rows),
+    foldSections:createSignedShareFold(username,type),
     compare:cur&&cur!==username?openActiveShareComparison:null});
   if(_activeTradeMatch?.them===username)renderTradeMatchModal();
+}
+function createSignedShareFold(username,type){
+  const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
+  const current=()=>owner===cur&&uid===auth?.currentUser?.uid&&generation===_sessionTransientGeneration&&
+    _activeShareView?.username===username&&_activeShareView?.type===type&&!_activeShareView.notice;
+  return (keys,collapse)=>{
+    const out=document.getElementById('share-list-out'),sections=out?._recipientWants;
+    if(!current()||sections?.key!==JSON.stringify([username,type]))return;
+    const previous=new Set(sections.collapsed);
+    for(const key of keys){
+      if(collapse)sections.collapsed.add(key);else sections.collapsed.delete(key);
+    }
+    renderShareView(username,type);
+    if(!current()||out._recipientWants!==sections)return;
+    // A fresh list can lose a section. The first click always applies, but
+    // subsequent clicks would have skipped sections no longer on screen.
+    const visible=new Map([...out.querySelectorAll('[data-want-section]')].map(node=>[node.dataset.wantSection,node]));
+    let target;
+    for(const key of keys){
+      if(visible.has(key))target=visible.get(key);
+      else if(key!==keys[0]){
+        if(previous.has(key))sections.collapsed.add(key);else sections.collapsed.delete(key);
+      }
+    }
+    wantsView.focusSharedSection(target,-1);
+  };
 }
 function renderSignedShareSections(username,type,list){
   // Body — render in same style as user-str-block

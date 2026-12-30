@@ -418,6 +418,62 @@ test('copy checks reuse only an unchanged catalog and re-read in-place identity 
   }
 });
 
+test('clearing during copy drops unstarted identity reads and a fresh retry still revalidates',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const window={},batches=[],reads=[];
+  let release,copies=0;
+  const context=vm.createContext({
+    window,AbortSignal,PROVIDER_CAPABILITIES:{providerPublicReadSupport:false},
+    resolveBackgroundConsumerResult:result=>result,
+    managedPublicShareRepository:{readFresh:async(name,options)=>{
+      if(options.signal.aborted)return{ok:false,error:{code:'firebase/server-read-cancelled'}};
+      reads.push(name);
+      return fresh({ok:true,value:{version:1,username:name,lists:{wishlist:{Pikachu:'H'}}}},options.operationId);
+    }}
+  });
+  vm.runInContext(readFileSync(path.join(root,'js/services/favoriteResolverClient.js'),'utf8'),context);
+  window.PogoDomain={favoriteCapabilities:{resolverEnabled:true}};
+  const queue=window.PogoServices.favoriteResolverClient.createSessionIdentityQueue({
+    sessionCurrent:()=>true,
+    resolve:async handles=>{
+      batches.push(handles.length);
+      if(batches.length===3)await new Promise(resolve=>{release=resolve;});
+      return handles.map(handle=>({handle,status:'resolved',targetUid:'uid-'+handle,canonicalHandle:handle}));
+    }
+  });
+  context.favoriteIdentityResolverSession={current:()=>true,queue};
+  const read=vm.runInContext([
+    appFunction('resolveFavoriteIdentityForSession'),appFunction('_safeTransferReadPublicShare'),
+    '_safeTransferReadPublicShare'
+  ].join('\n'),context);
+  const names=Array.from({length:100},(_,i)=>'Trainer'+i);
+  const fixture=controllerFixture({
+    revalidateBeforeCopy:true,copy:async()=>{copies++;},
+    loader:async(_request,operation)=>{
+      const results=await Promise.all(names.map((displayName,i)=>read(
+        {displayName,targetUid:'uid-'+displayName},{...operation,operationId:String(i)}
+      )));
+      if(!operation.signal.aborted)assert.ok(results.every(result=>result.ok));
+      return snapshot([source('trainer-a',[{intent:'lf',category:'wishlist',name:'Pikachu'}])]);
+    }
+  });
+  const request={binding:plain(fixture.qualified.binding),selection};
+  await fixture.controller.start(request);
+  const pending=fixture.controller.copyPart(0);
+  await new Promise(setImmediate);
+  fixture.controller.invalidate('selection_changed');
+  release();
+  assert.equal((await pending).status,'stale');
+  assert.deepEqual(batches,[50,50,50]);
+  assert.equal(reads.length,100);
+  assert.equal(copies,0);
+  await fixture.controller.start(request);
+  assert.equal((await fixture.controller.copyPart(0)).status,'copied');
+  assert.deepEqual(batches,[50,50,50,50,50,50,50]);
+  assert.equal(reads.length,300);
+  assert.equal(copies,1);
+});
+
 test('production integration uses literal reviewed enablement and shared cancellable copyText',()=>{
   const application=readFileSync(path.join(root,'js/app/application.js'),'utf8');
   assert.match(application,/const SAFE_TRANSFER_GENERATION_ENABLED=true/);
