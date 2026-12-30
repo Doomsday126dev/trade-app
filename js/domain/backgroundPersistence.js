@@ -137,12 +137,12 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
  }
  return Object.freeze({
   snapshot:()=>copy(state),
-  hasPending:()=>!!state.pending,
   validate(entries){check();return protocol.validate(entries);},
   async hydrate(){check();if(state.pending)return{ok:false,code:'pending-intent'};const version=mutationVersion,generation=++hydrationGeneration;const head=await readHead();check();const rows=head?await protocol.read('r'+head):[];check();if(state.pending)return{ok:false,code:'pending-intent'};if(version!==mutationVersion||generation!==hydrationGeneration||head<state.head)return{ok:false,code:'stale-hydration'};state={head,entries:rows,pending:null};persist();return{ok:true};},
   async replace(entries,{operationId}={}){check();if(operationId!==undefined&&!/^[a-zA-Z0-9_-]{1,80}$/.test(operationId))throw Error('invalid-operation-id');if(state.pending)throw Error('pending-intent');protocol.validate(entries);state.pending={base:state.head,entries:copy(entries),...(protocol.operationIds?{opId:operationId||globalThis.crypto.randomUUID()}:{})};persist();return flush();},flush,
   exportData({includePending=false}={}){check();return JSON.stringify({schemaVersion:1,backgroundRequests:includePending&&state.pending?state.pending.entries:state.entries});},
   async keepRemote(){check();if(saving)return{ok:false,code:'save-in-flight'};const version=mutationVersion;const head=await readHead();check();const entries=head?await protocol.read('r'+head):[];check();if(saving||version!==mutationVersion||head<state.head)return{ok:false,code:'state-changed'};state={head,entries,pending:null};persist();return{ok:true};},
+  hasPending:()=>!!state.pending,
   previewImport(text){
    const rows=mergedImport(text);
    protocol.validate(rows);
