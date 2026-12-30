@@ -94,8 +94,8 @@
     function ensure(handles){return serialize(async()=>{
       current();if(!Array.isArray(handles)||!handles.length||handles.length>CAPACITY||handles.some(handle=>!validHandle(handle))||new Set(handles).size!==handles.length)throw failure('favorite/request-invalid');
       const previous=await snapshot(),byHandle=new Map(previous.rows.map(row=>[row.handle,{...row}])),rows=[];
-      const operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
-      const operationById=new Map(operations.map(record=>[record.operationId,record]));
+      let operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
+      let operationById=new Map(operations.map(record=>[record.operationId,record]));
       const newHandles=handles.filter(handle=>!controller.activeEntities('favorite').some(entity=>entity.values.displayName===handle));
       if(newHandles.length>previous.remaining)throw failure('favorite/capacity-exceeded');
       for(const handle of handles){
@@ -119,6 +119,8 @@
         }
         rows.push(row);
       }
+      operations=null;
+      operationById=null;
       const result=await processRows(rows,{explicit:true});await prune();return result;
     });}
     function retry(handles){return serialize(async()=>{const rows=await read();return processRows(rows.filter(row=>!handles||handles.includes(row.handle)));});}
