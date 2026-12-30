@@ -501,7 +501,12 @@ function foldWants(){
 }
 function specialOrderSnapshot(){
   const entries=productDeclarations().entries.filter(priorityValueDomain.isSpecialTradeWant);
-  return JSON.stringify(entries.map(e=>[e,e.isBackgroundV2?e.revision:combinedSourceEntity(e)?.revision]));
+  // Index only this snapshot. A later save check must see the current revisions.
+  const byId=entries.length>=512?new Map():null;
+  if(byId)for(const entity of accountSyncCanonicalEntities){
+    if(!entity.deleted&&!byId.has(entity.entityId))byId.set(entity.entityId,entity);
+  }
+  return JSON.stringify(entries.map(e=>[e,e.isBackgroundV2?e.revision:combinedSourceEntity(e,byId)?.revision]));
 }
 function openSpecialOrder(restored=null){
   if(document.getElementById('special-order'))return false;
@@ -1150,7 +1155,12 @@ function removeSelectedWants(opener){
 function selectAllMatchingWants(){
   if(wantsRemovalBusy)return;
   const query=normalizeAcText(document.getElementById('combined-filter')?.value||'');
-  for(const group of combinedGroups()){
+  const model=productDeclarations();
+  if(!query&&wantsPriorityFilter==='ALL'&&!Array.isArray(allData.users?.[cur]?.publicDeclarations)&&model.entries.every(entry=>entry.declarationKey&&entry.mirror!==true&&(entry.qty??1)===1)){
+    for(const item of model.entries)combinedSelection.add(productSelectionKey(item));
+    wantsSelectionMode=true;renderMyList();return;
+  }
+  for(const group of combinedGroups(model)){
     const entry=group[0];
     if(!priorityValueDomain.tradeFilter(entry,wantsPriorityFilter))continue;
     if(query&&!combinedSearchText(entry).includes(query))continue;
@@ -1214,7 +1224,24 @@ async function removeWantsGroups(keys,opener){
     }
   }
 }
-function refreshCombinedSearch(model=productDeclarations()){
+function needsClosedSearchProjection(){
+  // An enrolled store can reject the current session or an unknown catalogue
+  // entry. Keep those checks and the original handling of malformed rows.
+  if(!backgroundExportCatalog||backgroundV2PrototypeAdapter?.testOnly===true)return true;
+  const profile=allData.users?.[cur],managed=profile?.intentDeclarations,board=profile?.specialTradeBoard?.lf;
+  if(Array.isArray(profile?.publicDeclarations))return true;
+  const nonScalar=value=>value!=null&&typeof value!=='string'&&typeof value!=='number'&&typeof value!=='boolean';
+  const unexpected=row=>!row||typeof row!=='object'||Object.values(row).some(nonScalar);
+  if(Array.isArray(managed)){
+    for(const row of managed)if(unexpected(row))return true;
+  }
+  if(board&&(!Array.isArray(board)||board.some(unexpected)))return true;
+  return OWNED_MY_LIST_TYPES.some(type=>Object.values(allData[type]?.[cur]||{}).some(nonScalar));
+}
+function refreshCombinedSearch(model){
+  if(model===undefined&&(combinedSelection.size||document.getElementById('wants-combine')?.open||needsClosedSearchProjection())){
+    model=productDeclarations();
+  }
   const selected=combinedSelection.size?model.entries.filter(entry=>combinedSelection.has(productSelectionKey(entry))):[];
   const toolbar=document.getElementById('wants-selection-tools');
   toolbar.hidden=!wantsSelectionMode&&!selected.length;
@@ -2312,12 +2339,14 @@ async function removeClarifiedOriginal(){
     renderMyList();closeModal('combined-editor-modal');
   }catch{if(clarificationSessionCurrent(draft))clarificationMessage('failed');}finally{if(clarificationSessionCurrent(draft))button.disabled=false;}
 }
-function combinedSourceEntity(entry){
-  const ref=entry.ref;if(!ref)return null;if(ref.managed)return accountSyncCanonicalEntities.find(e=>e.entityId===ref.entityId&&!e.deleted);
+function combinedSourceEntity(entry,byId){
+  // Array.map also supplies an index as the second argument.
+  const ref=entry.ref;if(!ref)return null;
+  if(ref.managed)return byId instanceof Map?byId.get(ref.entityId):accountSyncCanonicalEntities.find(e=>e.entityId===ref.entityId&&!e.deleted);
   const catalog=accountSyncCatalogIdentity(ref?.type||'wishlist',entry.name,entry);if(!catalog)return null;
   const identity={surface:ref.surface,lane:ref.surface==='special-board'?(entry.intent==='lf'?'looking-for':'for-trade'):ref.type,catalogId:catalog.catalogId};
   const id=accountSyncModel.tradeEntryId(identity);
-  return accountSyncCanonicalEntities.find(e=>e.entityId===id&&!e.deleted);
+  return byId instanceof Map?byId.get(id):accountSyncCanonicalEntities.find(e=>e.entityId===id&&!e.deleted);
 }
 // The editor keeps its inputs mounted while the user checks an earlier
 // change or confirms removal. Neither decision submits the underlying form.
@@ -3411,8 +3440,7 @@ function queueSync(path,data){
     toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);
     return false;
   }
-  showSyncDot(true);
-  refreshSyncUi();
+  showSyncDot(true,{verifyReceipt:true});
   if(firebaseAuthConfigured()&&auth&&!auth.currentUser)warnLocalOnlyMode();
   clearTimeout(syncFlushTimer);
   syncFlushTimer=setTimeout(flushSyncQueue,250);
@@ -3453,8 +3481,7 @@ function queueMyListUpdate(type,u,patch){
     syncQueue=previousQueue;
     return Object.freeze({ok:false,status:'persistence_failed',changed,errorCode:saved.error?.code||'storage/queue-save-failed'});
   }
-  showSyncDot(true);
-  refreshSyncUi();
+  showSyncDot(true,{verifyReceipt:true});
   clearTimeout(syncFlushTimer);
   syncFlushTimer=setTimeout(flushSyncQueue,250);
   return Object.freeze({ok:true,status:'queued',changed});
@@ -3547,11 +3574,19 @@ async function flushSyncQueue(){
     toast(i18nCore.t('storage.editsDidNotSync',{count:i18nCore.formatNumber(permanentDrops)}),5000);
   }
   saveSyncQueue();
-  if(!Object.keys(syncQueue).length)showSyncDot(false);
-  else syncFlushTimer=setTimeout(flushSyncQueue,5000);
+  if(!Object.keys(syncQueue).length){
+    showSyncDot(false);
+    // The dot already refreshed the UI. Keep the extra receipt check for account sync.
+    if(!accountSyncUiState?.eligible)return;
+  }else syncFlushTimer=setTimeout(flushSyncQueue,5000);
   refreshSyncUi();
 }
-function showSyncDot(show){document.getElementById('sqd')?.classList.toggle('show',show);refreshSyncUi();}
+function showSyncDot(show,{verifyReceipt=false}={}){
+  document.getElementById('sqd')?.classList.toggle('show',show);
+  refreshSyncUi();
+  // A pending local receipt can need a second journal check after enqueue.
+  if(verifyReceipt&&accountSyncUiState?.eligible&&document.getElementById('want-local-note'))refreshSyncUi();
+}
 window.addEventListener('online',()=>{
   reportGoogleLink({refresh:true});
   if(fbOn)flushSyncQueue();managedAccountSyncRuntime?.controller?.drain?.();
@@ -5481,7 +5516,7 @@ function renderOwnerShareRepublishNotice(){
   el.classList.add('visible');
   el.innerHTML=`<div class="owner-share-notice-copy"><div class="owner-share-notice-title">${escHtml(i18nCore.t('share.ownerTitle'))}</div><div class="owner-share-notice-body">${escHtml(i18nCore.t(ownerShareNoticeKey(state.status)))} ${escHtml(i18nCore.t('share.ownerPrivateSafe'))}</div></div><button class="bsave" onclick="republishOwnPublicShare()" ${state.busy?'disabled':''}>${escHtml(i18nCore.t(state.busy?'share.ownerRepublishing':'share.ownerRepublishAction'))}</button>`;
 }
-async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrationToken){
+async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrationToken,deferOwned=false){
   if(!token||token!==activePublicShareHydrationToken||!publicShareSessionMatches(token.username)||managedPublicSharePublication.snapshot().surfaces.profile!=='loaded')return{ok:false,status:'not_ready'};
   const readiness=managedPublicSharePublication.authorize(token,'explicit_share');
   if(!readiness.ok)return readiness;
@@ -5490,12 +5525,17 @@ async function inspectOwnPublicShareAfterHydration(token=activePublicShareHydrat
   // A confirmed write, a new inspection or a session change supersedes this
   // lookup. The notice and the copy action must use the same observation.
   const epoch=++publicLinkConfirmationEpoch;
+  const current=()=>epoch===publicLinkConfirmationEpoch&&token===activePublicShareHydrationToken&&publicShareSessionMatches(token.username)&&
+    (provider?providerPublicProjectionSessionMatches(provider):!providerOnlyIdentityActive());
+  if(deferOwned&&!provider){
+    // A single packet can notify several owned surfaces in the same turn.
+    await Promise.resolve();
+    if(!current())return{ok:false,status:'stale'};
+  }
   let result;
   try{
     result=provider?await ensureProviderPublicShareClient().read(token.username):await managedPublicShareRepository.read(token.username);
   }catch{result={ok:false};}
-  const current=()=>epoch===publicLinkConfirmationEpoch&&token===activePublicShareHydrationToken&&publicShareSessionMatches(token.username)&&
-    (provider?providerPublicProjectionSessionMatches(provider):!providerOnlyIdentityActive());
   if(!current())return{ok:false,status:'stale'};
   const snapshot=provider?result?.snapshot:result?.value;
   // A deleted projection alone does not establish the owner's intent. Only
@@ -5940,7 +5980,7 @@ function queueAccountSyncProfileFields(username,profile){
   syncQueue=nextQueue;
   const saved=saveSyncQueue();
   if(!saved.ok){syncQueue=previousQueue;toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);return false;}
-  showSyncDot(true);refreshSyncUi();clearTimeout(syncFlushTimer);syncFlushTimer=setTimeout(flushSyncQueue,250);return true;
+  showSyncDot(true,{verifyReceipt:true});clearTimeout(syncFlushTimer);syncFlushTimer=setTimeout(flushSyncQueue,250);return true;
 }
 function acknowledgeAccountSyncProfileFields(username,fields){
   const name=String(username||''),rootPath=`users/${name}`,rootItem=syncQueue[rootPath];
@@ -6303,15 +6343,18 @@ async function publishAccountSyncProjection(acceptedRows,operation,activity){
     if(currentSession())rememberPublicLinkConfirmation(snapshot,token);
     return result;
   }
-  const projected=accountSyncProduct.projectAcceptedPublicRows({rows:acceptedRows,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
-  if(projected.unresolved.length)throw Object.assign(new Error('Accepted public projection could not be resolved'),{code:'account-sync/public-projection-unresolved'});
-  const source=accountSyncClone(getLocal());
-  for(const type of OWNED_MY_LIST_TYPES){
-    if(!source[type])source[type]={};
-    source[type][username]=accountSyncClone(projected.lists[type]);
-  }
-  source.users[username]={...source.users[username],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
-  const built=publicShareSnapshotForUser(username,source,'owned_list_edit',true);
+  // Release the projected rows and private cache copy before waiting on the network.
+  const built=(()=>{
+    const projected=accountSyncProduct.projectAcceptedPublicRows({rows:acceptedRows,catalogEntryForId:accountSyncCatalogEntryForId,encodePriority:accountSyncEncodedPriority});
+    if(projected.unresolved.length)throw Object.assign(new Error('Accepted public projection could not be resolved'),{code:'account-sync/public-projection-unresolved'});
+    const source=accountSyncClone(getLocal());
+    for(const type of OWNED_MY_LIST_TYPES){
+      if(!source[type])source[type]={};
+      source[type][username]=accountSyncClone(projected.lists[type]);
+    }
+    source.users[username]={...source.users[username],specialOrders:projected.specialOrders,specialTradeBoard:accountSyncClone(projected.board),intentDeclarations:accountSyncClone(projected.intentDeclarations)};
+    return publicShareSnapshotForUser(username,source,'owned_list_edit',true);
+  })();
   if(built.ok&&activity&&Number(activity.updatedAt)>=0)try{
     built.snapshot.profile.lastUpdated=Number(activity.updatedAt);
     const summary={schemaVersion:1,updatedAt:Number(activity.updatedAt),listed:built.snapshot.declarations.length};
@@ -6981,7 +7024,12 @@ function resetShareBrowsing(){
   document.getElementById('aw-browse')?.remove();
   document.querySelector('#share-view .share-match-overview')?.remove();
   const out=document.getElementById('share-list-out');
-  if(out){out.onclick=null;delete out._recipientWants;}
+  if(out){
+    out._browseController?.abort();
+    delete out._browseController;
+    out.onclick=null;
+    delete out._recipientWants;
+  }
   if(_activeTradeMatch)closeTradeMatchModal(false);
 }
 let _publicShareRequestGeneration=0;
@@ -7137,10 +7185,10 @@ function _onOwnedDataSnapshot({surface,path,value}){
       const pendingPublication=flushPendingPublicSharePublication();
       if(typeof pendingPublication?.then==='function'){
         pendingPublication.then(
-          result=>{if(result?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken);},
-          ()=>inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken)
+          result=>{if(result?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true);},
+          ()=>inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true)
         );
-      }else if(pendingPublication?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken);
+      }else if(pendingPublication?.status!=='queued')inspectOwnPublicShareAfterHydration(activePublicShareHydrationToken,true);
     }
   }
   _pathLoadState[path]='loaded';
@@ -7329,7 +7377,14 @@ function publicShareStatusMessageKey(status){
   return'trainer.sharedUnavailable';
 }
 function clearShareViewSubscriptions(){
+  // An unmatched search leaves its Reset button mounted after exit. Its
+  // handler still closes over the rows even after the browse listener stops.
+  const out=_activeShareView?null:document.getElementById('share-list-out');
+  const resetButton=out?.querySelector('[data-aw-reset]');
   resetShareBrowsing();
+  if(resetButton&&!_activeShareView&&out.querySelector('[data-aw-reset]')===resetButton){
+    resetButton.onclick=null;
+  }
   managedListenerLifecycle.clearSelectedTrainer('share_closed');
   clearSelectedTrainerData();
   allData=getLocal();
@@ -9157,7 +9212,7 @@ function renderFavoriteBrowseResults(){
 async function hydrateFavoriteBrowse({force=false,retry=false}={}){
   const store=ensureTrainerHistoryStore(),cache=ensureFavoriteShareSessionCache(),output=document.getElementById('favorite-browse-results');
   if(!store||!cache||!output||!favoriteBrowseState.selected)return;
-  const favorites=store.read().favorites||[],generation=++favoriteBrowseState.generation;favoriteBrowseState.busy=true;favoriteBrowseState.error=false;
+  const favorites=(store.readOrganization?.()??store.read()).favorites||[],generation=++favoriteBrowseState.generation;favoriteBrowseState.busy=true;favoriteBrowseState.error=false;
   if(!favorites.length){favoriteBrowseState.busy=false;renderFavoriteBrowseResults();return;}
   favoriteBrowseState.copySignature=null;
   output.setAttribute('aria-busy','true');
@@ -9367,7 +9422,8 @@ function scheduleFavoritePublicationOrder(){
     const cards=[...grid.querySelectorAll(':scope > .favorite-card-shell')],state=cache?.snapshot();
     if(state?.activeReads||state?.queuedReads)return;
     if(grid.contains(document.activeElement)||grid.querySelector('.menu-open,.swipe-open')||favoriteSwipeGesture||favoritePointerHover&&cards.some(card=>card.matches(':hover')))return;
-    const favorites=ensureTrainerHistoryStore()?.read().favorites||[];
+    const store=ensureTrainerHistoryStore();
+    const favorites=(store?.readOrganization?.()??store?.read())?.favorites||[];
     const byName=new Map(favorites.map((item,rank)=>[item.displayName,{item,rank}]));
     const sorted=cards.map((card,index)=>{
       const favorite=byName.get(card.dataset.trainer);
@@ -9406,11 +9462,11 @@ function observeFavoritePublications(){
   if(trainerDiscoveryMode!=='favorites'||activeTabName()!=='find')return;
   const cache=ensureFavoriteShareSessionCache(),store=ensureTrainerHistoryStore(),user=auth?.currentUser,username=cur;
   if(!cache||!store||!user)return;
-  const favorites=store.read().favorites;cache.syncFavorites(favorites);
+  const favorites=(store.readOrganization?.()??store.read()).favorites;cache.syncFavorites(favorites);
   // The history store already normalizes display names and deduplicates favorites.
   const byName=new Map(favorites.map(item=>[item.displayName,item]));
   const current=()=>auth?.currentUser===user&&cur===username&&cache===favoriteShareSessionCache&&trainerDiscoveryMode==='favorites'&&activeTabName()==='find';
-  const load=async card=>{
+  const load=async (card,batch)=>{
     const favorite=byName.get(card.dataset.trainer);
     if(!favorite)return;
     const retries=favoritePublicationRetries.get(cache)||new Set();favoritePublicationRetries.set(cache,retries);
@@ -9421,7 +9477,13 @@ function observeFavoritePublications(){
     try{await cache.readFavorite(favorite,{force:retry});}catch{return;}
     if(!current()||!card.isConnected)return;
     const field=card.querySelector('.favorite-publication');if(!field)return;
-    const markup=favoritePublicationHtml(favorite);if(field.outerHTML===markup){scheduleFavoritePublicationOrder();return;}
+    // Share only callbacks that settle together. Later reads can see a new time zone.
+    if(batch&&!batch.formatters&&typeof queueMicrotask==='function'){
+      batch.formatters={};
+      queueMicrotask(()=>{batch.formatters=undefined;});
+    }
+    const markup=favoritePublicationHtml(favorite,batch?.formatters);
+    if(field.outerHTML===markup){scheduleFavoritePublicationOrder();return;}
     const focused=field===document.activeElement;field.outerHTML=markup;
     layoutFavoriteTimes(card.closest('#favorite-trainers-list'),[card]);
     if(focused)card.querySelector('.favorite-publication:not([hidden])')?.focus({preventScroll:true});
@@ -9429,7 +9491,15 @@ function observeFavoritePublications(){
   };
   const cards=[...document.querySelectorAll('#favorite-trainers-list .favorite-card-shell')];
   if(typeof IntersectionObserver==='function'){
-    const observer=new IntersectionObserver(entries=>{if(!current()){observer.disconnect();return;}for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);void load(entry.target);}},{rootMargin:'160px 0px'});
+    const observer=new IntersectionObserver(entries=>{
+      if(!current()){observer.disconnect();return;}
+      const batch={};
+      for(const entry of entries){
+        if(!entry.isIntersecting)continue;
+        observer.unobserve(entry.target);
+        void load(entry.target,batch);
+      }
+    },{rootMargin:'160px 0px'});
     favoritePublicationObserver=observer;cards.forEach(card=>observer.observe(card));
   }else cards.filter(card=>{const r=card.getBoundingClientRect();return r.bottom>=0&&r.top<=innerHeight;}).forEach(card=>void load(card));
 }
@@ -9516,7 +9586,7 @@ async function completeUnresolvedFavoriteReview(username,runtime=managedAccountS
 }
 async function queueFavoriteTags(username,tagIds){
   const session=captureSettingsMutationSession();
-  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(username);
+  const store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(username,{organizationOnly:true});
   const authority=await accountSyncMutationAuthority();
   if(!session.current())return accountSyncModel.failure('account-sync/session-changed','Cross-device sync session changed');
   if(authority.mode==='blocked')return accountSyncModel.failure(authority.code||'account-sync/not-ready','Cross-device sync is not ready');
@@ -9667,7 +9737,8 @@ function captureTrainerOrganizerMutation(){
   return {username,current:()=>session.current()&&generation===trainerOrganizerGeneration&&username===trainerOrganizerState.username};
 }
 async function toggleTrainerOrganizerTag(id){
-  const operation=captureTrainerOrganizerMutation(),store=ensureTrainerHistoryStore(),favorite=store?.favoriteFor(operation.username);if(!store||!favorite)return;
+  const operation=captureTrainerOrganizerMutation(),store=ensureTrainerHistoryStore();
+  const favorite=store?.favoriteFor(operation.username,{organizationOnly:true});if(!store||!favorite)return;
   const selected=new Set(favorite.tagIds||[]);selected.has(id)?selected.delete(id):selected.add(id);
   try{
     const queued=await queueFavoriteTags(operation.username,[...selected]);if(!operation.current())return;
@@ -9694,12 +9765,12 @@ async function createLocalTrainerTag(){
   if(authority.mode==='blocked'){if(status)status.textContent=organizerMessage('saveFailed');return;}
   if(!accountSyncAuthorityCurrent(authority)){if(status)status.textContent=organizerMessage('saveFailed');return;}
   if(authority.mode==='canonical'){
-    const state=store?.read();
+    const tags=store?.read()?.tags;
     if(!label){if(status)status.textContent=organizerMessage('tag-empty');return;}
     if(Array.from(label).length>40){if(status)status.textContent=organizerMessage('tag-too-long');return;}
-    let tag=Object.values(state?.tags||{}).find(item=>item.label.normalize('NFKC').toLocaleLowerCase('en-US')===label.toLocaleLowerCase('en-US')),created=false;
+    let tag=Object.values(tags||{}).find(item=>item.label.normalize('NFKC').toLocaleLowerCase('en-US')===label.toLocaleLowerCase('en-US')),created=false;
     if(!tag){
-      if(Object.keys(state?.tags||{}).length>=trainerHistoryStoreData.MAX_TAGS){if(status)status.textContent=organizerMessage('tag-limit');return;}
+      if(Object.keys(tags||{}).length>=trainerHistoryStoreData.MAX_TAGS){if(status)status.textContent=organizerMessage('tag-limit');return;}
       const favorite=store.favoriteFor(operation.username),id=accountSyncModel.newTagId(),patch=accountSyncProduct.favoriteTagPatch(favorite?.tagIds||[],[...(favorite?.tagIds||[]),id]);
       if(!favorite?.targetUid){if(status)status.textContent=organizerMessage('saveFailed');return;}
       const queued=await authority.controller.mutateBatch([
@@ -10233,7 +10304,8 @@ function renderBackgroundRecovery(){
  const hide=()=>{host.hidden=true;host.replaceChildren();};
  if(!ownsBackgroundTools(runtime)){hide();return;}
  const transition=localStorage.getItem('background-transition-v1:'+runtime.uid);
- const draft=runtime.repository.snapshot().pending,waiting=!!(transition||draft);
+ const review=runtime.repository.pendingReview?.();
+ const draft=review?review.pending:runtime.repository.snapshot().pending,waiting=!!(transition||draft);
  if(!waiting&&!runtime.remoteUnavailable&&!runtime.paused){hide();return;}
  const details=document.createElement('details'),actions=document.createElement('div'),info=document.createElement('p');
  details.open=waiting||!!host.querySelector('details')?.open;
@@ -10272,7 +10344,7 @@ function renderBackgroundRecovery(){
     if(!current())return;
     // Confirmation belongs only to this exact pending write.
     if(transition!==localStorage.getItem('background-transition-v1:'+runtime.uid)||
-       JSON.stringify(draft)!==JSON.stringify(runtime.repository.snapshot().pending)){
+       (review?!review.matches(runtime.repository.snapshot().pending):JSON.stringify(draft)!==JSON.stringify(runtime.repository.snapshot().pending))){
      renderBackgroundRecovery();return;
     }
     void retryBackgroundDraft(runtime,'cloud');
@@ -10382,7 +10454,7 @@ async function retryBackgroundDraft(runtime,choice='retry'){
   }
  }
 }
-function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!runtime||runtime.uid!==auth?.currentUser?.uid)return;const url=URL.createObjectURL(new Blob([runtime.repository.exportData({includePending:!!runtime.repository.snapshot().pending})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='background-requests.json';a.click();URL.revokeObjectURL(url);}
+function exportBackgroundRequests(){const runtime=backgroundOwnerRuntime;if(!runtime||runtime.uid!==auth?.currentUser?.uid)return;const url=URL.createObjectURL(new Blob([runtime.repository.exportData({includePending:true})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='background-requests.json';a.click();URL.revokeObjectURL(url);}
 // Only an active owner can choose, inspect or apply a backup. Dismissing the
 // settings panel detaches the file input and its review callbacks.
 function renderBackgroundTransfer(){
@@ -10449,7 +10521,9 @@ function renderBackgroundTransfer(){
    apply.disabled=cancel.disabled=true;message('working');
    let msg;
    try{
-    const result=await runtime.adapter.importData(text);
+    const writing=runtime.adapter.importData(text);
+    text='';
+    const result=await writing;
     if(!ownsBackgroundTools(runtime))return;
     renderMyList();
     msg=result.ok?'saved':'rescue';
@@ -10506,6 +10580,7 @@ function shareBackgroundNames(lane){
   }
   return names;
 }
+const comparisonArtScopeKey=Symbol('comparisonArtScope');
 const shareArtLookups=new WeakMap();
 function shareArtRecords(catalogId){
   const records=backgroundExportCatalog.records;
@@ -10528,6 +10603,16 @@ function productShareBackgroundChoices(entry,index){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
+  if(!index&&!catalogId&&entry.backgroundId&&entry[comparisonArtScopeKey]&&Object.isFrozen(backgroundExportCatalog.records)){
+    const scope=entry[comparisonArtScopeKey];
+    if(scope.records!==backgroundExportCatalog.records||scope.locale!==i18nCore.getLocale()||scope.owner!==cur){
+      scope.records=backgroundExportCatalog.records;
+      scope.locale=i18nCore.getLocale();
+      scope.owner=cur;
+      scope.index=createShareBackgroundIndex();
+    }
+    index=scope.index;
+  }
   if(!catalogId){
     let names=index?.namesByLane.get(lane);
     if(!names){
@@ -11784,8 +11869,14 @@ function toggleMyListPrioritySection(priority){
 }
 function expandMyListPrioritiesReceivingEntries(type,username,before,after){
   Object.keys(after||{}).forEach(name=>{
-    const nextPriority=parsePri(after[name]||'').p;
-    const previousPriority=Object.prototype.hasOwnProperty.call(before||{},name)?parsePri(before[name]||'').p:'';
+    const next=after[name],encoded=typeof next==='string';
+    // Non-string coercion can affect the previous value. Keep its original order.
+    let nextPriority=encoded?'':parsePri(next||'').p;
+    const hadPrevious=Object.prototype.hasOwnProperty.call(before||{},name);
+    const previous=hadPrevious?before[name]:undefined;
+    if(encoded&&next===previous)return;
+    if(encoded)nextPriority=parsePri(next).p;
+    const previousPriority=hadPrevious?parsePri(previous||'').p:'';
     if(['H','M','L'].includes(nextPriority)&&nextPriority!==previousPriority){
       myListCollapsedPrioritySections.delete(myListPriorityCollapseKey(nextPriority,type,username));
     }
@@ -13486,10 +13577,10 @@ function adminUserRows(){
     return{u,d,listed,updated,viewed,canonical,authOk,authIssues,unassessed,legacy,owner,admin,google:adminGoogleReport(u,d,now),canChangeRole:iAmOwner&&u!==cur&&!owner,canMaintain:iAmOwner||(cur!==OWNER&&!admin&&!owner),established:!!d.authUid};
   });
 }
-function adminSignInBadge(user){
+function adminSignInBadge(user,label=key=>escHtml(i18nCore.t(key))){
   const style=user.unassessed?'':user.authOk?'ok':'warn';
   const key=user.unassessed?'admin.providerManaged':user.authOk?'admin.loginReady':'admin.needsRepair';
-  return `<span class="acct-pill ${style}">${escHtml(i18nCore.t(key))}</span>`;
+  return `<span class="acct-pill ${style}">${label(key)}</span>`;
 }
 function adminUserAction(event){
   const shortcut=event.target.closest('[data-admin-filter]');
@@ -13518,6 +13609,14 @@ function renderAdmin(){
     setAdminSection(adminSection);
     return;
   }
+  // Reuse static captions for this render only. Missing keys must still be reported on every lookup.
+  const labels=Object.create(null);
+  const label=key=>{
+    if(labels[key]!==undefined)return labels[key];
+    const text=i18nCore.t(key),escaped=escHtml(text);
+    if(text!==key)labels[key]=escaped;
+    return escaped;
+  };
   const users=adminUserRows();
   renderAdminSummary(users);
   renderGoogleProgress(users);
@@ -13526,25 +13625,25 @@ function renderAdmin(){
     const roleClass=user.owner?' owner':user.admin?' admin':'';
     return`<article class="admin-member-row" ${adminRowData(user)}>
       <div class="admin-member-identity"><div class="av" aria-hidden="true">${escHtml(user.u.slice(0,2).toUpperCase())}</div><div class="admin-member-copy"><div class="admin-member-name">${escHtml(user.u)}</div>${user.d.friendCode?`<div class="admin-member-friend">${escHtml(user.d.friendCode)}</div>`:''}</div></div>
-      <div class="admin-member-status">${adminSignInBadge(user)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
+      <div class="admin-member-status">${adminSignInBadge(user,label)}${user.authIssues.length?`<span class="type-meta">${escHtml(user.authIssues.join(' · '))}</span>`:''}${adminGoogleLabel(user.google)}</div>
       <div class="admin-member-meta"><span>${escHtml(i18nCore.t(user.canonical?'admin.canonicalEntries':'admin.legacyEntries',{count:i18nCore.formatNumber(user.listed)}))}</span><span>${escHtml(!user.canonical&&!user.updated?i18nCore.t('admin.earlierUpdateUnknown'):i18nCore.t(user.canonical?'admin.updated':'admin.legacyUpdated',{time:adminRelativeTime(user.updated)}))}</span><span>${escHtml(i18nCore.t('admin.viewed',{time:adminRelativeTime(user.viewed)}))}</span></div>
-      <span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span>
+      <span class="admin-role-badge${roleClass}">${label(roleKey)}</span>
     </article>`;
   }).join(''):emptyHtml(i18nCore.t('admin.noMembers'),i18nCore.t('admin.membersHelp'),'users');
   const roleList=document.getElementById('admin-role-list');
   if(roleList)roleList.innerHTML=users.map(user=>{
     const roleKey=user.owner?'admin.owner':user.admin?'admin.adminRole':'admin.member';
     const roleClass=user.owner?' owner':user.admin?' admin':'';
-    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${escHtml(i18nCore.t(user.admin?'admin.removeAdmin':'admin.makeAdmin'))}</button>`:'';
-    return`<article class="admin-role-row"${action?' data-role-action':''} ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+escHtml(i18nCore.t('admin.ownerProtected'))+'</span>':''}</div><span class="admin-role-badge${roleClass}">${escHtml(i18nCore.t(roleKey))}</span><div class="admin-role-actions">${action}</div></article>`;
+    const action=user.canChangeRole?`<button class="rpin ${user.admin?'btn-destructive':''}" type="button" data-admin-user-action="toggle-role" data-username="${escAttr(user.u)}" data-make-admin="${!user.admin}" ${adminActionLabel(user.admin?'admin.removeAdmin':'admin.makeAdmin',user.u)} ${adminRoleBusy.has(user.u)?'disabled aria-busy="true"':''}>${label(user.admin?'admin.removeAdmin':'admin.makeAdmin')}</button>`:'';
+    return`<article class="admin-role-row"${action?' data-role-action':''} ${adminRowData(user)}><div class="admin-role-copy"><strong>${escHtml(user.u)}</strong>${user.owner?'<span>'+label('admin.ownerProtected')+'</span>':''}</div><span class="admin-role-badge${roleClass}">${label(roleKey)}</span><div class="admin-role-actions">${action}</div></article>`;
   }).join('');
   const maintenanceList=document.getElementById('admin-maintenance-list');
   if(maintenanceList)maintenanceList.innerHTML=[...users].sort((a,b)=>Number(a.authOk)-Number(b.authOk)).map(user=>{
     const name=escHtml(user.u),attrs=adminRowData(user);
-    const badge=adminSignInBadge(user);
-    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${escHtml(i18nCore.t('join.googleOnly'))}</span></div>${badge}</article>`;
+    const badge=adminSignInBadge(user,label);
+    if(user.d.loginMethod==='google')return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong><span>${label('join.googleOnly')}</span></div>${badge}</article>`;
     if(!user.legacy)return `<article class="admin-maintenance-row" ${attrs}><div class="admin-maintenance-copy"><strong>${name}</strong></div>${badge}</article>`;
-    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${escHtml(i18nCore.t(key))}</button>`;
+    const button=(action,key)=>`<button class="rpin" type="button" data-admin-user-action="${action}" data-username="${escAttr(user.u)}" ${adminActionLabel(key,user.u)}>${label(key)}</button>`;
     const resetAction=cur===OWNER&&user.u!==OWNER&&user.established&&legacyPinResetAvailable()?button('reset-existing','admin.resetPin'):user.canMaintain&&!user.established?button('reset','admin.resetPin'):'';
     const repairAction=!user.canMaintain||user.authOk?'':!user.established?button('repair','admin.repairAccount'):
       allData.users?.[cur]?.isAdmin?button('inspect','admin.viewIssue'):'';
@@ -14668,8 +14767,26 @@ function accountSyncConflictItemName(detail){
 }
 function accountSyncConflictReviewPlan(details){
   const normalized=Array.isArray(details)?details:[];
-  const fieldless=normalized.filter(detail=>!Array.isArray(detail?.fields)||detail.fields.length===0);
-  return Object.freeze({fieldless:Object.freeze(fieldless),canReapply:normalized.length>0&&fieldless.length===0});
+  // Only primitive field values can safely bypass formatting.
+  const scalar=value=>value==null||typeof value==='string'||typeof value==='number'||typeof value==='boolean';
+  const fieldless=[];
+  let previewOnly=true;
+  let fieldCount=0,fieldlessCount=0;
+  for(const detail of normalized){
+    if(!detail)previewOnly=false;
+    if(Array.isArray(detail?.fields)&&detail.fields.length){
+      fieldCount+=detail.fields.length;
+      if(previewOnly&&detail.fields.some(field=>!field||typeof field.path!=='string'||!scalar(field.deviceValue)||!scalar(field.accountValue)))previewOnly=false;
+    }
+    else{
+      fieldlessCount++;
+      fieldless.push(detail);
+    }
+  }
+  return Object.freeze({
+    previewOnly,fieldless:Object.freeze(previewOnly?fieldless.slice(0,Math.max(0,5-fieldCount)):fieldless),
+    total:fieldCount+fieldlessCount,canReapply:normalized.length>0&&fieldlessCount===0
+  });
 }
 async function reviewAccountSyncConflicts(){
   const plan=accountSyncCurrentRecoveryPlan();
@@ -14677,7 +14794,15 @@ async function reviewAccountSyncConflicts(){
   const runtime=managedAccountSyncRuntime,details=await runtime?.conflictDetails?.();
   if(!details?.length){toast(i18nCore.t('accountSync.noConflicts'),3500);return;}
   const reviewPlan=accountSyncConflictReviewPlan(details);
-  const fieldRows=details.flatMap(detail=>(Array.isArray(detail.fields)?detail.fields:[]).map(field=>({key:`${accountSyncConflictItemName(detail)} · ${accountSyncConflictFieldLabel(field.path)}`,local:accountSyncConflictValue(field.path,field.deviceValue),remote:accountSyncConflictValue(field.path,field.accountValue)})));
+  const fieldRows=[];
+  for(const detail of details){
+    if(reviewPlan.previewOnly&&fieldRows.length===5)break;
+    if(!Array.isArray(detail.fields))continue;
+    for(const field of detail.fields){
+      if(reviewPlan.previewOnly&&fieldRows.length===5)break;
+      fieldRows.push({key:`${accountSyncConflictItemName(detail)} · ${accountSyncConflictFieldLabel(field.path)}`,local:accountSyncConflictValue(field.path,field.deviceValue),remote:accountSyncConflictValue(field.path,field.accountValue)});
+    }
+  }
   const itemRows=reviewPlan.fieldless.map(detail=>({key:`${accountSyncConflictItemName(detail)} · ${i18nCore.t('accountSync.itemState')}`,local:i18nCore.t('accountSync.earlierDeviceAction'),remote:i18nCore.t('accountSync.currentSavedItem')}));
   const rows=[...fieldRows,...itemRows];
   if(!rows.length){toast(i18nCore.t('accountSync.conflictDetail'),4500);return;}
@@ -14687,7 +14812,7 @@ async function reviewAccountSyncConflicts(){
   }:null,async()=>{
     const results=await Promise.all(details.map(detail=>runtime.acceptConflict(detail.conflictId)));
     toast(i18nCore.t(results.every(result=>result?.ok)?'accountSync.accountValuesAccepted':'accountSync.retryFailed'),4500);
-  },{savedOnly:!reviewPlan.canReapply});
+  },{savedOnly:!reviewPlan.canReapply},reviewPlan.total);
 }
 let _modalPrevFocus=null;
 let _modalKeyHandler=null;
@@ -15376,17 +15501,38 @@ const draftRecovery=(()=>{
     note.textContent=i18nCore.t(message)+'\n'+edit+describe(data);
     note.focus();
   }
-  function restoreWantFields(data){
+  function restoreWantFields(data,resuming=false){
     for(const name of ['mod','note'])field('combined-'+name).value=data[name]||'';
     for(const name of flags)field('combined-'+name).checked=data[name]===true;
     setCombinedPriority(data.priority,!!data.chosen);
     refreshCombinedGenderOptions(['m','f'].includes(data.gender)?data.gender:'');
     refreshCombinedSize();
     if(data.reviewed&&!data.source&&!data.origin)finishCombinedPokemonChoice();
+    // The gender refresh already drew the plain preview before we restored the background fields.
+    const unchanged=resuming&&
+      !!data.source&&
+      !data.origin&&
+      data.background===''&&
+      data.batch===false&&
+      Array.isArray(data.selection)&&
+      !data.selection.length&&
+      !backgroundOwnerRuntime&&
+      !combinedEditor.saving&&
+      combinedEditor.owner===cur&&
+      combinedEditor.uid===auth?.currentUser?.uid&&
+      combinedEditor.sessionGeneration===_sessionTransientGeneration&&
+      combinedEditor.entries.length===1&&
+      !combinedEditor.entries[0].isBackgroundV2&&
+      !combinedEditor.backgroundAddOrigin&&
+      !combinedEditor.backgroundBatch&&
+      !combinedEditor.backgroundSelection?.length&&
+      field('combined-background').value===''&&
+      !!field('combined-background-field')&&
+      !!field('combined-background-help');
     field('combined-background').value=data.background||'';
     combinedEditor.backgroundBatch=data.batch===true;
     combinedEditor.backgroundSelection=Array.isArray(data.selection)?[...data.selection]:[];
-    renderCombinedBackgroundHelp();
+    if(!unchanged)renderCombinedBackgroundHelp();
     field('combined-preferences').open=data.details===true;
   }
   async function resume(item,row){
@@ -15430,7 +15576,7 @@ const draftRecovery=(()=>{
         restoreWantFields(target);
         addMoreCombinedBackgrounds();
       }
-      restoreWantFields(data);
+      restoreWantFields(data,true);
       if(!field('combined-name-field').hidden)input.focus();
       else field('combined-close').focus({preventScroll:true});
     }else if(item.kind==='Import'){
@@ -15662,11 +15808,15 @@ function closeModal(id){
     resetProductShareImage();
     for(const field of ['product-share-preview','share-background-choices','share-search-output'])document.getElementById(field).replaceChildren();
     productShareSelection=null;productShareSnapshot=[];productShareBackgroundSelections.clear();
-    publicLinkAttempt++;clearPublicLinkFeedback();
+    publicLinkAttempt++;
+    publicLinkBusy?.release?.();
+    clearPublicLinkFeedback();
   }
   if(id==='settings-modal'){closeAccountDecision();clearSettingsPinDraft();closeAvatarPicker(false);document.getElementById('background-transfer')?.remove();}
   if(id==='settings-modal'&&options.route!==false&&closeSettingsRoute())return;
   if(_modalActiveId===id)draftRecovery.closing(id,options);
+  // An interrupted save can outlive the editor and retain its full list snapshot.
+  if(id==='combined-editor-modal'&&combinedEditor?.saving)combinedEditor.before=null;
   if(_modalActiveId===id&&id==='import-modal'&&importSaving)setImportWorking(false);
   if(id==='combined-editor-modal'){wantDecision.clear();combinedEditor=null;}
   if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined'){
@@ -15880,7 +16030,7 @@ function ownTradeListsAvailable(){
 function trainerTradeListsAvailable(them){
   return selectedTrainerRuntime.username===them&&!!selectedTrainerRuntime.publicData?.users?.[them];
 }
-function computeTradeMatchSummary(them){
+function computeTradeMatchSummary(them,{countsOnly=false}={}){
   const availability={wants:!!cur&&cur!==them&&ownTradeListsAvailable()&&trainerTradeListsAvailable(them)};
   if(!availability.wants)return{both:[],onlyMine:[],onlyTheirs:[],availability};
   // Comparison and annotation revisit the same names and qualifiers. Reuse
@@ -15903,6 +16053,11 @@ function computeTradeMatchSummary(them){
   const theirs=read(productDeclarations(them,selectedTrainerRuntime.publicData).entries);
   const options={nameKey:memoize(pokemonCatalogDomain.catalogKey),normalizeQualifier:memoize(normalizeTradeQualifier)};
   const {both,onlyMine,onlyTheirs}=tradeListComparisonDomain.compareDeclarations({mine,theirs},options);
+  if(countsOnly){
+    // The profile only displays counts. Legacy notes may still require coercion.
+    const noteIsPlain=row=>row.note==null||typeof row.note==='string';
+    if(mine.every(noteIsPlain)&&theirs.every(noteIsPlain))return{both,onlyMine,onlyTheirs,availability};
+  }
   // Metadata is deliberately outside identity. Two distinct notes on an
   // identical request must not create two wants or silently overwrite either.
   const key=row=>tradeListComparisonDomain.wantedIntentKey(row,options);
@@ -16060,6 +16215,19 @@ function renderTradeMatchModal(){
     closeTradeMatchModal(false);return;
   }
   const m=computeTradeMatchSummary(them),l=wantsLabel,t=i18nCore.t;
+  const renderSummary=()=>{
+    // Compare rows lack catalog IDs. Share alias lookup only within this draw.
+    const sources=[m.both,m.onlyMine,m.onlyTheirs];
+    let count=0;
+    for(const rows of sources){
+      for(const row of rows)if(row.backgroundId&&++count===2)break;
+      if(count===2)break;
+    }
+    if(count<2)return renderTradeMatchSummary(them,m,state);
+    const key=comparisonArtScopeKey,scope={};
+    const wrap=rows=>rows.map(row=>row.backgroundId?{...row,[key]:scope}:row);
+    return renderTradeMatchSummary(them,{...m,both:wrap(m.both),onlyMine:wrap(m.onlyMine),onlyTheirs:wrap(m.onlyTheirs)},state);
+  };
   const existing=document.getElementById('trade-match-modal');
   const prev=existing?.querySelector('.trade-match-modal')?.scrollTop||0;
   const searchFocused=document.activeElement?.id==='aw-lookup';
@@ -16075,7 +16243,7 @@ function renderTradeMatchModal(){
         <div class="aw-title"><h1 id="trade-match-title">${escHtml(l('heading',{trainer:them}))}</h1><p>${escHtml(summary)}</p><p class="aw-publication">${escHtml(publicationLabel(selectedTrainerRuntime.publicData?.users?.[them]?.publishedAt))}</p></div>
         ${m.availability.wants?`<div class="aw-lookup">${wantsView.search('aw-lookup',l('lookup'),state.q)}
           <button type="button" aria-expanded="${state.filters}" aria-label="${escAttr(l('filters'))}" aria-controls="aw-options" class="aw-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12m4 0h4M16 3v6M2 12h4m4 0h12M8 9v6M2 18h12m4 0h4M16 15v6"/></svg></button></div>`:''}
-        <div class="aw-output">${renderTradeMatchSummary(them,m,state)}</div>
+        <div class="aw-output">${renderSummary()}</div>
       </div>
       <div class="aw-return">
         <button type="button" class="diff-hdr-close" title="${escAttr(t('tradeMatch.backToList'))}" onclick="closeTradeMatchModal()">${uiIconMarkup('chevron-left')}${escHtml(l('shared'))}</button>
@@ -16100,7 +16268,7 @@ function renderTradeMatchModal(){
   }
   function refresh(selector){
     state.expanded.clear();
-    modal.querySelector('.aw-output').innerHTML=renderTradeMatchSummary(them,m,state);
+    modal.querySelector('.aw-output').innerHTML=renderSummary();
     toggle?.classList.toggle('active',state.facet!=='all');
     panel.scrollTop=0;
     if(selector)restore(selector);
@@ -17357,7 +17525,9 @@ async function copyShareLink(){
   const payloadCurrent=()=>currentPublicLinkConfirmation()?.contentKey===state.contentKey&&publicLinkPublicationState(true).contentKey===state.contentKey;
   const url=`${location.origin}${location.pathname}?view=${encodeURIComponent(username)}&list=${myListType}`;
   const input=document.getElementById('share-public-url');if(input){input.value='';input.hidden=true;}
-  const busy={token,uid,username,attempt,copyOnly:state.kind==='current'};publicLinkBusy=busy;refreshPublicLinkAction();
+  // After close, a stalled operation no longer needs the attempt's serialized list.
+  const busy={token,uid,username,attempt,copyOnly:state.kind==='current',release:()=>{state.contentKey=null;}};
+  publicLinkBusy=busy;refreshPublicLinkAction();
   try{
     if(provider&&state.kind==='current'){
       // The sync UI may still be showing its last notification on clipboard retry.
@@ -17383,7 +17553,15 @@ async function copyShareLink(){
     if(!payloadCurrent()){linkPublicationStatus('share.publicationPending');return;}
     if(input){input.value=url;input.hidden=false;}
     linkPublicationStatus('share.linkReady',{state:'product.published'});
-    try{await copyText(url,{isCurrent:()=>current()&&payloadCurrent()});if(current())linkPublicationStatus(payloadCurrent()?'share.linkCopied':'share.publicationPending',{state:payloadCurrent()?'product.publishedCopied':'share.publicationPending'});}
+    try{
+      await copyText(url,{isCurrent:()=>current()&&payloadCurrent()});
+      if(current()){
+        const copied=payloadCurrent();
+        // A background transition marker can change across tabs between reads.
+        const stillCurrent=backgroundOwnerRuntime?payloadCurrent():copied;
+        linkPublicationStatus(copied?'share.linkCopied':'share.publicationPending',{state:stillCurrent?'product.publishedCopied':'share.publicationPending'});
+      }
+    }
     catch{if(current()){if(!payloadCurrent())linkPublicationStatus('share.publicationPending');else{linkPublicationStatus('share.linkCopyFailed',{state:'product.publishedCopyFailed'});input?.focus();input?.select();}}}
   }catch(error){if(current()){publicLinkPublicationError={token,contentKey:state.contentKey};linkPublicationStatus('share.publicationUnconfirmed',{state:'product.publishFailed'});}}
   finally{if(publicLinkBusy===busy){publicLinkBusy=null;refreshPublicLinkAction();}}
@@ -17711,10 +17889,14 @@ function renderShareView(username,type,intent){
   if(username!==cur&&!source?.users?.[username])return renderUnavailableShareView(username,'trainer.sharedReadFailed');
   const ud=(source||allData).users?.[username]||{};
   const declarations=productDeclarations(username,source).entries.filter(entry=>entry.intent===intent),list=declarations.filter(entry=>entry.category===type);
-  const favorite=ensureTrainerHistoryStore()?.isFavorite(username)||false;
+  const store=ensureTrainerHistoryStore();
+  const favoriteKey=store?.readOrganization?favoritePokemonBrowseDomain.trainerKey(username):null;
+  const favorite=favoriteKey!==null
+    ?store.readOrganization().favorites.some(item=>item.key===favoriteKey)
+    :store?.isFavorite(username)||false;
   const hdr=document.getElementById('share-hdr');
   const bioHtml=ud.bio?`<div class="share-hdr-bio">${escHtml(ud.bio)}</div>`:'';
-  const matchSummary=cur&&cur!==username?computeTradeMatchSummary(username):null;
+  const matchSummary=cur&&cur!==username?computeTradeMatchSummary(username,{countsOnly:true}):null;
   const hasVisibleMatches=!!(matchSummary&&(matchSummary.both.length||matchSummary.onlyMine.length||matchSummary.onlyTheirs.length));
   const matchOverview=hasVisibleMatches?`<div class="share-match-overview" aria-label="${escAttr(i18nCore.t('tradeMatch.detailsLabel'))}">${tradeMatchMetric(i18nCore.t('tradeMatch.bothWant'),matchSummary.both,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyIWant'),matchSummary.onlyMine,matchSummary.availability.wants)}${tradeMatchMetric(i18nCore.t('tradeMatch.onlyTheyWant',{trainer:username}),matchSummary.onlyTheirs,matchSummary.availability.wants)}</div>`:'';
   hdr.innerHTML=`${userAvatarHtml(username,64)}
@@ -19720,16 +19902,16 @@ function renderBackupReminder(){
 }
 
 // ── CONFLICT DETECTION (#13) ──────────────────────────────────
-function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={}){
+function showConflictModal(conflicts,onLocal,onRemote,{savedOnly=false}={},total=conflicts.length){
   const previousFocus=document.activeElement;
   const canKeepDevice=typeof onLocal==='function'&&!savedOnly;
   const html=conflicts.slice(0,5).map(c=>`<div><strong>${escHtml(c.key)}</strong><br>${escHtml(i18nCore.t('conflict.onDevice'))}: <code>${escHtml(c.local)}</code><br>${escHtml(i18nCore.t('conflict.savedCopy'))}: <code>${escHtml(c.remote)}</code></div>`).join('');
-  const more=conflicts.length>5?`<div style="margin-top:4px;color:var(--muted)">${escHtml(i18nCore.t('conflict.more',{count:conflicts.length-5}))}</div>`:'';
+  const more=total>5?`<div style="margin-top:4px;color:var(--muted)">${escHtml(i18nCore.t('conflict.more',{count:total-5}))}</div>`:'';
   const id='conflict-toast-'+Date.now();
   const keepDeviceButton=canKeepDevice?`<button class="bsave" id="${id}-local">${escHtml(i18nCore.t('conflict.keepDevice'))}</button>`:'';
   const el=document.createElement('div');
   el.className='conflict-notice';el.setAttribute('role','alertdialog');el.setAttribute('aria-labelledby',`${id}-title`);el.setAttribute('aria-describedby',`${id}-help`);
-  el.innerHTML=`<h2 id="${id}-title">${escHtml(i18nCore.t('conflict.title',{count:conflicts.length}))}</h2>
+  el.innerHTML=`<h2 id="${id}-title">${escHtml(i18nCore.t('conflict.title',{count:total}))}</h2>
     <p id="${id}-help">${escHtml(i18nCore.t(savedOnly?'accountSync.savedOnlyConflictHelp':'conflict.help'))}</p>
     <div class="conflict-preview">${html}${more}</div>
     <div class="conflict-actions">
@@ -19899,6 +20081,17 @@ function importRowKey(row){
 }
 function listedImportNames(category){
   const names=new Set([...Object.keys(allData[category]?.[cur]||{}),...Object.keys(getLocal()?.[category]?.[cur]||{})]);
+  // Plain legacy lists already supplied every name. Keep projection for
+  // other declaration sources and for validation of unexpected list values.
+  const profile=allData.users?.[cur],managed=profile?.intentDeclarations,board=profile?.specialTradeBoard?.lf;
+  if(!Array.isArray(profile?.publicDeclarations)&&
+     (managed==null||Array.isArray(managed)&&!managed.length&&managed[Symbol.iterator]===Array.prototype[Symbol.iterator])&&
+     (board==null||Array.isArray(board)&&!board.length&&board.entries===Array.prototype.entries)&&
+     !backgroundV2PrototypeAdapter&&OWNED_MY_LIST_TYPES.every(type=>{
+       const list=allData[type]?.[cur];
+       return list==null||typeof list==='object'&&!Array.isArray(list)&&
+         Object.values(list).every(value=>typeof value==='string');
+     }))return names;
   for(const entry of productDeclarations().entries)if(entry.intent==='lf'&&entry.category===category)names.add(entry.name);
   return names;
 }

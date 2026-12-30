@@ -54,9 +54,11 @@
       return new Promise(resolve=>{
         const image=new Image();image.crossOrigin='anonymous';
         const fallback=()=>({scale:fallbackScale(url),cx:0.5,cy:0.5,t:Date.now()});
-        const timeout=setTimeout(()=>resolve(fallback()),5000);
+        let timedOut=false;
+        const timeout=setTimeout(()=>{timedOut=true;resolve(fallback());},5000);
         image.onerror=()=>{clearTimeout(timeout);resolve(fallback());};
         image.onload=()=>{
+          if(timedOut)return;
           clearTimeout(timeout);let scale=fallbackScale(url),cx=0.5,cy=0.5;
           try{
             const width=image.naturalWidth||1,height=image.naturalHeight||1;
@@ -450,9 +452,11 @@
     }
     const path=`publicShares/${request.username}`;
     diagnostics.readPaths.push(path);diagnostics.events.push(`read:${path}`);
-    const snapshot=await databaseSdk.get(databaseSdk.ref(database,path));
+    let snapshot=await databaseSdk.get(databaseSdk.ref(database,path));
     if(generation!==publicReadGeneration)return;
     const projection=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(snapshot.exists()?snapshot.val():null,{username:request.username});
+    // Only the validated projection is needed while background artwork loads.
+    snapshot=null;
     if(!projection.ok){
       const key={not_published:'trainer.notPublished',projection_incomplete:'trainer.shareNeedsRepublishing',projection_unsupported:'trainer.sharedMalformed'}[projection.status]||'trainer.sharedUnavailable';
       publicError(key,'trainer.publicHint');return;

@@ -117,6 +117,48 @@ test('Favorite Browse skips excluded snapshots and rechecks access before copyin
   lookup('published',now,'unavailable',0);
 });
 
+test('Favorite Browse hydrates a fresh roster with a legacy fallback and keeps scoped retries',async()=>{
+  const handler=html.slice(html.indexOf('async function hydrateFavoriteBrowse('),html.indexOf('function refreshFavoriteBrowse('));
+  const favorites=[
+    {key:'alpha',displayName:'Alpha',targetUid:'uid-a',tagIds:['friends']},
+    {key:'beta',displayName:'Beta',targetUid:'uid-b',tagIds:[]}
+  ];
+  const output={setAttribute(){},contains(){return false;}};
+  const calls=[];
+  let roster=favorites;
+  const history={
+    read(){calls.push('full');return{favorites:roster};},
+    readOrganization(){calls.push('organization');return{favorites:roster};}
+  };
+  const cache={
+    async hydrate(items,{force}){calls.push(['hydrate',items,force]);},
+    summary(items){calls.push(['summary',items]);return{failed:1};},
+    async retryUnavailable(items,{onlyKeys}){calls.push(['retry',items,[...onlyKeys]]);}
+  };
+  const context={
+    ensureTrainerHistoryStore:()=>history,ensureFavoriteShareSessionCache:()=>cache,
+    favoriteBrowseState:{selected:{name:'Pikachu',no:25},generation:0},favoriteLookupScope:'friends',
+    document:{getElementById:()=>output},escHtml:String,i18nCore:{t:key=>key,formatNumber:String},
+    renderFavoriteBrowseResults(){calls.push('render');}
+  };
+  vm.runInNewContext(handler,context);
+  await context.hydrateFavoriteBrowse({force:true});
+  assert.deepEqual(calls.splice(0),['organization',['hydrate',favorites,true],'render']);
+  roster=[favorites[1],{...favorites[0],targetUid:'new-uid'}];
+  await context.hydrateFavoriteBrowse({retry:true});
+  assert.deepEqual(calls.splice(0),['organization',['summary',[roster[1]]],['retry',roster,['alpha']],'render']);
+  delete history.readOrganization;
+  await context.hydrateFavoriteBrowse();
+  assert.deepEqual(calls.splice(0),['full',['hydrate',roster,false],'render']);
+  assert.equal(context.favoriteBrowseState.busy,false);
+  roster=[];
+  await context.hydrateFavoriteBrowse();
+  assert.deepEqual(calls.splice(0),['full','render']);
+  context.favoriteBrowseState.selected=null;
+  await context.hydrateFavoriteBrowse();
+  assert.deepEqual(calls,[]);
+});
+
 test('trainer search, Favorites, and Find by Pokémon are sibling discovery modes',()=>{
   const block=html.slice(html.indexOf('<!-- FIND TRAINER'),html.indexOf('<!-- MY LIST'));
   const trainer=block.indexOf('class="trainer-search-shell discovery-search-shell search-lookup"');

@@ -406,6 +406,26 @@ test('reviewed costume formatting preserves existing full Japanese labels and tr
  assert.equal(names.resolveDisplayName({no:163,name:'Hoothoot New Years'},{locale:'ja'}).status,'partial');
 });
 
+test('costume labels follow catalog availability, locale and updated translations',()=>{
+  const w=load(['js/i18n/pokemonNames/catalog.js','js/i18n/pokemonNames/variants.js','js/domain/costumeSpriteCatalog.js','js/i18n/pokemonNames/core.js']);
+  const names=w.PogoI18n.pokemonNames,entry={no:25,name:'Pikachu (Libre)'};
+  const catalog=w.PogoDomain.costumeSpriteCatalog;
+  const read=locale=>names.costumeDisplayName(entry,{locale});
+  assert.equal(names.compareDisplay(entry,entry,{locale:'ja'}),0);
+  const japanese=read('ja');
+  assert.equal(japanese.text,'マスクド・ピカチュウ');
+  assert.ok(Object.isFrozen(japanese));
+  assert.notEqual(read('ja'),japanese);
+  assert.equal(read('en').text,'Pikachu (Libre)');
+  assert.equal(read('ja').text,japanese.text);
+  w.PogoPokemonVariantCatalog.entries['25|Pikachu (Libre)'].labels.ja='新しいピカチュウ';
+  assert.equal(read('ja').text,'新しいピカチュウ');
+  delete w.PogoDomain.costumeSpriteCatalog;
+  assert.equal(read('ja'),null);
+  w.PogoDomain.costumeSpriteCatalog=catalog;
+  assert.equal(read('ja').text,'新しいピカチュウ');
+});
+
 test('reused locale collators preserve full catalogue order and numeric/case behavior',()=>{
  for(const locale of ['en','ja','es','de']){
   const entries=[...appEntries,{no:25,name:'Pikachu (Test 2)'},{no:25,name:'Pikachu (Test 10)'}],reference=new Intl.Collator(locale,{numeric:true,sensitivity:'base'});

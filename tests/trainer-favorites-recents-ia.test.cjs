@@ -208,3 +208,79 @@ test('publication timestamps reuse formatters within a render and follow the cur
   assert.equal(translated,format(item));
   assert.equal(constructions,6);
 });
+
+test('deferred publication ordering reads the fresh roster with an older-store fallback',()=>{
+  const store=createStore();
+  for(const name of ['Alpha','Bravo','Charlie'])store.toggleFavorite(name);
+  const cards=['Charlie','Bravo','Alpha'].map(trainer=>({dataset:{trainer}}));
+  const grid={
+    querySelectorAll:()=>cards,querySelector:()=>null,contains:()=>false,
+    append(...sorted){cards.splice(0,cards.length,...sorted);}
+  };
+  let timer,organizationReads=0,fullReads=0;
+  const older={read(){fullReads++;return store.read();}};
+  let reader={...older,readOrganization(){organizationReads++;return store.readOrganization();}};
+  const context={
+    cur:'LocalTrainer',auth:{currentUser:{uid:'uid-local'}},trainerDiscoveryMode:'favorites',activeTabName:()=>'find',
+    favoritePublicationSortTimer:0,favoritePublicationSortPending:false,favoriteSwipeGesture:null,favoritePointerHover:false,
+    ensureTrainerHistoryStore:()=>reader,document:{querySelector:()=>grid,activeElement:null},
+    favoriteShareSessionCache:{snapshot:()=>({}),peek:item=>({
+      targetUid:'',status:'published',updatedAt:item.displayName==='Bravo'?20:10
+    })},
+    clearTimeout(){},setTimeout(fn,delay){assert.equal(delay,120);timer=fn;return 1;}
+  };
+  vm.runInNewContext(html.slice(html.indexOf('function favoritePublicationTimestamp('),html.indexOf('function favoritePublicationHtml(')),context);
+  const sort=()=>{context.scheduleFavoritePublicationOrder();timer();return cards.map(card=>card.dataset.trainer);};
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,0]);
+  reader=older;
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,1]);
+  reader=null;
+  assert.deepEqual(sort(),['Bravo','Alpha','Charlie']);
+  assert.deepEqual([organizationReads,fullReads],[1,1]);
+});
+
+test('signed recipient tabs read fresh Favorite membership without loading saved lists',()=>{
+  const window={};
+  vm.runInNewContext(readFileSync(path.join(root,'js/domain/favoritePokemonBrowse.js'),'utf8'),{window});
+  const store=createStore(),username='Trainer';
+  const nodes=new Map();
+  let reads=0;
+  const context={
+    cur:'LocalTrainer',_activeShareView:null,_activeTradeMatch:null,shareBrowsing:null,
+    selectedTrainerRuntime:{username,publicData:{users:{[username]:{}}}},
+    favoritePokemonBrowseDomain:window.PogoDomain.favoritePokemonBrowse,
+    ensureTrainerHistoryStore:()=>({
+      readOrganization(){reads++;return store.readOrganization();},
+      isFavorite(){assert.fail('A tab switch should not normalize saved snapshots');}
+    }),
+    document:{getElementById(id){
+      if(!nodes.has(id))nodes.set(id,{});
+      return nodes.get(id);
+    }},
+    productDeclarations:()=>({entries:['wishlist','costumes'].map(category=>({category,intent:'lf'}))}),
+    computeTradeMatchSummary:()=>null,userAvatarHtml:()=>'',publicationLabel:()=>'',publicShareListLabel:String,
+    escHtml:String,escAttr:String,i18nCore:{t:key=>key,formatNumber:String},
+    wantsView:{friendCode:()=>'',sharedHeader(){},attachBrowse(){}},openActiveShareComparison(){}
+  };
+  const action=vm.runInNewContext(
+    html.slice(html.indexOf('function publicShareAction('),html.indexOf("document.getElementById('share-hdr')?.addEventListener('click',publicShareAction)"))+
+    html.slice(html.indexOf('function renderShareView('),html.indexOf('function renderSignedShareSections('))+
+    '\npublicShareAction',context);
+  const open=(listType,favorite)=>{
+    action({target:{closest:()=>({dataset:{shareAction:'list',username,listType}})}});
+    assert.equal(context._activeShareView.type,listType);
+    const header=nodes.get('share-hdr').innerHTML;
+    assert.ok(header.includes(`data-share-action="${favorite?'favorite-remove':'favorite'}" data-username="Trainer" aria-pressed="${favorite}"`));
+  };
+  store.toggleFavorite(' Ｔｒａｉｎｅｒ ',{targetUid:'old'});
+  open('wishlist',true);
+  store.toggleFavorite(username);
+  open('costumes',false);
+  store.toggleFavorite('TRAINER',{targetUid:'new'});
+  open('wishlist',true);
+  assert.equal(reads,3);
+  context.ensureTrainerHistoryStore=()=>({isFavorite:name=>store.isFavorite(name)});
+  open('costumes',true);
+});

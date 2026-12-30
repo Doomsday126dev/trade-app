@@ -305,6 +305,7 @@
     return order.map(catalogId=>{
       const rows=groups.get(catalogId),def=definitionById.get(catalogId);
       const primary=(def&&rows.find(row=>row.name===def.primary))||rows[0];
+      if(rows.length===1&&!def&&primary.name)return{...primary,sourceRows:Object.freeze([primary.name])};
       const legacyAliases=Object.freeze([...new Set(rows.flatMap(row=>row.legacyAliases||[row.name]))]);
       const searchAliases=Object.freeze([...new Set(rows.flatMap(row=>row.searchAliases||[]))]);
       const spriteLookupKeys=Object.freeze([...new Set(rows.flatMap(row=>row.spriteLookupKeys||[row.name]))]);
