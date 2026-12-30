@@ -351,6 +351,40 @@ test('deferred copy completion cannot restore an obsolete plan or manual command
   }
 });
 
+test('transfer bindings read the current roster once per check, including legacy stores',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const auth={currentUser:{uid:'owner-a'}};
+  let acquisitions=0,fullReads=0,organizationReads=0;
+  let roster={favorites:[{key:'trainer',displayName:'Trainer',targetUid:'target-a',tagIds:[]}],tags:{}};
+  const store={
+    read(){fullReads++;return roster;},
+    readOrganization(){organizationReads++;return roster;}
+  };
+  const binding=vm.runInNewContext([
+    '_safeTransferScopeModel','_safeTransferMemberKey','_safeTransferSelectedMembers','_safeTransferScope',
+    '_safeTransferAccount','_safeTransferOwnerRequest','_safeTransferCurrentBinding'
+  ].map(appFunction).join('\n')+'\n_safeTransferCurrentBinding',{
+    auth,trainerGroupState:{id:'favorites'},groupText:key=>key,_sessionTransientGeneration:1,
+    _safeTransferSelected:new Set(['trainer']),_safeTransferLiveSourceVersions:{},
+    _safeTransferUniverse:()=>({version:'catalog'}),pokemonGoSearchLocale:()=>'en',
+    safeTransferRestorationDomain:safe,ensureTrainerHistoryStore:()=>{acquisitions++;return store;}
+  });
+  const first=binding();
+  assert.deepEqual(plain(first.scope.selectedIds),['uid:target-a']);
+  assert.deepEqual([acquisitions,organizationReads,fullReads],[1,1,0]);
+  roster.favorites[0].targetUid='target-b';
+  const changed=binding();
+  assert.deepEqual(plain(changed.scope.selectedIds),['uid:target-b']);
+  assert.notEqual(changed.scope.version,first.scope.version);
+  delete store.readOrganization;
+  auth.currentUser={uid:'owner-b'};
+  roster={favorites:[],tags:{}};
+  const switched=binding();
+  assert.equal(switched.account.id,'owner-b');
+  assert.deepEqual(plain(switched.scope.selectedIds),[]);
+  assert.deepEqual([acquisitions,organizationReads,fullReads],[3,2,1]);
+});
+
 test('copy checks reuse only an unchanged catalog and re-read in-place identity and eligibility edits',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   const DB={wishlist:[{name:'Pikachu',no:25}],dynamax:[],gmax:[],costumes:[]};
@@ -389,4 +423,48 @@ test('production integration uses literal reviewed enablement and shared cancell
   assert.match(application,/const SAFE_TRANSFER_GENERATION_ENABLED=true/);
   assert.match(application,/async function copyText\(str,\{signal=null,isCurrent=null\}=\{\}\)[\s\S]*navigator\.clipboard\.writeText\(str\)[\s\S]*isCurrent\(\)[\s\S]*document\.execCommand\('copy'\)/);
   assert.doesNotMatch(application,/SAFE_TRANSFER_GENERATION_ENABLED\s*=\s*(?:false|window|localStorage|location)/);
+});
+
+test('empty or unavailable transfer scope retires source versions without overwriting a subscriber restart',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const held=Promise.withResolvers();
+  const request={account:{},universe:{},selection:[{id:'old'}],ownerFingerprint:'owner'};
+  const context={
+    SAFE_TRANSFER_GENERATION_ENABLED:true,_safeTransferSelected:new Set(['old']),
+    _safeTransferLiveSourceVersions:{old:'prior'},_safeTransferLoadGeneration:7,
+    _safeTransferOwnerRequest:()=>request,
+    _safeTransferReadPublicShare:()=>held.promise,
+    safeTransferRestorationDomain:{sourceFromRepositoryResult:({result})=>result},
+    publicSharePublicationDomain:{}
+  };
+  vm.runInNewContext([appFunction('_safeTransferLoadSnapshot'),appFunction('_refreshSafeTransferCandidate')].join('\n'),context);
+  const pending=context._safeTransferLoadSnapshot(request,{generation:7});
+  const reasons=[];
+  context._safeTransferController={invalidate:reason=>reasons.push(reason)};
+  context._safeTransferSelected.clear();
+  assert.equal(await context._refreshSafeTransferCandidate(),null);
+  held.resolve({state:'complete',trainerId:'old',sourceVersion:'late'});
+  await pending;
+  assert.equal(context._safeTransferLoadGeneration,0);
+  assert.deepEqual(Object.keys(context._safeTransferLiveSourceVersions),[]);
+
+  context._safeTransferSelected.add('old');
+  for(const missing of [{account:null},{universe:null},{selection:[]}]){
+    context._safeTransferOwnerRequest=()=>({...request,...missing});
+    context._safeTransferLiveSourceVersions={old:'prior'};
+    context._safeTransferLoadGeneration=9;
+    assert.equal(await context._refreshSafeTransferCandidate(),null);
+    assert.equal(context._safeTransferLoadGeneration,0);
+    assert.deepEqual(Object.keys(context._safeTransferLiveSourceVersions),[]);
+  }
+  assert.deepEqual(reasons,Array(4).fill('explicit_scope_required'));
+
+  const fresh={new:'current'};
+  context._safeTransferController.invalidate=()=>{
+    context._safeTransferLoadGeneration=11;
+    context._safeTransferLiveSourceVersions=fresh;
+  };
+  await context._refreshSafeTransferCandidate();
+  assert.equal(context._safeTransferLoadGeneration,11);
+  assert.equal(context._safeTransferLiveSourceVersions,fresh);
 });

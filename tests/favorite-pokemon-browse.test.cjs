@@ -10,9 +10,9 @@ function load(){
   for(const file of ['js/domain/priorityValues.js','js/domain/favoritePokemonBrowse.js']){
     vm.runInContext(readFileSync(path.join(__dirname,'..',file),'utf8'),context);
   }
-  return window.PogoDomain.favoritePokemonBrowse;
+  return window.PogoDomain;
 }
-const browse=load();
+const browse=load().favoritePokemonBrowse;
 const plain=value=>JSON.parse(JSON.stringify(value));
 
 test('all wanted-list categories are indexed with canonical variants kept distinct',()=>{
@@ -38,6 +38,44 @@ test('published Favorite Pokémon projections retain exact background identities
   const index=browse.buildIndex(new Map([['alpha',{trainerKey:'alpha',displayName:'Alpha',status:'published',entries}]]));
   const [result]=browse.resultsForPokemon(index,'Pikachu',{favorites:[{key:'alpha',displayName:'Alpha'}]});
   assert.deepEqual(plain(result.backgroundIds),['location-gofestnewyorkcity','location-gofestosaka']);
+});
+
+test('a bound decoder reuses up to 16 legacy values within one projection',()=>{
+  const domain=load();
+  const {parsePri}=domain.priorityValues;
+  const calls=[];
+  const decode=value=>{calls.push(value);return parsePri(value);};
+  domain.priorityValues=Object.freeze({...domain.priorityValues,parsePri:decode});
+  const values=Array.from({length:17},(_,i)=>'H[bg:city-'+i+']');
+  const wishlist=Object.fromEntries(values.map((value,i)=>['Row '+i,value]));
+  const snapshot={lists:{wishlist,dynamax:{'row 0':values[0],Other:values[16]},costumes:{Pikachu:{p:'m',backgroundId:'OSAKA'}}}};
+  const expected=plain(browse.projectSnapshot(snapshot));
+  for(let i=0;i<2;i++){
+    calls.length=0;
+    assert.deepEqual(plain(domain.favoritePokemonBrowse.projectSnapshot(snapshot,decode)),expected);
+    assert.deepEqual(calls,[...values,values[16]]);
+  }
+});
+
+test('direct calls and replaced decoders keep separate priority and background reads',()=>{
+  const domain=load();
+  const {parsePri}=domain.priorityValues;
+  const snapshot={lists:{wishlist:{Pikachu:'H',Eevee:'H'}}};
+  let calls=0;
+  domain.priorityValues=Object.freeze({...domain.priorityValues,parsePri:()=>{
+    calls++;
+    return {p:'m',backgroundId:'city-'+calls};
+  }});
+  for(const decoder of [undefined,parsePri]){
+    calls=0;
+    const result=domain.favoritePokemonBrowse.projectSnapshot(snapshot,decoder);
+    assert.equal(calls,4);
+    assert.deepEqual(plain(result.map(row=>[row.priority,row.backgroundIds])),[
+      ['M',['city-2']],['M',['city-4']]
+    ]);
+  }
+  domain.priorityValues=undefined;
+  assert.deepEqual(plain(domain.favoritePokemonBrowse.projectSnapshot(snapshot,parsePri)),plain(browse.projectSnapshot(snapshot)));
 });
 
 test('one trainer is returned once with the highest applicable priority and category context',()=>{
@@ -89,4 +127,40 @@ test('unpublished and malformed records never enter the Pokémon index',()=>{
     ['bad',{trainerKey:'bad',displayName:'Bad',status:'projection_unsupported',entries:[{pokemonKey:'mew',priority:'H',categories:['wishlist']}]}]
   ]));
   assert.equal(index.size,0);
+});
+
+test('favorite rows reuse only identical entries and ordered priorities within a render',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const members=['A','B','C'].map(key=>({key,displayName:key,groups:[]}));
+  const entry={name:'Pikachu',no:25,note:'First',members:[
+    {key:'A',priorities:['H','L']},
+    {key:'B',priorities:['H','L']},
+    {key:'C',priorities:['L','H']}
+  ]};
+  const other={...entry,note:'Second',members:[entry.members[0]]};
+  let sprites=0;
+  const context=vm.createContext({
+    favoriteLookupLimit:3,priorityValueDomain:{isSpecialTradeWant:()=>false},
+    i18nCore:{t:key=>key==='phase2.topWant'?'High':key},
+    wantSectionLabel:({priority})=>priority,uiIconMarkup:()=>'',escAttr:String,escHtml:String,
+    favoriteVariantLabel:item=>item.name,entrySpriteUrl:()=>true,wantSpriteOptions:()=>({}),
+    spriteImg:()=>{sprites++;return 'sprite';}
+  });
+  vm.runInContext(['favoriteWantRow','favoriteWantGroups'].map(appFunction).join('\n'),context);
+  const render=()=>context.favoriteWantGroups({entries:[entry,other],members});
+  const first=render();
+  assert.equal(first.more,true);
+  assert.equal(sprites,2);
+  assert.equal(first.html.match(/High · L/g).length,3);
+  assert.match(first.html,/Second/);
+  assert.doesNotMatch(first.html,/L · High/);
+  context.favoriteLookupLimit=4;
+  entry.note='Updated';
+  const next=render();
+  assert.equal(next.more,false);
+  assert.equal(sprites,5);
+  assert.match(next.html,/data-priority="L">L · High/);
+  assert.equal(next.html.match(/Updated/g).length,3);
+  assert.doesNotMatch(next.html,/First/);
+  assert.match(next.html,/Second/);
 });

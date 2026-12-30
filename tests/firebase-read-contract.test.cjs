@@ -66,12 +66,13 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
+const batchRuntime=marker==='2026-12-29.202';
 const journeysRuntime=marker==='2026-12-26.201';
 if(journeysRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'35dcf46a0cdec2293c2e220f6e08dba62ff606ed');
 if(editorRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
 if(settingsRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'c941af0928a269d7ad3c71e210557eab51ddd9a1');
 if(syncRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ba788bad7055521a87d64972df20edf6e1dc4886');
-if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime){
+if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime||batchRuntime){
   if(polishRuntime&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'accc9028f211357c998fec9d83f6d232ee970132');
   assert.ok(review);
   assert.equal(checkedSites.length,35);
@@ -421,7 +422,7 @@ test('conditional publication listener cannot become broad or outlive the write'
   if(!hasConditionalObservation){
     assert.equal(newContract.directOnValueCount,1);
     assert.equal(newContract.directReadSites.filter(site=>site.operation==='onValue').length,1);
-    if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime){
+    if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime||batchRuntime){
       // Pin the single managed listener in the shipped application as well as its contract.
       const listeners=checkedSites.filter(site=>site.operation==='onValue');
       assert.equal(listeners.length,1);
@@ -482,7 +483,7 @@ test('a repository call in an unregistered file fails',t=>{
 });
 test('snapshot handler tampering still fails the preserved handler hash',t=>{
   const dir=fixture(t);
-  if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime){
+  if(polishRuntime||syncRuntime||settingsRuntime||editorRuntime||journeysRuntime||batchRuntime){
     const file='js/app/application.js';
     const source=fs.readFileSync(path.join(dir,file),'utf8');
     const start=source.indexOf('function onPublicShareSnapshot');

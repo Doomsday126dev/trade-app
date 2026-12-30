@@ -57,7 +57,11 @@ async function installPublicFirebase(page,{exists=true,projection=publicProjecti
       export function ref(_database,path){return{path}}
       export async function get(target){
         globalThis.__publicGetCount=(globalThis.__publicGetCount||0)+1;
-        if(target.path.startsWith('backgroundStores/')){globalThis.__publicShareReads=(globalThis.__publicShareReads||[]).concat(target.path);return{exists:()=>backgroundSnapshot!==null,val:()=>backgroundSnapshot};}
+        if(target.path.startsWith('backgroundStores/')){
+          globalThis.__publicShareReads=(globalThis.__publicShareReads||[]).concat(target.path);
+          if(globalThis.__pendingBackgroundRead)await globalThis.__pendingBackgroundRead;
+          return{exists:()=>backgroundSnapshot!==null,val:()=>backgroundSnapshot};
+        }
         if(${deferredFirst?'true':'false'}&&globalThis.__publicGetCount===1)return new Promise((_resolve,reject)=>{globalThis.__rejectFirstPublic=reject;});
         globalThis.__publicShareOrder.push('database-read');
         globalThis.__publicShareReads=(globalThis.__publicShareReads||[]).concat(target.path);

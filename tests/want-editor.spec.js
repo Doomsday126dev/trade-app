@@ -9,6 +9,42 @@ async function size(page,value){await page.locator(`input[name="combined-size"][
 async function declarations(page){return page.evaluate(()=>productDeclarations().entries);}
 async function openPreferences(page){const box=page.locator('#combined-preferences');if(await box.getAttribute('open')===null)await box.locator('summary').click();}
 
+test('picker selection refreshes the blank preview once and preserves the new draft on Back',async({page})=>{
+  await install(page);
+  const before=await entities(page);
+  await addDialog(page,'Eevee');
+  await page.locator('#combined-shiny').check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(modal)).toBeHidden();
+  await page.evaluate(()=>{
+    const refresh=refreshCombinedShinyAvailability;
+    window.__lookupRefreshes=[];
+    refreshCombinedShinyAvailability=()=>{
+      window.__lookupRefreshes.push(document.getElementById('combined-name').value);
+      refresh();
+    };
+  });
+  const lookup=page.locator('#wants-add-name');
+  await lookup.fill('Squir');
+  await page.locator('#wants-add-name-suggestions').getByRole('option',{name:/^Squirtle(?:#|$)/}).click();
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-identity-name')).toHaveText('Squirtle');
+  await expect(page.locator('#combined-shiny')).toBeEnabled();
+  await expect(page.locator('#combined-shiny')).not.toBeChecked();
+  expect(await page.evaluate(()=>window.__lookupRefreshes)).toEqual(['','Squirtle']);
+  await priority(page,'M');
+  await openPreferences(page);
+  await page.locator('#combined-note').fill('Keep this request');
+  await page.goBack();
+  await expect(page.locator(modal)).toBeHidden();
+  await page.locator('[data-draft-action=resume]').click();
+  await expect(page.locator('#combined-close')).toBeFocused();
+  await expect(page.locator('#combined-name')).toHaveValue('Squirtle');
+  await expect(page.locator('#combined-priorities input:checked')).toHaveValue('M');
+  await expect(page.locator('#combined-note')).toHaveValue('Keep this request');
+  expect(await entities(page)).toEqual(before);
+});
+
 test('ordinary reviewed add and independent special-only wants persist through IndexedDB reopen',async({page,context})=>{
   await install(page);
   await page.locator('#wants-add-name').fill('Charmander');await page.locator('.wants-add-form [type="submit"]').click();
@@ -220,6 +256,51 @@ test('changing a Normal type refreshes the tile and session reset clears the las
   await expect(page.locator('#wants-remove')).not.toHaveAttribute('aria-label',/Pikachu/);
 });
 
+test('saved size changes keep the current identity and refresh stale editor controls',async({page})=>{
+  // Install after the login fixture's catch-all. The real sprite chain
+  // falls back from the blocked Pokémon Database image to this HOME model.
+  const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+  const spriteFixtures=new Map([[home,fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'))]]);
+  await install(page,null,{spriteFixtures});
+  await edit(page,'Pikachu');
+  const radio=page.locator('input[name="combined-size"]:checked');
+  const art=page.locator('#combined-identity-art img');
+  await expect(art).toBeVisible();
+  await expect.poll(()=>art.evaluate(img=>img.naturalWidth>1?img.currentSrc:'')).toBe(home);
+  await expect(art).toHaveAttribute('data-src-key',home);
+  await expect(art).toHaveAttribute('data-catalog-id','pokemon:25:standard:legacy:Pikachu');
+  await page.evaluate(()=>{
+    window.__sizePreview=document.querySelector('#combined-identity-art img');
+    window.__sizeCatalogReads=0;
+    const read=_specialAllItems;
+    _specialAllItems=()=>{window.__sizeCatalogReads++;return read();};
+  });
+  await radio.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(radio).toBeFocused();
+  await expect(page.locator('#combined-xxl')).toBeChecked();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(0);
+  expect(await art.evaluate(img=>img===window.__sizePreview)).toBe(true);
+  await page.evaluate(()=>{
+    document.getElementById('combined-identity-release').textContent='Old release';
+    document.getElementById('combined-identity-release').hidden=false;
+    document.getElementById('combined-identity-form').hidden=false;
+    document.querySelector('.combined-priority-field').hidden=true;
+  });
+  await page.keyboard.press('ArrowRight');
+  await expect(radio).toBeFocused();
+  await expect(page.locator('#combined-xxs')).toBeChecked();
+  await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await expect(page.locator('#combined-identity-release')).toBeEmpty();
+  await expect(page.locator('#combined-identity-release')).toBeHidden();
+  await expect(page.locator('#combined-identity-form')).toBeHidden();
+  await expect(page.locator('.combined-priority-field')).toBeVisible();
+  expect(await page.evaluate(()=>window.__sizeCatalogReads)).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(modal)).toBeHidden();
+});
+
 test('keyboard stays contained, native radio and checkbox selection work, Escape restores the trigger',async({page})=>{
   await install(page);await page.setViewportSize({width:390,height:520});
   const trigger=page.locator('.wants-row[data-name="Rotom"] .wants-name');await trigger.focus();await page.keyboard.press('Enter');await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
@@ -258,6 +339,48 @@ for(const activation of ['pointer','keyboard','simulated non-focusing pointer'])
     if(activation==='simulated non-focusing pointer')expect(observation.simulatedPointerFocus).toBe('wants-add-name');
   }
   expect(await entities(page)).toEqual(before);
+});
+
+test('saved editor opens with one availability pass and restores stale controls',async({page})=>{
+  const home='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/25.png';
+  const spriteFixtures=new Map([[home,fs.readFileSync(path.join(__dirname,'fixtures/art/pikachu-normal.png'))]]);
+  await install(page,null,{spriteFixtures});
+  const trigger=page.locator('.wants-row[data-name="Pikachu"] .wants-name').first();
+  const art=page.locator('#combined-identity-art img');
+  await page.evaluate(()=>{
+    window.__availabilityPasses=0;
+    const refresh=refreshCombinedShinyAvailability;
+    refreshCombinedShinyAvailability=()=>{window.__availabilityPasses++;refresh();};
+    document.getElementById('combined-identity-release').textContent='Old release';
+    document.getElementById('combined-identity-release').hidden=false;
+    document.getElementById('combined-identity-form').hidden=false;
+    document.querySelector('.combined-priority-field').hidden=true;
+    document.getElementById('combined-shiny').disabled=true;
+    document.getElementById('combined-xxl').checked=true;
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-priority')).toHaveValue('H');
+  await expect(page.locator('#combined-shiny')).toBeEnabled();
+  await expect(page.locator('#combined-xxl')).not.toBeChecked();
+  await expect(page.locator('#combined-identity-release')).toBeEmpty();
+  await expect(page.locator('#combined-identity-form')).toBeHidden();
+  await expect.poll(()=>art.evaluate(img=>img.naturalWidth>1?img.currentSrc:'')).toBe(home);
+  await expect(art).toHaveAttribute('data-catalog-id','pokemon:25:standard:legacy:Pikachu');
+  expect(await page.evaluate(()=>window.__availabilityPasses)).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await page.evaluate(()=>{
+    window.__availabilityPasses=0;
+    document.getElementById('combined-shiny').checked=true;
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#combined-priorities input:checked')).toBeFocused();
+  await expect(page.locator('#combined-shiny')).not.toBeChecked();
+  expect(await page.evaluate(()=>window.__availabilityPasses)).toBe(2);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
 });
 
 test('editor focus survives row replacement/removal and programmatic or keyboard quick-add',async({page})=>{

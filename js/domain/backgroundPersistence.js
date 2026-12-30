@@ -137,6 +137,18 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
  }
  return Object.freeze({
   snapshot:()=>copy(state),
+  activeRequestKeysForCatalogIds(catalogIds){
+   if(!current()||!Array.isArray(catalogIds)||!catalogIds.every(id=>typeof id==='string'))return null;
+   const key=globalThis.BackgroundTransitions?.recordKey;
+   if(typeof key!=='function'||!Array.isArray(state?.entries)||!state.entries.every(row=>typeof row?.catalogId==='string'))return null;
+   const ids=new Set(catalogIds);
+   const matches=state.entries.filter(row=>ids.has(row.catalogId));
+   if(!matches.every(row=>typeof row.backgroundId==='string'&&typeof row.variant==='string'&&typeof row.gender==='string'&&
+      typeof row.shiny==='boolean'&&typeof row.lucky==='boolean'&&typeof row.xxl==='boolean'&&typeof row.xxs==='boolean'))return null;
+   // Only committed keys matter here. Never expose the journal rows to a caller or key function.
+   return new Set(matches.map(({catalogId,backgroundId,shiny,gender,variant,lucky,xxl,xxs})=>
+    key({catalogId,backgroundId,shiny,gender,variant,lucky,xxl,xxs})));
+  },
   validate(entries){check();return protocol.validate(entries);},
   async hydrate(){check();if(state.pending)return{ok:false,code:'pending-intent'};const version=mutationVersion,generation=++hydrationGeneration;const head=await readHead();check();const rows=head?await protocol.read('r'+head):[];check();if(state.pending)return{ok:false,code:'pending-intent'};if(version!==mutationVersion||generation!==hydrationGeneration||head<state.head)return{ok:false,code:'stale-hydration'};state={head,entries:rows,pending:null};persist();return{ok:true};},
   async replace(entries,{operationId}={}){check();if(operationId!==undefined&&!/^[a-zA-Z0-9_-]{1,80}$/.test(operationId))throw Error('invalid-operation-id');if(state.pending)throw Error('pending-intent');protocol.validate(entries);state.pending={base:state.head,entries:copy(entries),...(protocol.operationIds?{opId:operationId||globalThis.crypto.randomUUID()}:{})};persist();return flush();},flush,

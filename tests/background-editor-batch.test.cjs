@@ -7,6 +7,39 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/domain/backgroundPers
 const {createProtocol}=context.BackgroundProtocol;
 const {createRepository}=context.BackgroundRepository;
 const {createEditorAdapter}=context.BackgroundEditorAdapter;
+
+test('Share skips the legacy index for V2 rows and restores the selector for mixed rows',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  let builds=0,visible=true;
+  const host={innerHTML:'stale',parentElement:{classList:{toggle:(_,value)=>{visible=value;}}}};
+  const env={
+    document:{getElementById:()=>host},
+    productShareSnapshot:[{isBackgroundV2:true},{isBackgroundV2:true}],
+    backgroundCatalogueReady:()=>true,
+    createShareBackgroundIndex:()=>++builds,
+    productShareBackgroundChoices:(entry,index)=>{
+      assert.equal(index,1);
+      return [{id:'bg-a',label:'Park'}];
+    },
+    productShareBackgroundSelections:new Map([['Pikachu','bg-a']]),
+    productSelectionKey:entry=>entry.name,productShareDescription:entry=>entry.name,
+    i18nCore:{t:key=>key},escHtml:String,escAttr:String
+  };
+  const render=vm.runInNewContext('('+appFunction('renderProductShareBackgroundChoices')+')',env);
+  render();
+  assert.equal(builds,0);
+  assert.equal(host.innerHTML,'');
+  assert.equal(host.hidden,true);
+  assert.equal(visible,false);
+  env.productShareSnapshot.push({name:'Pikachu'});
+  render();
+  assert.equal(builds,1);
+  assert.equal(host.hidden,false);
+  assert.equal(visible,true);
+  assert.match(host.innerHTML,/selectProductShareBackground\(2,this.value\)/);
+  assert.match(host.innerHTML,/value="bg-a" selected>Park/);
+});
+
 const clone=value=>structuredClone(value);
 const token='bgs_'+'a'.repeat(32),root='backgroundStores/'+token;
 const catalogId='pokemon:25:standard:legacy:Pikachu';
@@ -56,6 +89,38 @@ function fixture({entries=[],head=entries.length?1:0,isEligible=()=>true}={}){
   };
   return{...open(),open,store,journal,journalWrites,requests,session,controls,protocol,replaceCalls:()=>replaceCalls,patches:()=>requests.filter(r=>r.method==='PATCH'),remoteRows:()=>JSON.parse(store.snapshots['r'+store.head].entriesJson)};
 }
+
+test('anonymous V3 resolves exact artwork before neutral fallback and validates every catalog record',async()=>{
+  const publicApp=fs.readFileSync(path.join(__dirname,'../js/app/publicShareApp.js'),'utf8');
+  const base={id:'bg-a',catalogId,category:'wishlist',shiny:false};
+  const art=(label,gender,hex)=>({...base,label,gender,sha256:hex.repeat(64),url:'assets/backgrounds/'+hex.repeat(64)+'.png'});
+  const neutral=art('Neutral','','a'),female=art('Female','f','b');
+  const rows=['f','m'].map(gender=>row(base.id,{gender}));
+  const reads=[];
+  let fetches=0;
+  const context=vm.createContext({structuredClone,fetch:async()=>{
+    fetches++;
+    const records=fetches===1?[neutral,female,{...neutral,id:'other',sha256:'invalid'}]:[neutral,female];
+    return{ok:true,json:async()=>({schemaVersion:1,coverageComplete:false,releaseScope:'verified-subset',records})};
+  }});
+  context.window=context;
+  for(const file of ['backgroundPersistence','publicSharePublication']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/domain/'+file+'.js'),'utf8'),context);
+  }
+  const source=publicApp.slice(publicApp.indexOf('function backgroundName('),publicApp.indexOf('function spriteHtml('));
+  vm.runInContext('const global=window,diagnostics={events:[]};let backgroundCatalogPromise=null;'+source,context);
+  const sdk={ref:(_,key)=>key,get:async key=>{
+    reads.push(key);
+    return{exists:()=>true,val:()=>({entriesJson:JSON.stringify(rows)})};
+  }};
+  const read=()=>context.resolveBackgroundRows({version:3,backgroundRef:token,backgroundRevision:'r1'},sdk,{});
+  await assert.rejects(read(),/background-catalogue-record-invalid/);
+  assert.deepEqual(reads,[]);
+  const result=await read();
+  assert.deepEqual(Array.from(result,item=>[item.backgroundArt.label,item.backgroundArt.url]),[['Female',female.url],['Neutral',neutral.url]]);
+  assert.deepEqual(reads,[root+'/snapshots/r1']);
+  assert.equal(fetches,2);
+});
 
 test('three backgrounds append in one replace, one durable operation, and one snapshot revision',async()=>{
   const existing=row('bg-existing',{priority:'L',note:'Original',quantity:4,mirror:true,sortOrder:8,plainIdentity:{surface:'my-list',lane:'wishlist',catalogId}});
@@ -417,4 +482,80 @@ test('preview checks the production schema and exact identities without writing 
   assert.deepEqual(clone(f.open().repository.snapshot().entries),[...existing,...incoming]);
   assert.throws(()=>f.repository.previewImport(text),/duplicate/);
   assert.equal(f.patches().length,1);
+});
+
+test('the batch picker matches committed identities without copying the journal or exposing mutable rows',async()=>{
+  const other='pokemon:383:standard:legacy:Groudon';
+  const entries=[row('bg-a'),row('bg-a',{shiny:true}),row('bg-b',{catalogId:other})];
+  const f=fixture({entries}),keys=ids=>f.repository.activeRequestKeysForCatalogIds(ids);
+  const expected=entries.slice(0,2).map(context.BackgroundTransitions.recordKey);
+  assert.deepEqual([...keys([catalogId,catalogId])],expected);
+  assert.deepEqual([...keys([other])],[context.BackgroundTransitions.recordKey(entries[2])]);
+  assert.equal(keys([]).size,0);
+  assert.equal(keys([42]),null);
+  keys([catalogId]).clear();
+  const transitions=context.BackgroundTransitions;
+  try{
+    context.BackgroundTransitions={recordKey(item){
+      const result=transitions.recordKey(item);
+      item.variant='mutated';
+      return result;
+    }};
+    assert.deepEqual([...keys([catalogId])],expected);
+    assert.deepEqual(clone(f.repository.snapshot().entries),entries);
+    context.BackgroundTransitions=undefined;
+    assert.equal(keys([catalogId]),null);
+  }finally{context.BackgroundTransitions=transitions;}
+  f.controls.patch='offline';
+  assert.equal((await f.repository.replace([row('bg-c')])).pending,true);
+  assert.deepEqual([...keys([catalogId])],expected);
+  f.controls.patch='success';
+  assert.equal((await f.repository.flush()).ok,true);
+  assert.deepEqual([...keys([catalogId])],[transitions.recordKey(row('bg-c'))]);
+  f.session.generation++;
+  assert.equal(keys([catalogId]),null);
+  assert.throws(()=>f.repository.validate([]),/session-changed/);
+  f.session.generation--;
+  f.session.uid='other';
+  assert.equal(keys([catalogId]),null);
+});
+
+test('the picker uses exact keys for dense lists and the original snapshot path for older and malformed journals',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const entries=Array.from({length:900},(_,i)=>row('bg-a',{variant:'v'+i}));
+  entries[0].variant='';
+  const f=fixture({entries});
+  f.protocol.validate(entries);
+  const draft={uid:'owner',backgroundChoices:[{catalogId,id:'bg-a'},{catalogId,id:'bg-b'}]};
+  const runtime={uid:'owner',repository:f.repository};
+  const result=vm.runInNewContext(appFunction('backgroundChoiceValue')+'\n'+appFunction('combinedBackgroundBatchRows')+'\ncombinedBackgroundBatchRows',{
+    combinedEditor:draft,backgroundOwnerRuntime:runtime,BackgroundTransitions:context.BackgroundTransitions,
+    BackgroundEditorAdapter:context.BackgroundEditorAdapter,document:{getElementById:()=>({value:'',checked:false})}
+  });
+  let snapshots=0;
+  const snapshot=()=>{snapshots++;return f.repository.snapshot();};
+  runtime.repository={...f.repository,snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,0);
+  runtime.repository={snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,1);
+  runtime.uid='other';
+  assert.deepEqual(Array.from(result(),item=>item.exists),[false,false]);
+  assert.equal(snapshots,1);
+  runtime.uid='owner';
+  f.session.generation++;
+  runtime.repository={...f.repository,snapshot};
+  assert.deepEqual(Array.from(result(),item=>item.exists),[true,false]);
+  assert.equal(snapshots,2);
+  f.session.generation--;
+  for(const invalid of [[null],[row('bg-a',{shiny:'no'})],{broken:true}]){
+    f.journal.set(journalKey,JSON.stringify({head:1,entries:invalid,pending:null}));
+    const {repository}=f.open();
+    assert.equal(repository.activeRequestKeysForCatalogIds([catalogId]),null);
+    runtime.repository=repository;
+    if(invalid[0]===null)assert.throws(result,/catalogId/);
+    else if(Array.isArray(invalid))assert.equal(result()[0].exists,false);
+    else assert.throws(result,/records\.map is not a function/);
+  }
 });

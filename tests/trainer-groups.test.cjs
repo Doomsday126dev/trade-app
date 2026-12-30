@@ -40,6 +40,48 @@ test('pending group review uses current bindings without projecting saved lists'
 });
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
+test('group overview skips expired pairs and rechecks freshness across clock changes',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorite={key:'alice',displayName:'Alice',targetUid:'uid',tagIds:[]};
+  const state={favorites:[favorite],tags:{},snapshots:{alice:{targetUid:'uid',snapshot:[entry({p:'L'})]}}};
+  const record={targetUid:'uid',status:'published',listSnapshot:[entry()]};
+  const host={setAttribute(){},querySelectorAll:()=>[],contains:()=>false,
+    closest:()=>({classList:{toggle(){}},dataset:{}})};
+  let times,projections;
+  const context=vm.createContext({
+    auth:{currentUser:{uid:'owner'}},cur:'Owner',accountSyncProjectionReady:()=>false,
+    trainerPreferencesDomain:{MAX_TAG_LABEL_LENGTH:80},
+    Date:{now:()=>times.shift()},trainerGroupState:{id:''},trainerDiscoveryMode:'favorites',
+    ensureTrainerHistoryStore:()=>({read:()=>state}),ensureFavoriteShareSessionCache:()=>({peek:()=>record}),
+    document:{getElementById:()=>host,querySelectorAll:()=>[]},renderTrainerGroupResults(){},
+    groupSnapshotEntries:(name,rows)=>{projections++;return rows;},
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{catalogKey:String},normalizeTradeQualifier:String,
+    groupText:String,i18nCore:{t:String,formatNumber:String},escHtml:String,escAttr:String,uiIconMarkup:String
+  });
+  vm.runInContext(appFunction('matchesCheckedListSnapshot'),context);
+  vm.runInContext(appFunction('renderTrainerGroups'),context);
+  for(const [fetchedAt,start,end,expected,updated] of [
+    [now-300001,now,now,0,false],
+    [now-300000,now,now,2,true],
+    [now-300000,now,now+1,2,false],
+    [now+1,now,now+1,2,true],
+    [now-300001,now,now-1,2,true]
+  ]){
+    record.fetchedAt=fetchedAt;times=[start,end];projections=0;
+    context.renderTrainerGroups();
+    assert.equal(projections,expected);
+    assert.equal(host.innerHTML.includes('group-update'),updated);
+  }
+  // A damaged saved list cannot contribute an update after its share expires.
+  state.snapshots.alice.snapshot=[null];
+  times=[now,now];record.fetchedAt=now-300001;projections=0;
+  context.renderTrainerGroups();
+  assert.equal(projections,0);
+  assert.doesNotMatch(host.innerHTML,/group-update/);
+  times=[now,now];record.fetchedAt=now;
+  assert.throws(()=>context.renderTrainerGroups(),{name:'TypeError'});
+});
 test('who wants separates explicit species breadth from exact published variants without fallback',()=>{
   const {whoWants,wantedIntentKey}=window.PogoDomain.tradeListComparison;
   const entries=[entry({no:25}),entry({no:25,shiny:true,gender:'f'}),entry({no:25,type:'gmax'}),entry({no:25,name:'Pikachu (Costume)',mod:'unknown detail'}),entry({no:133,name:'Eevee'}),entry({no:25,intent:'ft'})];
@@ -158,6 +200,71 @@ test('group checks save eligible snapshots once and report rejected or unsaved c
   assert.equal(store.rememberCheckedBatch([check('C'),{...check('D'),seenAt:now+1}]).ok,false);
   assert.equal(values.get(store.key),before);
 });
+test('Mark Checked validates saved projections before writing and refreshes the full comparison',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const favorites=['Alice','Bob'].map(displayName=>({
+    key:displayName.toLowerCase(),displayName,targetUid:displayName,tagIds:[]
+  }));
+  const records=favorites.map(favorite=>member(favorite.key,{
+    ...favorite,listSnapshot:{lists:{wishlist:{Pikachu:'H'}}}
+  }));
+  const snapshots=Object.fromEntries(favorites.map(({key,targetUid})=>[key,{
+    targetUid,snapshot:{lists:{wishlist:{Pikachu:'L'}}}
+  }]));
+  const host={},views=new Map(),calls=[];
+  let clock=now,refreshed;
+  const store={
+    read:()=>({favorites,snapshots}),
+    rememberCheckedBatch(checks){
+      calls.push('write');
+      for(const {username,targetUid,snapshot} of checks)snapshots[username.toLowerCase()]={targetUid,snapshot};
+      return {ok:true};
+    }
+  };
+  const context=vm.createContext({
+    cur:'Owner',auth:{currentUser:{uid:'owner'}},trainerDiscoveryMode:'compare',trainerGroupViews:views,
+    trainerGroupState:{id:'favorites',generation:1,busy:false,scope:'all',records},
+    document:{getElementById:()=>host},ensureTrainerHistoryStore:()=>store,
+    groupSnapshotEntries(name,snapshot){
+      calls.push(name);
+      return snapshot.declarations||[entry({p:snapshot.lists.wishlist.Pikachu})];
+    },
+    tradeListComparisonDomain:{groupWants(members,options){
+      calls.push(members[0].entries.length?'full':'review');
+      return groupWants(members,{...options,now:clock});
+    }},
+    pokemonCatalogDomain:{catalogKey:String},normalizeTradeQualifier:String,
+    renderTrainerGroupResults:()=>calls.push('render'),announceFeedback(){},groupText:String
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','trainerGroupReviewSignature','markTrainerWantsChecked'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  views.set(host,{review:context.trainerGroupReviewSignature(context.trainerGroupModel()),refresh:model=>{refreshed=model;}});
+
+  for(const bad of [null,Array(1),[null],[entry({mod:{toString:null}})]]){
+    calls.length=0;
+    records[1].entries=bad;
+    assert.throws(()=>context.markTrainerWantsChecked('Alice'),{name:'TypeError'});
+    assert.ok(!calls.includes('write'));
+  }
+  records[1].entries=[entry()];
+  snapshots.bob.snapshot={declarations:[null]};
+  calls.length=0;
+  assert.throws(()=>context.markTrainerWantsChecked('Alice'),{name:'TypeError'});
+  assert.ok(!calls.includes('write'));
+  snapshots.bob.snapshot={lists:{wishlist:{Pikachu:'L'}}};
+  clock=now+300001;
+  calls.length=0;
+  context.markTrainerWantsChecked('Alice');
+  assert.deepEqual(calls,['Alice','Bob','review','render']);
+
+  clock=now+300000;
+  calls.length=0;
+  context.markTrainerWantsChecked('Alice');
+  assert.deepEqual(calls,['Alice','Bob','review','write','Alice','Bob','full']);
+  assert.equal(refreshed.entries[0].members.length,2);
+  assert.equal(refreshed.members[0].changes.updated,false);
+  assert.equal(refreshed.members[1].changes.updated,true);
+});
 test('Favorite history stays bounded and quota failures cannot acknowledge unseen data',()=>{
   const values=new Map();let fail=false;
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>{if(fail)throw new Error('quota');values.set(key,value);}};
@@ -204,6 +311,96 @@ test('snapshot byte limit survives a partial UTF-8 count and encoder failure',()
     assert.equal(store.snapshotFor('A').seenAt,now);
   }
 });
+test('group copy validates the live aggregate after projection and skips only unused change comparisons',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const source=fs.readFileSync('js/app/application.js','utf8');
+  const start=source.indexOf("document.getElementById('trainer-groups')?.addEventListener('click',event=>{");
+  const end=source.indexOf('let favoriteSavedPromptTimer=',start);
+  assert.ok(start>=0&&end>start);
+  const host={},writes=[],listeners={},redraws=[];
+  let time=now,advance=0,lookups=0,projections=0;
+  const state={id:'favorites',scope:'all',records:[]};
+  const history={
+    favorites:[{key:'alice',targetUid:'alice',displayName:'Alice'}],
+    snapshots:{alice:{targetUid:'alice',snapshot:{declarations:[entry({category:'wishlist',p:'M'})]}}}
+  };
+  const document={addEventListener:(type,fn)=>{listeners[type]=fn;},getElementById:id=>id==='trainer-groups'
+    ?{addEventListener(type,fn,capture){assert.equal(capture,true);listeners.capture=fn;}}:host};
+  const window={document,navigator:{clipboard:{writeText:async value=>writes.push(value)}}};
+  const context=vm.createContext({window,document,Date:{now:()=>time},setTimeout:()=>0});
+  for(const file of ['domain/priorityValues','domain/pokemonKeys','domain/publicPokemonDex','domain/pokemonGoSearchSyntax',
+    'domain/searchStrings','domain/tradeListComparison','utils/textSafety','i18n/locales/en','i18n/core','ui/stringHtml']){
+    vm.runInContext(fs.readFileSync('js/'+file+'.js','utf8'),context);
+  }
+  const domain=window.PogoDomain,priority=domain.priorityValues;
+  Object.assign(context,{
+    trainerGroupState:state,trainerGroupViews:new Map(),ensureTrainerHistoryStore:()=>({read:()=>history}),
+    tradeListComparisonDomain:domain.tradeListComparison,priorityValueDomain:priority,searchStringDomain:domain.searchStrings,
+    i18nCore:window.PogoI18n.core,cur:'Owner',PUBLIC_SHARE_TYPES:['wishlist','dynamax','gmax','costumes'],
+    pokemonGoSearchLocale:()=>'en',pokemonDisplayName:item=>item.name,
+    accountSyncCatalogEntryForName:(_,name)=>{projections++;time+=advance;return{name,no:25};},
+    pokemonCatalogDomain:{catalogKey(name){lookups++;return domain.pokemonCatalog.catalogKey(name);}},
+    normalizeTradeQualifier:priority.normalizeTradeQualifier,renderTrainerGroupResults:()=>redraws.push('redraw'),
+    toast:()=>redraws.push('toast'),groupText:String
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupModel','groupSnapshotEntries','productDeclarations','contextualIntentSearchHtml'];
+  if(source.includes('function trainerGroupInputs()'))names.push('trainerGroupInputs','trainerGroupModelFromInputs');
+  vm.runInContext(names.map(appFunction).join('\n')+'\n'+source.slice(start,end),context);
+  const record=member('alice',{targetUid:'alice',entries:[entry({no:25})]});
+  state.records=[record];
+  const paint=scope=>{
+    state.scope=scope;
+    const model=context.trainerGroupModel();
+    context.trainerGroupViews.set(host,{entries:JSON.stringify(model.entries)});
+    const markup=context.contextualIntentSearchHtml(model.entries,'Favorites');
+    const value=markup.match(/data-contextual-copy="([^"]+)"/)[1].replaceAll('&amp;','&');
+    const panel={querySelector:()=>({isConnected:true,classList:{add(){},remove(){}}}),append(){},querySelectorAll:()=>[]};
+    return {dataset:{contextualCopy:value},classList:{add(){},remove(){}},closest:selector=>selector==='[data-contextual-copy]'?button:panel};
+  };
+  let button;
+  const click=async()=>{
+    const event={target:button,preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;}};
+    listeners.capture(event);
+    if(!event.stopped)await listeners.click(event);
+    return !!event.defaultPrevented;
+  };
+  for(const scope of ['all','top','new','newTop']){
+    button=paint(scope);
+    lookups=projections=0;
+    assert.equal(await click(),false);
+    assert.equal(writes.at(-1),button.dataset.contextualCopy);
+    assert.equal(projections,1);
+    assert.equal(lookups,scope==='all'||scope==='top'?1:3);
+    assert.equal(state.scope,scope);
+  }
+  assert.equal(writes.length,4);
+  button=paint('top');
+  record.entries[0].note='Changed';
+  assert.equal(await click(),true);
+  record.entries[0].note='';
+  time=now+299999;advance=2;
+  assert.equal(await click(),true);
+  assert.deepEqual(redraws,['redraw','toast','redraw','toast']);
+  time=now;advance=0;
+  history.snapshots.alice.snapshot.declarations[0].mod={toString:null};
+  await assert.rejects(click(),/Cannot convert object to primitive value/);
+  history.snapshots.alice.snapshot.declarations[0].mod='';
+  record.entries.push(entry({p:'M',mod:{toString:null}}));
+  await assert.rejects(click(),/Cannot convert object to primitive value/);
+  assert.equal(writes.length,4);
+
+  // An older domain without the copy scope helper still performs full validation.
+  record.entries.pop();
+  context.tradeListComparisonDomain={groupWants:domain.tradeListComparison.groupWants};
+  button=paint('top');
+  lookups=projections=0;
+  assert.equal(await click(),false);
+  assert.equal(lookups,3);
+  assert.equal(projections,1);
+  assert.equal(writes.at(-1),button.dataset.contextualCopy);
+  assert.equal(state.scope,'top');
+});
+
 test('empty scopes and source data remain unchanged',()=>{
   const data=[member('A',{entries:[entry({p:'L'})]})],before=JSON.stringify(data);
   assert.equal(groupWants(data,{now,scope:'top'}).entries.length,0);assert.equal(JSON.stringify(data),before);
@@ -221,6 +418,59 @@ test('active published backgrounds remain separate in groups and exact lookup',(
   assert.equal(wantsChanges([a],[b]).added.length,1);
 });
 
+test('expiry with no live records shows unavailable trainers even with damaged saved wants',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),{window});
+  let saved,writes=0;
+  const store=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({
+    identity:{uid:'owner',username:'Owner'},
+    storage:{getItem:()=>saved,setItem(key,value){writes++;saved=value}}
+  });
+  store.saveFavoriteOrganization('Alice',{targetUid:'target'});
+  const host={innerHTML:'',querySelector:()=>null,contains:()=>false};
+  const context=vm.createContext({
+    window:{},cur:'Owner',auth:{currentUser:{uid:'owner'}},
+    trainerGroupState:{id:'favorites',busy:false,records:[],generation:1},
+    trainerGroupViews:new Map(),document:{getElementById:()=>host},
+    ensureTrainerHistoryStore:()=>store,tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    groupText:String,escHtml:String,escAttr:String,i18nCore:{getLocale:()=>'en'},
+    groupWantRow:()=>assert.fail('Expired review must not show wants'),
+    trainerGroupModel:()=>assert.fail('Expired review must not project saved wants')
+  });
+  const functions=['trainerGroupMembers','groupChangeLabel','groupMemberStatus','groupUpdateCount',
+    'trainerGroupReviewSignature','renderTrainerGroupResults'];
+  vm.runInContext(functions.map(appFunction).join('\n'),context);
+  let model;
+  context.window.ApriPrep={group:(host,value)=>{model=value}};
+  for(const snapshot of [{declarations:[null]},{lists:{wishlist:{Pikachu:{toString:null}}}}]){
+    assert.equal(store.rememberChecked('Alice',snapshot,{seenAt:now,targetUid:'target'}).ok,true);
+    const original=saved;
+    writes=0;
+    for(const mode of ['compare','favorites']){
+      context.trainerDiscoveryMode=mode;
+      context.renderTrainerGroupResults({expired:true});
+      assert.match(host.innerHTML,/Alice.*unavailable/);
+      assert.doesNotMatch(host.innerHTML,/data-group-checked-trainer|data-group-action="checked"|Pikachu/);
+      if(mode==='compare'){
+        assert.equal(model.members[0].status,'unavailable');
+        assert.equal(model.members[0].listSnapshot,undefined);
+        assert.equal(model.entries.length,0);
+      }else assert.equal(context.trainerGroupViews.get(host).entries,'[]');
+    }
+    assert.equal(writes,0);
+    assert.equal(saved,original);
+  }
+  let fullReads=0;
+  context.trainerGroupModel=()=>{fullReads++;return{members:[],entries:[]}};
+  context.trainerDiscoveryMode='compare';
+  context.renderTrainerGroupResults();
+  context.trainerGroupState.records=[{key:'alice'}];
+  context.renderTrainerGroupResults({expired:true});
+  context.trainerGroupState.records=[];
+  context.ensureTrainerHistoryStore=()=>({read:store.read});
+  context.renderTrainerGroupResults({expired:true});
+  assert.equal(fullReads,3);
+});
 test('completed group review reuses one date formatter per locale and skips invalid dates',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   let count=0;
@@ -254,4 +504,59 @@ test('completed group review reuses one date formatter per locale and skips inva
   count=0;
   context.renderTrainerGroupResults();
   assert.equal(count,0);
+});
+
+test('pending Favorites reads fresh bindings for the shell, pending list and cache',async()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const host={setAttribute(){},querySelector:()=>null,querySelectorAll:()=>[],contains:()=>false,
+    closest:()=>({classList:{toggle(){}},dataset:{}})};
+  const pending={querySelector:()=>null};
+  const nodes={'trainer-groups':host,'trainer-group-results':pending,'trainer-group-status':{}};
+  const owner={uid:'owner',username:'Owner'};
+  const reads=[],requested=[];
+  let pendingHtml;
+  const roster=targetUid=>({favorites:[{key:targetUid,displayName:targetUid,targetUid,tagIds:[]}],tags:{}});
+  const store={
+    read(){reads.push('full');return {...roster('fallback'),owner,snapshots:{}};},
+    readOrganization(){
+      reads.push('organization');
+      return roster(['shell','pending','cache'][reads.length-1]);
+    }
+  };
+  const context=vm.createContext({
+    auth:{currentUser:owner},cur:owner.username,trainerGroupState:{generation:0},trainerDiscoveryMode:'favorites',
+    trainerGroupExpiry:null,clearTimeout(){},ensureTrainerHistoryStore:()=>store,
+    document:{getElementById:id=>nodes[id],querySelector:()=>null,querySelectorAll:()=>[]},
+    groupText:String,i18nCore:{t:String,formatNumber:String},uiIconMarkup:String,escHtml:String,escAttr:String,
+    trainerGroupViews:new Map(),trainerGroupModel:()=>({members:[],entries:[]}),trainerGroupReviewSignature:String,groupWantRow:String,
+    ensureFavoriteShareSessionCache:()=>({
+      syncFavorites(){pendingHtml=pending.innerHTML;},
+      readFavorite(item){requested.push(item.targetUid);return {status:'unavailable'};}
+    })
+  });
+  const names=['renderTrainerGroups','trainerGroupMembers','trainerGroupRecord','renderTrainerGroupResults','openTrainerGroup'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  await context.openTrainerGroup('favorites');
+  assert.deepEqual(reads,['organization','organization','organization','full']);
+  assert.deepEqual(requested,['cache']);
+  assert.match(pendingHtml,/data-pending-member="pending">pending</);
+
+  reads.length=0;
+  context.trainerGroupState.busy=true;
+  context.renderTrainerGroups({owner,favorites:[],tags:{}});
+  assert.doesNotMatch(host.innerHTML,/group-actions/);
+  assert.deepEqual(reads,['organization']);
+  assert.match(pending.innerHTML,/data-pending-member="shell"/);
+
+  reads.length=0;
+  context.renderTrainerGroups({owner:{...owner,uid:'other'},favorites:[],tags:{}});
+  assert.match(host.innerHTML,/group-actions/);
+  assert.deepEqual(reads,['organization','organization']);
+  assert.match(pending.innerHTML,/data-pending-member="pending"/);
+
+  reads.length=0;
+  delete store.readOrganization;
+  await context.openTrainerGroup('favorites');
+  assert.deepEqual(reads,['full','full','full','full']);
+  assert.deepEqual(requested,['cache','fallback']);
 });

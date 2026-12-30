@@ -160,7 +160,40 @@ test('account boundaries clear wants render, collapse and selection state',()=>{
  const transient=block('function resetSessionTransientUi(','_sessionTransientGeneration++;');
  assert.match(transient,/combinedSelection\.clear\(\);combinedOwner='';combinedEditor=null;wantsSelectionMode=false/);
 });
-test('empty selection removes detached search output and subset sharing',()=>{
- const source=block('function refreshCombinedSearch(','function closeWantsListTools(');
- assert.match(source,/selectedHost\.hidden=!selected\.length/);assert.match(source,/else selectedHost\.replaceChildren\(\)/);assert.match(source,/wants-selection-share'\)\.hidden=!selected\.length/);
+test('empty selection releases search output and subset sharing until reselection',()=>{
+ const nodes=new Map(),document={getElementById(id){
+   if(!nodes.has(id))nodes.set(id,{
+     classList:{toggle(){}},querySelector(){return null;},querySelectorAll(){return [];},
+     get childElementCount(){return this.innerHTML?1:0;},replaceChildren(){this.innerHTML='';}
+   });
+   return nodes.get(id);
+ }};
+ const context={document,combinedSelection:new Set(),wantsSelectionMode:true,wantsPriorityFilter:'ALL',
+   watchSelectionTools(){},normalizeAcText:()=>'',priorityValueDomain:{tradeFilter:()=>true},
+   i18nCore:{getLocale:()=>'en',t:key=>key},pokemonGoSearchLocale:()=>'en',
+   contextualIntentSearchHtml:entries=>entries.map(entry=>entry.name).join(',')
+ };
+ vm.runInNewContext([
+   block('function productSelectionKey(','function productScopeEntries('),
+   block('function updateWantsSearch(','let wantsRemovalBusy'),
+   block('function refreshCombinedSearch(','function closeWantsListTools(')
+ ].join('\n'),context);
+ const entry={name:'Pikachu'},model={entries:[entry]},host=document.getElementById('combined-search');
+ const share=document.getElementById('wants-selection-share');
+ const select=()=>{
+   context.combinedSelection.add(context.productSelectionKey(entry));
+   context.refreshCombinedSearch(model);
+   assert.equal(host.hidden,false);
+   assert.equal(share.hidden,false);
+   assert.equal(host.innerHTML,entry.name);
+   assert.ok(host._wantsSearchSignature.includes(entry.name));
+ };
+ select();
+ context.combinedSelection.clear();
+ context.refreshCombinedSearch(model);
+ assert.equal(host.hidden,true);
+ assert.equal(share.hidden,true);
+ assert.equal(host.childElementCount,0);
+ assert.equal(host._wantsSearchSignature,null);
+ select();
 });

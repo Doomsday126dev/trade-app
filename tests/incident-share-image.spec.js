@@ -71,7 +71,28 @@ for(const action of ['close','reopen','switch','switch back','scope back','doubl
       if(action==='reopen')await page.locator('.wants-list-toolbar button').first().click();
       if(action==='reopen')await page.locator('#product-share-format').selectOption('image');
     }else if(action==='switch'||action==='switch back'){
+      if(action==='switch'){
+        expect(await page.evaluate(()=>{
+          const job=productShareImageJob;
+          __shareRace.oldJob=job;
+          const release=job.releaseSnapshot;
+          __shareRace.released=0;
+          job.releaseSnapshot=()=>{
+            release();
+            __shareRace.released++;
+          };
+          return typeof release==='function'&&job.valid();
+        })).toBe(true);
+      }
       await page.locator('#product-share-format').selectOption('text');
+      if(action==='switch'){
+        expect(await page.evaluate(()=>({
+          released:__shareRace.released,
+          stale:!__shareRace.oldJob.valid(),
+          pending:__shareRace.finished===0,
+          reset:productShareImageJob===null
+        }))).toEqual({released:1,stale:true,pending:true,reset:true});
+      }
       if(action==='switch back')await page.locator('#product-share-format').selectOption('image');
     }else if(action==='scope back'){
       await page.locator('#product-share-scope').selectOption('top');
@@ -85,6 +106,11 @@ for(const action of ['close','reopen','switch','switch back','scope back','doubl
       await page.locator('#product-share-format').selectOption('image');
       const [result]=await Promise.all([page.waitForEvent('download'),button.click()]);
       expect(result.suggestedFilename()).toBe('pogo-localtrainer-full.png');
+      if(action==='switch'){
+        await page.waitForFunction(()=>__shareRace.finished===__shareRace.attempts);
+        expect(await page.evaluate(()=>productShareImageJob!==__shareRace.oldJob&&
+          productShareImageJob.valid()&&!__shareRace.oldJob.valid())).toBe(true);
+      }
     }
     await expect.poll(()=>downloads.length).toBe(1);
   });

@@ -5,6 +5,54 @@ const vm=require('node:vm');
 const app=fs.readFileSync(require('node:path').join(__dirname,'../js/app/application.js'),'utf8');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 function section(source,start,end){return source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));}
+test('image export checks a stable list once after loading and rechecks after a refresh',async()=>{
+  const button={setAttribute(){}},status={};
+  const document={
+    getElementById:id=>id==='product-share-modal'?{classList:{contains:()=>true}}:status,
+    querySelector:()=>button
+  };
+  const ctx=vm.createContext({
+    document,cur:'Owner',auth:{currentUser:{uid:'uid'}},productShareOwner:'Owner',productShareOwnerUid:'uid',
+    productShareScope:'full',productShareMode:'image',productShareBackgroundSelections:new Map(),
+    i18nCore:{t:key=>key,getLocale:()=>'en'},accountSyncClone:structuredClone,safeFilePart:String,
+    toast(){},resetProductShareImage(){ctx.productShareImageJob=null;}
+  });
+  vm.runInContext(section(app,'function setShareGameLanguage(', 'function productShareCopyGuard(')+
+    section(app,'async function requestProductShareImage(', 'function productShareImageDetails('),ctx);
+  async function exportImage(load,changeAfterRefresh=false){
+    let live=[{name:'Pikachu'}],reads=0;
+    const rendered=[],delivered=[];
+    ctx.productShareSnapshot=structuredClone(live);
+    ctx.productShareImageJob=null;
+    ctx.productScopeEntries=()=>{reads++;return live;};
+    ctx.refreshProductShare=({restoring}={})=>{
+      ctx.productShareSnapshot=structuredClone(ctx.productScopeEntries());
+      if(restoring&&changeAfterRefresh)live=[{name:'Snom'}];
+    };
+    ctx.renderProductShareImage=async entries=>{
+      rendered.push(entries[0].name);
+      return {size:1};
+    };
+    ctx.deliverImageBlob=async(_blob,_filename,_title,valid)=>{
+      if(valid())delivered.push(rendered[0]);
+      return 'downloaded';
+    };
+    ctx.backgroundCatalogueLoading=null;
+    ctx.backgroundRuntimeLoading=load?Promise.resolve().then(()=>{live=load(live);}):null;
+    await ctx.requestProductShareImage(true);
+    return {reads,rendered,delivered};
+  }
+  const stable=await exportImage();
+  assert.deepEqual(stable.rendered,['Pikachu']);
+  assert.deepEqual(stable.delivered,['Pikachu']);
+  assert.deepEqual(await exportImage(entries=>entries),stable);
+  const changed=await exportImage(()=>[{name:'Ditto'}]);
+  assert.deepEqual(changed.rendered,['Ditto']);
+  assert.deepEqual(changed.delivered,['Ditto']);
+  const stale=await exportImage(()=>[{name:'Ditto'}],true);
+  assert.deepEqual(stale.rendered,[]);
+  assert.deepEqual(stale.delivered,[]);
+});
 test('CSV and Markdown preserve category and reuse localized preview category labels',async()=>{
   let copied='';
   const entries=['wishlist','dynamax','gmax'].map(category=>({name:'Bulbasaur',dn:'Bulbasaur',category,no:1,p:'H'}));
@@ -58,4 +106,33 @@ test('full app readiness rejects missing initialization and failed boot sentinel
   await assert.rejects(ctx.confirmFullAppReady(),/did not start/);
   ctx.window.__pogoAppReadyPromise=Promise.resolve(true);await assert.rejects(ctx.confirmFullAppReady(),/did not complete/);
   ctx.window.__pogoBootComplete=true;assert.equal(await ctx.confirmFullAppReady(),true);
+});
+test('clearing share art skips legacy resolution and still resets the preview',()=>{
+  const events=[];
+  const ctx=vm.createContext({
+    productShareSnapshot:[{name:'Bulbasaur',key:'first'}],
+    productShareBackgroundSelections:new Map(),
+    backgroundExportCatalog:{records:[{id:'valid'},{id:'other'}]},
+    backgroundCatalogueReady:()=>true,
+    productShareBackgroundChoices:()=>{
+      events.push('resolve');
+      return ctx.backgroundExportCatalog.records.filter(record=>record.id!=='other');
+    },
+    resetProductShareImage:()=>events.push('reset'),
+    previewProductShareOutput:()=>events.push('preview')
+  });
+  vm.runInContext(section(app,'function selectProductShareBackground(','function renderProductShareBackgroundChoices(')
+    +section(app,'function productSelectionKey(','function productScopeEntries('),ctx);
+  const key=ctx.productSelectionKey(ctx.productShareSnapshot[0]);
+  ctx.selectProductShareBackground(0,'valid');
+  assert.equal(ctx.productShareBackgroundSelections.get(key),'valid');
+  events.length=0;
+  ctx.selectProductShareBackground(0,'');
+  assert.equal(ctx.productShareBackgroundSelections.has(key),false);
+  assert.deepEqual(events,['reset','preview']);
+  ctx.selectProductShareBackground(0,'other');
+  assert.equal(ctx.productShareBackgroundSelections.has(key),false);
+  ctx.backgroundExportCatalog.records.push({id:''});
+  ctx.selectProductShareBackground(0,'');
+  assert.equal(ctx.productShareBackgroundSelections.get(key),'');
 });

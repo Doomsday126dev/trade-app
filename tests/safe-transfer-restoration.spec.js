@@ -181,6 +181,45 @@ test('shared clipboard fallback succeeds, while both-method failure preserves on
   expect(failed.manual).toBe(failed.command);expect(failed.phase).toBe('copy_failed');
 });
 
+test('closing Safe Transfer releases source versions even when a copy read finishes late',async({page})=>{
+  await bootCandidate(page);
+  await establishFixture(page,{results:{Ada:{ok:true,value:projection('Ada',[declaration('Pikachu')])}},group:false});
+  await openFromSettingsTools(page);await waitForPhase(page,'ready');
+  const versions=()=>page.evaluate(()=>Object.values(_safeTransferLiveSourceVersions));
+  expect(await versions()).toEqual([expect.stringContaining('Pikachu')]);
+  await page.locator('#safe-transfer-modal .ov-x').click();
+  expect(await versions()).toEqual([]);
+  expect(await page.evaluate(()=>copySafeTransferString(0))).toEqual({ok:false,status:'not_ready'});
+
+  await page.evaluate(()=>openSafeTransferModal());await waitForPhase(page,'ready');
+  expect(await versions()).toEqual([expect.stringContaining('Pikachu')]);
+  await page.evaluate(()=>{
+    window.__safeDeferReads=true;
+    window.__pendingCopy=copySafeTransferString(0);
+  });
+  await page.waitForFunction(()=>__safeDeferredReads.length===1);
+  await page.evaluate(()=>closeModal('safe-transfer-modal'));
+  expect(await versions()).toEqual([]);
+  const late=await page.evaluate(async()=>{
+    window.__safeDeferReads=false;
+    __safeDeferredReads.shift().resolve();
+    return window.__pendingCopy;
+  });
+  expect(late).toEqual({ok:false,status:'stale'});
+  expect(await versions()).toEqual([]);
+  expect(await page.evaluate(()=>__safeDirectWrites)).toEqual([]);
+
+  await page.evaluate(value=>{
+    __safeResults.Ada={ok:true,value};
+    openSafeTransferModal();
+  },projection('Ada',[declaration('Eevee')]));
+  await waitForPhase(page,'ready');
+  expect(await versions()).toEqual([expect.stringContaining('Eevee')]);
+  expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.protectedSpecies)).toEqual([133]);
+  expect(await page.evaluate(()=>copySafeTransferString(0))).toMatchObject({ok:true,status:'copied'});
+  expect(await page.evaluate(()=>__safeTransportReads.length)).toBe(5);
+});
+
 for(const outcome of ['resolve','reject'])test(`deferred clipboard ${outcome} after modal close cannot republish stale state`,async({page})=>{
   await bootCandidate(page);
   await establishFixture(page,{results:{Ada:{ok:true,value:projection('Ada',[declaration('Pikachu')])}},group:false,clipboard:'deferred'});

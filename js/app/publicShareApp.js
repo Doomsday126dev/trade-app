@@ -64,8 +64,22 @@
             const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);
             const pixels=context.getImageData(0,0,width,height).data;
             let top=height,bottom=-1,left=width,right=-1;
-            for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>60){
-              if(y<top)top=y;if(y>bottom)bottom=y;if(x<left)left=x;if(x>right)right=x;
+            // Find the outer rows in RGBA order, then probe only those rows for the column edges.
+            const stride=width*4,limit=stride*height;
+            let first=3;
+            for(;first<limit;first+=4)if(pixels[first]>60)break;
+            if(first<limit){
+              let last=limit-1;
+              for(;last>first;last-=4)if(pixels[last]>60)break;
+              top=Math.floor(first/stride);bottom=Math.floor(last/stride);
+              const start=top*stride+3,end=(bottom+1)*stride;
+              left=0;right=width-1;
+              leftEdge:for(;left<width;left++){
+                for(let i=start+left*4;i<end;i+=stride)if(pixels[i]>60)break leftEdge;
+              }
+              rightEdge:for(;right>=left;right--){
+                for(let i=start+right*4;i<end;i+=stride)if(pixels[i]>60)break rightEdge;
+              }
             }
             if(right>=left&&bottom>=top){
               const fill=Math.max(right-left+1,bottom-top+1)/Math.max(width,height);
@@ -129,15 +143,23 @@
     document.getElementById('preauth-pg')?.setAttribute('hidden','');
     document.getElementById('share-view')?.classList.add('active');
   }
-  function publicError(message,detail='share.publicTryAgain'){
+  function detachPublicBrowse(){
     document.getElementById('aw-browse')?.remove();
+    const out=document.getElementById('share-list-out');
+    if(out){
+      out._browseController?.abort();
+      delete out._browseController;
+    }
+  }
+  function publicError(message,detail='share.publicTryAgain'){
+    detachPublicBrowse();
     state.snapshot=null;state.backgroundRows=[];document.getElementById('share-list-tabs')?.replaceChildren();
     wants.shareNoticeHeader(state.request?.username||'',false);
     const out=document.getElementById('share-list-out');
     if(out)out.innerHTML=`<div class="empty empty-state public-share-empty" role="status"><div class="empty-i" aria-hidden="true"></div><h3 data-i18n="${attr(message)}">${esc(t(message))}</h3><p data-i18n="${attr(detail)}">${esc(t(detail))}</p><button type="button" class="btn btn-secondary" data-i18n="share.publicRetry" data-public-share-action="retry">${esc(t('share.publicRetry'))}</button></div>`;
   }
   function loadingShell(username){
-    document.getElementById('aw-browse')?.remove();
+    detachPublicBrowse();
     hidePrivateShell();translate(document);
     wants.shareNoticeHeader(username,true);
     const tabs=document.getElementById('share-list-tabs');if(tabs)tabs.replaceChildren();
@@ -172,22 +194,37 @@
     if(!backgroundCatalogPromise)backgroundCatalogPromise=(async()=>{
       const response=await fetch('data/background-runtime-catalog.json?v='+encodeURIComponent(global.__POGO_RELEASE_ID),{cache:'force-cache'});
       if(!response.ok)throw Error('background-catalogue-unavailable');
-      const catalog=global.BackgroundEditorAdapter.readCatalogue(await response.json(),{resolveEntry:id=>backgroundName(id)?{name:backgroundName(id)}:null});
+      const data=await response.json();
+      // Reuse names only within this synchronous read. Each record still needs validation.
+      const names=new Map();
+      const catalog=global.BackgroundEditorAdapter.readCatalogue(data,{
+        resolveEntry:id=>{
+          if(names.has(id))return names.get(id);
+          const name=backgroundName(id);
+          const resolved=name?{name}:null;
+          names.set(id,resolved);
+          return resolved;
+        }
+      });
       if(!catalog.loaded||catalog.releaseScope!=='verified-subset')throw Error('background-catalogue-unavailable');
       // Index the validated catalogue once for both validation and rendering,
       // retaining the original order of gender-specific and neutral records.
       const recordsById=new Map();
       for(const record of catalog.records){
         if(!recordsById.has(record.catalogId))recordsById.set(record.catalogId,[]);
-        recordsById.get(record.catalogId).push(record);
+        // Keep only fields used by the public reader. The bucket already holds the catalog ID.
+        const {id,shiny,category,gender,label,url}=record;
+        recordsById.get(record.catalogId).push(Object.freeze({id,shiny,category,gender,label,url}));
       }
       return recordsById;
     })().catch(error=>{backgroundCatalogPromise=null;throw error;});
     return backgroundCatalogPromise;
   }
-  async function resolveBackgroundRows(snapshot,databaseSdk,database){
+  async function resolveBackgroundRows(snapshot,databaseSdk,database,isCurrent){
     if(snapshot.version!==3)return[];
     const recordsById=await backgroundCatalog();
+    // A newer notification can arrive while this one awaits the shared catalogue.
+    if(isCurrent&&!isCurrent())return [];
     const matches=row=>{
       const category=row.catalogId.includes(':dynamax:')?'dynamax':row.catalogId.includes(':gmax:')?'gmax':'wishlist';
       return (recordsById.get(row.catalogId)||[]).filter(record=>record.id===row.backgroundId&&
@@ -289,7 +326,20 @@
     wants.sharedHeader();
     wants.attachBrowse({state:state.browse,rows:list,anonymous:true,
       compare:()=>wants.continueInApp(snapshot.username,state.type,state.browse),
+      foldSections:(keys,collapse)=>{
+        if(!state.snapshot||state.snapshot!==snapshot)return;
+        for(const key of keys){
+          const stateKey=`${state.type}:${key}`;
+          if(collapse)state.collapsedSections.add(stateKey);else state.collapsedSections.delete(stateKey);
+        }
+        renderSectionAndFocus(keys.at(-1),-1);
+      },
       render:filtered=>renderSections(filtered)});
+  }
+  function renderSectionAndFocus(sectionKey,previousCount){
+    renderList(state.snapshot);
+    const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
+    wants.focusSharedSection(section,previousCount);
   }
   function renderSections(list){
     const out=document.getElementById('share-list-out');if(!out)return;
@@ -342,6 +392,12 @@
     translate(document);
     renderHeader(state.snapshot);renderTabs(state.snapshot);renderList(state.snapshot);
   }
+  function visibleSnapshot(snapshot){
+    if(snapshot.version!==2&&snapshot.version!==3)return snapshot;
+    // Declarations drive the view. Keep the complete projection for listener comparisons.
+    const {lists,...view}=snapshot;
+    return view;
+  }
   async function readProjection(){
     const generation=++publicReadGeneration;stopPublicUpdates();
     const request=state.request;
@@ -379,7 +435,11 @@
       if(provider.ok){
         const backgroundRows=await resolveBackgroundRows(provider.snapshot,databaseSdk,database);
         if(generation!==publicReadGeneration)return;
-        state.snapshot=provider.snapshot;
+        if(provider.snapshot.version===2){
+          // Only declarations drive the V2 display. Release the validated compatibility lists.
+          const {lists,...view}=provider.snapshot;
+          state.snapshot=view;
+        }else state.snapshot=provider.snapshot;
         state.backgroundRows=backgroundRows;
         setInitialCategory(state.snapshot,request.type);
         state.status='ready';render();publicUpdatesStatus('share.refreshCopy');
@@ -397,9 +457,9 @@
       const key={not_published:'trainer.notPublished',projection_incomplete:'trainer.shareNeedsRepublishing',projection_unsupported:'trainer.sharedMalformed'}[projection.status]||'trainer.sharedUnavailable';
       publicError(key,'trainer.publicHint');return;
     }
-    const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database);
+    const backgroundRows=await resolveBackgroundRows(projection.snapshot,databaseSdk,database,()=>generation===publicReadGeneration);
     if(generation!==publicReadGeneration)return;
-    state.snapshot=projection.snapshot;state.backgroundRows=backgroundRows;
+    state.snapshot=visibleSnapshot(projection.snapshot);state.backgroundRows=backgroundRows;
     setInitialCategory(state.snapshot,request.type);
     state.status='ready';render();publicUpdatesStatus();
     // One exact public projection; no directory/root/private fallback or polling.
@@ -408,15 +468,20 @@
       const stop=databaseSdk.onValue(databaseSdk.ref(database,path),value=>{
         if(generation!==publicReadGeneration)return;
         const next=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(value.exists()?value.val():null,{username:request.username});
-        if(!next.ok){updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;}
+        if(!next.ok){
+          // With no displayed snapshot, the next valid projection must render even if it repeats the last one.
+          signature=null;updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;
+        }
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
-        void resolveBackgroundRows(next.snapshot,databaseSdk,database).then(rows=>{
+        const isCurrent=()=>generation===publicReadGeneration&&currentSerial===updateSerial;
+        void resolveBackgroundRows(next.snapshot,databaseSdk,database,isCurrent).then(rows=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          state.snapshot=next.snapshot;state.backgroundRows=rows;render();publicUpdatesStatus();
+          state.snapshot=visibleSnapshot(next.snapshot);state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
+          signature=null;
           publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');
         });
       },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');});
@@ -484,10 +549,7 @@
       if(control.dataset.publicShareAction==='toggle-section'){
         if(state.collapsedSections.has(stateKey))state.collapsedSections.delete(stateKey);else state.collapsedSections.add(stateKey);
       }else state.sectionLimits[stateKey]=(state.sectionLimits[stateKey]||SECTION_PAGE_SIZE)+SECTION_PAGE_SIZE;
-      const sectionKey=control.dataset.sectionKey;
-      renderList(state.snapshot);
-      const section=[...document.querySelectorAll('[data-want-section]')].find(node=>node.dataset.wantSection===sectionKey);
-      wants.focusSharedSection(section,previousCount);
+      renderSectionAndFocus(control.dataset.sectionKey,previousCount);
     }
     if(control.dataset.publicShareAction==='list'&&LIST_TYPES.includes(control.dataset.listType)&&state.snapshot){
       state.type=control.dataset.listType;

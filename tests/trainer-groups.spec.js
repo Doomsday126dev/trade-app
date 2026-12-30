@@ -104,6 +104,55 @@ test('group overview uses fresh matching snapshots for overlapping tags',async({
   expect(result).toEqual({current:['1 updated','1 updated','1 updated'],mismatch:['','',''],expired:['','',''],reads:0});
 });
 
+test('favorite search skips identical checked lists and still detects changes and new bindings',async({page})=>{
+  await fixture(page);
+  const result=await page.evaluate(async()=>{
+    const store=ensureTrainerHistoryStore(),cache=ensureFavoriteShareSessionCache();
+    const tag=store.createTag('Neighbors');
+    store.saveFavoriteOrganization('Alice',{targetUid:'alice-first',tagIds:[tag.id]});
+    const favorites=store.read().favorites,alice=favorites.find(item=>item.displayName==='Alice');
+    await cache.hydrate(favorites);
+    const checks=favorites.flatMap(item=>{
+      const record=cache.peek(item);
+      return record?.listSnapshot?[{username:item.displayName,targetUid:item.targetUid,snapshot:record.listSnapshot,seenAt:record.fetchedAt}]:[];
+    });
+    const saved=store.rememberCheckedBatch(checks).ok;
+    const original=groupSnapshotEntries;
+    let calls=0;
+    groupSnapshotEntries=(...args)=>{calls++;return original(...args);};
+    const search=()=>{
+      calls=0;
+      const reads=__reads.length;
+      setFavoriteSearch('Ali');
+      const badges=[...document.querySelectorAll('.group-row')].map(row=>row.querySelector('.group-update')?.textContent||'');
+      return {calls,badges,reads:__reads.length-reads};
+    };
+    try{
+      const unchanged=search();
+      // The latest list can change without a new publication timestamp.
+      cache.peek(alice).listSnapshot.lists.wishlist.Snom='H';
+      const changed=search();
+      store.saveFavoriteOrganization('Alice',{targetUid:'alice-next',tagIds:[tag.id]});
+      const next=store.favoriteFor('Alice');
+      await cache.readFavorite(next);
+      const rebound=search();
+      window.__whoVariants=true;
+      const current=await cache.readFavorite(next,{force:true});
+      const savedV2=store.rememberChecked('Alice',current.listSnapshot,{targetUid:next.targetUid,seenAt:current.fetchedAt}).ok;
+      const v2=search();
+      return {saved,savedV2,unchanged,changed,rebound,v2};
+    }finally{
+      groupSnapshotEntries=original;
+    }
+  });
+  const quiet={calls:0,badges:['',''],reads:0};
+  expect(result).toEqual({
+    saved:true,savedV2:true,unchanged:quiet,
+    changed:{calls:2,badges:['1 updated','1 updated'],reads:0},
+    rebound:quiet,v2:{calls:2,badges:['',''],reads:0}
+  });
+});
+
 test('group CRUD and membership reuse private favorites; aggregate and copy only fresh permitted wants',async({page})=>{
   await fixture(page);await page.locator('.group-new > summary').click();await page.getByLabel('New group name',{exact:true}).fill('NYC trades');await page.getByRole('button',{name:'Create group',exact:true}).click();
   await expect(page.locator('.group-empty')).toHaveText('No members in this group.');

@@ -1166,7 +1166,8 @@ async function removeWantsGroups(keys,opener){
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
   if(!confirm(message))return;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
-  const before=JSON.stringify(productDeclarations().entries),backgrounds=[],mutations=[],seen=new Set();
+  let before=JSON.stringify(productDeclarations().entries);
+  const backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
   const status=document.getElementById('wants-removal-status');
   const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
@@ -1186,6 +1187,8 @@ async function removeWantsGroups(keys,opener){
     if(!current())return;
     if(authority.mode!=='canonical'||!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
     if(before!==JSON.stringify(productDeclarations().entries))throw Error('source-changed');
+    // The pending writes no longer need the serialized list after this check.
+    before=null;
     // Two independent stores cannot commit atomically. Stop on any failure;
     // completed entries disappear, and remaining selection stays available.
     const runtime=backgroundOwnerRuntime,adapter=backgroundV2PrototypeAdapter;
@@ -1233,7 +1236,10 @@ function refreshCombinedSearch(model=productDeclarations()){
   document.getElementById('tab-mylist').classList.toggle('wants-selecting',wantsSelectionMode||selected.length>0);
   const selectedHost=document.getElementById('combined-search');selectedHost.hidden=!selected.length;
   if(selected.length)updateWantsSearch(selectedHost,selected,i18nCore.t('phase2.selection'),{copyLabel:i18nCore.t('selection.copySearch')});
-  else selectedHost.replaceChildren();
+  else {
+    selectedHost._wantsSearchSignature=null;
+    selectedHost.replaceChildren();
+  }
   const advanced=document.getElementById('wants-custom-search');
   if(!document.getElementById('wants-combine')?.open){advanced.replaceChildren();return;}
   // Only scope membership matters here. A compound section can enable multiple controls.
@@ -1321,8 +1327,8 @@ function clearWantsSelection(){
 }
 function shareWantsSelection(){openProductShare('image',combinedSelection,document.getElementById('wants-selection-share'));}
 function selectCombinedGroup(index,selected,checkbox){
-  const model=productDeclarations(),groups=combinedGroups(model);
-  const group=typeof index==='string'?groups.find(g=>combinedKey(g[0])===index):groups[index];
+  const model=productDeclarations();
+  const group=typeof index==='string'?model.entries.filter(entry=>combinedKey(entry)===index):combinedGroups(model)[index];
   for(const entry of group||[]){const key=productSelectionKey(entry);if(selected)combinedSelection.add(key);else combinedSelection.delete(key);}
   wantsSelectionMode=true;
   document.querySelectorAll('#combined-list .wants-row').forEach(row=>{const input=row.querySelector('input');if(input.dataset.group===(typeof index==='string'?index:combinedKey(group?.[0]||{})))input.checked=selected;row.classList.toggle('wants-selected',input.checked);});
@@ -1488,8 +1494,10 @@ function combinedBackgroundBatchRows(){
   const draft=combinedEditor;if(!draft)return [];
   const flags=Object.fromEntries(['shiny','lucky','xxl','xxs'].map(field=>[field,document.getElementById('combined-'+field).checked]));
   const gender=document.getElementById('combined-gender').value,variant=document.getElementById('combined-mod').value;
-  const records=backgroundOwnerRuntime&&backgroundOwnerRuntime.uid===draft.uid?backgroundOwnerRuntime.repository.snapshot().entries:[];
-  const existing=new Set(records.map(BackgroundTransitions.recordKey));
+  const runtime=backgroundOwnerRuntime&&backgroundOwnerRuntime.uid===draft.uid?backgroundOwnerRuntime:null;
+  const matched=runtime?.repository?.activeRequestKeysForCatalogIds?.((draft.backgroundChoices||[]).map(choice=>choice.catalogId));
+  const records=matched==null&&runtime?runtime.repository.snapshot().entries:[];
+  const existing=matched??new Set(records.map(BackgroundTransitions.recordKey));
   return (draft.backgroundChoices||[]).map(choice=>({...choice,value:backgroundChoiceValue(choice),exists:existing.has(BackgroundTransitions.recordKey({catalogId:choice.catalogId,backgroundId:choice.id,gender,variant,...flags}))}));
 }
 function renderCombinedBackgroundBatch(){
@@ -1548,15 +1556,67 @@ function cancelCombinedEditor(){
   draftRecovery.restoreWantFields(origin.values);
   for(const [id,key] of [['combined-editor-title','wantEditor.edit'],['combined-save','wantEditor.saveChanges'],['combined-close','common.cancel']]){const el=document.getElementById(id);el.dataset.i18n=key;el.textContent=i18nCore.t(key);}
   document.getElementById('combined-save').disabled=false;document.getElementById('wants-remove').hidden=false;document.getElementById('combined-error').textContent='';
-  renderCombinedBackgroundHelp();document.getElementById('combined-background-add-more').focus();
+  // restoreWantFields already refreshed the artwork and batch before restoring the disclosure.
+  if(document.getElementById('combined-background-help'))renderWantContext();
+  document.getElementById('combined-background-add-more').focus();
+}
+// With no background selected, the batch toggle changes the trade context
+// but not the reviewed identity. Keep the full refresh for uncertain drafts.
+function currentBatchIdentity(draft,select){
+  const input=document.getElementById('combined-name'),name=input?.value;
+  const field=document.getElementById('combined-name-field'),host=document.getElementById('combined-identity');
+  const art=document.getElementById('combined-identity-art'),preview=combinedArtwork.get(draft);
+  const toggle=document.getElementById('combined-background-batch-toggle');
+  if(!name||name!==draft.reviewedName||input.readOnly||draft.backgroundAddOrigin||draft.owner!==cur||
+     !draft.uid||draft.uid!==auth?.currentUser?.uid||draft.sessionGeneration!==_sessionTransientGeneration||
+     _modalActiveId!=='combined-editor-modal'||!document.getElementById('combined-editor-modal')?.classList.contains('open')||
+     !accountSyncProjectionReady()||!backgroundCatalogueReady()||backgroundOwnerRuntime?.paused||
+     (backgroundOwnerRuntime&&(backgroundOwnerRuntime.uid!==draft.uid||backgroundOwnerRuntime.generation!==draft.sessionGeneration))||
+     !Array.isArray(draft.backgroundChoices)||draft.backgroundChoices.length<2||!draft.backgroundCatalogId||
+     select.value||select.disabled||!Array.isArray(draft.backgroundSelection)||draft.backgroundSelection.length||
+     !toggle||toggle.hidden||toggle.disabled||document.getElementById('combined-background-field')?.hidden||
+     !field?.hidden||field.dataset.editing||!host||host.classList.contains('choosing')||!preview?.image?.isConnected||
+     preview.image!==art?.firstElementChild||art.style.backgroundImage)return null;
+  const locale=i18nCore.getLocale();
+  // A picker without the same locale snapshot needs its own refresh path.
+  if(typeof wantsPickerLocale==='undefined'||wantsPickerLocale!==locale)return null;
+  const entry=wantsPickerItems.find(item=>item.name===name);
+  if(!entry?.no||entry.catalogId!==draft.backgroundCatalogId||maxPresentationType(entry)||
+     draft.backgroundChoices.some(choice=>choice?.catalogId!==entry.catalogId||choice.shiny))return null;
+  const source=DB.wishlist.find(item=>item.name===name)||LEGENDARY_AVATAR_ENTRIES.find(item=>item.name===name);
+  if(!source||source.no!==entry.no||!isTradeableForWishlist(source)||
+     pokemonCatalogDomain.decorateCatalogEntry(source).catalogId!==entry.catalogId||
+     pokemonDisplayName(source)!==entry.dn||String(art.dataset.dex)!==String(entry.no))return null;
+  const gender=document.getElementById('combined-gender').value;
+  if(document.getElementById('combined-shiny').checked||
+     preview.key!==JSON.stringify([entry.no,entry.catalogId,name,gender,entry.dn,false,undefined,locale])||
+     document.getElementById('combined-identity-name').textContent!==maxPresentationName(pokemonDisplayName(entry)||name))return null;
+  const form=document.getElementById('combined-identity-form'),release=document.getElementById('combined-identity-release');
+  const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
+  // Only reuse a priority choice that is already valid for a plain want.
+  const special=priorityValueDomain.isSpecialTradeWant(entry);
+  if(!form?.hidden||form.childElementCount||!release?.hidden||release.textContent||!none||
+     document.getElementById('combined-change').hidden||!document.querySelector('.combined-priority-field')||
+     ['lucky','xxl','xxs'].some(flag=>document.getElementById('combined-'+flag).checked)||
+     none.hidden===special||
+     (none.hidden&&!document.getElementById('combined-priority').value))return null;
+  return entry;
 }
 function toggleCombinedBackgroundBatch(){
   const draft=combinedEditor;if(!draft||draft.saving||draft.entries.length)return;
-  draft.backgroundBatch=!draft.backgroundBatch;
   const select=document.getElementById('combined-background');
+  const currentEntry=currentBatchIdentity(draft,select);
+  draft.backgroundBatch=!draft.backgroundBatch;
   if(draft.backgroundBatch){draft.backgroundSelection=select.value?[select.value]:[];select.value='';}
   else select.value=draft.backgroundSelection?.[0]||'';
-  renderCombinedBackgroundHelp();
+  if(!currentEntry)return renderCombinedBackgroundHelp();
+  const help=document.getElementById('combined-background-help');
+  if(!help)return;
+  help.textContent='';
+  renderCombinedBackgroundBatch();
+  document.querySelector('.combined-priority-field').hidden=editorSpecial(currentEntry);
+  showSavedWant(currentEntry.name);
+  renderWantContext();
 }
 function setCombinedBackgroundSelection(value,checked){
   const draft=combinedEditor;if(!draft||draft.saving)return;
@@ -1585,8 +1645,8 @@ function combinedAllowedGenders(name){
   // This also covers their existing standard entries; saved conflicts survive.
   return [480,481,482].includes(window.PogoDomain.publicPokemonDex.dex(name))?[]:['f','m'];
 }
-function refreshCombinedGenderOptions(savedValue){
-  refreshCombinedShinyAvailability();
+function refreshCombinedGenderOptions(savedValue,deferPreview=false){
+  if(!deferPreview)refreshCombinedShinyAvailability();
   const name=document.getElementById('combined-name').value,select=document.getElementById('combined-gender');
   const previousGender=select.value;
   const allowed=combinedAllowedGenders(name);
@@ -1603,6 +1663,7 @@ function refreshCombinedGenderOptions(savedValue){
   select.value=preserve||allowed.includes(value)?value:'';
   const hint=document.getElementById('combined-gender-hint');
   hint.hidden=!preserve&&allowed.length!==1;hint.textContent=preserve?i18nCore.t('costume.genderConflict'):allowed.length===1?i18nCore.t('wantEditor.releasedGender',{gender:label(allowed[0])}):'';
+  if(deferPreview&&!preserve)return;
   renderCombinedPokemonSummary();
   // Shiny availability already refreshed the choices for the previous gender.
   if(select.value!==previousGender)refreshCombinedBackgroundChoices();
@@ -1768,7 +1829,37 @@ async function submitWantsAdd(){
 function setCombinedSize(value){
   document.getElementById('combined-xxl').checked=value==='xxl';
   document.getElementById('combined-xxs').checked=value==='xxs';
-  refreshCombinedSize();renderCombinedPokemonSummary();renderCombinedBackgroundBatch();
+  refreshCombinedSize();
+  // Size alone cannot change a saved ordinary want's identity. Keep the full
+  // summary for new, ambiguous or stale drafts and for other catalog lanes.
+  const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
+  const host=document.getElementById('combined-identity'),field=document.getElementById('combined-name-field');
+  const art=document.getElementById('combined-identity-art');
+  const preview=combinedArtwork.get(draft);
+  const saved=host&&entry&&draft.entries.length===1&&entry.category==='wishlist'&&!entry.isBackgroundV2&&
+    draft.owner===cur&&draft.uid===auth?.currentUser?.uid&&draft.sessionGeneration===_sessionTransientGeneration&&
+    !draft.saving&&!draft.backgroundBatch&&!draft.backgroundAddOrigin&&input?.readOnly&&input.value===entry.name&&
+    field?.hidden&&!field.dataset.editing&&!document.getElementById('combined-background').value&&
+    preview?.image&&preview.image===art?.firstElementChild&&preview.image.isConnected;
+  const row=saved&&DB.wishlist.find(item=>item.name===input.value);
+  let unchanged=false;
+  if(row&&isTradeableForWishlist(row)){
+    const {catalogId}=pokemonCatalogDomain.decorateCatalogEntry(row);
+    const display=pokemonDisplayName(row),gender=document.getElementById('combined-gender').value;
+    const shiny=document.getElementById('combined-shiny').checked;
+    const form=document.getElementById('combined-identity-form'),release=document.getElementById('combined-identity-release');
+    const none=document.querySelector('#combined-priorities input[value=""]')?.closest('label');
+    unchanged=!shiny&&!maxPresentationType(entry)&&!editorSpecial({name:row.name,no:row.no})&&
+      preview.key===JSON.stringify([row.no,catalogId,input.value,gender,display,shiny,entry.category,i18nCore.getLocale()])&&
+      document.getElementById('combined-identity-name').textContent===maxPresentationName(display||input.value)&&
+      !art.style.backgroundImage&&form.hidden&&!form.childElementCount&&release.hidden&&!release.textContent&&
+      !none?.hidden&&document.getElementById('combined-change').hidden&&
+      !document.querySelector('.combined-priority-field').hidden&&
+      !host.classList.contains('choosing');
+  }
+  if(unchanged){showSavedWant(input.value);renderWantContext();}
+  else renderCombinedPokemonSummary();
+  renderCombinedBackgroundBatch();
 }
 function refreshCombinedSize(){
   const xxl=document.getElementById('combined-xxl').checked,xxs=document.getElementById('combined-xxs').checked;
@@ -2084,11 +2175,19 @@ function openCombinedEditor(index,options={}){
   document.getElementById('combined-preferences').open=false;
   prepareWantsCatalog();
   for(const field of ['mod','note','gender'])document.getElementById('combined-'+field).value=entry[field]||'';
-  refreshCombinedGenderOptions(entry.gender||'');
+  // The saved editor refreshes the preview after applying its flags below.
+  const deferPreview=entries?.length===1&&!entry.isBackgroundV2&&!entry.shiny&&!document.getElementById('combined-shiny').checked;
+  refreshCombinedGenderOptions(entry.gender||'',deferPreview);
   for(const field of ['shiny','lucky','xxl','xxs'])document.getElementById('combined-'+field).checked=entry[field]===true;
   refreshCombinedSize();
   combinedEditor.initialValues=Object.fromEntries(['mod','note','gender','shiny','lucky','xxl','xxs'].map(field=>{const input=document.getElementById('combined-'+field);return [field,input.type==='checkbox'?input.checked:input.value];}));
-  refreshCombinedShinyAvailability();
+  // The gender pass already refreshed a blank lookup. The picker applies
+  // the chosen name immediately after opening, with the new flags in place.
+  if(index!==undefined||!options.fromLookup||!document.getElementById('wants-add-name')?.value||
+    input.value||document.getElementById('combined-background')?.value||
+    !document.getElementById('combined-shiny-hint')?.hidden||document.getElementById('combined-shiny')?.disabled){
+    refreshCombinedShinyAvailability();
+  }
   if(entry.isBackgroundV2)document.getElementById('combined-background').value=backgroundChoiceValue({id:entry.backgroundId,catalogId:entry.catalogId});
   const priorities=new Set((entries||[]).filter(e=>e.intent==='lf').map(e=>e.p||''));
   setCombinedPriority([...priorities][0]||'');
@@ -8012,10 +8111,22 @@ function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
 }
+function matchesCheckedListSnapshot(snapshot,checked){
+  if(!snapshot?.lists||!checked?.lists||snapshot.declarations!==undefined||checked.declarations!==undefined||
+    snapshot.updatedAt!==checked.updatedAt)return false;
+  return PUBLIC_SHARE_TYPES.every(type=>{
+    const list=snapshot.lists[type],previous=checked.lists[type];
+    if(!list||!previous||typeof list!=='object'||typeof previous!=='object'||Array.isArray(list)||Array.isArray(previous))return false;
+    const keys=Object.keys(list),oldKeys=Object.keys(previous);
+    return keys.length===oldKeys.length&&keys.every((key,i)=>key===oldKeys[i]&&typeof list[key]==='string'&&list[key]===previous[key]);
+  });
+}
 function renderTrainerGroups(history){
   const host=document.getElementById('trainer-groups'),store=ensureTrainerHistoryStore();
   if(!host||!store)return;
-  const state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:store.read();
+  let state=history?.owner?.uid===auth?.currentUser?.uid&&history?.owner?.username===cur?history:null;
+  if(!state&&trainerGroupState.busy&&trainerGroupState.id==='favorites')state=store.readOrganization?.();
+  state??=store.read();
   if(trainerDiscoveryMode==='compare'){
     // Preserve the actual controls when a shared list closes or a shell
     // render repeats. Invalidate them on a new fetch, account or membership.
@@ -8057,15 +8168,26 @@ function renderTrainerGroups(history){
   const updatedKeys=new Set();
   if(!isOpen){
     const cache=ensureFavoriteShareSessionCache();
-    const model=tradeListComparisonDomain.groupWants(state.favorites.map(member=>{
+    const projectMembers=now=>state.favorites.map(member=>{
       const record=cache?.peek?.(member),bound=record?.targetUid===(member.targetUid||'');
       const baseline=state.snapshots[member.key],sameTarget=baseline&&baseline.targetUid===(member.targetUid||'');
+      // Identical checked lists cannot contribute an updated badge.
+      if(bound&&sameTarget&&['published','published_empty'].includes(record.status)&&
+        matchesCheckedListSnapshot(record.listSnapshot,baseline.snapshot))return {...member,status:'unavailable'};
       // An update needs a published share and a previous check for this trainer.
       if(!bound||!sameTarget||!['published','published_empty'].includes(record.status))return {...member,status:'unavailable'};
+      // Future timestamps may become current while another list is projected.
+      if(!tradeListComparisonDomain.isFreshPublication(record,now)&&!(record.fetchedAt>now))return {...member,status:'unavailable'};
       return {...member,...record,
         entries:record.listSnapshot?groupSnapshotEntries(member.displayName,record.listSnapshot):[],
         previous:groupSnapshotEntries(member.displayName,baseline.snapshot)};
-    }),{nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+    });
+    const startedAt=Date.now(),members=projectMembers(startedAt);
+    const now=Date.now();
+    // A backwards clock adjustment can revive an excluded share.
+    const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
+      now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+    });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
     }
@@ -8096,13 +8218,30 @@ function trainerGroupMembers(state){
 function trainerGroupRecord(item){
   return trainerGroupState.records.find(record=>record.key===item.key&&record.targetUid===(item.targetUid||''));
 }
-function trainerGroupModel(scope=trainerGroupState.scope){
+function trainerGroupModel(scope=trainerGroupState.scope,reviewOnly=false){
   const state=ensureTrainerHistoryStore()?.read();
-  return tradeListComparisonDomain.groupWants(trainerGroupMembers(state).map(item=>{
+  const members=trainerGroupMembers(state).map(item=>{
     const record=trainerGroupRecord(item);
     const baseline=state.snapshots[item.key],sameTarget=baseline&&baseline.targetUid===(item.targetUid||'');
     return{...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'}),previous:sameTarget?groupSnapshotEntries(item.displayName,baseline.snapshot):null};
-  }),{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+  });
+  if(reviewOnly){
+    // Project saved lists before checking freshness. Unexpected rows still
+    // need the full comparison to catch failures before history is written.
+    const scalar=v=>v==null||typeof v==='string'||typeof v==='number'||typeof v==='boolean';
+    const valid=rows=>{
+      if(rows===undefined)return true;
+      if(!Array.isArray(rows))return false;
+      for(const row of rows)if(!row||typeof row.name!=='string'||!scalar(row.key)||!scalar(row.dn)||
+        !scalar(row.no)||!scalar(row.type)||!scalar(row.p)||!scalar(row.mod)||!scalar(row.gender)||
+        !scalar(row.backgroundId)||!scalar(row.note))return false;
+      return true;
+    };
+    if(members.every(member=>valid(member.entries)&&valid(member.previous??undefined))){
+      for(const member of members){member.entries=[];member.previous=null;}
+    }
+  }
+  return tradeListComparisonDomain.groupWants(members,{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
 }
 function groupSnapshotEntries(username,snapshot){
   const source={users:{[username]:Array.isArray(snapshot?.declarations)?{publicDeclarations:snapshot.declarations}:{}}};
@@ -8141,7 +8280,7 @@ function trainerGroupReviewSignature(model){
     model.members.map(member=>[member.key,member.targetUid,member.status,member.fetchedAt,member.status==='available'?member.listSnapshot:null])]);
 }
 function markTrainerWantsChecked(username=''){
-  const host=document.getElementById('trainer-group-results'),model=trainerGroupModel(),store=ensureTrainerHistoryStore();
+  const host=document.getElementById('trainer-group-results'),model=trainerGroupModel(trainerGroupState.scope,true),store=ensureTrainerHistoryStore();
   const view=trainerGroupViews.get(host);
   if(!view||!store||trainerGroupState.busy||view.review!==trainerGroupReviewSignature(model)){
     renderTrainerGroupResults();return;
@@ -8189,8 +8328,8 @@ function renderTrainerGroupResults({expired=false}={}){
     document.getElementById('trainer-group-status').textContent=i18nCore.t('prep.loading');
     if(!comparing){
       // The pending list only needs names and bindings, before history is compared.
-      const pending=[];
-      for(const item of trainerGroupMembers(ensureTrainerHistoryStore()?.read())){
+      const pending=[],store=ensureTrainerHistoryStore();
+      for(const item of trainerGroupMembers(store?.readOrganization?.()??store?.read())){
         const record=trainerGroupRecord(item);
         if(!record||record.status==='loading')pending.push({...item,...record});
       }
@@ -8205,7 +8344,12 @@ function renderTrainerGroupResults({expired=false}={}){
   const prior=expired&&comparing?trainerGroupViews.get(host)?.controls?.():null;
   const focused=expired&&host.contains(document.activeElement);
   host.querySelector('.prep-summary')?.release?.();
-  const model=trainerGroupModel(comparing?'all':trainerGroupState.scope);
+  // The expiry timer clears every live record. Only the roster is needed
+  // to show unavailable trainers and offer a refresh, even with damaged history.
+  const roster=expired&&!trainerGroupState.records.length?ensureTrainerHistoryStore()?.readOrganization?.():null;
+  const model=roster
+    ?tradeListComparisonDomain.groupWants(trainerGroupMembers(roster).map(item=>({...item,status:'unavailable'})),{skipUnavailableChanges:true})
+    :trainerGroupModel(comparing?'all':trainerGroupState.scope);
   const view={review:trainerGroupReviewSignature(model),expired,prior};
   trainerGroupViews.set(host,view);
   const reviewOpen=host.querySelector('.group-review')?.open,searchOpen=host.querySelector('.contextual-details')?.open;
@@ -8238,7 +8382,7 @@ async function openTrainerGroup(id,{force=true}={}){
   trainerGroupState.id=id;trainerGroupState.records=[];trainerGroupState.busy=!!id;trainerGroupState.limit=120;
   renderTrainerGroups();if(!id)return;
   const current=()=>token===trainerGroupState.generation&&owner===cur&&uid===auth?.currentUser?.uid;
-  const store=ensureTrainerHistoryStore(),state=store?.read(),cache=ensureFavoriteShareSessionCache();
+  const store=ensureTrainerHistoryStore(),state=store?.readOrganization?.()??store?.read(),cache=ensureFavoriteShareSessionCache();
   const members=(state?.favorites||[]).filter(item=>id==='favorites'||item.tagIds.includes(id));
   try{
     if(cache){
@@ -8332,7 +8476,7 @@ document.getElementById('trainer-groups')?.addEventListener('click',async event=
 });
 document.getElementById('trainer-groups')?.addEventListener('click',event=>{
   if(!event.target.closest('[data-contextual-copy]'))return;
-  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel().entries)){
+  if(trainerGroupViews.get(document.getElementById('trainer-group-results'))?.entries!==JSON.stringify(trainerGroupModel(tradeListComparisonDomain.groupCopyScope?.(trainerGroupState.scope)??trainerGroupState.scope).entries)){
     event.preventDefault();event.stopImmediatePropagation();renderTrainerGroupResults();toast(groupText('stale'));
   }
 },true);
@@ -8387,7 +8531,7 @@ function ensureFavoriteShareSessionCache(){
     favoriteShareSessionCache=favoriteShareSessionCacheData.createFavoriteShareSessionCache({
       repository:favoriteRepository,
       validateProjection:publicSharePublicationDomain.publicShareProjectionStatus,
-      projectSnapshot:favoritePokemonBrowseDomain.projectSnapshot,
+      projectSnapshot:snapshot=>favoritePokemonBrowseDomain.projectSnapshot(snapshot,parsePri),
       concurrency:2,readDeadlineMs:35000,maxFavorites:favoriteShareSessionCacheData.DEFAULT_MAX_FAVORITES
     });
   }
@@ -8793,10 +8937,29 @@ function favoriteBrowseKeydown(event){
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
     if(!favoriteBrowseState.suggestions.length)return;
     event.preventDefault();const delta=event.key==='ArrowDown'?1:-1;
-    favoriteBrowseState.focusIndex=(favoriteBrowseState.focusIndex+delta+favoriteBrowseState.suggestions.length)%favoriteBrowseState.suggestions.length;
+    const previous=favoriteBrowseState.focusIndex;
+    const count=favoriteBrowseState.suggestions.length;
+    const next=(previous+delta+count)%count;
+    favoriteBrowseState.focusIndex=next;
     const box=document.getElementById('favorite-browse-suggestions');
-    box.innerHTML=favoriteBrowseState.suggestions.map(favoriteBrowseSuggestionHtml).join('');
-    const activeId=`favorite-browse-option-${favoriteBrowseState.focusIndex}`;
+    const activeId=`favorite-browse-option-${next}`;
+    const options=box.children;
+    const from=options?.[previous],to=options?.[next];
+    // Keep loaded images mounted while moving focus. A redraw retries exhausted images.
+    if(options?.length===count&&from?.id===`favorite-browse-option-${previous}`&&to?.id===activeId&&
+      from.dataset.favoriteIndex===String(previous)&&to.dataset.favoriteIndex===String(next)&&
+      from.getAttribute('aria-selected')==='true'&&from.classList.contains('focused')&&
+      (from===to||to.getAttribute('aria-selected')==='false'&&!to.classList.contains('focused'))&&
+      favoriteBrowseCatalogCache.locale===i18nCore.getLocale()&&!box.querySelector('.pc-sprite-placeholder.load-failed')){
+      if(from!==to){
+        from.classList.remove('focused');
+        from.setAttribute('aria-selected','false');
+        to.classList.add('focused');
+        to.setAttribute('aria-selected','true');
+      }
+    }else{
+      box.innerHTML=favoriteBrowseState.suggestions.map(favoriteBrowseSuggestionHtml).join('');
+    }
     event.currentTarget.setAttribute('aria-activedescendant',activeId);
     revealSelectedSuggestion(box);return;
   }
@@ -8891,6 +9054,20 @@ function favoriteWantGroups(model){
   }
   let remaining=favoriteLookupLimit;
   const articles=[];
+  // The row depends on the shared entry and the trainer's ordered priorities.
+  // Keep labels and sprite markup local to this render.
+  const markup=new Map();
+  const display=row=>{
+    const {entry,match}=row;
+    if(entry.members.length<2)return favoriteWantRow(row);
+    const priorities=match.priorities;
+    if(!Array.isArray(priorities)||!priorities.every(p=>typeof p==='string'))return favoriteWantRow(row);
+    const key=JSON.stringify(priorities);
+    if(!markup.has(entry))markup.set(entry,new Map());
+    const rows=markup.get(entry);
+    if(!rows.has(key))rows.set(key,favoriteWantRow(row));
+    return rows.get(key);
+  };
   for(const [key,rows] of groups){
     if(remaining<=0)break;
     const member=trainers.get(key),id='who-trainer-'+articles.length;
@@ -8900,7 +9077,7 @@ function favoriteWantGroups(model){
         <button type="button" class="btn btn-ghost" id="${id}" data-trainer="${escAttr(member.displayName)}" data-trainer-action="open">${escHtml(member.displayName)}${uiIconMarkup('chevron-right','ui-icon ui-icon-sm')}</button>
         ${detail.length?`<span class="type-meta">${escHtml(detail.join(' · '))}</span>`:''}
       </div>
-      <ul role="list" aria-labelledby="${id}">${rows.slice(0,remaining).map(favoriteWantRow).join('')}</ul>
+      <ul role="list" aria-labelledby="${id}">${rows.slice(0,remaining).map(display).join('')}</ul>
     </article>`);
     remaining-=rows.length;
   }
@@ -9476,7 +9653,7 @@ function renderTrainerOrganizer(){
   const store=ensureTrainerHistoryStore();
   if(!store)return closeTrainerOrganizer(true);
   const key=favoritePokemonBrowseDomain.trainerKey(trainerOrganizerState.username);
-  const state=store.read();
+  const state=store.readOrganization?.()??store.read();
   const favorite=state.favorites.find(item=>item.key===key);
   if(!favorite)return closeTrainerOrganizer(true);
   const tags=Object.values(state.tags).sort((a,b)=>a.label.localeCompare(b.label,i18nCore.getLocale(),{sensitivity:'base'}));
@@ -9500,7 +9677,11 @@ async function toggleTrainerOrganizerTag(id){
   }catch(error){if(operation.current()){const status=document.getElementById('organizer-status');if(status)status.textContent=organizerMessage('saveFailed');}}
 }
 function openTrainerOrganizer(username,returnFocus=document.activeElement){
-  const store=ensureTrainerHistoryStore();if(!store?.isFavorite(username))return;
+  const store=ensureTrainerHistoryStore();
+  if(store?.readOrganization){
+    const key=favoritePokemonBrowseDomain.trainerKey(username);
+    if(!store.readOrganization().favorites.some(item=>item.key===key))return;
+  }else if(!store?.isFavorite(username))return;
   trainerOrganizerGeneration++;closeFavoriteCardActions();trainerOrganizerState.username=username;renderInterimProductLabels();renderTrainerOrganizer();hideTrainerTagCreator();document.getElementById('organizer-status').textContent='';openModal('trainer-organizer-modal',{returnFocus});
 }
 function closeTrainerOrganizer(){trainerOrganizerGeneration++;hideTrainerTagCreator();closeModal('trainer-organizer-modal');}
@@ -10364,14 +10545,18 @@ function productShareBackgroundChoices(entry,index){
 }
 function selectProductShareBackground(index,value){
   const entry=productShareSnapshot[index];if(!entry)return;
-  const choice=productShareBackgroundChoices(entry).find(record=>record.id===value);
+  // Clearing a validated selection needs no legacy name lookup. Check live records for synthetic empty IDs.
+  const canSelect=value!==''||(backgroundCatalogueReady()&&backgroundExportCatalog.records.some(record=>record.id===''));
+  const choice=canSelect&&productShareBackgroundChoices(entry).find(record=>record.id===value);
   const key=productSelectionKey(entry);
   if(choice)productShareBackgroundSelections.set(key,choice.id);else productShareBackgroundSelections.delete(key);
   resetProductShareImage();previewProductShareOutput();
 }
 function renderProductShareBackgroundChoices(){
   const host=document.getElementById('share-background-choices');if(!host)return;
-  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()?createShareBackgroundIndex():null;
+  // V2 entries already specify their artwork and never need a legacy selector.
+  const lookup=productShareSnapshot.length>1&&backgroundCatalogueReady()&&productShareSnapshot.some(entry=>!entry.isBackgroundV2)
+    ?createShareBackgroundIndex():null;
   const entries=[];
   productShareSnapshot.forEach((entry,index)=>{
     if(entry.isBackgroundV2)return;
@@ -10515,6 +10700,7 @@ async function copyProductShareText(){
 }
 function resetProductShareImage(){
   if(productShareImageJob?.url)URL.revokeObjectURL(productShareImageJob.url);
+  productShareImageJob?.releaseSnapshot?.();
   productShareImageJob=null;
   document.querySelector('#product-share-preview .share-image-preview')?.remove();
   document.getElementById('product-share-preview')?.classList.remove('image-ready');
@@ -10534,6 +10720,8 @@ function previewProductShareOutput(){
   if(!section)return;
   preview.querySelector('pre')?.remove();section.hidden=false;
   if(!document.getElementById('product-share-preview-wrap').open||!productShareSnapshot.length)return;
+  if(productShareMode==='link'||productShareMode==='search'||
+    (productShareScope!=='full'&&(productShareMode==='markdown'||productShareMode==='csv')))return;
   if(productShareMode==='image'){void requestProductShareImage(false);return;}
   if(!productShareSnapshotCurrent())return;
   const output=productShareTextFor(productShareMode);
@@ -10563,11 +10751,17 @@ async function requestProductShareImage(deliver){
         if(backgroundRuntimeLoading)await loading;
         else{await loading;await backgroundRuntimeLoading;}
         if(!current())return;
-        if(!productShareSnapshotCurrent())refreshProductShare({restoring:true});
       }
-      if(!productShareSnapshotCurrent()||!productShareSnapshot.length)return;
+      if(!productShareSnapshotCurrent()){
+        if(!loading)return;
+        refreshProductShare({restoring:true});
+        if(!productShareSnapshotCurrent())return;
+      }
+      if(!productShareSnapshot.length)return;
       const entries=accountSyncClone(productShareSnapshot),selections=new Map(productShareBackgroundSelections);
-      const snapshot=JSON.stringify(entries);
+      let snapshot=JSON.stringify(entries);
+      // Pending renders and share callbacks can outlive the preview that started them.
+      job.releaseSnapshot=()=>{snapshot=null;};
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
         JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
       return renderProductShareImage(entries,owner,selections);
@@ -11774,16 +11968,24 @@ function imageTrimBox(img){
     const g=c.getContext('2d',{willReadFrequently:true});
     g.drawImage(img,0,0);
     const {data,width,height}=g.getImageData(0,0,c.width,c.height);
-    let minX=width,minY=height,maxX=-1,maxY=-1;
-    for(let py=0;py<height;py++){
-      for(let px=0;px<width;px++){
-        if(data[(py*width+px)*4+3]>10){
-          if(px<minX)minX=px;if(px>maxX)maxX=px;
-          if(py<minY)minY=py;if(py>maxY)maxY=py;
-        }
-      }
+    // Each edge stops at its first visible pixel. The vertical bounds
+    // exclude transparent rows when looking for the left and right edges.
+    let minX=0,minY=0,maxX=width-1,maxY=height-1;
+    top:for(;minY<height;minY++){
+      for(let x=0;x<width;x++)if(data[(minY*width+x)*4+3]>10)break top;
     }
-    if(maxX>=minX&&maxY>=minY)box={sx:minX,sy:minY,sw:maxX-minX+1,sh:maxY-minY+1};
+    if(minY<height){
+      bottom:for(;maxY>minY;maxY--){
+        for(let x=0;x<width;x++)if(data[(maxY*width+x)*4+3]>10)break bottom;
+      }
+      left:for(;minX<width;minX++){
+        for(let y=minY;y<=maxY;y++)if(data[(y*width+minX)*4+3]>10)break left;
+      }
+      right:for(;maxX>minX;maxX--){
+        for(let y=minY;y<=maxY;y++)if(data[(y*width+maxX)*4+3]>10)break right;
+      }
+      box={sx:minX,sy:minY,sw:maxX-minX+1,sh:maxY-minY+1};
+    }
   }catch{}
   imageTrimCache.set(img,box);
   return box;
@@ -15467,7 +15669,15 @@ function closeModal(id){
   if(_modalActiveId===id)draftRecovery.closing(id,options);
   if(_modalActiveId===id&&id==='import-modal'&&importSaving)setImportWorking(false);
   if(id==='combined-editor-modal'){wantDecision.clear();combinedEditor=null;}
-  if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined')_safeTransferController?.invalidate?.('closed');
+  if(id==='safe-transfer-modal'&&typeof _safeTransferController!=='undefined'){
+    const generation=_safeTransferLoadGeneration;
+    _safeTransferController?.invalidate?.('closed');
+    // Retire late reads and release the full source fingerprints unless a subscriber started a new load.
+    if(generation===_safeTransferLoadGeneration){
+      _safeTransferLoadGeneration=0;
+      _safeTransferLiveSourceVersions={};
+    }
+  }
   if(id==='settings-modal'&&document.getElementById(id)?.classList.contains('open')){
     clearWallpaperPreview();_settingsDraftGeneration++;
   }
@@ -16039,7 +16249,8 @@ let _safeTransferCandidateMount=null;
 let _safeTransferLiveSourceVersions={};
 let _safeTransferLoadGeneration=0;
 function _safeTransferScopeModel(){
-  const state=ensureTrainerHistoryStore()?.read?.()||{favorites:[],tags:{}};
+  const store=ensureTrainerHistoryStore();
+  const state=(store?.readOrganization?.()??store?.read?.())||{favorites:[],tags:{}};
   const activeGroup=trainerGroupState.id==='favorites'||state.tags?.[trainerGroupState.id]?trainerGroupState.id:'';
   const members=(state.favorites||[]).filter(item=>!activeGroup||activeGroup==='favorites'||item.tagIds.includes(activeGroup));
   const groupLabel=activeGroup==='favorites'?groupText('favorites'):state.tags?.[activeGroup]?.label||'';
@@ -16165,8 +16376,13 @@ async function _safeTransferLoadSnapshot(request,context={}){
   const loadGeneration=context.generation;_safeTransferLoadGeneration=loadGeneration;
   const sources=await Promise.all(request.selection.map(async(member,index)=>{
     const result=await _safeTransferReadPublicShare(member,{signal:context.signal,isCurrent:context.isCurrent,operationId:`${loadGeneration}:${index}`});
+    // A superseded controller discards this snapshot. Keep the source shape
+    // without validating and fingerprinting a response it can no longer use.
+    const superseded=loadGeneration!==_safeTransferLoadGeneration&&
+      typeof AbortSignal!=='undefined'&&context.signal instanceof AbortSignal&&context.signal.aborted===true&&
+      typeof context.isCurrent==='function'&&context.isCurrent()===false;
     return safeTransferRestorationDomain.sourceFromRepositoryResult({
-      trainerId:member.id,label:member.displayName,result
+      trainerId:member.id,label:member.displayName,result:superseded?{ok:false,error:{code:'obsolete'}}:result
     },{validateProjection:publicSharePublicationDomain.publicShareProjectionStatus,intentEntries:publicSharePublicationDomain.intentEntries});
   }));
   const current=_safeTransferOwnerRequest();
@@ -16190,9 +16406,19 @@ function _ensureSafeTransferController(){
 }
 async function _refreshSafeTransferCandidate(){
   if(!SAFE_TRANSFER_GENERATION_ENABLED)return null;
-  if(!_safeTransferSelected?.size){_safeTransferController?.invalidate('explicit_scope_required');return null;}
+  const invalidateScope=()=>{
+    const previous=_safeTransferLoadGeneration;
+    _safeTransferController?.invalidate('explicit_scope_required');
+    // A synchronous subscriber can start a new load during invalidation.
+    if(previous===_safeTransferLoadGeneration){
+      _safeTransferLoadGeneration=0;
+      _safeTransferLiveSourceVersions={};
+    }
+    return null;
+  };
+  if(!_safeTransferSelected?.size)return invalidateScope();
   const request=_safeTransferOwnerRequest();
-  if(!request.account||!request.universe||!request.selection.length){_safeTransferController?.invalidate('explicit_scope_required');return null;}
+  if(!request.account||!request.universe||!request.selection.length)return invalidateScope();
   _safeTransferLiveSourceVersions={};return _ensureSafeTransferController().start(request);
 }
 function computeSafeTransferString(){
@@ -19841,12 +20067,20 @@ function parseImportString(previous=importReviewSnapshot()){
 
 // Filtering changes the visible rows and the scope of the master checkbox.
 // Only explicit selections enter the draft. A new preview always shows them all.
+const priorImportWord=new WeakMap();
 function filterImportRows({keepPosition=false}={}){
+  const prior=priorImportWord.get(importMatches);
+  priorImportWord.delete(importMatches);
   const scope=document.getElementById('import-scope').value;
   const value=document.getElementById('import-filter').value;
-  const query=value.trim(),dex=autocompleteMatchingDomain.acDexNumber(normalizeAcText(query));
+  const query=value.trim(),normalized=normalizeAcText(query);
+  const dex=autocompleteMatchingDomain.acDexNumber(normalized);
+  // Only a single word across all rows can narrow the previous result.
+  const word=!scope&&/^[a-z]+$/.test(normalized)?normalized:'';
+  const refining=prior&&word.startsWith(prior);
   const score=autocompleteMatchingDomain.autocompleteScorer(query);
   importMatches.forEach((row,i)=>{
+    if(refining&&row.hidden)return;
     const inScope=!scope||(scope==='selected'?row.checked:String(row.dex)===scope);
     const hidden=!inScope||!!query&&(dex?String(row.dex)!==dex:score(row)<0);
     if(hidden===!!row.hidden)return;
@@ -19856,6 +20090,7 @@ function filterImportRows({keepPosition=false}={}){
   if(!keepPosition)document.getElementById('import-preview-list').scrollTop=0;
   document.getElementById('import-filter-clear').hidden=!value;
   updateImportCount();
+  if(word)priorImportWord.set(importMatches,word);
 }
 function clearImportFilter(){
   const field=document.getElementById('import-filter');
@@ -19964,7 +20199,7 @@ async function confirmImport(){
   if(importSaving||cur!==importOwner||auth?.currentUser?.uid!==importUid){toast(i18nCore.t('product.editSyncRequired'));return;}
   const session=importSession;
   const existingNames=listedImportNames(importCategory);
-  const toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
+  let toAdd=importMatches.filter(m=>m.checked&&!existingNames.has(m.name));
   if(!toAdd.length){parseImportString();document.getElementById('import-save-error').textContent=i18nCore.t('import.nothingSelected');return;}
   const names=new Set(),conflicts=new Set();
   for(const {name} of toAdd){
@@ -19974,6 +20209,9 @@ async function confirmImport(){
   if(conflicts.size)return revealImportConflicts(conflicts);
   const previousList=allData[importCategory]?.[cur]||{},list={...previousList};
   toAdd.forEach(function(e){list[e.name]=importPri+['shiny','lucky','xxl','xxs'].filter(f=>e[f]).map(f=>'['+f+']').join('')+(e.mod?'('+e.mod+')':'');});
+  const count=toAdd.length;
+  // Hide clears the preview while the save is pending. Keep only its count here.
+  toAdd=null;
   const current=()=>session===importSession&&cur===importOwner&&auth?.currentUser?.uid===importUid&&_modalActiveId==='import-modal';
   const status=document.getElementById('import-save-error');
   const finish=draftRecovery.submittingImport();
@@ -19984,7 +20222,7 @@ async function confirmImport(){
     if(!current())return;
     if(!saved){status.textContent=i18nCore.t('apri.importRetry');return;}
     closeModal('import-modal',{saved:true});
-    toast(i18nCore.t('import.completed',{count:i18nCore.formatNumber(toAdd.length),priority:wantSectionLabel({priority:importPri})}));
+    toast(i18nCore.t('import.completed',{count:i18nCore.formatNumber(count),priority:wantSectionLabel({priority:importPri})}));
   }catch{
     if(current())status.textContent=i18nCore.t('apri.importRetry');
   }finally{

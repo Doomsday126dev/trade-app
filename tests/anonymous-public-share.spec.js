@@ -28,6 +28,30 @@ function representativePublicProjection(){
 
 test.describe('anonymous public share bootstrap',()=>{
 
+test('compatibility-only updates refresh a V2 list once and duplicate deliveries preserve the cards',async({page})=>{
+  const projection=representativePublicProjection();
+  await installPublicFirebase(page,{projection,live:true});
+  await page.goto('./?view=PublicTrainer&list=wishlist');
+  const cards=page.locator('#share-list-out .share-pcard');
+  await expect(cards).toHaveCount(projection.declarations.length);
+  const changed={...projection,lists:{...projection.lists,wishlist:{...projection.lists.wishlist,Charmander:'L'}}};
+  const sameCard=await page.evaluate(async value=>{
+    const card=()=>document.querySelector('#share-list-out .share-pcard');
+    const deliver=async()=>{
+      __livePublicData({exists:()=>true,val:()=>value});
+      await Promise.resolve();
+    };
+    const before=card();
+    await deliver();
+    const after=card();
+    await deliver();
+    return [before===after,after===card()];
+  },changed);
+  expect(sameCard).toEqual([false,true]);
+  await expect(cards).toHaveCount(projection.declarations.length);
+  await expect(page.locator('#share-list-out')).not.toContainText('Charmander');
+});
+
 test('public scripts download ahead of a failed prerequisite and execute in order on retry',async({page})=>{
   await installPublicFirebase(page);
   let release,unavailable=true;
@@ -256,6 +280,43 @@ test('a shared link opens only a compact language picker, including after transl
     await assertPublicPrivacy(page);
   });
 
+  test('public fold batches mixed sections and restores keyboard focus with the current filters',async({page})=>{
+    const projection=representativePublicProjection();
+    const declarations=projection.declarations.slice(0,3).map(row=>({...row,shiny:false,note:'batch'}));
+    await installPublicFirebase(page,{projection:{...projection,declarations,declarationCount:declarations.length}});
+    await page.goto('./?view=PublicTrainer&list=wishlist');
+    const search=page.locator('#aw-find'),filter=page.locator('#aw-browse .aw-filter');
+    const fold=page.locator('#aw-browse .order-open'),out=page.locator('#share-list-out');
+    const toggles=out.locator('.share-section-toggle');
+    await search.fill('batch');
+    await filter.selectOption('EVERYDAY');
+    await expect(toggles).toHaveCount(3);
+    await toggles.first().click();
+    await expect(toggles.first()).toHaveAttribute('aria-expanded','false');
+    await out.evaluate(host=>{
+      window.__foldDraws=0;
+      window.__oldFold=document.querySelector('#aw-browse .order-open');
+      const observer=new MutationObserver(changes=>{
+        for(const change of changes){
+          if([...change.addedNodes].some(node=>node.matches?.('.share-section')))window.__foldDraws++;
+        }
+      });
+      observer.observe(host,{childList:true});
+    });
+    await fold.press('Enter');
+    await expect(out.locator('.share-section-toggle[aria-expanded="false"]')).toHaveCount(3);
+    await expect(toggles.last()).toBeFocused();
+    await expect(toggles.last()).toBeInViewport();
+    await page.evaluate(()=>window.__oldFold.click());
+    expect(await page.evaluate(()=>window.__foldDraws)).toBe(1);
+    await fold.press('Space');
+    await expect(out.locator('.share-section-toggle[aria-expanded="true"]')).toHaveCount(3);
+    await expect(toggles.last()).toBeFocused();
+    await expect(search).toHaveValue('batch');
+    await expect(filter).toHaveValue('EVERYDAY');
+    expect(await page.evaluate(()=>window.__foldDraws)).toBe(2);
+  });
+
   test('one thousand public wants stay bounded and section copy includes entries beyond the visible page',async({page})=>{
     const wishlist=Object.fromEntries(Array.from({length:999},(_,index)=>[`Synthetic Pokémon ${String(index).padStart(4,'0')}`,'H']));
     wishlist.Snorlax='H';
@@ -481,10 +542,10 @@ test('a shared link opens only a compact language picker, including after transl
     const requests=await installPublicFirebase(page,{exists:false});
     await page.route('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js',route=>route.fulfill({
       contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
-      body:`const projection=${JSON.stringify(publicProjection)};
+      body:`globalThis.__providerProjection=${JSON.stringify(publicProjection)};
         export function getFunctions(app,region){return{app,region}}
         export function httpsCallable(_functions,name,options){return async body=>{
-          globalThis.__providerPublicCall={name,options,body};return{data:{code:'SUCCESS',share:projection}};
+          globalThis.__providerPublicCall={name,options,body};return{data:{code:'SUCCESS',share:globalThis.__providerProjection}};
         }}`
     }));
     await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
@@ -504,6 +565,27 @@ test('a shared link opens only a compact language picker, including after transl
     expect(evidence.diagnostics.readPaths).toEqual(['gateway:trainer-handle']);
     expect(evidence.authLoaded).toBe(false);
     expect(requests.some(url=>/firebase-auth\.js/.test(url))).toBe(false);
+
+    // A V2 response can carry older compatibility lists. Only declarations drive its cards.
+    const declarations=representativePublicProjection().declarations.slice(0,2);
+    declarations[0]={...declarations[0],name:'Bulbasaur',gender:'',shiny:false,note:''};
+    declarations[1]={...declarations[1],name:'Charmander',category:'dynamax',mod:''};
+    const refresh=projection=>page.evaluate(value=>{
+      window.__providerProjection=value;
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    },projection);
+    await refresh({...publicProjection,version:2,declarations,declarationCount:declarations.length});
+    const cards=page.locator('#share-list-out .share-pcard-name');
+    await expect(cards).toHaveText(['Bulbasaur']);
+    await page.locator('#aw-find').fill('Pikachu');
+    await expect(cards).toHaveCount(0);
+    await page.locator('#aw-find').fill('');
+    await page.locator('#share-list-tabs [data-list-type="dynamax"]').click();
+    await expect(cards).toHaveText(['Charmander']);
+    await page.locator('#share-list-tabs [data-list-type="wishlist"]').click();
+    await refresh(publicProjection);
+    await expect(cards).toHaveText(['Eevee','Pikachu']);
+    expect(await page.evaluate(()=>window.__publicShareReads||[])).toEqual([]);
   });
 
   test('costume art stays exact and transparent-canvas sprites normalize without shifting cards',async({page})=>{
@@ -616,6 +698,55 @@ test('public cards show exact saved background art beside plain requests',async(
   await expect(cards).toHaveCount(1);await expect(cards.locator('.share-pcard-background-label, img.share-pcard-background')).toHaveCount(0);
 });
 
+test('a burst of V3 updates reads only the newest background revision and still reads a later update',async({page})=>{
+  const token='bgs_'+'f'.repeat(32);
+  const projection={...publicProjection,version:3,backgroundRef:token,backgroundRevision:'r1',declarationCount:1,
+    declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}]};
+  await installPublicFirebase(page,{projection,backgroundSnapshot:{entriesJson:'[]'},live:true});
+  await page.goto('./?view=PublicTrainer&list=wishlist');
+  const cards=page.locator('#share-list-out .share-pcard-name');
+  await expect(cards).toHaveText(['Pikachu']);
+  const update=(name,revision)=>({...projection,backgroundRevision:revision,declarations:[{...projection.declarations[0],name}]});
+  await page.evaluate(updates=>{
+    for(const value of updates)window.__livePublicData({exists:()=>true,val:()=>value});
+  },[update('Eevee','r2'),update('Charmander','r3'),update('Bulbasaur','r4')]);
+  await expect(cards).toHaveText(['Bulbasaur']);
+  await page.evaluate(value=>window.__livePublicData({exists:()=>true,val:()=>value}),update('Eevee','r5'));
+  await expect(cards).toHaveText(['Eevee']);
+  const path=revision=>`backgroundStores/${token}/snapshots/${revision}`;
+  await assertPublicPrivacy(page,['publicShares/PublicTrainer',path('r1'),path('r4'),path('r5')]);
+});
+
+test('a restored V3 startup sharing a pending catalog reads the background revision once',async({page})=>{
+  const token='bgs_'+'f'.repeat(32);
+  const projection={...publicProjection,version:3,backgroundRef:token,backgroundRevision:'r1',declarationCount:1,
+    declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'H',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}]};
+  await installPublicFirebase(page,{projection,backgroundSnapshot:{entriesJson:'[]'},live:true});
+  let release,catalogRequests=0;
+  const blocked=new Promise(resolve=>{release=resolve;});
+  await page.route('**/data/background-runtime-catalog.json*',async route=>{
+    catalogRequests++;
+    await blocked;
+    await route.continue();
+  });
+  const requested=page.waitForRequest('**/data/background-runtime-catalog.json*');
+  const path='publicShares/PublicTrainer';
+  try{
+    await page.goto('./?view=PublicTrainer&list=wishlist',{waitUntil:'domcontentloaded'});
+    await requested;
+    expect(await page.evaluate(()=>window.__publicShareReads)).toEqual([path]);
+    await page.evaluate(()=>{
+      dispatchEvent(new Event('pagehide'));
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    await page.waitForFunction(()=>window.__publicShareReads?.length===2);
+  }finally{release();}
+  await expect(page.locator('#share-list-out .share-pcard-name')).toHaveText(['Pikachu']);
+  expect(catalogRequests).toBe(1);
+  expect(await page.evaluate(()=>window.__livePublicSubscriptions)).toBe(1);
+  expect(await page.evaluate(()=>window.__publicShareReads)).toEqual([path,path,`backgroundStores/${token}/snapshots/r1`]);
+});
+
 test('missing published background snapshot fails closed without showing an incomplete public list',async({page})=>{
   const projection={...publicProjection,version:3,backgroundRef:'bgs_'+'f'.repeat(32),backgroundRevision:'r1',declarations:[{intent:'lf',name:'Pikachu',category:'wishlist',p:'M',mod:'',gender:'',backgroundId:'',note:'',lucky:false,shiny:false,xxl:false,xxs:false}],declarationCount:1};
   await installPublicFirebase(page,{projection,backgroundSnapshot:null});await page.goto('./?view=PublicTrainer&list=wishlist');
@@ -658,13 +789,61 @@ test('exact public listener updates, clears unavailable data and releases on pag
   expect(await page.evaluate(()=>__livePublicSubscriptions)).toBe(1);
   await page.evaluate(projection=>{projection.lists.wishlist.Charmander={p:'L'};__livePublicData({exists:()=>true,val:()=>projection});},JSON.parse(JSON.stringify(publicProjection)));
   await expect(page.locator('#share-list-out')).toContainText('Charmander');
+  const controller=await page.evaluateHandle(()=>document.getElementById('share-list-out')._browseController);
+  expect(await controller.evaluate(value=>value.signal.aborted)).toBe(false);
   await page.evaluate(()=>__livePublicData({exists:()=>false,val:()=>null}));
   await expect(page.locator('#share-list-out')).not.toContainText('Charmander');await expect(page.locator('#share-hdr')).not.toContainText('Public trade notes');
+  expect(await controller.evaluate(value=>value.signal.aborted)).toBe(true);
+  expect(await page.evaluate(()=>Object.hasOwn(document.getElementById('share-list-out'),'_browseController'))).toBe(false);
   await page.evaluate(projection=>__livePublicData({exists:()=>true,val:()=>projection}),JSON.parse(JSON.stringify(publicProjection)));
   await expect(page.locator('#share-list-out')).toContainText('Pikachu');
+  const restored=await page.evaluateHandle(()=>document.getElementById('share-list-out')._browseController);
+  expect(await restored.evaluate((value,prior)=>value!==prior&&!value.signal.aborted,controller)).toBe(true);
+  await controller.dispose();
   await page.evaluate(()=>__livePublicError(new Error('permission denied')));await expect(page.locator('#share-list-out')).not.toContainText('Pikachu');
+  expect(await restored.evaluate(value=>value.signal.aborted)).toBe(true);
+  await restored.dispose();
+  expect(await page.evaluate(()=>Object.hasOwn(document.getElementById('share-list-out'),'_browseController'))).toBe(false);
   await page.evaluate(projection=>__livePublicData({exists:()=>true,val:()=>projection}),JSON.parse(JSON.stringify(publicProjection)));await expect(page.locator('#share-list-out')).not.toContainText('Pikachu');
   await page.evaluate(()=>dispatchEvent(new Event('pagehide')));expect(await page.evaluate(()=>__livePublicSubscriptions)).toBe(0);
+});
+
+test('public listener restores the same projection after failure and ignores duplicates and stale rejections',async({page})=>{
+  await installPublicFirebase(page,{live:true,backgroundSnapshot:null});
+  await page.goto('./?view=PublicTrainer');
+  const cards=page.locator('#share-list-out .share-pcard');
+  const retry=page.locator('#share-list-out [data-public-share-action="retry"]');
+  await expect(cards).toHaveCount(2);
+  const missingBackground={
+    ...representativePublicProjection(),version:3,backgroundRef:'bgs_'+'f'.repeat(32),backgroundRevision:'r1'
+  };
+  const emit=projection=>page.evaluate(value=>__livePublicData({exists:()=>value!==null,val:()=>value}),projection);
+  const checkDuplicate=async()=>{
+    await expect(cards).toHaveCount(2);
+    expect(await cards.first().evaluate(async(card,projection)=>{
+      __livePublicData({exists:()=>true,val:()=>projection});
+      await Promise.resolve();
+      return card.isConnected&&__livePublicSubscriptions===1;
+    },publicProjection)).toBe(true);
+  };
+  for(const failure of [null,{...publicProjection,version:99},missingBackground]){
+    await emit(failure);
+    await expect(retry).toBeVisible();
+    await expect(cards).toHaveCount(0);
+    await emit(publicProjection);
+    await checkDuplicate();
+  }
+  // Wait for an in-flight read. A superseded notification still awaiting the catalog skips the read.
+  await page.evaluate(()=>{
+    window.__pendingBackgroundRead=new Promise(resolve=>{window.__finishBackgroundRead=resolve;});
+  });
+  await emit(missingBackground);
+  const path='backgroundStores/'+missingBackground.backgroundRef+'/snapshots/r1';
+  await page.waitForFunction(key=>__publicShareReads.filter(value=>value===key).length===2,path);
+  await emit(publicProjection);
+  await page.evaluate(()=>__finishBackgroundRead());
+  await expect(retry).toHaveCount(0);
+  await checkDuplicate();
 });
 
 test('late initial rejection cannot erase a successful bfcache-resumed public view',async({page})=>{

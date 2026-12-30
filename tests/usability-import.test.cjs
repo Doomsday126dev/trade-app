@@ -17,3 +17,40 @@ test('import regions are independent of export disambiguation and legacy region 
   assert.equal(importRegionTerm({no,name}),term,name);
  }
 });
+
+test('refining an import search keeps hidden selections and resets on scope, preview or interruption',()=>{
+ const root=path.join(__dirname,'..');
+ const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+ const app=source('js/app/application.js');
+ const nodes={'import-scope':{value:''},'import-filter':{value:''},'import-preview-list':{},'import-filter-clear':{},'import-row-0':{},'import-row-1':{}};
+ const context=vm.createContext({window:{},document:{getElementById:id=>nodes[id]}});
+ for(const file of ['js/domain/autocompleteText.js','js/domain/autocompleteMatching.js'])vm.runInContext(source(file),context);
+ const review=app.slice(app.indexOf('// Filtering changes the visible rows'),app.indexOf('function clearImportFilter('));
+ vm.runInContext('const {autocompleteMatching:autocompleteMatchingDomain,autocompleteText:{normalizeAcText}}=window.PogoDomain;function updateImportCount(){}\n'+review,context);
+ const preview=()=>[{name:'Pikachu',dn:'Pikachu',dex:25,checked:true},{name:'Évoli',dn:'Évoli',legacyAliases:['Eevee'],dex:133,checked:true}];
+ const filter=(value,scope='')=>{
+  nodes['import-filter'].value=value;
+  nodes['import-scope'].value=scope;
+  context.filterImportRows();
+  return context.importMatches.filter(row=>!row.hidden).map(row=>row.name);
+ };
+ context.importMatches=preview();
+ assert.deepEqual(filter('p'),['Pikachu']);
+ assert.deepEqual(filter('pi'),['Pikachu']);
+ assert.equal(context.importMatches[1].checked,true);
+ assert.deepEqual(filter('ｅ'),['Évoli']);
+ assert.deepEqual(filter('ee'),['Évoli']);
+ assert.deepEqual(filter('p','133'),[]);
+ assert.deepEqual(filter('pi'),['Pikachu']);
+ assert.deepEqual(filter('p','selected'),['Pikachu']);
+ assert.deepEqual(filter('zz'),[]);
+ context.importMatches=preview();
+ assert.deepEqual(filter('pi'),['Pikachu']);
+ assert.deepEqual(filter('p'),['Pikachu']);
+ const [first,row]=context.importMatches;
+ first.checked=false;
+ Object.defineProperty(row,'dn',{configurable:true,get(){throw Error('interrupted');}});
+ assert.throws(()=>filter('p','selected'),/interrupted/);
+ delete row.dn;
+ assert.deepEqual(filter('pi'),['Pikachu']);
+});
