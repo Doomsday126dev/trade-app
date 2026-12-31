@@ -1869,7 +1869,10 @@ function setCombinedSize(value){
   document.getElementById('combined-xxl').checked=value==='xxl';
   document.getElementById('combined-xxs').checked=value==='xxs';
   refreshCombinedSize();
-  // Size alone cannot change a saved ordinary want's identity. Keep the full
+  refreshSavedWantPreferences();
+}
+function refreshSavedWantPreferences(){
+  // Size and Lucky cannot change a saved ordinary want's identity. Keep the full
   // summary for new, ambiguous or stale drafts and for other catalog lanes.
   const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
   const host=document.getElementById('combined-identity'),field=document.getElementById('combined-name-field');
@@ -6245,7 +6248,7 @@ function resolveLegacyFavoriteIdentity(displayName,expectedTargetUid=''){
   if(!targetUid||expectedTargetUid&&targetUid!==expectedTargetUid)return null;
   return Object.freeze({targetUid,canonicalTrainerName});
 }
-async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true}={}){
+async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='',{allowIncidentResolver=true,signal}={}){
   if(allowIncidentResolver&&window.PogoDomain?.favoriteCapabilities?.resolverEnabled===true){
     if(!favoriteIdentityResolverSession?.current()){
       const user=auth?.currentUser,generation=_sessionTransientGeneration,username=cur;
@@ -6253,7 +6256,7 @@ async function resolveFavoriteIdentityForSession(displayName,expectedTargetUid='
       const client=window.PogoServices.favoriteResolverClient.createFavoriteResolverClient({auth,appCheckReady:firebaseAppCheckReady,loadAppCheckSdk:loadFirebaseAppCheckSdk,enabled:true,sessionCurrent:current});
       favoriteIdentityResolverSession={current,queue:window.PogoServices.favoriteResolverClient.createSessionIdentityQueue({resolve:handles=>client.resolve(handles),sessionCurrent:current})};
     }
-    const row=await favoriteIdentityResolverSession.queue.resolve(displayName);
+    const row=await favoriteIdentityResolverSession.queue.resolve(displayName,signal);
     return row.status==='resolved'&&(!expectedTargetUid||row.targetUid===expectedTargetUid)?Object.freeze({targetUid:row.targetUid,canonicalTrainerName:row.canonicalHandle}):null;
   }
   return PROVIDER_CAPABILITIES.providerPublicReadSupport
@@ -6699,12 +6702,15 @@ function queueListEntryDiff(type,u,previous,next){
   return queueMyListUpdate(type,u,patch);
 }
 async function writeList(type,u,list,{previousList,orderModel,addOnly=false}={}){
-  const requested={...(list||{})},base={...(previousList||getLocal()?.[type]?.[u]||{})},session={uid:String(auth?.currentUser?.uid||''),username:cur};
-  const prior=writeList.pending||Promise.resolve(),task=prior.then(()=>writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}));
+  const snapshot={requested:{...(list||{})},base:{...(previousList||getLocal()?.[type]?.[u]||{})}};
+  pendingListSnapshots.add(snapshot);
+  const session={uid:String(auth?.currentUser?.uid||''),username:cur};
+  const prior=writeList.pending||Promise.resolve(),task=prior.then(()=>writeListSerialized(type,u,undefined,{orderModel,session,addOnly},snapshot));
   writeList.pending=task.then(()=>undefined,()=>undefined);
   return task;
 }
-async function writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}={}){
+const pendingListSnapshots=new WeakSet();
+async function writeListSerialized(type,u,requested,{base,orderModel,session,addOnly}={},snapshot){
   if(session?.username!==cur||session?.uid!==String(auth?.currentUser?.uid||''))return false;
   const authority=u===cur?await accountSyncMutationAuthority():Object.freeze({mode:'legacy'});
   if(session?.username!==cur||session?.uid!==String(auth?.currentUser?.uid||''))return false;
@@ -6713,6 +6719,8 @@ async function writeListSerialized(type,u,requested,{base,orderModel,session,add
   const s=getLocal();
   if(!s[type])s[type]={};
   const cachedPrevious={...(s[type][u]||{})};
+  if(!pendingListSnapshots.delete(snapshot))snapshot=undefined;
+  if(snapshot)({requested,base}=snapshot);
   // Import was reviewed against a different point in time. Apply its
   // additions to the latest list, and fail closed if another writer won.
   const additions=addOnly?new Set(Object.keys(requested).filter(name=>!Object.hasOwn(base,name))):null;
@@ -6722,6 +6730,13 @@ async function writeListSerialized(type,u,requested,{base,orderModel,session,add
     decode:value=>parsePri(value),
     encode:value=>priValue(value.priority,value.variant,value.lucky,value.xxl,value.xxs,value.shiny,value.backgroundId)
   });
+  // Only queued writes own these copies. Release them before waiting for the controller.
+  if(snapshot){
+    snapshot.requested=null;
+    snapshot.base=null;
+    requested=null;
+    base=null;
+  }
   if(authority.mode==='canonical'){
     const result=await writeAccountSyncList(type,list||{},{orderModel,authority,additions});
     if(!result?.ok||!accountSyncAuthorityCurrent(authority)){toast(i18nCore.t('storage.offlineRecoveryUnavailable'),5000);return false;}
@@ -7187,16 +7202,30 @@ function _onOwnedDataSnapshot({surface,path,value}){
     s.users[cur]={...(s.users[cur]||{}),specialTradeBoard:profile?.specialTradeBoard||{lf:[],ft:[]},
       specialOrders:profile?.specialOrders||{},intentDeclarations:profile?.intentDeclarations||[]};
   }
-  saveLocal(s);
+  const saved=saveLocal(s);
   allData=runtimeDataWithSelectedTrainer(s);
-  Object.values(syncQueue||{}).forEach(item=>{
+  const pending=Object.values(syncQueue||{});
+  // Compare before replay. An early lastSeen echo can arrive before the
+  // write is acknowledged, with the pending value already on disk.
+  let alreadySaved=false;
+  if(saved&&pending.length===1&&surface==='profile'&&path===`users/${cur}`&&!selectedTrainerRuntime.username){
+    const item=pending[0],lastSeenPath=`users/${cur}/lastSeen`;
+    const uid=auth?.currentUser?.uid,current=allData.users?.[cur];
+    if(item?.kind==='set'&&item.path===lastSeenPath&&syncQueue[lastSeenPath]===item&&
+        Number.isFinite(item.data)&&value?.lastSeen===item.data&&current?.lastSeen===item.data&&
+        uid&&value.authUid===uid&&current.authUid===uid){
+      const {activeOwner}=managedSessionCache.snapshot();
+      alreadySaved=activeOwner?.uid===uid&&activeOwner.username===cur;
+    }
+  }
+  pending.forEach(item=>{
     if(canonicalActive&&(
       (item?.kind===sessionCacheBoundaryData.MY_LIST_UPDATE_KIND&&OWNED_MY_LIST_TYPES.some(type=>item.path===`${type}/${cur}`))||
       item?.path===`users/${cur}/specialTradeBoard`
     ))return;
     applyQueuedData(allData,item);
   });
-  if(Object.keys(syncQueue||{}).length)saveLocal(allData);
+  if(pending.length&&!alreadySaved)saveLocal(allData);
   if(canonicalActive)applyAccountSyncCanonicalEntities(accountSyncCanonicalEntities);
   if((surface==='profile'||PUBLIC_SHARE_TYPES.includes(surface))&&activePublicShareHydrationToken){
     const marked=managedPublicSharePublication.markLoaded(activePublicShareHydrationToken,surface);
@@ -8261,7 +8290,7 @@ function renderTrainerGroups(history){
     const now=Date.now();
     // A backwards clock adjustment can revive an excluded share.
     const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
-      now,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+      now,membersOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
     });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
@@ -15799,13 +15828,14 @@ function openModal(id,options={}){
     const closed=element.closest('details:not([open])');
     return (!closed||element===closed.querySelector(':scope > summary'))&&getComputedStyle(element).visibility==='visible';
   };
-  const controls=()=>[...m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]')].filter(el=>el.tabIndex>=0&&visible(el));
+  const candidates=()=>m.querySelectorAll('input:not([type=hidden]),select,textarea,button,a[href],summary,[tabindex]');
+  const eligible=el=>el.tabIndex>=0&&visible(el);
   _modalFocusTimer=setTimeout(()=>{
     _modalFocusTimer=null;
     if(_modalActiveId!==id||!m.classList.contains('open'))return;
     if(m.contains(document.activeElement))return;
     const preferred=options.initialFocus?m.querySelector(options.initialFocus):null;
-    const target=visible(preferred)?preferred:controls()[0];
+    const target=visible(preferred)?preferred:[...candidates()].filter(eligible)[0];
     // These dialogs reveal focus within their own pane. Browser centering
     // can scroll the title out of view even when the first control fits.
     const revealInPane=id==='settings-modal'||(id==='combined-editor-modal'&&(!window.visualViewport||window.visualViewport.scale===1));
@@ -15824,7 +15854,21 @@ function openModal(id,options={}){
     if(ev.key==='Escape'&&id==='combined-editor-modal'&&wantDecision.open()){ev.preventDefault();wantDecision.back();return;}
     if(ev.key==='Escape'){if(id==='settings-modal'&&settingsDetailIsOpenOnMobile()){showSettingsSectionList();return;}if(id==='trainer-organizer-modal')closeTrainerOrganizer();else closeModal(id);return;}
     if(ev.key!=='Tab')return;
-    const focusables=controls();
+    const nodes=candidates();
+    const preview=id==='import-modal'&&m.classList.contains('show-preview');
+    const focusables=preview?[]:[...nodes].filter(eligible);
+    if(preview){
+      // WebKit can skip every checkbox and button on Tab. Stop at the next
+      // eligible control instead of measuring all rows in a large preview.
+      const step=ev.shiftKey?-1:1;
+      let index=Array.prototype.indexOf.call(nodes,document.activeElement);
+      if(index<0&&ev.shiftKey)index=0;
+      for(let count=0;count<nodes.length;count++){
+        index=(index+step+nodes.length)%nodes.length;
+        if(!eligible(nodes[index]))continue;
+        ev.preventDefault();nodes[index].focus();return;
+      }
+    }
     if(!focusables.length){
       ev.preventDefault();
       if(!m.contains(document.activeElement)){m.tabIndex=-1;m.focus({preventScroll:true});}
@@ -16581,7 +16625,7 @@ function _safeTransferCurrentBinding(){
 async function _safeTransferReadPublicShare(member,options={}){
   if(!member.targetUid)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(member.displayName,options));
   let identity;
-  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid);}
+  try{identity=await resolveFavoriteIdentityForSession(member.displayName,member.targetUid,{signal:options.signal});}
   catch(error){return{ok:false,error:{code:String(error?.code||'favorite-identity/unavailable')}};}
   if(!identity)return{ok:false,error:{code:'favorite-identity/not-found'}};
   if(!PROVIDER_CAPABILITIES.providerPublicReadSupport)return resolveBackgroundConsumerResult(await managedPublicShareRepository.readFresh(identity.canonicalTrainerName,options));
@@ -17527,8 +17571,10 @@ function productTextRowsFor(entries){
   }));
 }
 async function exportMyListMarkdown({isCurrent=()=>true,expected}={}){
-  const entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
+  let entries=productTextRows();if(!entries.length){toast(i18nCore.t('export.entriesRequired'));return;}
   const text=productMarkdownText(entries);
+  // The clipboard can stay pending after Share closes. Only the text is needed now.
+  entries=null;
   if(expected!==undefined&&text!==expected){refreshProductShare();toast(i18nCore.t('share.reviewChanges'));return;}
   try{await copyText(text,{isCurrent});if(isCurrent())toast(i18nCore.t('export.markdownCopied'));}
   catch{if(isCurrent())toast(i18nCore.t('strings.copyFailed'));}
@@ -17984,8 +18030,35 @@ function renderShareView(username,type,intent){
   wantsView.sharedHeader();
   if(shareBrowsing?.owner!==cur||shareBrowsing?.username!==username)shareBrowsing={owner:cur,username,q:'',priority:'all'};
   wantsView.attachBrowse({state:shareBrowsing,rows:list,render:rows=>renderSignedShareSections(username,type,rows),
+    foldSections:createSignedShareFold(username,type),
     compare:cur&&cur!==username?openActiveShareComparison:null});
   if(_activeTradeMatch?.them===username)renderTradeMatchModal();
+}
+function createSignedShareFold(username,type){
+  const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
+  const current=()=>owner===cur&&uid===auth?.currentUser?.uid&&generation===_sessionTransientGeneration&&
+    _activeShareView?.username===username&&_activeShareView?.type===type&&!_activeShareView.notice;
+  return (keys,collapse)=>{
+    const out=document.getElementById('share-list-out'),sections=out?._recipientWants;
+    if(!current()||sections?.key!==JSON.stringify([username,type]))return;
+    const previous=new Set(sections.collapsed);
+    for(const key of keys){
+      if(collapse)sections.collapsed.add(key);else sections.collapsed.delete(key);
+    }
+    renderShareView(username,type);
+    if(!current()||out._recipientWants!==sections)return;
+    // A fresh list can lose a section. The first click always applies, but
+    // subsequent clicks would have skipped sections no longer on screen.
+    const visible=new Map([...out.querySelectorAll('[data-want-section]')].map(node=>[node.dataset.wantSection,node]));
+    let target;
+    for(const key of keys){
+      if(visible.has(key))target=visible.get(key);
+      else if(key!==keys[0]){
+        if(previous.has(key))sections.collapsed.add(key);else sections.collapsed.delete(key);
+      }
+    }
+    wantsView.focusSharedSection(target,-1);
+  };
 }
 function renderSignedShareSections(username,type,list){
   // Body — render in same style as user-str-block

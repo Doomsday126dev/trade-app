@@ -10,6 +10,7 @@
   const wants=global.PogoUi.wantsView;
   const state={browse:{priority:'all',q:''},request:null,snapshot:null,backgroundRows:[],type:'wishlist',status:'idle',collapsedSections:new Set(),sectionLimits:Object.create(null)};
   let backgroundCatalogPromise=null;
+  const mountedRows=new WeakMap();
   const spriteOptical=(()=>{
     const CACHE_KEY='pogoPublicSpriteOptical_v1',TARGET_FILL=0.78,MAX_SCALE=2.8,MAX_CACHE_ENTRIES=500,CONCURRENCY=2;
     const queue=[],inflight=new Map();let active=0,cache={},saveTimer=null,unsaved=0;
@@ -370,13 +371,23 @@
       spriteOptical.releaseDetached();
       return;
     }
-    const sections=global.PogoDomain.priorityValues.tradeSections(list).map(section=>{
+    const groups=global.PogoDomain.priorityValues.tradeSections(list);
+    const sections=groups.map(section=>{
       const {entries,key,priority}=section,label=global.PogoDomain.priorityValues.wantSectionLabel(section,t,{recipient:true});
       const stateKey=`${state.type}:${key}`,collapsed=state.collapsedSections.has(stateKey),limit=state.sectionLimits[stateKey]||SECTION_PAGE_SIZE;
       const id=`public-wants-${state.type}-${key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
       return`<section class="share-section share-want-section" data-want-section="${attr(key)}" aria-labelledby="${id}-title"><div class="share-section-hdr"><h2 class="share-section-title"><button type="button" id="${id}-title" class="share-section-toggle" data-public-share-action="toggle-section" data-section-key="${attr(key)}" aria-expanded="${!collapsed}" aria-controls="${id}-entries"><span class="share-section-chevron" aria-hidden="true">${collapsed?'›':'⌄'}</span><span class="badge ${priority||'special'}">${esc(label)}</span><span class="share-section-count">${esc(core().formatPlural('share.entryCount',entries.length))}</span></button></h2>${searchHtml(entries,label)}</div><div id="${id}-entries" class="share-section-content"${collapsed?' hidden':''}>${collapsed?'':`<div class="share-pgrid">${entries.slice(0,limit).map(entry=>entryCard(entry.name,entry,section.flags)).join('')}</div>${entries.length>limit?`<button type="button" class="btn btn-secondary share-section-more" data-public-share-action="more-section" data-section-key="${attr(key)}" aria-label="${attr(t('workflow.showSection',{section:label}))}">${esc(t('common.showMore'))}<span class="share-section-count">${esc(core().formatNumber(Math.min(limit,entries.length)))} / ${esc(core().formatNumber(entries.length))}</span></button>`:''}`}</div></section>`;
     }).join('');
     out.innerHTML=sections+ctaHtml();
+    if(state.snapshot&&groups.some(section=>section.entries.length>SECTION_PAGE_SIZE)){
+      const view={snapshot:state.snapshot,decl:state.snapshot.declarations,lists:state.snapshot.lists,
+        type:state.type,bg:state.backgroundRows,query:state.browse.q,priority:state.browse.priority,
+        locale:core().getLocale(),gameLocale:pokemonGoSearchLocale()};
+      out.querySelectorAll('[data-want-section]').forEach((node,index)=>{
+        const section=groups[index];
+        if(section?.entries.length>SECTION_PAGE_SIZE)mountedRows.set(node,{section,view});
+      });
+    }
     spriteOptical.observe(out);
   }
   function searchHtml(entries,label){
@@ -571,6 +582,28 @@
     const select=document.getElementById('settings-language');if(select)select.value=core().getLocale();
     if(restore&&focused?.isConnected&&modal.classList.contains('open')&&!modal.contains(document.activeElement))focused.focus();
   }
+  function appendSectionPage(control,stateKey,previousCount){
+    const root=control.closest('.share-section'),mounted=mountedRows.get(root);
+    if(!mounted||!state.snapshot||!document.getElementById('share-list-out')?.contains(root))return false;
+    const {view,section}=mounted;
+    if(view.snapshot!==state.snapshot||view.decl!==state.snapshot.declarations||view.lists!==state.snapshot.lists||
+      view.bg!==state.backgroundRows||view.type!==state.type||view.query!==state.browse.q||
+      view.priority!==state.browse.priority||view.locale!==core().getLocale()||view.gameLocale!==pokemonGoSearchLocale())return false;
+    const grid=root.querySelector('.share-pgrid'),count=control.querySelector('.share-section-count');
+    // Retry exhausted sprite URLs on redraw, leaving intentional unavailable artwork alone.
+    if(grid?.querySelector('span.public-share-pokemon-mark[aria-hidden="true"]'))return false;
+    const limit=state.sectionLimits[stateKey]||SECTION_PAGE_SIZE;
+    if(!grid||!count||root.querySelector('.share-section-more')!==control||section.key!==control.dataset.sectionKey||
+      previousCount!==limit||previousCount>=section.entries.length||state.collapsedSections.has(stateKey))return false;
+    const next=limit+SECTION_PAGE_SIZE;
+    grid.insertAdjacentHTML('beforeend',section.entries.slice(previousCount,next).map(entry=>entryCard(entry.name,entry,section.flags)).join(''));
+    state.sectionLimits[stateKey]=next;
+    if(next>=section.entries.length)control.remove();
+    else count.textContent=core().formatNumber(next)+' / '+core().formatNumber(section.entries.length);
+    spriteOptical.observe(grid);
+    wants.focusSharedSection(root,previousCount);
+    return true;
+  }
   function handleAction(event){
     const control=event.target.closest('[data-public-share-action]');if(!control)return;
     if(control.dataset.publicShareAction==='retry')retry();
@@ -578,6 +611,7 @@
     if(['toggle-section','more-section'].includes(control.dataset.publicShareAction)){
       const stateKey=`${state.type}:${control.dataset.sectionKey}`;
       const previousCount=control.dataset.publicShareAction==='more-section'?control.closest('.share-section').querySelectorAll('.share-pcard').length:-1;
+      if(previousCount>=0&&appendSectionPage(control,stateKey,previousCount))return;
       if(control.dataset.publicShareAction==='toggle-section'){
         if(state.collapsedSections.has(stateKey))state.collapsedSections.delete(stateKey);else state.collapsedSections.add(stateKey);
       }else state.sectionLimits[stateKey]=(state.sectionLimits[stateKey]||SECTION_PAGE_SIZE)+SECTION_PAGE_SIZE;
