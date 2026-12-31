@@ -1150,7 +1150,8 @@ function updateWantsSearch(host,entries,label,options={},parts=null){
 let wantsRemovalBusy=false;
 function removeWantsGroup(key,opener){return removeWantsGroups([key],opener);}
 function removeSelectedWants(opener){
-  return removeWantsGroups(combinedGroups().filter(group=>group.some(entry=>combinedSelection.has(productSelectionKey(entry)))).map(group=>combinedKey(group[0])),opener);
+  const groups=combinedGroups();
+  return removeWantsGroups(groups.filter(group=>group.some(entry=>combinedSelection.has(productSelectionKey(entry)))).map(group=>combinedKey(group[0])),opener,groups);
 }
 function selectAllMatchingWants(){
   if(wantsRemovalBusy)return;
@@ -1168,9 +1169,9 @@ function selectAllMatchingWants(){
   }
   wantsSelectionMode=true;renderMyList();
 }
-async function removeWantsGroups(keys,opener){
+async function removeWantsGroups(keys,opener,sourceGroups){
   if(wantsRemovalBusy||!keys.length)return;
-  const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
+  const wanted=new Set(keys),groups=(sourceGroups||combinedGroups()).filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
