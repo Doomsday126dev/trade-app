@@ -8216,6 +8216,21 @@ function resetTrainerGroups(){
   document.querySelector('#trainer-group-results .prep-summary')?.release?.();
   document.getElementById('trainer-groups')?.replaceChildren();
 }
+function samePublishedDeclarations(rows,checked){
+  // Compare the plain rows already produced for the overview. Reading the raw
+  // declarations a second time could invoke accessors or miss a projection change.
+  if(!Array.isArray(rows)||!Array.isArray(checked)||rows.length!==checked.length)return false;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],prior=checked[i];
+    if(!row||!prior||row.intent!=='lf'||prior.intent!=='lf'||row.type!==prior.type||
+      typeof row.name!=='string'||typeof row.note!=='string'||typeof row.p!=='string'||
+      row.isBackgroundV2!==prior.isBackgroundV2||row.backgroundId!==prior.backgroundId||
+      row.name!==prior.name||row.p!==prior.p||row.note!==prior.note||row.mod!==prior.mod||
+      row.gender!==prior.gender||row.lucky!==prior.lucky||row.shiny!==prior.shiny||
+      row.xxl!==prior.xxl||row.xxs!==prior.xxs)return false;
+  }
+  return true;
+}
 function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
@@ -8294,8 +8309,15 @@ function renderTrainerGroups(history){
     const startedAt=Date.now(),members=projectMembers(startedAt);
     const now=Date.now();
     // A backwards clock adjustment can revive an excluded share.
-    const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
-      now,membersOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+    const projected=now<startedAt?projectMembers(now):members;
+    const comparable=projected.filter(member=>{
+      if(member.status!=='published'&&member.status!=='published_empty')return true;
+      const checked=state.snapshots[member.key]?.snapshot;
+      return !Array.isArray(member.listSnapshot?.declarations)||!Array.isArray(checked?.declarations)||
+        member.listSnapshot.updatedAt!==checked.updatedAt||!samePublishedDeclarations(member.entries,member.previous);
+    });
+    const model=tradeListComparisonDomain.groupWants(comparable,{
+      now,membersOnly:true,updateBadgeOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
     });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);

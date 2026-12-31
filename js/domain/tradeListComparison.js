@@ -104,6 +104,20 @@
     if(previous===null)return{first:true,added:[],newTop:[],changed:[],removed:0,updated:false};
     const key=entry=>wantedIntentKey(entry.isBackgroundV2===true?entry:{...entry,backgroundId:''},options);
     const signature=entry=>JSON.stringify([entry.p||'',entry.note||'']);
+    if(options.membersOnly===true&&options.updateBadgeOnly===true){
+      // An overview update means an exact signature was added or removed.
+      // Duplicate rows and order do not affect the result.
+      const signatures=rows=>{
+        const result=new Set();
+        // Both keys are complete JSON arrays, so their boundary is unambiguous.
+        for(const entry of rows)if(entry.intent==='lf')result.add(key(entry)+signature(entry));
+        return result;
+      };
+      const before=signatures(previous||[]),after=signatures(current);
+      if(before.size!==after.size)return {first:false,updated:true};
+      for(const value of after)if(!before.has(value))return {first:false,updated:true};
+      return {first:false,updated:false};
+    }
     const unique=(rows=[])=>{
       const exact=new Map(),counts=new Map();
       for(const entry of rows)if(entry.intent==='lf'){
