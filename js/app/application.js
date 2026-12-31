@@ -1475,20 +1475,22 @@ function prepareWantsCatalog(){
 // Review states remain available to catalogue monitoring; uncertain availability is not a user-facing label.
 function catalogueVariantReleaseLabel(entry){return '';}
 
-function editorBackgroundOptions({name,shiny,gender}){
+function editorBackgroundOptions({name,shiny,gender},verified){
   const active=backgroundCatalogueReady()&&(backgroundV2PrototypeAdapter?.testOnly===true||(BACKGROUND_ROLLOUT.enabled&&!!auth?.currentUser?.uid));
   const catalog=active?accountSyncCatalogIdentity('wishlist',name):null;
-  const source=catalog?_nameToSpriteEntry(name):null,category=source?(maxTypeForEntry(source,'wishlist')||'wishlist'):'wishlist';
+  const source=catalog&&verified?.catalogId===catalog.catalogId&&!BackgroundEditorAdapter.intrinsicBindingForName(name)
+    ?verified:catalog?_nameToSpriteEntry(name):null;
+  const category=source?(maxTypeForEntry(source,'wishlist')||'wishlist'):'wishlist';
   const choices=catalog?productShareBackgroundChoices({name,catalogId:catalog.catalogId,category,shiny,gender}):[];
   return {active,catalog,choices};
 }
-function refreshCombinedBackgroundChoices(){
+function refreshCombinedBackgroundChoices(verified){
   const host=document.getElementById('combined-background-field'),select=document.getElementById('combined-background');
   if(!host||!select)return;
   const {active,catalog,choices}=editorBackgroundOptions({
     name:document.getElementById('combined-name').value,shiny:document.getElementById('combined-shiny').checked,
     gender:document.getElementById('combined-gender').value
-  });
+  },verified);
   const saved=combinedEditor?.entries?.[0];
   if(combinedEditor){
     if(combinedEditor.backgroundCatalogId!==catalog?.catalogId)combinedEditor.backgroundSelection=[];
@@ -1500,11 +1502,11 @@ function refreshCombinedBackgroundChoices(){
   select.innerHTML=`<option value="">${escHtml(i18nCore.t('share.noBackground'))}</option>`+choices.map(choice=>`<option value="${escAttr(valueFor(choice))}">${escHtml(choice.label)}${BackgroundEditorAdapter.intrinsicBinding(choice.catalogId)?' · '+escHtml(BackgroundEditorAdapter.intrinsicBinding(choice.catalogId).name):''}</option>`).join('');
   if(choices.some(choice=>valueFor(choice)===previous))select.value=previous;else select.value='';
   select.disabled=(BACKGROUND_ROLLOUT.enabled&&backgroundOwnerRuntime?.paused)||!!saved?.isBackgroundV2&&!choices.some(choice=>choice.id===saved.backgroundId&&choice.catalogId===saved.catalogId);
-  renderCombinedBackgroundHelp();
+  renderCombinedBackgroundHelp(verified);
 }
-function renderCombinedBackgroundHelp(){
+function renderCombinedBackgroundHelp(verified){
   const host=document.getElementById('combined-background-help');
-  if(!host)return;host.textContent=combinedEditor?.backgroundAddOrigin?i18nCore.t('backgroundBatch.existingUnchanged'):'';renderCombinedBackgroundBatch();renderCombinedPokemonSummary();
+  if(!host)return;host.textContent=combinedEditor?.backgroundAddOrigin?i18nCore.t('backgroundBatch.existingUnchanged'):'';renderCombinedBackgroundBatch();renderCombinedPokemonSummary(verified);
 }
 // The batch picker belongs to the signed-in editor, not the startup shell.
 // Create its controls and scoped styles once, only when the editor is opened.
@@ -1628,8 +1630,8 @@ function currentBatchIdentity(draft,select){
      preview.image!==art?.firstElementChild||art.style.backgroundImage)return null;
   const locale=i18nCore.getLocale();
   // A picker without the same locale snapshot needs its own refresh path.
-  if(typeof wantsPickerLocale==='undefined'||wantsPickerLocale!==locale)return null;
-  const entry=wantsPickerItems.find(item=>item.name===name);
+  if(wantsCatalogCache?.locale!==locale)return null;
+  const entry=wantsCatalog().byName.get(name);
   if(!entry?.no||entry.catalogId!==draft.backgroundCatalogId||maxPresentationType(entry)||
      draft.backgroundChoices.some(choice=>choice?.catalogId!==entry.catalogId||choice.shiny))return null;
   const source=DB.wishlist.find(item=>item.name===name)||LEGENDARY_AVATAR_ENTRIES.find(item=>item.name===name);
@@ -1678,13 +1680,35 @@ function selectCombinedBackgrounds(all){
   renderCombinedBackgroundBatch();
 }
 
-function refreshCombinedShinyAvailability(){
+function currentShinyChoice(name,box){
+  const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
+  const field=document.getElementById('combined-name-field'),art=document.getElementById('combined-identity-art');
+  const preview=combinedArtwork.get(draft),locale=i18nCore.getLocale();
+  if(!entry||draft.entries.length!==1||entry.category!=='wishlist'||entry.isBackgroundV2||
+    draft.owner!==cur||draft.uid!==auth?.currentUser?.uid||draft.sessionGeneration!==_sessionTransientGeneration||
+    draft.saving||draft.backgroundBatch||draft.backgroundAddOrigin||!input.readOnly||entry.name!==name||
+    !field?.hidden||field.dataset.editing||document.getElementById('combined-background').value||
+    !preview?.image?.isConnected||preview.image!==art?.firstElementChild)return;
+  const row=DB.wishlist.find(item=>item.name===name);
+  const item=wantsCatalog().byName.get(name);
+  if(!row||!item||!isTradeableForWishlist(row)||!selectableSpriteEntry(row)||maxPresentationType(row)||
+    pokemonCatalogDomain.resolveLegacyKey(name)||row.no!==item.no||row.no!==entry.no||
+    item.catalogId!==pokemonCatalogDomain.decorateCatalogEntry(row).catalogId||entry.catalogId&&item.catalogId!==entry.catalogId||
+    item.dn!==pokemonDisplayName(row)||item.canonicalDn!==(row.displayName||row.name)||item.canonicalDn!==name||
+    item.gender!==(row.gender||''))return;
+  const gender=document.getElementById('combined-gender').value;
+  if(gender&&!combinedAllowedGenders(name).includes(gender))return;
+  // Only the shiny flag may differ from the last verified preview.
+  if(preview.key===JSON.stringify([row.no,item.catalogId,name,gender,item.dn,!box.checked,entry.category,locale]))return item;
+}
+function refreshCombinedShinyAvailability(toggled=false){
   const name=document.getElementById('combined-name').value,box=document.getElementById('combined-shiny'),hint=document.getElementById('combined-shiny-hint');
   const status=costumeSpriteCatalogDomain.resolve({name})?.shinyAvailability,blocked=status&&status!=='released';
   box.disabled=!!blocked&&!box.checked;
   hint.hidden=!blocked;hint.textContent=blocked?i18nCore.t(status==='needs-identification'?'costume.shinyYearRequired':'costume.shinyNotReleased'):'';
-  renderCombinedPokemonSummary();
-  refreshCombinedBackgroundChoices();
+  const verified=toggled&&!blocked&&currentShinyChoice(name,box);
+  renderCombinedPokemonSummary(verified);
+  refreshCombinedBackgroundChoices(verified);
 }
 function combinedAllowedGenders(name){
   const eligibility=window.PogoDomain.publicPokemonDex.variantStatus?.(name);if(eligibility)return eligibility.genders;
@@ -1790,10 +1814,10 @@ function editSavedWant(){
   if(preserveDraft)wantDecision.inform(i18nCore.t('addFlow.draftKept'));
 }
 const combinedArtwork=new WeakMap();
-function renderCombinedPokemonSummary(){
+function renderCombinedPokemonSummary(verified){
   const host=document.getElementById('combined-identity'),input=document.getElementById('combined-name'),field=document.getElementById('combined-name-field');
   if(!host||!input||!field)return;
-  let entry=wantsCatalog().byName.get(input.value)||combinedEditor?.entries?.[0];
+  let entry=verified||wantsCatalog().byName.get(input.value)||combinedEditor?.entries?.[0];
   // Use the same reviewed, local-only catalog slice as the picker. IDs
   // such as event locations are shared across many Pokémon and forms.
   const value=document.getElementById('combined-background').value;

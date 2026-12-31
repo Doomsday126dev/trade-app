@@ -195,6 +195,41 @@ test('a completed journal write cannot close or reset a subsequently opened edit
   await page.keyboard.press('Escape');await expect(page.locator('.wants-add-form [type=submit]')).toBeFocused();await expect(page.locator('#app')).not.toHaveAttribute('inert','');
 });
 
+test('saved Shiny changes use the current artwork, context and background choices on both transitions',async({page})=>{
+  await install(page);
+  const before=await entities(page);
+  await edit(page,'Pikachu');
+  const toggles=await page.evaluate(()=>{
+    const box=document.getElementById('combined-shiny'),art=document.getElementById('combined-identity-art');
+    const entry=combinedEditor.entries[0],item=wantsPickerItems.find(row=>row.name===entry.name);
+    const gender=document.getElementById('combined-gender').value;
+    const priority=document.querySelector('.combined-priority-field');
+    const context=document.querySelector('.combined-identity-copy .want-context');
+    box.focus();
+    return [true,false].map(shiny=>{
+      const previous=art.firstElementChild;
+      box.click();
+      const expected=document.createElement('template');
+      expected.innerHTML=spriteImg(item.no,60,'combined-identity-sprite',item.name,gender,item.dn,{shiny,catalogId:item.catalogId,category:entry.category});
+      const image=art.querySelector('img'),reference=expected.content.querySelector('img');
+      const choices=editorBackgroundOptions({name:item.name,gender,shiny}).choices;
+      return {
+        checked:box.checked,focused:document.activeElement===box,hidden:priority.hidden,
+        special:context.textContent.includes(i18nCore.t('order.special')),
+        changed:previous!==image&&!previous.isConnected&&image.isConnected,
+        exact:image.src===reference.src&&image.dataset.fallbacks===reference.dataset.fallbacks,
+        backgrounds:JSON.stringify(combinedEditor.backgroundChoices)===JSON.stringify(choices),
+        release:document.getElementById('combined-identity-release').textContent
+      };
+    });
+  });
+  for(const [index,state] of toggles.entries()){
+    const shiny=index===0;
+    expect(state).toEqual({checked:shiny,focused:true,hidden:shiny,special:shiny,changed:true,exact:true,backgrounds:true,release:''});
+  }
+  expect(await entities(page)).toEqual(before);
+});
+
 test('cards and rows keep the exact form, priority color and action targets while editing a note',async({page})=>{
   const data=require('./helpers/special-trades.cjs').original();
   data.costumes.LocalTrainer={Garden:'H',Jungle:'M',Ocean:'L'};
