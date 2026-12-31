@@ -1170,7 +1170,8 @@ function selectAllMatchingWants(){
 }
 async function removeWantsGroups(keys,opener){
   if(wantsRemovalBusy||!keys.length)return;
-  const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
+  const wanted=new Set(keys);
+  let groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
@@ -1180,11 +1181,13 @@ async function removeWantsGroups(keys,opener){
   const backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
   const status=document.getElementById('wants-removal-status');
-  const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
+  const groupCount=groups.length,selectionKeys=[];
+  const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groupCount});}};
   wantsRemovalBusy=true;tell('removal.working');
   document.querySelectorAll('.wants-remove-direct,#wants-remove-selected').forEach(button=>button.disabled=true);
   try{
     for(const group of groups)for(const entry of group){
+      selectionKeys.push(productSelectionKey(entry));
       if(entry.isBackgroundV2){if(!backgrounds.some(item=>item.key===entry.key))backgrounds.push({key:entry.key,revision:entry.revision});continue;}
       for(const source of [entry,...entry.aliases||[]]){
         const entity=combinedSourceEntity(source);
@@ -1193,6 +1196,8 @@ async function removeWantsGroups(keys,opener){
         mutations.push({kind:'delete',entityType:'tradeEntry',entityId:entity.entityId,expectedGeneration:entity.generation,expectedRevision:entity.revision});
       }
     }
+    // Only the count and selection keys are needed after assembling the writes.
+    groups=null;
     const authority=await accountSyncMutationAuthority();
     if(!current())return;
     if(authority.mode!=='canonical'||!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
@@ -1212,7 +1217,7 @@ async function removeWantsGroups(keys,opener){
     if(!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
     if(mutations.length){const result=await applyAccountSyncTradeMutations(mutations,authority.controller);if(!result?.ok)throw Error(result?.error?.code||'remove-failed');}
     if(!current())return;
-    for(const group of groups)for(const entry of group)combinedSelection.delete(productSelectionKey(entry));
+    for(const key of selectionKeys)combinedSelection.delete(key);
     tell(mutations.length?'removal.queued':'removal.done');
   }catch(error){tell(['source-changed','stale-entry','account-sync/source-revision-conflict','account-sync/lifecycle-conflict'].includes(error?.message)?'removal.changed':'removal.incomplete');}
   finally{
