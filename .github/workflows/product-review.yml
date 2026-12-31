@@ -125,13 +125,18 @@ jobs:
       - name: Install browsers for the assigned desktop tests
         env:
           PLAN: product-browser-plan/batch-${{ matrix.batch }}-shard-${{ matrix.shard }}.txt
+          PRODUCT_BROWSER_BATCH: ${{ matrix.batch }}
+          PRODUCT_BROWSER_SHARD: ${{ matrix.shard }}
         run: |
           test -f "$PLAN"
           # The desktop project runs Chromium. The UI consolidation spec also
           # launches WebKit directly. Keep both engines for its entire suite.
           engines=(chromium)
           if grep -Eiq 'ui-consolidation[.]spec[.]js|webkit' "$PLAN"; then engines+=(webkit); fi
-          npx playwright install --with-deps "${engines[@]}"
+          options=(--with-deps)
+          omit_shell=$(node scripts/ci/product-browser-shards.cjs can-omit-chromium-shell "$PRODUCT_BROWSER_SHARD")
+          if [[ "$omit_shell" == true ]]; then options+=(--no-shell); fi
+          npx playwright install "${options[@]}" "${engines[@]}"
       - name: Prepare reviewed browser sprites
         env:
           PRODUCT_BROWSER_BATCH: ${{ matrix.batch }}
