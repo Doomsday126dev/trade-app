@@ -433,7 +433,10 @@ test('conditional publication listener cannot become broad or outlive the write'
       assert.equal(listeners.length,1);
       assert.equal(listeners[0].handler,'ensureBackgroundOwnerRuntime');
       assert.equal(listeners[0].expression,"onValue(ref(db,'backgroundStores/'+token+'/head'),next,error)");
-      assert.equal(listeners[0].handlerHash,'019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2');
+      const expectedOwnerHash=marker==='2026-12-31.206'
+        ? '6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006'
+        : '019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2';
+      assert.equal(listeners[0].handlerHash,expectedOwnerHash);
       assert.equal(contract.directOnValueCount,1);
       const owner=contract.directReadSites.filter(site=>site.operation==='onValue');
       assert.equal(owner.length,1);
@@ -911,7 +914,13 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   assert.deepEqual(actual,reviewed);
   assert.equal(sites.filter(s=>s.normalizedPath===moved).length,1);
   const changes=new Set(sites.filter(s=>s.handlerHash!==base.readHandlerHashes[s.handler]).map(s=>s.handler));
-  assert.deepEqual([...changes].sort(),['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot']);
+  const expectedChanges=['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot'];
+  // This fixture comes from the control checkout even when testing a rollback.
+  const controlRelease=fs.readFileSync(path.join(dir,'js/domain/clientRelease.js'),'utf8');
+  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")){
+    expectedChanges.push('ensureBackgroundOwnerRuntime','resolveBackgroundPublicRows');
+  }
+  assert.deepEqual([...changes].sort(),expectedChanges.sort());
   const published=sites.filter(s=>s.handler==='writeVerifiedLegacyPublicSnapshot'||s.handler==='readOwnerShareVisibility');
   assert.equal(published[0].handler,'readOwnerShareVisibility');
   assert.equal(published[0].ownerScope,'session');
