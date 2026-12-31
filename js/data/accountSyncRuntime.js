@@ -222,8 +222,8 @@
       if(typeof onPublicProjection!=='function')throw Object.assign(new Error('Provider public projection writer is unavailable'),{code:'account-sync/public-projection-unavailable'});
       const result=await onPublicProjection(pending.rows,operation);requireRunning();
       if(!result?.ok)throw Object.assign(new Error(result?.error?.message||'Provider public projection failed'),{code:result?.error?.code||'account-sync/public-projection-failed'});
-      const stored=await pendingPublicationRecord(await journal.getMeta(PROVIDER_PUBLICATION_PENDING_META));requireRunning();
-      if(!stored||stored.fingerprint!==pending.fingerprint)throw Object.assign(new Error('Provider public projection pending state changed'),{code:'account-sync/public-projection-pending-changed'});
+      const fingerprint=(await pendingPublicationRecord(await journal.getMeta(PROVIDER_PUBLICATION_PENDING_META)))?.fingerprint;requireRunning();
+      if(!fingerprint||fingerprint!==pending.fingerprint)throw Object.assign(new Error('Provider public projection pending state changed'),{code:'account-sync/public-projection-pending-changed'});
       await journal.removeMeta(PROVIDER_PUBLICATION_PENDING_META);requireRunning();publicProjectionPending=null;
       return Object.freeze({...result,ok:true,status:result.status||'published'});
     }
