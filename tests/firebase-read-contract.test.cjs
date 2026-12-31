@@ -67,7 +67,7 @@ const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
 const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205';
-if(marker==='2026-12-31.205')assert.equal(requestedRuntimeSha,'','Unregistered .205 is local only');
+if(marker==='2026-12-31.205'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
 if(marker==='2026-12-30.204'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
 if(marker==='2026-12-29.203'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
 if(marker==='2026-12-29.202'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'cb13d89e43c873454caae481190a6dda278eb963');
@@ -1046,8 +1046,9 @@ test('Apri .200 preserves every .199 read site and refuses older or mismatched r
   assert.deepEqual(inventory(editorSource,settingsSource),inventory(settingsSource,editorSource));
 });
 
-test('Apri .201 through .204 preserve every .200 read site and refuse mismatched release IDs',t=>{
-  const {thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+test('Apri .201 through .205 preserve every .200 read site and refuse mismatched release IDs',t=>{
+  const {fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(fourthBatchSource,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
   assert.equal(thirdBatchSource,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
   assert.equal(secondBatchSource,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
   assert.equal(batchSource,'cb13d89e43c873454caae481190a6dda278eb963');
@@ -1063,7 +1064,7 @@ test('Apri .201 through .204 preserve every .200 read site and refuse mismatched
     const sites=JSON.parse(exact.stdout).directReads;
     assert.equal(sites.length,35);
     assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
-    for(const wrong of [thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
+    for(const wrong of [fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
       if(wrong===sha)continue;
       const result=check(dir,wrong);
       assert.notEqual(result.status,0);
@@ -1078,4 +1079,5 @@ test('Apri .201 through .204 preserve every .200 read site and refuse mismatched
   assert.deepEqual(inventory(batchSource),rollbackSites);
   assert.deepEqual(inventory(secondBatchSource),rollbackSites);
   assert.deepEqual(inventory(thirdBatchSource),rollbackSites);
+  assert.deepEqual(inventory(fourthBatchSource),rollbackSites);
 });

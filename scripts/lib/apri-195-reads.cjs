@@ -78,15 +78,16 @@ const syncSource='ba788bad7055521a87d64972df20edf6e1dc4886';
 const settingsSource='c941af0928a269d7ad3c71e210557eab51ddd9a1';
 const editorSource='e03bda1dbe292adc7efe1a16a3a7e67c241e05b0';
 const journeysSource='35dcf46a0cdec2293c2e220f6e08dba62ff606ed';
+const fourthBatchSource='ce9f0ba2c7e5887d719522176a50a183f7998b0d';
 const thirdBatchSource='4b0ce15a10876e7198fd24f2482f636421a4edc4';
 const secondBatchSource='da7f3a1591e19f3fd805da3235cd0dc1f6f88b00';
 const batchSource='cb13d89e43c873454caae481190a6dda278eb963';
 function releaseContract(sha,marker,base){
   // Local builds share the same 35 reads. Pages requires an exact source and marker pair.
   if(!sha)return ['2026-12-17.195','2026-12-17.196','2026-12-17.197','2026-12-26.199','2026-12-26.200','2026-12-26.201','2026-12-29.202','2026-12-29.203','2026-12-30.204','2026-12-31.205'].includes(marker)?linkingContract(base):null;
-  const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':sha===syncSource?'2026-12-17.197':sha===settingsSource?'2026-12-26.199':sha===editorSource?'2026-12-26.200':sha===journeysSource?'2026-12-26.201':sha===batchSource?'2026-12-29.202':sha===secondBatchSource?'2026-12-29.203':sha===thirdBatchSource?'2026-12-30.204':null;
+  const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':sha===syncSource?'2026-12-17.197':sha===settingsSource?'2026-12-26.199':sha===editorSource?'2026-12-26.200':sha===journeysSource?'2026-12-26.201':sha===batchSource?'2026-12-29.202':sha===secondBatchSource?'2026-12-29.203':sha===thirdBatchSource?'2026-12-30.204':sha===fourthBatchSource?'2026-12-31.205':null;
   if(!expected)return null;
   if(marker!==expected)throw Error('Apri linking source requires its exact release marker');
   return linkingContract(base);
 }
-module.exports={releaseContract,linkingSource,polishSource,syncSource,settingsSource,editorSource,journeysSource,batchSource,secondBatchSource,thirdBatchSource};
+module.exports={releaseContract,linkingSource,polishSource,syncSource,settingsSource,editorSource,journeysSource,batchSource,secondBatchSource,thirdBatchSource,fourthBatchSource};
