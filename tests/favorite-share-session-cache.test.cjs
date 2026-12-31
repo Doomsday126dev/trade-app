@@ -409,6 +409,29 @@ test('retrying a scope rereads only its transient errors and keeps other cached 
   await cache.retryUnavailable(list,{onlyKeys:new Set()});
   assert.equal(calls.length,5);
 });
+test('display batches deliver progress and scoped retries without returning a second collection of records',async()=>{
+  const list=favorites(3),calls=[],progress=[];
+  const cache=loadCache({read:async name=>{
+    calls.push(name);
+    if(name!=='Trainer-0'&&calls.length<=3)return{ok:false,error:{code:'offline'}};
+    return{ok:true,value:share(name)};
+  }});
+  cache.activate({uid:'u',username:'Owner'});
+  const onProgress=({completed,total,record})=>progress.push([completed,total,record]);
+  assert.equal(await cache.hydrateForDisplay(list,{onProgress}),undefined);
+  assert.deepEqual(progress.map(([completed,total])=>[completed,total]),[[1,3],[2,3],[3,3]]);
+  for(const [, ,record] of progress)assert.equal(cache.peek(record),record);
+  assert.equal(cache.summary(list).failed,2);
+  progress.length=0;
+  assert.equal(await cache.hydrateForDisplay(list,{onProgress,onlyKeys:new Set([list[1].key])},true),undefined);
+  assert.deepEqual(calls.slice(3),['Trainer-1']);
+  assert.deepEqual(progress,[[1,1,cache.peek(list[1])]]);
+  assert.equal(cache.summary(list).failed,1);
+  const result=await cache.retryUnavailable(list);
+  assert.equal(result.records[0],cache.peek(list[2]));
+  assert.equal(result.summary.published,3);
+  assert.ok(Object.isFrozen(result.records));
+});
 test('a late retry cannot evict a newly added Favorite or undo a rebind',async()=>{
   const list=favorites(2),extra=favorites(3)[2],calls=[];
   const cache=loadCache({read:async name=>{

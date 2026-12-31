@@ -107,20 +107,40 @@
       let resolveTask;const promise=new Promise(resolve=>{resolveTask=resolve;});
       inflight.set(url,promise);queue.push({url,resolve:resolveTask});drain();return promise;
     }
+    const pending=new Set();
+    function releaseDetached(){
+      if(typeof WeakRef!=='function')return;
+      for(const consumer of pending){
+        if(consumer.img.isConnected===false){
+          consumer.ref=new WeakRef(consumer.img);
+          consumer.img=null;
+          pending.delete(consumer);
+        }
+      }
+    }
     function normalizeImage(img){
       const url=img?.dataset?.srcKey||img?.getAttribute?.('src')||'';
       if(!url)return Promise.resolve(null);
       if(cache[url]){apply(img,cache[url]);return Promise.resolve(cache[url]);}
-      return detect(url).then(entry=>{if((img.dataset.srcKey||img.getAttribute('src'))===url)apply(img,entry);return entry;});
+      const consumer={img};
+      pending.add(consumer);
+      img=null;
+      return detect(url).then(entry=>{
+        pending.delete(consumer);
+        const target=consumer.img||consumer.ref?.deref();
+        if(target&&(target.dataset.srcKey||target.getAttribute('src'))===url)apply(target,entry);
+        return entry;
+      },error=>{pending.delete(consumer);throw error;});
     }
     function observe(container=document){
       if(!container)return;
+      if(container.id==='share-list-out')releaseDetached();
       container.querySelectorAll?.('img[data-optical-sprite]').forEach(img=>{if(img.complete&&img.naturalWidth>1)normalizeImage(img);});
       if(document.documentElement.dataset.spriteOpticalObserved)return;
       document.documentElement.dataset.spriteOpticalObserved='true';
       document.addEventListener('load',event=>{if(event.target?.matches?.('img[data-optical-sprite]'))normalizeImage(event.target);},true);
     }
-    return Object.freeze({TARGET_FILL,MAX_SCALE,CONCURRENCY,detect,normalizeImage,observe});
+    return Object.freeze({TARGET_FILL,MAX_SCALE,CONCURRENCY,detect,normalizeImage,observe,releaseDetached});
   })();
   global.__pogoPublicShareDiagnostics=diagnostics;
 
@@ -347,6 +367,7 @@
     const out=document.getElementById('share-list-out');if(!out)return;
     if(!list.length){
       out.innerHTML=`<div class="empty public-share-empty"><div class="empty-icon" aria-hidden="true">📋</div><h3>${esc(t('share.emptyTitle'))}</h3><p>${esc(t('share.emptyHelp'))}</p></div>${ctaHtml()}`;
+      spriteOptical.releaseDetached();
       return;
     }
     const sections=global.PogoDomain.priorityValues.tradeSections(list).map(section=>{
@@ -469,27 +490,34 @@
     // One exact public projection; no directory/root/private fallback or polling.
     if(typeof databaseSdk.onValue==='function'){
       let signature=JSON.stringify(projection.snapshot),updateSerial=0;
+      // Only the newest notification can publish after a background read.
+      let pendingSnapshot=null;
       const stop=databaseSdk.onValue(databaseSdk.ref(database,path),value=>{
         if(generation!==publicReadGeneration)return;
         const next=global.PogoDomain.publicSharePublication.publicShareProjectionStatus(value.exists()?value.val():null,{username:request.username});
         if(!next.ok){
+          pendingSnapshot=null;
           // With no displayed snapshot, the next valid projection must render even if it repeats the last one.
           signature=null;updateSerial++;publicError('trainer.notPublished','trainer.publicHint');publicUpdatesStatus('share.unavailableCopy');return;
         }
         const nextSignature=JSON.stringify(next.snapshot);
         if(nextSignature===signature&&state.snapshot){publicUpdatesStatus();return;}
         signature=nextSignature;const currentSerial=++updateSerial;
+        pendingSnapshot=next.snapshot;
+        const {version,backgroundRef,backgroundRevision}=pendingSnapshot;
         const isCurrent=()=>generation===publicReadGeneration&&currentSerial===updateSerial;
-        void resolveBackgroundRows(next.snapshot,databaseSdk,database,isCurrent).then(rows=>{
+        void resolveBackgroundRows({version,backgroundRef,backgroundRevision},databaseSdk,database,isCurrent).then(rows=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          state.snapshot=visibleSnapshot(next.snapshot);state.backgroundRows=rows;render();publicUpdatesStatus();
+          state.snapshot=visibleSnapshot(pendingSnapshot);pendingSnapshot=null;
+          state.backgroundRows=rows;render();publicUpdatesStatus();
         }).catch(()=>{
           if(generation!==publicReadGeneration||currentSerial!==updateSerial)return;
-          signature=null;
+          signature=null;pendingSnapshot=null;
           publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');
         });
       },()=>{if(generation!==publicReadGeneration)return;publicReadGeneration++;stopPublicUpdates();state.snapshot=null;publicError('trainer.sharedReadFailed');publicUpdatesStatus('share.unavailableCopy');});
-      if(generation===publicReadGeneration)unsubscribePublic=stop;else stop();
+      const dispose=()=>{pendingSnapshot=null;stop();};
+      if(generation===publicReadGeneration)unsubscribePublic=dispose;else dispose();
     }
     global.__pogoShellReady=true;global.__pogoBootComplete=true;
     global.__pogoStartup.protectedReadyAt=performance.now();

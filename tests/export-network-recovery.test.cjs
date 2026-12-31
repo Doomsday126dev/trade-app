@@ -72,6 +72,32 @@ function imageHarness(){
   vm.runInContext(section(app,'function drainCanvasImageQueue(){','// Load with cascading fallback'),ctx);
   return {ctx,images,timers};
 }
+test('full exports stop when a second projection differs from the visible preview',async()=>{
+  for(const format of ['markdown','csv']){
+    const entries=[{name:'Bulbasaur',category:'wishlist',p:'H',note:'preview'}];
+    const events=[];
+    const preview={textContent:''};
+    const ctx=vm.createContext({
+      cur:'Tester',productShareOwner:'Tester',productShareOwnerUid:'uid',auth:{currentUser:{uid:'uid'}},
+      productShareScope:'full',productShareMode:format,productShareSnapshot:structuredClone(entries),
+      allData:{users:{}},i18nCore:{t:key=>key},
+      productScopeEntries:()=>entries,
+      productDeclarations:()=>({entries:[{...entries[0],note:'changed'}]}),
+      document:{querySelector:()=>preview,getElementById:()=>({classList:{contains:()=>true}})},
+      refreshProductShare:()=>events.push('refresh'),toast:key=>events.push(key),
+      copyText:async()=>events.push('copy'),Blob:class{},URL:{createObjectURL:()=>events.push('download')}
+    });
+    vm.runInContext(section(app,'function productShareCategoryLabel(','function productShareDescription('),ctx);
+    vm.runInContext(section(app,'function exportFullProductFormat(','function refreshProductShareSearch('),ctx);
+    vm.runInContext(section(app,'function productShareEntriesIfCurrent(','async function copyProductShareText('),ctx);
+    vm.runInContext(section(app,'function productShareTextFor(','function previewProductShareOutput('),ctx);
+    vm.runInContext(section(app,'function productTextRows(){','function clearPublicLinkFeedback('),ctx);
+    preview.textContent=ctx.productShareTextFor(format,entries);
+    ctx.exportFullProductFormat(format);
+    await Promise.resolve();
+    assert.deepEqual(events,['refresh','share.reviewChanges'],format);
+  }
+});
 test('artwork failed requests can retry, concurrent requests deduplicate, success caches',async()=>{
   const {ctx,images}=imageHarness();const p=ctx.loadCanvasImage('a');assert.equal(ctx.loadCanvasImage('a'),p);assert.equal(images.length,1);
   images[0].onerror();assert.equal(await p,null);const retry=ctx.loadCanvasImage('a');assert.equal(images.length,2);images[1].onload();assert.equal(await retry,images[1]);assert.equal(await ctx.loadCanvasImage('a'),images[1]);assert.equal(images.length,2);

@@ -160,6 +160,7 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
   },
   exportData({includePending=false}={}){check();return JSON.stringify({schemaVersion:1,backgroundRequests:includePending&&state.pending?state.pending.entries:state.entries});},
   async keepRemote(){check();if(saving)return{ok:false,code:'save-in-flight'};const version=mutationVersion;const head=await readHead();check();const entries=head?await protocol.read('r'+head):[];check();if(saving||version!==mutationVersion||head<state.head)return{ok:false,code:'state-changed'};state={head,entries,pending:null};persist();return{ok:true};},
+  hasPending:()=>!!state.pending,
   previewImport(text){
    const rows=mergedImport(text);
    protocol.validate(rows);
