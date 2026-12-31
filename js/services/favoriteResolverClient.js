@@ -57,9 +57,20 @@
     if(typeof resolve!=='function'||typeof sessionCurrent!=='function')throw new TypeError('Identity queue dependencies required');
     const pending=new Map();let running=false,scheduled=false;
     const current=()=>{if(!sessionCurrent())throw failure('favorite/session-changed');};
+    function live(signal){
+      // Only a real, explicitly aborted signal can withdraw interest. A
+      // missing or unsupported signal must not suppress another caller.
+      try{return !Object.getOwnPropertyDescriptor(AbortSignal.prototype,'aborted').get.call(signal);}
+      catch{return true;}
+    }
     function schedule(){if(running||scheduled)return;scheduled=true;Promise.resolve().then(drain);}
     async function drain(){
       scheduled=false;if(running||!pending.size)return;
+      for(const item of pending.values()){
+        if(item.started||!item.signals||item.signals.some(live))continue;
+        pending.delete(item.handle);
+        item.reject(failure('favorite/cancelled'));
+      }
       const batch=[...pending.values()].filter(item=>!item.started).slice(0,MAX_HANDLES);if(!batch.length)return;
       running=true;batch.forEach(item=>item.started=true);
       try{current();const rows=await resolve(batch.map(item=>item.handle));current();
@@ -69,11 +80,22 @@
       }catch(error){batch.forEach(item=>item.reject(error));}
       finally{batch.forEach(item=>pending.delete(item.handle));running=false;schedule();}
     }
-    return Object.freeze({resolve(handle){
+    return Object.freeze({resolve(handle,signal){
       try{current();if(!valid(handle,64))throw failure('favorite/request-invalid');}catch(error){return Promise.reject(error);}
-      if(pending.has(handle))return pending.get(handle).promise;
+      if(pending.has(handle)){
+        const item=pending.get(handle);
+        if(!item.started&&item.signals){
+          // An ordinary caller keeps this handle live until dispatch.
+          if(!signal)item.signals=null;
+          else{
+            item.signals=item.signals.filter(live);
+            if(!item.signals.includes(signal))item.signals.push(signal);
+          }
+        }
+        return item.promise;
+      }
       if(pending.size>=100)return Promise.reject(failure('favorite/busy'));
-      const item={handle,started:false};item.promise=new Promise((fulfill,reject)=>Object.assign(item,{fulfill,reject}));pending.set(handle,item);schedule();return item.promise;
+      const item={handle,started:false,signals:signal?[signal]:null};item.promise=new Promise((fulfill,reject)=>Object.assign(item,{fulfill,reject}));pending.set(handle,item);schedule();return item.promise;
     }});
   }
   root.favoriteResolverClient=Object.freeze({ENDPOINT,MAX_HANDLES,valid,validateResponse,createFavoriteResolverClient,createSessionIdentityQueue});

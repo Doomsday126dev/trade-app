@@ -409,7 +409,13 @@
       const review=await mutationReviewDecision(mutations,{freshFavoriteAddition});
       if(!review.ok)return review;
       if(!sessionCurrent()||!active||listenerState!=='healthy')return model.failure('account-sync/session-changed','The account sync session changed');
-      const working=new Map(entities),prepared=[];
+      // A fresh Favorite add prepares one entity, including its current tombstone.
+      const freshKey=freshFavoriteAddition&&mutations.length===1&&
+        mutations[0].entityType==='favorite'&&mutations[0].kind==='add'
+        ?key(mutations[0].entityType,mutations[0].entityId)
+        :null;
+      const working=freshKey?new Map([[freshKey,entities.get(freshKey)]]):new Map(entities);
+      const prepared=[];
       for(const mutation of mutations){
         const result=await prepareMutation(mutation,{working});
         if(!result.ok)return result;

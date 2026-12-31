@@ -344,6 +344,48 @@ test('rapid disjoint qualifier edits serialize and rebase without losing either 
   assert.deepEqual(JSON.parse(h.state().wishlist.TrainerA.Pikachu),{...base,lucky:true,shiny:true});assert.equal(h.effects.saves,2);
 });
 
+test('canonical list writes isolate queued edits, recover from rejection and accept direct calls',async()=>{
+  const gate=deferred(),batches=[];
+  const controller={mutateBatch(batch){
+    batches.push(batch);
+    return batches.length===1?gate.promise:Promise.resolve({ok:true});
+  }};
+  const {context,effects}=mutationHarness({authority:async()=>({mode:'canonical',controller})});
+  Object.assign(context,{
+    managedAccountSyncRuntime:null,
+    accountSyncAuthorityCurrent:()=>true,
+    accountSyncCanonicalEntities:[],
+    accountSyncLegacyCatalogIdentity:(_lane,name)=>({catalogId:name}),
+    entryGender:()=>'',
+    currentMyListOrderModel:()=>({priorities:{}})
+  });
+  vm.runInNewContext(between('async function applyAccountSyncTradeMutations(', 'async function writeAccountSyncSpecialBoard('),context);
+  const previousList={Pikachu:'M'},first={Pikachu:'H'},second={Pikachu:'L'};
+  const failed=assert.rejects(context.writeList('wishlist','TrainerA',first,{previousList}),/dropped/);
+  const queued=context.writeList('wishlist','TrainerA',second,{previousList});
+  first.Pikachu='L';second.Pikachu='H';previousList.Pikachu='L';
+  await new Promise(setImmediate);
+  assert.equal(batches.length,1);
+  assert.equal(batches[0][0].patch.priority,'H');
+  gate.reject(new Error('dropped'));
+  await failed;
+  assert.equal(await queued,true);
+  assert.equal(batches.length,2);
+  assert.equal(batches[1][0].patch.priority,'L');
+  const requested=Object.freeze({Pikachu:'H'});
+  const options=Object.freeze({base:{Pikachu:'M'},session:{username:'TrainerA',uid:'uid-a'}});
+  assert.equal(await context.writeListSerialized('wishlist','TrainerA',requested,options),true);
+  assert.equal(batches.length,3);
+  assert.equal(batches[2][0].patch.priority,'H');
+  assert.equal(effects.refreshes,2);
+
+  const trace={source:'direct'};
+  assert.equal(await context.writeListSerialized('wishlist','TrainerA',requested,options,trace),true);
+  assert.equal(batches.length,4);
+  assert.equal(batches[3][0].patch.priority,'H');
+  assert.deepEqual(trace,{source:'direct'});
+});
+
 test('a serialized My List write cannot cross an authentication-session boundary',async()=>{
   const waiting=deferred(),h=mutationHarness({authority:()=>waiting.promise});
   const pending=h.context.writeList('wishlist','TrainerA',{Pikachu:'H'});
