@@ -82,7 +82,17 @@ const fourthBatchSource='ce9f0ba2c7e5887d719522176a50a183f7998b0d';
 const thirdBatchSource='4b0ce15a10876e7198fd24f2482f636421a4edc4';
 const secondBatchSource='da7f3a1591e19f3fd805da3235cd0dc1f6f88b00';
 const batchSource='cb13d89e43c873454caae481190a6dda278eb963';
+// .206 keeps every reviewed read and gate. The public callback filters by requested
+// artwork ID and the owner listener can check the revision without cloning rows.
+function background206Contract(base){
+  const previous=linkingContract(base);
+  return Object.freeze({...previous,readHandlerHashes:Object.freeze({...previous.readHandlerHashes,
+    ensureBackgroundOwnerRuntime:'6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006',
+    resolveBackgroundPublicRows:'d6e407619a7b92de3b37023c0ba6bd35d8d13ec5871879be30702f9cc765dce2'
+  })});
+}
 function releaseContract(sha,marker,base){
+  if(!sha&&marker==='2026-12-31.206')return background206Contract(base);
   // Local builds share the same 35 reads. Pages requires an exact source and marker pair.
   if(!sha)return ['2026-12-17.195','2026-12-17.196','2026-12-17.197','2026-12-26.199','2026-12-26.200','2026-12-26.201','2026-12-29.202','2026-12-29.203','2026-12-30.204','2026-12-31.205'].includes(marker)?linkingContract(base):null;
   const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':sha===syncSource?'2026-12-17.197':sha===settingsSource?'2026-12-26.199':sha===editorSource?'2026-12-26.200':sha===journeysSource?'2026-12-26.201':sha===batchSource?'2026-12-29.202':sha===secondBatchSource?'2026-12-29.203':sha===thirdBatchSource?'2026-12-30.204':sha===fourthBatchSource?'2026-12-31.205':null;

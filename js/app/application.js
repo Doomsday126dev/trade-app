@@ -1170,7 +1170,8 @@ function selectAllMatchingWants(){
 }
 async function removeWantsGroups(keys,opener){
   if(wantsRemovalBusy||!keys.length)return;
-  const wanted=new Set(keys),groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
+  const wanted=new Set(keys);
+  let groups=combinedGroups().filter(group=>wanted.has(combinedKey(group[0])));
   if(groups.length!==wanted.size)return;
   // Confirm exact displayed variants, never expand a species into other variants.
   const message=i18nCore.t('removal.confirm',{count:groups.length})+'\n\n'+groups.map(group=>'• '+productShareDescription(group[0])).join('\n');
@@ -1180,11 +1181,13 @@ async function removeWantsGroups(keys,opener){
   const backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
   const status=document.getElementById('wants-removal-status');
-  const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
+  const groupCount=groups.length,selectionKeys=[];
+  const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groupCount});}};
   wantsRemovalBusy=true;tell('removal.working');
   document.querySelectorAll('.wants-remove-direct,#wants-remove-selected').forEach(button=>button.disabled=true);
   try{
     for(const group of groups)for(const entry of group){
+      selectionKeys.push(productSelectionKey(entry));
       if(entry.isBackgroundV2){if(!backgrounds.some(item=>item.key===entry.key))backgrounds.push({key:entry.key,revision:entry.revision});continue;}
       for(const source of [entry,...entry.aliases||[]]){
         const entity=combinedSourceEntity(source);
@@ -1193,6 +1196,8 @@ async function removeWantsGroups(keys,opener){
         mutations.push({kind:'delete',entityType:'tradeEntry',entityId:entity.entityId,expectedGeneration:entity.generation,expectedRevision:entity.revision});
       }
     }
+    // Only the count and selection keys are needed after assembling the writes.
+    groups=null;
     const authority=await accountSyncMutationAuthority();
     if(!current())return;
     if(authority.mode!=='canonical'||!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
@@ -1212,7 +1217,7 @@ async function removeWantsGroups(keys,opener){
     if(!accountSyncAuthorityCurrent(authority))throw Error('authority-unavailable');
     if(mutations.length){const result=await applyAccountSyncTradeMutations(mutations,authority.controller);if(!result?.ok)throw Error(result?.error?.code||'remove-failed');}
     if(!current())return;
-    for(const group of groups)for(const entry of group)combinedSelection.delete(productSelectionKey(entry));
+    for(const key of selectionKeys)combinedSelection.delete(key);
     tell(mutations.length?'removal.queued':'removal.done');
   }catch(error){tell(['source-changed','stale-entry','account-sync/source-revision-conflict','account-sync/lifecycle-conflict'].includes(error?.message)?'removal.changed':'removal.incomplete');}
   finally{
@@ -10310,7 +10315,14 @@ async function loadReviewedBackgroundCatalogue(){
 }
 let backgroundOwnerRuntime=null,backgroundRuntimeLoading=null;
 function backgroundSession(){return{uid:auth?.currentUser?.uid||'',generation:_sessionTransientGeneration};}
-function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
+function backgroundEligible(record,targetId=undefined){
+  const source=accountSyncCatalogEntryForId(record.catalogId);
+  if(!source)return false;
+  const category=maxTypeForEntry(source,'wishlist')||'wishlist';
+  return productShareBackgroundChoices({
+    ...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender
+  },undefined,targetId).some(choice=>choice.id===record.backgroundId);
+}
 async function ensureBackgroundOwnerRuntime(){
   if(BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();
   if(!BACKGROUND_ROLLOUT.enabled||!backgroundCatalogueReady()||!auth?.currentUser?.uid||!db)return null;
@@ -10324,7 +10336,7 @@ async function ensureBackgroundOwnerRuntime(){
     const protocol=BackgroundProtocol.createProtocol({token,db:transport,isEligible:backgroundEligible,bounded:true});
     const repository=BackgroundRepository.createRepository({uid:session.uid,token,protocol,storage:localStorage,currentSession:backgroundSession,readHead:async()=>{const value=(await get(ref(db,'backgroundStores/'+token+'/head'))).val();if(value!==null&&!Number.isSafeInteger(value))throw Error('invalid-head');return value||0;}});
     const adapter=BackgroundEditorAdapter.createEditorAdapter({repository,uid:session.uid,currentUid:()=>auth?.currentUser?.uid||'',catalogForId:accountSyncCatalogEntryForId});
-    let unavailable=indexUnavailable;try{await repository.hydrate();}catch(error){if(!repository.snapshot().head&&!repository.snapshot().pending)throw error;unavailable=true;}if(!same())throw Error('session-changed');let active=true,paused=false;try{active=(await get(ref(db,'backgroundOwnerIndex/'+session.uid+'/active'))).val()===true;paused=(await get(ref(db,'backgroundStores/'+token+'/mode'))).val()==='maintenance';}catch{unavailable=true;}backgroundOwnerRuntime={...session,token,protocol,repository,adapter,active,paused,remoteUnavailable:unavailable};backgroundV2PrototypeAdapter=adapter;const runtime=backgroundOwnerRuntime;managedSubscriptions.subscribe({key:'session:background-owner',scope:'session',fingerprint:session.uid+':'+session.generation+':'+token,start:({next,error})=>onValue(ref(db,'backgroundStores/'+token+'/head'),next,error),onValue:snapshot=>{if(backgroundOwnerRuntime!==runtime||!same())return;const head=snapshot.val();if(head!==null&&!Number.isSafeInteger(head)){runtime.remoteUnavailable=true;clearPublicLinkFeedback();renderBackgroundRecovery();return;}runtime.remoteUnavailable=false;runtime.remoteHead=head||0;const state=repository.snapshot();if(runtime.remoteHead!==state.head){clearPublicLinkFeedback();if(!state.pending&&!runtime.hydrating){runtime.hydrating=true;void repository.hydrate().then(()=>{if(backgroundOwnerRuntime===runtime&&same())renderMyList();}).catch(()=>{runtime.remoteUnavailable=true;}).finally(()=>{runtime.hydrating=false;renderBackgroundRecovery();});}else renderBackgroundRecovery();}},onError:()=>{if(backgroundOwnerRuntime===runtime&&same()){runtime.remoteUnavailable=true;clearPublicLinkFeedback();renderBackgroundRecovery();}}});renderBackgroundRecovery();return runtime;
+    let unavailable=indexUnavailable;try{await repository.hydrate();}catch(error){if(!repository.snapshot().head&&!repository.snapshot().pending)throw error;unavailable=true;}if(!same())throw Error('session-changed');let active=true,paused=false;try{active=(await get(ref(db,'backgroundOwnerIndex/'+session.uid+'/active'))).val()===true;paused=(await get(ref(db,'backgroundStores/'+token+'/mode'))).val()==='maintenance';}catch{unavailable=true;}backgroundOwnerRuntime={...session,token,protocol,repository,adapter,active,paused,remoteUnavailable:unavailable};backgroundV2PrototypeAdapter=adapter;const runtime=backgroundOwnerRuntime;managedSubscriptions.subscribe({key:'session:background-owner',scope:'session',fingerprint:session.uid+':'+session.generation+':'+token,start:({next,error})=>onValue(ref(db,'backgroundStores/'+token+'/head'),next,error),onValue:snapshot=>{if(backgroundOwnerRuntime!==runtime||!same())return;const head=snapshot.val();if(head!==null&&!Number.isSafeInteger(head)){runtime.remoteUnavailable=true;clearPublicLinkFeedback();renderBackgroundRecovery();return;}runtime.remoteUnavailable=false;runtime.remoteHead=head||0;const state=repository.syncHead?.()??repository.snapshot();if(runtime.remoteHead!==state.head){clearPublicLinkFeedback();if(!state.pending&&!runtime.hydrating){runtime.hydrating=true;void repository.hydrate().then(()=>{if(backgroundOwnerRuntime===runtime&&same())renderMyList();}).catch(()=>{runtime.remoteUnavailable=true;}).finally(()=>{runtime.hydrating=false;renderBackgroundRecovery();});}else renderBackgroundRecovery();}},onError:()=>{if(backgroundOwnerRuntime===runtime&&same()){runtime.remoteUnavailable=true;clearPublicLinkFeedback();renderBackgroundRecovery();}}});renderBackgroundRecovery();return runtime;
   })().finally(()=>{backgroundRuntimeLoading=null;});return backgroundRuntimeLoading;
 }
 async function publishSavedBackgroundChange(runtime=backgroundOwnerRuntime,controller=managedAccountSyncRuntime?.controller){
@@ -10439,16 +10451,18 @@ async function changeBackgroundMode(action,runtime=backgroundOwnerRuntime){
   runtime.busy=true;
   renderBackgroundRecovery();
   try{
-    const state=runtime.repository.snapshot();
+    let state=runtime.repository.snapshot();
     if(state.pending)throw Error('pending-intent');
     const path='backgroundStores/'+runtime.token;
     if(action==='exit'&&state.entries.length)throw Error('requests-remain');
+    if(action!=='resume')state=null;
     if(unpublish){runtime.unpublishing=true;shareWithdrawalEpoch++;}
     if(action==='pause'||action==='exit'){
       await write(path+'/mode','maintenance');
       runtime.paused=true;
     }else if(action==='resume'){
       const result=await runtime.protocol.resume(state.head,state.entries);
+      state=null;
       check();
       if(result.status!==200)throw Error('resume-failed');
       await runtime.repository.hydrate();
@@ -10612,7 +10626,8 @@ function backgroundPublicDeclarations(rows){return publicSharePublicationDomain.
 async function resolveBackgroundConsumerResult(result){if(!result?.ok||result.value?.version!==3)return result;try{const snapshot=result.value,rows=await resolveBackgroundPublicRows(snapshot),declarations=[...(snapshot.declarations||[]),...backgroundPublicDeclarations(rows)],projection=publicSharePublicationDomain.publicShareProjectionStatus({...snapshot,version:2,declarations,declarationCount:declarations.length},{username:snapshot.username});return projection.ok?{...result,value:projection.snapshot}:{ok:false,error:{code:'background-public/unsupported'}};}catch{return{ok:false,error:{code:'background-public/unavailable'}};}}
 async function resolveBackgroundPublicRows(snapshot){
  if(snapshot.version!==3)return[];if(!backgroundCatalogueReady()&&BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();if(!backgroundCatalogueReady())throw Error('background-catalogue-unavailable');
- const protocol=BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:backgroundEligible});
+ // The public reader validates parsed JSON rows with a single requested ID.
+ const protocol=BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:record=>backgroundEligible(record,record.backgroundId)});
  return BackgroundEditorAdapter.readV3({snapshot,validateEntries:protocol.validate,readPublic:async path=>{const s=await get(ref(db,path));return s.val();}});
 }
 
@@ -10661,7 +10676,7 @@ function shareArtRecords(catalogId){
   }
   return lookup.recordsById.get(catalogId)||[];
 }
-function productShareBackgroundChoices(entry,index){
+function productShareBackgroundChoices(entry,index,targetId=undefined){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
@@ -10687,8 +10702,12 @@ function productShareBackgroundChoices(entry,index){
   const gender=entry.gender||'';
   const records=index?index.recordsById.get(catalogId)||[]:
     entry.isBackgroundV2===true?shareArtRecords(catalogId):backgroundExportCatalog.records;
-  return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
-    (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
+  return records.filter(record=>{
+    if(typeof targetId==='string'&&record.id!==targetId)return false;
+    const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);
+    return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
+      (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');
+  });
 }
 function selectProductShareBackground(index,value){
   const entry=productShareSnapshot[index];if(!entry)return;

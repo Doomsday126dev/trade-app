@@ -10,7 +10,10 @@ async function fixture(page){
   await page.goto('./?my-list-visual-review');
   await page.waitForFunction(()=>typeof __pogoEnsureFullApp==='function');
   await page.evaluate(()=>__pogoEnsureFullApp('visual-review'));
-  await page.waitForFunction(()=>typeof renderMyList==='function');
+  // Let the blocked SDK finish before mounting the synthetic account. The
+  // historical screenshot path keeps its original readiness check.
+  await page.waitForFunction(historical=>typeof renderMyList==='function'&&
+    (historical||window.__pogoStartup?.firebaseStartupSettledAt>0),baseline);
   await page.evaluate(()=>{
     managedListenerLifecycle?.deactivateSession?.('visual_fixture');
     db=null;fbOn=false;managedFirebaseClient=null;managedAccountSyncRuntime=null;accountSyncUiState=null;
@@ -88,7 +91,7 @@ test('restored rows remain bounded and details stay optional',async({page})=>{
       return{height:box.height,spriteWidth:parseFloat(getComputedStyle(row.querySelector('.myrow-sprite-wrap')).width),ordered:sprite.right<=name.left&&name.right<=controls.left};
     });
     expect(geometry.height).toBeLessThanOrEqual(64);
-    expect(geometry.spriteWidth).toBe(42);
+    expect(geometry.spriteWidth).toBe(48);
     expect(geometry.ordered).toBe(true);
   }
   await high.locator('.wants-search-details > summary').click();

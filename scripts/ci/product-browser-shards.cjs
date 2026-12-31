@@ -40,6 +40,20 @@ function makePlan(cases,{sourceSha,base,files,timings,shardCount=SHARDS}={}){
  for(const shard of shards){shard.cases.sort();shard.estimatedSeconds=Math.round(shard.estimatedSeconds*1000)/1000;}
  const plan={schemaVersion:1,sourceSha,base,files:[...files],cases:rows,shards};plan.planDigest=digest(plan);validatePlan(plan);return plan;
 }
+// The desktop project selects full Chromium. Keep the default installation
+// for other specs, including persistent contexts that launch their own browser.
+// Check the whole selection because Playwright loads files before filtering.
+function canOmitChromiumShell(plan,config){
+ validatePlan(plan);
+ const desktop=config.projects.find(project=>project.name==='desktop');
+ if(desktop?.use?.channel!=='chromium'||!plan.files.length)return false;
+ const reviewed=new Set([
+  'tests/anonymous-public-share.spec.js','tests/trusted-readiness.spec.js',
+  'tests/normal-sync-product.spec.js','tests/signed-in-boot-dependencies.spec.js',
+  'tests/apri151-fidelity.spec.js','tests/incident-share-image.spec.js'
+ ]);
+ return plan.files.every(file=>reviewed.has(file))&&plan.cases.every(row=>reviewed.has(row.file));
+}
 function requiresBackgroundEmulator(plan,index){
  validatePlan(plan);const shard=plan.shards.find(s=>s.index===index);if(!shard)fail('Invalid browser shard');
  const rows=new Map(plan.cases.map(r=>[r.id,r]));
@@ -158,6 +172,9 @@ function main(){
   }
   if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'batches='+JSON.stringify(batches.map(b=>b.batch||1))+'\n');
   console.log(JSON.stringify({source:plan.sourceSha,count:rows.length,batches:batches.map(b=>b.shards.map(s=>({index:s.index,cases:s.cases.length,estimatedSeconds:s.estimatedSeconds})))}));
+ }else if(mode==='can-omit-chromium-shell'){
+  const {plan}=readShard(Number(process.argv[3]));
+  console.log(canOmitChromiumShell(plan,require('../../playwright.config.js'))?'true':'false');
  }else if(mode==='requires-background-emulator'){
   console.log(requiresBackgroundEmulator(readBatch(),Number(process.argv[3]))?'true':'false');
  }else if(mode==='requires-sprite-fixture'){
@@ -189,4 +206,4 @@ function main(){
  }else fail('Expected plan, run or verify');
 }
 if(require.main===module)try{main();}catch(e){console.error(e.message);process.exitCode=1;}
-module.exports={batchPlans,validateBatchResults,requiresBackgroundEmulator,requiresSpriteFixture,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};
+module.exports={canOmitChromiumShell,batchPlans,validateBatchResults,requiresBackgroundEmulator,requiresSpriteFixture,reportCases,makePlan,validatePlan,validateResults,discover,digest,testListLines};

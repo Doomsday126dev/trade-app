@@ -161,6 +161,19 @@ function changedFiles(base,{cwd=process.cwd()}={}){
   // the old owner and new path. No status filter: deletions and type changes count.
   return execFileSync('git',['diff','--name-only','--no-renames','-z',base,'HEAD'],{cwd,encoding:'utf8'}).split('\0').filter(Boolean);
 }
+// Browser discovery uses --list. The desktop matrix still installs and runs
+// the engines. Skip the contracts install only on a complete frontend diff
+// with the reviewed Node owners and unchanged test and dependency inputs.
+function needsContractBrowsers(plan,files,fullComparison=false){
+  if(plan.node.some(file=>['tests/account-sync-indexeddb.test.cjs','tests/traffic-browser.test.cjs'].includes(file)))return true;
+  if(!plan.browser.length)return false;
+  if(!fullComparison||!files.length||plan.errors.length||plan.commands.length||plan.functions||plan.rules||plan.legacyReset)return true;
+  if(!files.every(file=>/^js\/(?:app|data|domain|i18n|ui)\/[\w/-]+\.js$/.test(file)&&existsSync(file)&&lstatSync(file).isFile()))return true;
+  const nodeOwners=new Set([...PRODUCT,...SYNC,...PRIVACY,'tests/product-check-selection.test.cjs','tests/signed-in-boot-dependencies.test.cjs']);
+  const discovery=new Set(['tests/anonymous-public-share.spec.js','tests/trusted-readiness.spec.js',
+    'tests/normal-sync-product.spec.js','tests/signed-in-boot-dependencies.spec.js']);
+  return !plan.node.every(file=>nodeOwners.has(file))||!plan.browser.every(file=>discovery.has(file));
+}
 function browserArgs(files){return ['node_modules/@playwright/test/cli.js','test',...files,'--project=desktop','--workers=1'];}
 
 function run(command,args){
@@ -195,7 +208,7 @@ if(require.main===module){
   const plan=select(files);console.log(JSON.stringify(plan,null,2));
   if(plan.errors.length)throw new Error(plan.errors.join('\n'));
   if(process.argv.includes('--plan')){
-    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`qualified_base=${base}\nbrowser=${plan.browser.length>0}\nbrowser_dependencies=${plan.browser.length>0||plan.node.includes('tests/account-sync-indexeddb.test.cjs')}\nperformance=${plan.performance}\nfunctions=${plan.functions}\nrules=${plan.rules}\nlegacyReset=${plan.legacyReset}\n`);
+    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`qualified_base=${base}\nbrowser=${plan.browser.length>0}\nbrowser_dependencies=${needsContractBrowsers(plan,files,base===requestedBase)}\nperformance=${plan.performance}\nfunctions=${plan.functions}\nrules=${plan.rules}\nlegacyReset=${plan.legacyReset}\n`);
   }else if(process.argv.includes('--browser')){
     if(plan.browser.length)run(process.execPath,browserArgs(plan.browser));
   }else{
@@ -205,4 +218,4 @@ if(require.main===module){
     for(const [command,args]of plan.commands)run(command,args);
   }
 }
-module.exports={select,qualifiedReviewBase,changedFiles,browserArgs,reviewBase};
+module.exports={select,needsContractBrowsers,qualifiedReviewBase,changedFiles,browserArgs,reviewBase};

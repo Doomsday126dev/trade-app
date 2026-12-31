@@ -137,6 +137,10 @@ function createRepository({uid,token,protocol,readHead,storage,currentSession}){
  }
  function createView(){
  return Object.freeze({
+  syncHead(){
+   if(typeof structuredClone!=='function'||!current()||!Number.isSafeInteger(state?.head))return null;
+   return {head:state.head,pending:!!state.pending};
+  },
   snapshot:()=>copy(state),
   activeRequestKeysForCatalogIds(catalogIds){
    if(!current()||!Array.isArray(catalogIds)||!catalogIds.every(id=>typeof id==='string'))return null;

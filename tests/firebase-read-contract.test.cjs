@@ -66,7 +66,8 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
-const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205';
+const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205'||marker==='2026-12-31.206';
+if(marker==='2026-12-31.206')assert.equal(requestedRuntimeSha,'','Unregistered .206 is local only');
 if(marker==='2026-12-31.205'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
 if(marker==='2026-12-30.204'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
 if(marker==='2026-12-29.203'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
@@ -432,7 +433,10 @@ test('conditional publication listener cannot become broad or outlive the write'
       assert.equal(listeners.length,1);
       assert.equal(listeners[0].handler,'ensureBackgroundOwnerRuntime');
       assert.equal(listeners[0].expression,"onValue(ref(db,'backgroundStores/'+token+'/head'),next,error)");
-      assert.equal(listeners[0].handlerHash,'019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2');
+      const expectedOwnerHash=marker==='2026-12-31.206'
+        ? '6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006'
+        : '019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2';
+      assert.equal(listeners[0].handlerHash,expectedOwnerHash);
       assert.equal(contract.directOnValueCount,1);
       const owner=contract.directReadSites.filter(site=>site.operation==='onValue');
       assert.equal(owner.length,1);
@@ -910,7 +914,13 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   assert.deepEqual(actual,reviewed);
   assert.equal(sites.filter(s=>s.normalizedPath===moved).length,1);
   const changes=new Set(sites.filter(s=>s.handlerHash!==base.readHandlerHashes[s.handler]).map(s=>s.handler));
-  assert.deepEqual([...changes].sort(),['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot']);
+  const expectedChanges=['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot'];
+  // This fixture comes from the control checkout even when testing a rollback.
+  const controlRelease=fs.readFileSync(path.join(dir,'js/domain/clientRelease.js'),'utf8');
+  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")){
+    expectedChanges.push('ensureBackgroundOwnerRuntime','resolveBackgroundPublicRows');
+  }
+  assert.deepEqual([...changes].sort(),expectedChanges.sort());
   const published=sites.filter(s=>s.handler==='writeVerifiedLegacyPublicSnapshot'||s.handler==='readOwnerShareVisibility');
   assert.equal(published[0].handler,'readOwnerShareVisibility');
   assert.equal(published[0].ownerScope,'session');
@@ -1080,4 +1090,35 @@ test('Apri .201 through .205 preserve every .200 read site and refuse mismatched
   assert.deepEqual(inventory(secondBatchSource),rollbackSites);
   assert.deepEqual(inventory(thirdBatchSource),rollbackSites);
   assert.deepEqual(inventory(fourthBatchSource),rollbackSites);
+});
+
+test('Apri .206 pins only the two reviewed background handlers and retains .205 rollback',t=>{
+  const {releaseContract,fourthBatchSource}=require('../scripts/lib/apri-195-reads.cjs');
+  const base=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194];
+  const rollback=releaseContract(fourthBatchSource,'2026-12-31.205',base);
+  const candidate=releaseContract('','2026-12-31.206',base);
+  assert.equal(rollback.readHandlerHashes.ensureBackgroundOwnerRuntime,'019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2');
+  assert.equal(rollback.readHandlerHashes.resolveBackgroundPublicRows,'1d4e240a785c3e7e6abdf723c824a076eefa3e55a42fc3d1cf8ee4510fb64013');
+  assert.deepEqual(candidate,{...rollback,readHandlerHashes:{...rollback.readHandlerHashes,
+    ensureBackgroundOwnerRuntime:'6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006',
+    resolveBackgroundPublicRows:'d6e407619a7b92de3b37023c0ba6bd35d8d13ec5871879be30702f9cc765dce2'
+  }});
+  assert.throws(()=>releaseContract(fourthBatchSource,'2026-12-31.206',base),/requires its exact release marker/);
+  if(marker!=='2026-12-31.206')return;
+  const dir=fixture(t),file='js/app/application.js';
+  const valid=check(dir);
+  assert.equal(valid.status,0,valid.stderr);
+  assert.notEqual(check(dir,'d'.repeat(40)).status,0);
+  for(const [from,to,error] of [
+    ['repository.syncHead?.()??repository.snapshot()','repository.snapshot()',/Read handler ensureBackgroundOwnerRuntime/],
+    ['isEligible:record=>backgroundEligible(record,record.backgroundId)','isEligible:backgroundEligible',/Read handler resolveBackgroundPublicRows/],
+    ['readPublic:async path=>{const s=await get(ref(db,path))',"readPublic:async path=>{const s=await get(ref(db,path+'/other'))",/expression changed/]
+  ]){
+    const source=fs.readFileSync(path.join(dir,file),'utf8');
+    change(dir,file,from,to);
+    const invalid=check(dir);
+    assert.notEqual(invalid.status,0);
+    assert.match(invalid.stderr,error);
+    fs.writeFileSync(path.join(dir,file),source);
+  }
 });

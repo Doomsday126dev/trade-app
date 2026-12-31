@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {select,qualifiedReviewBase}=require('../scripts/select-product-checks.cjs');
+const {select,qualifiedReviewBase,needsContractBrowsers}=require('../scripts/select-product-checks.cjs');
 test('documentation-only PR avoids browser, Functions and sync suites',()=>{
   const plan=select(['docs/product-audit/README.md']);assert.equal(plan.browser.length,0);assert.equal(plan.commands.length,0);assert.equal(plan.node.length,1);
 });
@@ -9,6 +9,36 @@ test('shared application edits select owning sync and privacy contracts plus aff
   for(const name of ['account-sync-runtime','account-sync-repository','my-list-sync-safety','provider-privacy','public-share-publication'])assert.ok(plan.node.includes(`tests/${name}.test.cjs`));
   assert.ok(plan.browser.includes('tests/trusted-readiness.spec.js'));assert.ok(plan.browser.includes('tests/anonymous-public-share.spec.js'));
   assert.equal(plan.commands.length,0);assert.ok(!plan.node.some(file=>/operator/.test(file)));
+});
+test('only a full frontend comparison can leave browser setup to the desktop matrix',()=>{
+  const app='js/app/application.js';
+  for(const file of [app,'js/data/accountSyncController.js','js/domain/priorityValues.js']){
+    const plan=select([file]),before=structuredClone(plan);
+    assert.ok(plan.browser.length);
+    assert.equal(needsContractBrowsers(plan,[file],true),false);
+    assert.equal(needsContractBrowsers(plan,[file],false),true,'a qualified predecessor may hide earlier helper changes');
+    assert.deepEqual(plan,before,'all Node and browser selections stay intact');
+  }
+  const plan=select([app]);
+  for(const file of ['playwright.config.js','package-lock.json','tests/helpers/login-transport.cjs',
+    'tests/i18n.test.cjs','tests/normal-sync-product.spec.js','scripts/select-product-checks.cjs',
+    '.github/workflows/product-review.yml','js/app/missing.js','unknown.txt']){
+    assert.equal(needsContractBrowsers(plan,[app,file],true),true,file);
+  }
+  for(const extra of [{browser:['tests/future.spec.js']},{node:['tests/future.test.cjs']},
+    {commands:[['npm',['test']]]},{rules:true},{functions:true},{legacyReset:true}]){
+    assert.equal(needsContractBrowsers({...plan,...extra},[app],true),true);
+  }
+  assert.equal(needsContractBrowsers(select(['README.md']),['README.md'],true),false);
+});
+test('browser-backed Node contracts install engines even without a desktop spec',()=>{
+  for(const file of ['tests/account-sync-indexeddb.test.cjs','tests/traffic-browser.test.cjs']){
+    const only=select([file]);
+    assert.deepEqual(only.browser,[]);
+    assert.equal(needsContractBrowsers(only,[file],true),true);
+    const files=['js/app/application.js',file];
+    assert.equal(needsContractBrowsers(select(files),files,true),true);
+  }
 });
 test('Rules and Functions changes cannot receive UI-only qualification',()=>{
   assert.ok(select(['tests/firebase/database.rules.json']).commands.some(([,args])=>args.includes('check:sec02-production-rules')));
