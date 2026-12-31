@@ -3145,7 +3145,14 @@ function _trimScaleCache(){
   keys.sort((a,b)=>(spriteScaleCache[a]?.t||0)-(spriteScaleCache[b]?.t||0));
   for(let i=0;i<drop;i++)delete spriteScaleCache[keys[i]];
 }
+let scaleSaveTimer=null;
 function _saveScaleCache(){
+  if(scaleSaveTimer===null)scaleSaveTimer=setTimeout(_flushScaleCache,250);
+}
+function _flushScaleCache(){
+  if(scaleSaveTimer===null)return;
+  clearTimeout(scaleSaveTimer);
+  scaleSaveTimer=null;
   try{
     _trimScaleCache();
     localStorage.setItem(SPRITE_SCALE_CACHE_KEY,JSON.stringify(spriteScaleCache));
@@ -3158,6 +3165,8 @@ function _saveScaleCache(){
     }catch{}
   }
 }
+window.addEventListener('pagehide',_flushScaleCache);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)_flushScaleCache();});
 // Coarse default per source — used as fallback while detection runs (or fails on CORS).
 function spriteSourceScale(url){
   if(!url)return 1;
@@ -3181,6 +3190,7 @@ function _drainSpriteScaleQueue(){
       _scaleDetectInflight.delete(task.url);
       task.resolve(spriteScaleCache[task.url]);
       _drainSpriteScaleQueue();
+      if(!_scaleDetectActive)_flushScaleCache();
     });
   }
 }
@@ -3288,9 +3298,15 @@ function _spriteTransform(scale,cx,cy,offsetX=0,offsetY=0){
     transformOrigin:`${ox}% ${oy}%`
   };
 }
+const pendingSpriteScales=new Map();
 function _updateRenderedScale(url,entry){
+  if(!pendingSpriteScales.size)requestAnimationFrame(_applyRenderedScales);
+  pendingSpriteScales.set(url,entry);
+}
+function _applyRenderedScales(){
   document.querySelectorAll('img[data-src-key]').forEach(img=>{
-    if(img.dataset.srcKey===url){
+    const entry=pendingSpriteScales.get(img.dataset.srcKey);
+    if(entry){
       const cap=parseFloat(img.dataset.scaleCap||'');
       const rawScale=entry?.scale||1;
       const opticalScale=parseFloat(img.dataset.opticalScale||'1')||1;
@@ -3301,6 +3317,7 @@ function _updateRenderedScale(url,entry){
       img.style.transformOrigin=transformOrigin;
     }
   });
+  pendingSpriteScales.clear();
 }
 function effectiveSpriteScale(url){
   const cached=spriteScaleCache[url];

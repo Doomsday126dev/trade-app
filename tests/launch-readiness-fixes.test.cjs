@@ -83,14 +83,44 @@ function spriteHarness(){
     set src(value){this._src=value;active++;peak=Math.max(peak,active);instances.push(this);}
     fail(){active--;this.onerror?.();}
   }
-  const storage=new Map(),origin='https://app.example',document={baseURI:`${origin}/`,querySelectorAll:()=>[],createElement:()=>({getContext:()=>null})};
+  const storage=new Map(),events={},frames=[],origin='https://app.example';
+  let writes=0;
+  const addEventListener=(name,fn)=>{events[name]=fn;};
+  const document={baseURI:`${origin}/`,querySelectorAll:()=>[],createElement:()=>({getContext:()=>null}),addEventListener};
   const context=vm.createContext({
-    localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,String(value))},
+    window:{addEventListener},requestAnimationFrame:fn=>frames.push(fn),
+    SPRITE_BASE:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/',
+    localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>{writes++;storage.set(key,String(value));}},
     Image:FakeImage,document,location:{origin},URL,IMAGE_PROXY_BASE:'https://images.weserv.nl/?url=',setTimeout,clearTimeout,Date,Math,JSON,Promise,Map,Array,Object,Number,parseFloat
   });
   vm.runInContext(between("const SPRITE_SCALE_CACHE_KEY='pogoSpriteScales_v4';",'// ── SESSION PERSISTENCE'),context);
-  return{context,instances,get peak(){return peak;},get active(){return active;}};
+  return{context,instances,events,frames,storage,get writes(){return writes;},get peak(){return peak;},get active(){return active;}};
 }
+
+test('sprite scale bursts share one frame scan and flush pending cache on pagehide',async()=>{
+  const harness=spriteHarness(),{context,frames,events,storage,instances}=harness;
+  const urls=['a','b','c','d'].map(id=>'https://img.example/'+id+'.png');
+  const images=[...urls,urls[0]].map(srcKey=>({dataset:{srcKey,opticalScale:'2',scaleCap:'1.5'},style:{}}));
+  let scans=0;
+  context.document.querySelectorAll=()=>{scans++;return images;};
+  const pending=urls.map(url=>context.detectSpriteScale(url));
+  await tick();
+  instances[0].onload();instances[1].onload();
+  assert.equal(harness.writes,0);
+  events.pagehide();
+  assert.equal(harness.writes,1);
+  images[1].dataset.srcKey=urls[2];
+  assert.equal(frames.length,1);
+  frames.shift()();
+  assert.equal(scans,1);
+  assert.equal(images[0].style.transform,'translate(0px,0px) scale(1.5)');
+  assert.equal(images[4].style.transform,images[0].style.transform);
+  assert.equal(images[1].style.transform,undefined);
+  instances[2].fail();instances[3].fail();
+  await Promise.all(pending);
+  assert.equal(harness.writes,2);
+  assert.equal(Object.keys(JSON.parse(storage.get('pogoSpriteScales_v4'))).length,4);
+});
 
 test('PERF-02 markup creation performs zero probes and loaded sprites share bounded work',async()=>{
   const sprite=between('function spriteImg','// ── SESSION PERSISTENCE');
@@ -153,7 +183,7 @@ test('PERF-02 keeps cached sprite sizing and avoids blocked Pokémon Database si
   const other=vm.runInContext("detectSpriteScale('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/731.png')",context);
   await tick();
   assert.equal(instances.length,1);
-  assert.match(instances[0]._src,/^https:\/\/images\.weserv\.nl\/\?url=raw\.githubusercontent\.com%2F/);
+  assert.equal(instances[0]._src,'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/731.png');
   instances[0].fail();
   await other;
 });
