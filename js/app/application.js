@@ -10310,7 +10310,14 @@ async function loadReviewedBackgroundCatalogue(){
 }
 let backgroundOwnerRuntime=null,backgroundRuntimeLoading=null;
 function backgroundSession(){return{uid:auth?.currentUser?.uid||'',generation:_sessionTransientGeneration};}
-function backgroundEligible(record){const source=accountSyncCatalogEntryForId(record.catalogId);if(!source)return false;const category=maxTypeForEntry(source,'wishlist')||'wishlist';return productShareBackgroundChoices({...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender}).some(choice=>choice.id===record.backgroundId);}
+function backgroundEligible(record,targetId=undefined){
+  const source=accountSyncCatalogEntryForId(record.catalogId);
+  if(!source)return false;
+  const category=maxTypeForEntry(source,'wishlist')||'wishlist';
+  return productShareBackgroundChoices({
+    ...source,catalogId:record.catalogId,category,isBackgroundV2:true,shiny:record.shiny,gender:record.gender
+  },undefined,targetId).some(choice=>choice.id===record.backgroundId);
+}
 async function ensureBackgroundOwnerRuntime(){
   if(BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();
   if(!BACKGROUND_ROLLOUT.enabled||!backgroundCatalogueReady()||!auth?.currentUser?.uid||!db)return null;
@@ -10612,7 +10619,8 @@ function backgroundPublicDeclarations(rows){return publicSharePublicationDomain.
 async function resolveBackgroundConsumerResult(result){if(!result?.ok||result.value?.version!==3)return result;try{const snapshot=result.value,rows=await resolveBackgroundPublicRows(snapshot),declarations=[...(snapshot.declarations||[]),...backgroundPublicDeclarations(rows)],projection=publicSharePublicationDomain.publicShareProjectionStatus({...snapshot,version:2,declarations,declarationCount:declarations.length},{username:snapshot.username});return projection.ok?{...result,value:projection.snapshot}:{ok:false,error:{code:'background-public/unsupported'}};}catch{return{ok:false,error:{code:'background-public/unavailable'}};}}
 async function resolveBackgroundPublicRows(snapshot){
  if(snapshot.version!==3)return[];if(!backgroundCatalogueReady()&&BACKGROUND_ROLLOUT.enabled)await loadReviewedBackgroundCatalogue();if(!backgroundCatalogueReady())throw Error('background-catalogue-unavailable');
- const protocol=BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:backgroundEligible});
+ // The public reader validates parsed JSON rows with a single requested ID.
+ const protocol=BackgroundProtocol.createProtocol({token:snapshot.backgroundRef,db:()=>{throw Error('read-only');},isEligible:record=>backgroundEligible(record,record.backgroundId)});
  return BackgroundEditorAdapter.readV3({snapshot,validateEntries:protocol.validate,readPublic:async path=>{const s=await get(ref(db,path));return s.val();}});
 }
 
@@ -10661,7 +10669,7 @@ function shareArtRecords(catalogId){
   }
   return lookup.recordsById.get(catalogId)||[];
 }
-function productShareBackgroundChoices(entry,index){
+function productShareBackgroundChoices(entry,index,targetId=undefined){
   if(!backgroundCatalogueReady())return[];
   const lane=entry.category||entry.type;
   let catalogId=entry.catalogId||entry.ref?.catalogId||'';
@@ -10687,8 +10695,12 @@ function productShareBackgroundChoices(entry,index){
   const gender=entry.gender||'';
   const records=index?index.recordsById.get(catalogId)||[]:
     entry.isBackgroundV2===true?shareArtRecords(catalogId):backgroundExportCatalog.records;
-  return records.filter(record=>{const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
-    (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');});
+  return records.filter(record=>{
+    if(typeof targetId==='string'&&record.id!==targetId)return false;
+    const binding=BackgroundEditorAdapter.intrinsicBinding(record.catalogId);
+    return (record.catalogId===catalogId||binding?.baseCatalogId===catalogId)&&(!binding?.artGender||!gender||binding.artGender===gender)&&record.category===lane&&record.shiny===!!entry.shiny&&
+      (!record.gender||record.gender===gender)&&/^assets\/backgrounds\/[a-zA-Z0-9._/-]+$/.test(record.url)&&!record.url.includes('..');
+  });
 }
 function selectProductShareBackground(index,value){
   const entry=productShareSnapshot[index];if(!entry)return;
