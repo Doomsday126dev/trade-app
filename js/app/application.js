@@ -512,7 +512,8 @@ function openSpecialOrder(restored=null){
   if(document.getElementById('special-order'))return false;
   if(!restored&&deferListEdit(document.querySelector('#combined-list .order-open'),()=>openSpecialOrder()))return true;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
-  const initial=specialOrderSnapshot(),groups=combinedGroups().filter(g=>priorityValueDomain.isSpecialTradeWant(g[0]));
+  let initial=specialOrderSnapshot();
+  const groups=combinedGroups().filter(g=>priorityValueDomain.isSpecialTradeWant(g[0]));
   const byItem=new Map(groups.map(g=>[g[0],g]));
   let items=priorityValueDomain.orderSpecial([...byItem.keys()]),selected=-1,busy=false;
   const opener=document.querySelector('#combined-list .order-open')||document.getElementById('wants-add-name');
@@ -736,6 +737,7 @@ function openSpecialOrder(restored=null){
                 status.textContent=i18nCore.t('order.failed');renderBackgroundRecovery();
               }
             };
+            initial=null;
           }
           renderBackgroundRecovery();
         }

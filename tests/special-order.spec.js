@@ -120,3 +120,58 @@ for(const failure of ['none','offline','lost-ack'])test('mixed order reopens on 
    expect(await other.locator('#special-order .rank-grid button').evaluateAll(nodes=>nodes.map(node=>node.lastElementChild.previousElementSibling.textContent+node.lastElementChild.textContent))).toEqual(expected);
  }finally{await other.close();}
 });
+
+test('Retry releases the opening snapshot but preserves the exact durable order after another failure',async({page,browserName})=>{
+ const {install}=require('./helpers/want-editor-application.cjs');
+ const {enableLocalBackgrounds}=require('./helpers/background-local.cjs');
+ await install(page,null,{backgroundRollout:false});
+ await enableLocalBackgrounds(page);
+ await page.evaluate(async()=>{
+   const {catalogId}=accountSyncCatalogIdentity('wishlist','Groudon');
+   await backgroundV2PrototypeAdapter.addMany(auth.currentUser.uid,['lc-go-fest-2026-chicago','lc-go-fest-2026-tokyo'].map(backgroundId=>({catalogId,backgroundId,shiny:false})));
+   renderMyList();
+ });
+ const cdp=browserName==='chromium'?await page.context().newCDPSession(page):null;
+ if(cdp)await page.evaluate(()=>{
+   // Strings cannot be weakly referenced. Box just the original value, preserving
+   // strict equality for both pre-save checks without retaining it in the test.
+   const snapshot=specialOrderSnapshot;
+   specialOrderSnapshot=()=>{
+     const value=snapshot(),opening=window.__openingOrder?.deref();
+     if(opening?.value===value)return opening;
+     const box={value};
+     window.__openingOrder??=new WeakRef(box);
+     return box;
+   };
+ });
+ const openingAlive=async()=>{
+   await cdp.send('HeapProfiler.collectGarbage');
+   return page.evaluate(()=>!!window.__openingOrder.deref());
+ };
+ const dialog=page.locator('#special-order');
+ await page.locator('#combined-list .order-open').click();
+ await dialog.locator('.rank-grid button').last().click();
+ await dialog.locator('[data-rank=first]').click();
+ if(cdp)expect(await openingAlive()).toBe(true);
+ await page.evaluate(()=>{__localBackgroundTransport.failWrites=true;});
+ await dialog.locator('.bsave').click();
+ const retry=dialog.getByRole('button',{name:'Retry sync'});
+ await expect(retry).toBeEnabled();
+ const pending=()=>page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot().pending);
+ const original=await pending();
+ expect(original.entries).toHaveLength(2);
+ if(cdp){
+   expect(await openingAlive()).toBe(false);
+   await cdp.detach();
+ }
+ await retry.click();
+ await expect(retry).toBeEnabled();
+ expect(await pending()).toEqual(original);
+ await page.evaluate(()=>{__localBackgroundTransport.failWrites=false;});
+ await retry.click();
+ await expect(dialog).toHaveCount(0);
+ const saved=await page.evaluate(()=>backgroundOwnerRuntime.repository.snapshot());
+ expect(saved.pending).toBeNull();
+ expect(saved.entries).toEqual(original.entries);
+ expect(saved.head).toBe(original.base+1);
+});
