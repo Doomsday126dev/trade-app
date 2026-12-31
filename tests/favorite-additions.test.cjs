@@ -3,6 +3,99 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 function load(){const window={crypto:webcrypto,btoa:v=>Buffer.from(v,'binary').toString('base64'),navigator:{onLine:true}};const context=vm.createContext({window,Uint8Array,unescape,encodeURIComponent,decodeURIComponent,queueMicrotask,structuredClone,console,setTimeout,clearTimeout,AbortController});for(const name of['js/domain/productLimits.js','js/domain/accountSyncModel.js','js/domain/accountSyncMerge.js','js/data/accountSyncController.js','js/testing/accountSyncHarness.js','js/data/favoriteAdditions.js','js/services/favoriteResolverClient.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),context);return window;}
 async function fixture({resolver:provided,online=true,state}={}){const w=load(),h=w.PogoTesting.accountSyncHarness.createMultiDeviceHarness(),device=h.createDevice('one',{online,...(state?{state}:{})});await device.start();let current=true,calls=[];const resolver=provided||{resolve:async handles=>{calls.push([...handles]);return handles.map(handle=>({handle,status:'resolved',targetUid:'uid-'+handle,canonicalHandle:handle}));}};const additions=w.PogoData.favoriteAdditions.createFavoriteAdditions({ownerUid:h.ownerUid,journal:device.journal,controller:device.controller,resolver,sessionCurrent:()=>current,now:h.clock});return{w,h,device,resolver,additions,calls,switchAccount(){current=false;additions.close();}};}
 const last=(value,handle)=>[...value.rows].reverse().find(row=>row.handle===handle);
+test('admission uses the active favorites after the operation read, including reservations',async t=>{
+ const f=await fixture({online:false}),{controller,journal}=f.device;
+ t.after(()=>controller.deactivate());
+ for(let i=0;i<99;i++){
+  const result=await controller.ensureFavorite({targetUid:'uid-'+i,displayName:'User'+i});
+  assert.equal(result.ok,true);
+ }
+ let change;
+ const additions=f.w.PogoData.favoriteAdditions.createFavoriteAdditions({
+  ownerUid:f.h.ownerUid,controller,resolver:f.resolver,sessionCurrent:()=>true,now:f.h.clock,
+  journal:{...journal,async listOperations(options){
+   const update=change;change=null;
+   if(update)await update();
+   return journal.listOperations(options);
+  }}
+ });
+ await assert.rejects(additions.ensure(['Target','Target']),e=>e.code==='favorite/request-invalid');
+ change=()=>controller.ensureFavorite({targetUid:'uid-Extra',displayName:'Extra'});
+ await assert.rejects(additions.ensure(['Target']),e=>e.code==='favorite/capacity-exceeded');
+ assert.equal(controller.activeEntities('favorite').length,100);
+ assert.equal(f.calls.length,0);assert.equal((await additions.snapshot()).rows.length,0);
+ change=()=>controller.deleteEntity({entityType:'favorite',entityId:'uid-Extra'});
+ const added=await additions.ensure(['Target']);
+ assert.equal(last(added,'Target').state,'pending');assert.equal(added.activeCount,100);
+ assert.deepEqual(f.calls,[['Target']]);
+ await controller.deleteEntity({entityType:'favorite',entityId:'uid-Target'});
+ const id='op_1234567890123456';
+ await journal.setMeta('favorite-add-intent-v1:'+id,{ownerUid:f.h.ownerUid,operationId:id,version:1,handle:'Reserved',targetUid:'uid-Reserved',state:'ready',expectedGeneration:0,createdAt:1});
+ assert.equal((await additions.snapshot()).remaining,0);
+ await assert.rejects(additions.ensure(['Other']),e=>e.code==='favorite/capacity-exceeded');
+ assert.deepEqual(f.calls,[['Target']]);
+});
+async function checkSharedAdmission(t,{reserve,arrival}){
+ const f=await fixture(),{h,device}=f;
+ t.after(()=>device.controller.deactivate());
+ for(let i=0;i<100;i++){
+  const result=await device.controller.ensureFavorite({targetUid:'uid-'+i,displayName:'User'+i});
+  assert.equal(result.ok,true);
+  await h.settle();
+ }
+ const journal=device.journal;
+ assert.equal((await journal.listOperations({statuses:['acknowledged']})).length,100);
+ await device.setOnline(false);
+ const other=h.createDevice('other',{state:device.state,online:false});
+ await other.start();
+ t.after(()=>other.controller.deactivate());
+ const operationId='op_1234567890123456',createdAt=h.clock();
+ if(reserve)await journal.setMeta('favorite-add-intent-v1:'+operationId,{
+  ownerUid:h.ownerUid,operationId,version:1,handle:'Reserved',targetUid:'uid-Reserved',
+  state:'ready',expectedGeneration:0,createdAt
+ });
+ const remove=controller=>controller.deleteEntity({entityType:'favorite',entityId:'uid-99'});
+ let reads=0;
+ const additions=f.w.PogoData.favoriteAdditions.createFavoriteAdditions({
+  ownerUid:h.ownerUid,controller:device.controller,resolver:f.resolver,sessionCurrent:()=>true,now:h.clock,
+  journal:{...journal,async listOperations(options){
+   reads++;
+   if(reads===arrival){
+    assert.equal((await remove(other.controller)).ok,true);
+    const reserved=await other.controller.ensureFavorite({targetUid:'uid-Reserved',displayName:'Reserved',operationId,clientAt:createdAt});
+    assert.equal(reserved.ok,true);
+   }
+   if(reads===(reserve?2:1)){
+    assert.equal((await remove(device.controller)).ok,true);
+   }
+   return journal.listOperations(options);
+  }}
+ });
+ await assert.rejects(additions.ensure(['New']),e=>e.code==='favorite/capacity-exceeded');
+ assert.equal(reads,reserve?2:1);
+ assert.deepEqual(f.calls,[]);
+ const replay=h.createDevice('replay',{state:device.state,online:false});
+ await replay.start();
+ t.after(()=>replay.controller.deactivate());
+ assert.equal(replay.controller.activeEntities('favorite').length,100);
+ assert.equal(replay.controller.getEntity('favorite','uid-Reserved').deleted,false);
+ assert.equal(replay.controller.getEntity('favorite','uid-New'),null);
+}
+test('admission does not count the same removal twice across writers',async t=>{
+ await t.test('ready intent already pending at first read',t=>checkSharedAdmission(t,{reserve:true,arrival:1}));
+ await t.test('ready intent becomes pending during the second read',t=>checkSharedAdmission(t,{reserve:true,arrival:2}));
+ await t.test('pending add without an intent record',t=>checkSharedAdmission(t,{reserve:false,arrival:1}));
+});
+test('a pending add followed by a local delete permits a replacement',async t=>{
+ const {additions,device}=await fixture({online:false});
+ t.after(()=>device.controller.deactivate());
+ const handles=Array.from({length:100},(_,i)=>'User'+i);
+ assert.equal((await additions.ensure(handles)).activeCount,100);
+ assert.equal((await device.controller.deleteEntity({entityType:'favorite',entityId:'uid-User99'})).ok,true);
+ const result=await additions.ensure(['New']);
+ assert.equal(last(result,'New').state,'pending');
+ assert.equal(result.activeCount,100);
+});
 test('empty intent refresh skips operation history but subsequent intents and actions still require it',async()=>{
  const f=await fixture(),journal=f.device.journal,updates=[];
  const additions=f.w.PogoData.favoriteAdditions.createFavoriteAdditions({
