@@ -79,7 +79,12 @@
   }
   function canonicalJson(value){return JSON.stringify(stable(value));}
   function utf8Bytes(value){
-    const encoded=unescape(encodeURIComponent(String(value)));
+    const text=String(value);
+    // TextEncoder replaces lone surrogates. Keep the legacy URIError for those inputs.
+    if(text.length>=4096&&typeof global.TextEncoder==='function'&&typeof text.isWellFormed==='function'&&text.isWellFormed()){
+      return new global.TextEncoder().encode(text);
+    }
+    const encoded=unescape(encodeURIComponent(text));
     return Uint8Array.from(encoded,character=>character.charCodeAt(0));
   }
   function base64Url(value){

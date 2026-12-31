@@ -162,7 +162,7 @@
       }).finally(()=>{if(inflight.get(normalized.key)===pending)inflight.delete(normalized.key);});
       inflight.set(normalized.key,pending);return pending;
     }
-    async function readBatch(favorites,{force=false,onProgress,onlyKeys}={},retry=false){
+    async function readBatch(favorites,{force=false,onProgress,onlyKeys}={},retry=false,collect=true){
       const token=generation,roster=syncFavorites(favorites);
       const candidates=retry?roster.filter(item=>(!onlyKeys||onlyKeys.has(item.key))&&records.get(item.key)?.retryable):roster;
       let completed=0;
@@ -170,14 +170,18 @@
         requireCurrent(token);
         completed++;
         onProgress?.({completed,total:candidates.length,record});
-        return record;
+        // Display callers read the current cache. Don't keep evicted records
+        // alive in Promise.all while the last request is still pending.
+        if(collect)return record;
       })));
       requireCurrent(token);
+      if(!collect)return;
       // A roster edit can finish while this batch is waiting. Reading a
       // summary must never resync that earlier roster over the current one.
       return Object.freeze({records:Object.freeze(hydrated),summary:summary(roster)});
     }
     function hydrate(favorites=[],options){return readBatch(favorites,options);}
+    function hydrateForDisplay(favorites=[],options,retry=false){return readBatch(favorites,options,retry,false);}
     function retryUnavailable(favorites=[],options){return readBatch(favorites,options,true);}
     function summary(favorites=[]){
       const candidates=(favorites||[]).map(item=>({key:trainerKey(item.key||item.displayName),displayName:item.displayName,targetUid:normalizedText(item?.targetUid)}));
@@ -206,7 +210,7 @@
       return Object.freeze({active:!!activeIdentity,size:records.size,activeReads,queuedReads:queue.length,physicalReferences,physicalReferencesByKey,unresolvedPhysicalReads:activeEntries.size,readEpochs:new Map(readEpochs),records:new Map(records)});
     }
 
-    return Object.freeze({activate,syncFavorites,readFavorite,hydrate,retryUnavailable,summary,invalidate,reset,peek,hasPhysicalRead,snapshot});
+    return Object.freeze({activate,syncFavorites,readFavorite,hydrate,hydrateForDisplay,retryUnavailable,summary,invalidate,reset,peek,hasPhysicalRead,snapshot});
   }
 
   root.favoriteShareSessionCache=Object.freeze({DEFAULT_CONCURRENCY,DEFAULT_READ_DEADLINE_MS,DEFAULT_MAX_FAVORITES,retryableReadError,createFavoriteShareSessionCache});

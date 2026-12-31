@@ -311,6 +311,134 @@ test('same-UID clients with separate storage converge to the exact canonical org
   assert.deepEqual(Array.from(otherAccount.read().favorites,item=>item.displayName),['PrivateToB']);
 });
 
+test('canonical projection preserves the first archive and reads fresh snapshots on repeat writes',()=>{
+  const storage=memoryStorage(),value=store({storage});
+  const favorites=[{displayName:'Alpha'},{displayName:'Beta'}];
+  const history=value.read();
+  history.favorites=favorites;
+  history.snapshots={alpha:{seenAt:1,snapshot:{text:'first'}},beta:{seenAt:2,snapshot:{text:'second'}}};
+  const original=JSON.stringify(history,null,2);
+  storage.setItem(value.key,original);
+  value.replaceSyncedOrganization({favorites});
+  history.snapshots.alpha.snapshot.text='changed';
+  storage.setItem(value.key,JSON.stringify(history));
+  const {state}=value.replaceSyncedOrganization({favorites:favorites.slice(0,1)});
+  assert.equal(state.snapshots.alpha.snapshot.text,'changed');
+  assert.equal(state.snapshots.beta,undefined);
+  assert.equal(storage.getItem(value.retainedKey),original);
+  const saved=storage.getItem(value.key);
+  storage.setItem=()=>{throw new Error('quota exceeded');};
+  assert.throws(()=>value.replaceSyncedOrganization({favorites}),/quota exceeded/);
+  assert.equal(storage.getItem(value.key),saved);
+  assert.equal(storage.getItem(value.retainedKey),original);
+});
+
+test('canonical projection enforces UTF-8 snapshot and aggregate record limits',()=>{
+  const storage=memoryStorage(),value=store({storage});
+  const history=value.read();
+  const favorites=Array.from('abcde',displayName=>({displayName}));
+  history.favorites=favorites;
+  for(const delta of [-1,0,1]){
+    const text='青🐧';
+    const room=512*1024+delta-Buffer.byteLength(JSON.stringify({text:''}));
+    const snapshot={text:text.repeat(Math.floor(room/7))+'x'.repeat(room%7)};
+    history.snapshots={a:{seenAt:1,snapshot}};
+    storage.setItem(value.key,JSON.stringify(history));
+    const result=value.replaceSyncedOrganization({favorites});
+    assert.equal(Boolean(result.state.snapshots.a),delta<=0);
+
+    history.snapshots={};
+    for(const [index,key] of [...'abcd'].entries()){
+      const record={seenAt:5-index,targetUid:'青🐧',snapshot:{text:''}};
+      const target=512*1024+(key==='d'?delta:0);
+      record.snapshot.text='x'.repeat(target-Buffer.byteLength(JSON.stringify(record)));
+      history.snapshots[key]=record;
+    }
+    history.snapshots.e={seenAt:1,snapshot:{text:'small'}};
+    storage.setItem(value.key,JSON.stringify(history));
+    const {state}=value.replaceSyncedOrganization({favorites});
+    assert.deepEqual(Object.keys(state.snapshots),delta>0?['a','b','c','e']:['a','b','c','d']);
+  }
+});
+
+test('canonical projection rechecks payloads when a custom serializer changes their size',()=>{
+  const window={},storage=memoryStorage(),context=vm.createContext({window});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const value=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'TrainerA'}});
+  const favorites=[{displayName:'Alpha'}];
+  const history={...value.read(),favorites,snapshots:{alpha:{seenAt:1,snapshot:{text:'small'}}}};
+  storage.setItem(value.key,JSON.stringify(history));
+  vm.runInContext(`
+    const parse=JSON.parse;
+    JSON.parse=raw=>{
+      const history=parse(raw);
+      let calls=0;
+      history.snapshots.alpha.snapshot.toJSON=()=>({text:++calls===1?'small':'x'.repeat(512*1024)});
+      return history;
+    };
+  `,context);
+  assert.equal(value.replaceSyncedOrganization({favorites}).state.snapshots.alpha,undefined);
+});
+
+test('canonical projection detects serialization hooks installed during the storage read',()=>{
+  const window={},storage=memoryStorage(),context=vm.createContext({window});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const value=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'TrainerA'}});
+  const favorites=[{displayName:'Alpha'}];
+  const history={...value.read(),favorites,snapshots:{alpha:{seenAt:1,snapshot:{text:'small'}}}};
+  const original=JSON.stringify(history);
+  storage.setItem(value.key,original);
+  const getItem=storage.getItem;
+  let reads=0;
+  storage.getItem=key=>{
+    if(++reads===3)vm.runInContext(`
+      let calls=0;
+      Object.prototype.toJSON=function(){
+        return this.text==='small'&&++calls>1?{text:'x'.repeat(512*1024)}:this;
+      };
+    `,context);
+    return getItem(key);
+  };
+  const {state}=value.replaceSyncedOrganization({favorites});
+  assert.equal(state.snapshots.alpha,undefined);
+  assert.equal(JSON.parse(getItem(value.key)).snapshots.alpha,undefined);
+  assert.equal(getItem(value.retainedKey),original);
+});
+
+test('canonical projection discards sizes measured under a temporary serialization hook',()=>{
+  const window={},storage=memoryStorage(),context=vm.createContext({window});
+  for(const file of ['js/domain/productLimits.js','js/data/trainerHistoryStore.js']){
+    vm.runInContext(readFileSync(path.join(root,file),'utf8'),context);
+  }
+  const value=window.PogoData.trainerHistoryStore.createTrainerHistoryStore({storage,identity:{uid:'uid-a',username:'TrainerA'}});
+  const favorites=[{displayName:'Alpha'}];
+  const snapshots={alpha:{seenAt:1,snapshot:{text:'x'.repeat(512*1024)}}};
+  const original=JSON.stringify({...value.read(),favorites,snapshots});
+  storage.setItem(value.key,original);
+  const getItem=storage.getItem;
+  storage.getItem=key=>{
+    if(key===value.key&&getItem(value.retainedKey)!==null)vm.runInContext(`
+      Object.prototype.toJSON=function(){
+        return this.text?{text:'small'}:this;
+      };
+    `,context);
+    return getItem(key);
+  };
+  const tags={get tag_a(){
+    vm.runInContext('delete Object.prototype.toJSON',context);
+    return{label:'Friends'};
+  }};
+  const {state}=value.replaceSyncedOrganization({favorites,tags});
+  assert.equal(state.tags.tag_a.label,'Friends');
+  assert.equal(state.snapshots.alpha,undefined);
+  assert.equal(JSON.parse(getItem(value.key)).snapshots.alpha,undefined);
+  assert.equal(getItem(value.retainedKey),original);
+});
+
 test('installed web app launches the canonical scoped standalone shell',()=>{
   const manifest=JSON.parse(readFileSync(path.join(root,'manifest.json'),'utf8'));
   assert.equal(manifest.start_url,'./');

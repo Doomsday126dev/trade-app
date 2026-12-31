@@ -51,8 +51,8 @@
     }
     function serialize(task){const result=work.then(task);work=result.catch(()=>{});return result;}
     async function processRows(rows,{explicit=false}={}){
-      const operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
-      const retained=new Set(operations.map(record=>record.operationId));
+      let operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
+      let retained=new Set(operations.map(record=>record.operationId));
       const todo=[];
       for(const row of rows){
         if(retained.has(row.operationId)){const operation=operations.find(record=>record.operationId===row.operationId);if(!explicit&&operation?.status==='blocked'&&model.blockedRetryEligible(operation)){await controller.retry(row.operationId);current();}continue;}
@@ -61,6 +61,8 @@
         if(cancelled.has(row.handle)){row.state='cancelled';await save(row);continue;}
         row.state='resolving';row.code='';await save(row);todo.push(row);
       }
+      operations=null;
+      retained=null;
       await refresh();
       for(let offset=0;offset<todo.length;offset+=50){
         current();const batch=todo.slice(offset,offset+50).filter(row=>!cancelled.has(row.handle));if(!batch.length)continue;
@@ -92,8 +94,8 @@
     function ensure(handles){return serialize(async()=>{
       current();if(!Array.isArray(handles)||!handles.length||handles.length>CAPACITY||handles.some(handle=>!validHandle(handle))||new Set(handles).size!==handles.length)throw failure('favorite/request-invalid');
       const previous=await snapshot(),byHandle=new Map(previous.rows.map(row=>[row.handle,{...row}])),rows=[];
-      const operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
-      const operationById=new Map(operations.map(record=>[record.operationId,record]));
+      let operations=await journal.listOperations({statuses:['pending','sending','blocked','conflict','acknowledged']});current();
+      let operationById=new Map(operations.map(record=>[record.operationId,record]));
       const newHandles=handles.filter(handle=>!controller.activeEntities('favorite').some(entity=>entity.values.displayName===handle));
       if(newHandles.length>previous.remaining)throw failure('favorite/capacity-exceeded');
       for(const handle of handles){
@@ -117,6 +119,8 @@
         }
         rows.push(row);
       }
+      operations=null;
+      operationById=null;
       const result=await processRows(rows,{explicit:true});await prune();return result;
     });}
     function retry(handles){return serialize(async()=>{const rows=await read();return processRows(rows.filter(row=>!handles||handles.includes(row.handle)));});}
