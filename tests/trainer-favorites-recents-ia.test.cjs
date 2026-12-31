@@ -249,6 +249,7 @@ test('signed recipient tabs read fresh Favorite membership without loading saved
   let reads=0;
   const context={
     cur:'LocalTrainer',_activeShareView:null,_activeTradeMatch:null,shareBrowsing:null,
+    auth:{currentUser:{uid:'local-trainer'}},_sessionTransientGeneration:1,
     selectedTrainerRuntime:{username,publicData:{users:{[username]:{}}}},
     favoritePokemonBrowseDomain:window.PogoDomain.favoritePokemonBrowse,
     ensureTrainerHistoryStore:()=>({

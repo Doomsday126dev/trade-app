@@ -8216,6 +8216,21 @@ function resetTrainerGroups(){
   document.querySelector('#trainer-group-results .prep-summary')?.release?.();
   document.getElementById('trainer-groups')?.replaceChildren();
 }
+function samePublishedDeclarations(rows,checked){
+  // Compare the plain rows already produced for the overview. Reading the raw
+  // declarations a second time could invoke accessors or miss a projection change.
+  if(!Array.isArray(rows)||!Array.isArray(checked)||rows.length!==checked.length)return false;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],prior=checked[i];
+    if(!row||!prior||row.intent!=='lf'||prior.intent!=='lf'||row.type!==prior.type||
+      typeof row.name!=='string'||typeof row.note!=='string'||typeof row.p!=='string'||
+      row.isBackgroundV2!==prior.isBackgroundV2||row.backgroundId!==prior.backgroundId||
+      row.name!==prior.name||row.p!==prior.p||row.note!==prior.note||row.mod!==prior.mod||
+      row.gender!==prior.gender||row.lucky!==prior.lucky||row.shiny!==prior.shiny||
+      row.xxl!==prior.xxl||row.xxs!==prior.xxs)return false;
+  }
+  return true;
+}
 function groupText(key,params){
   if(key==='memberCount'&&Number(params?.count)===1)return i18nCore.t('apri.oneTrainer');
   return i18nCore.t(`groups.${key}`,params);
@@ -8294,8 +8309,15 @@ function renderTrainerGroups(history){
     const startedAt=Date.now(),members=projectMembers(startedAt);
     const now=Date.now();
     // A backwards clock adjustment can revive an excluded share.
-    const model=tradeListComparisonDomain.groupWants(now<startedAt?projectMembers(now):members,{
-      now,membersOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
+    const projected=now<startedAt?projectMembers(now):members;
+    const comparable=projected.filter(member=>{
+      if(member.status!=='published'&&member.status!=='published_empty')return true;
+      const checked=state.snapshots[member.key]?.snapshot;
+      return !Array.isArray(member.listSnapshot?.declarations)||!Array.isArray(checked?.declarations)||
+        member.listSnapshot.updatedAt!==checked.updatedAt||!samePublishedDeclarations(member.entries,member.previous);
+    });
+    const model=tradeListComparisonDomain.groupWants(comparable,{
+      now,membersOnly:true,updateBadgeOnly:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier
     });
     for(const member of model.members){
       if(member.status==='available'&&member.changes?.updated&&!member.changes.first)updatedKeys.add(member.key);
@@ -18662,7 +18684,42 @@ function eventsSourceHtml(){
   return`<div class="events-source${stale?' is-stale':''}" role="status"><div>${stale?`<strong>${escHtml(i18nCore.t('events.staleFeed'))}</strong>`:''}<p class="events-checked">${escHtml(i18nCore.t(saved?'events.savedSchedule':'events.checked',{date}))}</p></div><button type="button" class="btn btn-secondary" data-event-action="retry" ${_eventLoadState==='refreshing'?'disabled':''}>${escHtml(i18nCore.t(_eventLoadState==='refreshing'?'events.refreshing':'events.refresh'))}</button></div>`;
 }
 function eventWantedIds(){
-  return new Set(cur?productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean):[]);
+  if(!cur)return new Set();
+  const data=allData,profile=data.users?.[cur],rows=profile?.intentDeclarations;
+  // Only a large, managed-only list can skip projection. Mixed sources,
+  // malformed cached rows and conflicting aliases need full reconciliation.
+  if(Array.isArray(rows)&&rows.length>=100&&!Array.isArray(profile.publicDeclarations)&&
+     (profile.specialTradeBoard?.lf==null||
+      Array.isArray(profile.specialTradeBoard.lf)&&!profile.specialTradeBoard.lf.length)&&
+     !backgroundV2PrototypeAdapter&&
+     !OWNED_MY_LIST_TYPES.some(type=>Object.keys(data[type]?.[cur]||{}).length)){
+    // Check cheap invariants first. A late malformed row must not cause
+    // a second list-sized round of catalog lookups during reconciliation.
+    const managedIds=()=>{
+      for(const row of rows){
+        if(!row||!Number.isSafeInteger(row.no)||row.no<0||row.deleted!==false||row.side!=='lf'||
+           typeof row.entityId!=='string'||typeof row.p!=='string'||typeof row.mod!=='string'||
+           typeof row.gender!=='string'||typeof row.note!=='string'||typeof row.backgroundId!=='string'||
+           !Number.isSafeInteger(row.qty)||typeof row.name!=='string'||typeof row.catalogId!=='string')return null;
+      }
+      const ids=new Set(),catalog=new Map();
+      for(const row of rows){
+        // As in productDeclarations, the catalog takes precedence over a
+        // missing (zero) or stale number. Fall back if neither supplies one.
+        const source=accountSyncCatalogEntryForName('wishlist',row.name);
+        const no=source?source.no:row.no;
+        if(!Number.isSafeInteger(no)||no<=0)return null;
+        const key=pokemonCatalogDomain.catalogKey(row.name);
+        if(catalog.has(key)&&catalog.get(key)!==no)return null;
+        catalog.set(key,no);
+        ids.add(no);
+      }
+      return ids;
+    };
+    const ids=managedIds();
+    if(ids)return ids;
+  }
+  return new Set(productDeclarations().entries.filter(entry=>entry.intent==='lf').map(entry=>Number(entry.no)).filter(Boolean));
 }
 function eventWantsHtml(event,getWantedIds){
   const ids=[...new Set((eventLabelsI18n.recurringParts(event)?.speciesIds||[]).map(Number))].filter(id=>getWantedIds().has(id));
