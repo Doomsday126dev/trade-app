@@ -93,7 +93,7 @@ function background206Contract(base){
   })});
 }
 function releaseContract(sha,marker,base){
-  if(!sha&&marker==='2026-12-31.206')return background206Contract(base);
+  if(!sha&&(marker==='2026-12-31.206'||marker==='2026-12-31.207'))return background206Contract(base);
   // Local builds share the same 35 reads. Pages requires an exact source and marker pair.
   if(!sha)return ['2026-12-17.195','2026-12-17.196','2026-12-17.197','2026-12-26.199','2026-12-26.200','2026-12-26.201','2026-12-29.202','2026-12-29.203','2026-12-30.204','2026-12-31.205'].includes(marker)?linkingContract(base):null;
   const expected=sha===linkingSource?'2026-12-17.195':sha===polishSource?'2026-12-17.196':sha===syncSource?'2026-12-17.197':sha===settingsSource?'2026-12-26.199':sha===editorSource?'2026-12-26.200':sha===journeysSource?'2026-12-26.201':sha===batchSource?'2026-12-29.202':sha===secondBatchSource?'2026-12-29.203':sha===thirdBatchSource?'2026-12-30.204':sha===fourthBatchSource?'2026-12-31.205':sha===fifthBatchSource?'2026-12-31.206':null;
