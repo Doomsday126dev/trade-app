@@ -186,4 +186,10 @@ test('PERF-02 keeps cached sprite sizing and avoids blocked Pokémon Database si
   assert.equal(instances[0]._src,'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/731.png');
   instances[0].fail();
   await other;
+  const external=context.detectSpriteScale(context.SPRITE_BASE+'731.png');
+  await tick();
+  assert.equal(instances.length,2);
+  assert.match(instances[1]._src,/^https:\/\/images\.weserv\.nl\/\?url=raw\.githubusercontent\.com%2F/);
+  instances[1].fail();
+  await external;
 });

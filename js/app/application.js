@@ -1948,7 +1948,11 @@ function refreshSavedWantPreferences(){
       !host.classList.contains('choosing');
   }
   if(unchanged){showSavedWant(input.value);renderWantContext();}
-  else renderCombinedPokemonSummary();
+  else{
+    // A stale saved preview must be rebuilt from the live catalog.
+    if(saved)wantsCatalogCache=null;
+    renderCombinedPokemonSummary();
+  }
   renderCombinedBackgroundBatch();
 }
 function refreshCombinedSize(){
