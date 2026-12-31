@@ -9753,8 +9753,15 @@ function showFavoriteSavedPrompt(username,{canonical=false}={}){
 }
 async function removeTrainerFavorite(username){
   const session=captureSettingsMutationSession();
-  const store=ensureTrainerHistoryStore();if(!store?.isFavorite(username)||!confirm(i18nCore.t('organizer.removeConfirm',{trainer:username})))return;
-  const favorite=store.favoriteFor(username),authority=favorite?.targetUid?await accountSyncMutationAuthority():await accountSyncFavoriteReviewAuthority();
+  const store=ensureTrainerHistoryStore();
+  const readFavorite=()=>{
+    const key=favoritePokemonBrowseDomain.trainerKey(username);
+    return store.readOrganization().favorites.find(item=>item.key===key);
+  };
+  if(!(store?.readOrganization?readFavorite():store?.isFavorite(username))||!confirm(i18nCore.t('organizer.removeConfirm',{trainer:username})))return;
+  // Confirmation can outlive the original binding. Read the current target again.
+  const favorite=store.readOrganization?readFavorite():store.favoriteFor(username);
+  const authority=favorite?.targetUid?await accountSyncMutationAuthority():await accountSyncFavoriteReviewAuthority();
   if(!session.current())return;
   if(authority.mode==='blocked'){toast(i18nCore.t('organizer.saveFailed'));return;}
   if(authority.mode==='canonical-review'?!accountSyncFavoriteReviewAuthorityCurrent(authority):!accountSyncAuthorityCurrent(authority)){toast(i18nCore.t('organizer.saveFailed'));return;}
@@ -9770,7 +9777,8 @@ async function removeTrainerFavorite(username){
     }
     const removed=store.toggleFavorite(username);if(!removed?.ok){toast(i18nCore.t('organizer.saveFailed'));return;}
   }
-  favoriteShareSessionCache?.syncFavorites(store.read().favorites);toast(i18nCore.t(authority.mode==='canonical'?favoritePersistenceKey({removed:true}):'trainer.favoriteRemoved'));renderFavoriteBrowseResults();renderTrainerQuickLists();if(_activeShareView?.username===username)renderShareView(username,_activeShareView.type);
+  favoriteShareSessionCache?.syncFavorites((store.readOrganization?.()??store.read()).favorites);
+  toast(i18nCore.t(authority.mode==='canonical'?favoritePersistenceKey({removed:true}):'trainer.favoriteRemoved'));renderFavoriteBrowseResults();renderTrainerQuickLists();if(_activeShareView?.username===username)renderShareView(username,_activeShareView.type);
 }
 function organizerMessage(code){return i18nCore.t(`organizer.${code}`);}
 async function trainerOrganizerChanged(){
