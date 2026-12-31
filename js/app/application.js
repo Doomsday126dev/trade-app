@@ -17510,11 +17510,37 @@ function avatarOptionEntries(){
   return entries;
 }
 function avatarEntryForCatalogId(catalogId){return avatarOptionEntries().find(entry=>entry.catalogId===catalogId)||null;}
-function avatarEntryForName(name){
+function avatarEntryForName(name,lookup){
   const norm=normalizeSpriteKey(name);
   if(!norm)return null;
   const resolved=pokemonCatalogDomain.resolveLegacyKey(name);
-  const direct=avatarOptionEntries().find(e=>(resolved&&e.catalogId===resolved.catalogId)||normalizeSpriteKey(e.displayName)===norm||normalizeSpriteKey(e.name)===norm||(e.legacyAliases||[]).some(alias=>normalizeSpriteKey(alias)===norm));
+  const rows=avatarOptionEntries();
+  if(lookup&&lookup.rows!==rows)Object.assign(lookup,{rows,scanned:0,index:null});
+  let direct;
+  if(lookup&&lookup.scanned>=2200){
+    // Only index a column batch after enough misses or late matches to
+    // outweigh building the maps. Keep the first match in display order.
+    if(!lookup.index){
+      const names=new Map(),ids=new Map();
+      for(const [i,e] of rows.entries()){
+        if(!ids.has(e.catalogId))ids.set(e.catalogId,i);
+        for(const label of [e.displayName,e.name,...(e.legacyAliases||[])]){
+          const key=normalizeSpriteKey(label);
+          if(!names.has(key))names.set(key,i);
+        }
+      }
+      lookup.index={names,ids};
+    }
+    const {names,ids}=lookup.index;
+    const idPosition=resolved?ids.get(resolved.catalogId):undefined;
+    const position=Math.min(names.get(norm)??Infinity,idPosition??Infinity);
+    if(position<rows.length)direct=rows[position];
+  }else{
+    direct=rows.find(e=>{
+      if(lookup)lookup.scanned++;
+      return (resolved&&e.catalogId===resolved.catalogId)||normalizeSpriteKey(e.displayName)===norm||normalizeSpriteKey(e.name)===norm||(e.legacyAliases||[]).some(alias=>normalizeSpriteKey(alias)===norm);
+    });
+  }
   if(direct)return direct;
   const legacy=spriteSourceIndex().get(norm)||null;
   return legacy?pokemonCatalogDomain.decorateCatalogEntry(legacy):null;
@@ -21242,12 +21268,12 @@ async function previewPreservedFavorites(candidateIds){
     segments.append(summary,mode);tools.append(segments,choose,find,priority);
     card.append(tools,roster,list);panel.append(card);
     const people=new Map(members.map(m=>[m.key,m])),avatars=new Map();
-    const avatar=m=>{
+    const avatar=(m,lookup)=>{
       if(!avatars.has(m.key)){
         const av=element('span',Array.from(m.displayName)[0].toUpperCase(),'compare-avatar');
         av.title=m.displayName;
         av.setAttribute('aria-hidden','true');
-        const entry=m.avatarPokemon&&avatarEntryForName(m.avatarPokemon);
+        const entry=m.avatarPokemon&&avatarEntryForName(m.avatarPokemon,lookup);
         if(entry?.no){
           av.innerHTML=_avatarImgHtml(entry.no,entry.name,entry.catalogId);
           // Let the trainer tooltip apply across the entire avatar.
@@ -21381,12 +21407,16 @@ async function previewPreservedFavorites(candidateIds){
         const scroll=element('div','','matrix-scroll'),table=element('table','','demand-matrix');
         table.setAttribute('aria-label',label('compare'));
         const header=table.createTHead().insertRow();header.append(element('th',i18nCore.t('wantEditor.pokemon')));
+        // Catalog rows can change between draws. Share lookup work only
+        // while building these headers synchronously.
+        // Small groups can finish before the index pays for its construction.
+        const avatarLookup=columns.length>=6?{}:undefined;
         for(const member of columns){
           const th=element('th',''),trainer=open(member),name=element('span','','matrix-name');
           th.scope='col';
           name.innerHTML=trainerNameHtml(member.displayName);
           trainer.title=member.displayName;
-          trainer.replaceChildren(avatar(member),name);
+          trainer.replaceChildren(avatar(member,avatarLookup),name);
           th.append(trainer);header.append(th);
         }
         scroll.tabIndex=0;
