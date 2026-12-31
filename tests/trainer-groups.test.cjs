@@ -2,6 +2,73 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const window={};vm.runInNewContext(fs.readFileSync('js/domain/tradeListComparison.js','utf8'),{window});
 const {groupWants}=window.PogoDomain.tradeListComparison,now=2000000000000;
 
+test('Favorite overview skips aggregation for identical declarations and retains the original comparison for changed and unsupported rows',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const host={
+    querySelectorAll:()=>[],contains:()=>false,setAttribute(){},
+    closest:()=>({classList:{toggle(){}},dataset:{}})
+  };
+  const favorite={displayName:'Alice',key:'alice',targetUid:'alice-id',tagIds:[]};
+  const state={owner:{uid:'uid',username:'Owner'},favorites:[favorite],tags:{},snapshots:{}};
+  const context=vm.createContext({
+    window:{},auth:{currentUser:{uid:'uid'}},cur:'Owner',trainerDiscoveryMode:'favorites',trainerGroupState:{id:''},
+    document:{getElementById:()=>host,querySelectorAll:()=>[]},ensureTrainerHistoryStore:()=>({read:()=>state}),
+    pokemonCatalogDomain:{catalogKey:String},
+    normalizeTradeQualifier:String,groupText:String,i18nCore:{formatNumber:String},escAttr:String,escHtml:String,
+    uiIconMarkup:()=>'',accountSyncProjectionReady:()=>true,renderTrainerGroupResults:()=>{},Date:{now:()=>now},
+    trainerPreferencesDomain:{MAX_TAG_LABEL_LENGTH:40}
+  });
+  for(const file of ['js/domain/publicSharePublication.js','js/domain/tradeListComparison.js']){
+    vm.runInContext(fs.readFileSync(file,'utf8'),context);
+  }
+  context.publicSharePublicationDomain=context.window.PogoDomain.publicSharePublication;
+  context.tradeListComparisonDomain=context.window.PogoDomain.tradeListComparison;
+  vm.runInContext(['samePublishedDeclarations','matchesCheckedListSnapshot','renderTrainerGroups'].map(appFunction).join('\n'),context);
+  const current=vm.runInContext(`({
+    declarations:publicSharePublicationDomain.publicDeclarations([{intent:'lf',category:'wishlist',name:'Pikachu',p:'H'}]),
+    updatedAt:1
+  })`,context);
+  const record={status:'published',targetUid:favorite.targetUid,fetchedAt:now,listSnapshot:current};
+  context.ensureFavoriteShareSessionCache=()=>({peek:()=>record});
+  context.saved=JSON.stringify(current);
+  state.snapshots.alice={targetUid:favorite.targetUid,snapshot:vm.runInContext('JSON.parse(saved)',context)};
+  let projections=0;
+  context.groupSnapshotEntries=(_,snapshot)=>{
+    projections++;
+    return snapshot.declarations.map(entry=>({...entry,type:entry.category}));
+  };
+  const original=context.tradeListComparisonDomain;
+  let grouped;
+  context.tradeListComparisonDomain={...original,groupWants(members,options){grouped=members.length;return original.groupWants(members,options);}};
+  const render=(expectedCalls,updated,expectedGrouped=1)=>{
+    projections=0;
+    context.renderTrainerGroups(state);
+    assert.equal(projections,expectedCalls);
+    assert.equal(grouped,expectedGrouped);
+    assert.equal(host.innerHTML.includes('class="group-update"'),updated);
+  };
+  render(2,false,0);
+  current.declarations[0].p='L';
+  render(2,true);
+  record.fetchedAt=now-300000;
+  render(2,true);
+  record.fetchedAt=now-300001;
+  render(0,false);
+  record.fetchedAt=now;
+  current.declarations[0].p='H';
+  record.targetUid='different-id';
+  render(0,false);
+  record.targetUid=favorite.targetUid;
+  // The projection owns its values. A second read of this accessor would
+  // return the checked name and hide the update.
+  let reads=0;
+  Object.defineProperty(current.declarations[0],'name',{enumerable:true,get:()=>++reads===1?'Eevee':'Pikachu'});
+  render(2,true);
+  assert.equal(reads,1);
+  Object.defineProperty(current.declarations[0],'name',{enumerable:true,get:()=> 'Eevee'});
+  render(2,true);
+});
+
 test('pending group review uses current bindings without projecting saved lists',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   const favorites=['Alice','Bob','Cora','Drew','Eve'].map(displayName=>({
@@ -40,6 +107,35 @@ test('pending group review uses current bindings without projecting saved lists'
 });
 const entry=(extra={})=>({intent:'lf',name:'Pikachu',type:'wishlist',p:'H',...extra});
 const member=(key,extra={})=>({key,displayName:key,status:'published',fetchedAt:now,updatedAt:now,entries:[entry()],...extra});
+test('overview updates agree with full comparisons on duplicates, ordering, flags and late edits',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const same=vm.runInNewContext('('+appFunction('samePublishedDeclarations')+')');
+  const before=Array.from({length:60},(_,i)=>entry({name:'Name '+i,note:'Original'}));
+  const compare=(current,previous,updated)=>{
+    const rows=[member('A',{entries:current,previous})],options={now,membersOnly:true};
+    const full=groupWants(rows,options).members[0].changes;
+    const badge=groupWants(rows,{...options,updateBadgeOnly:true}).members[0].changes;
+    assert.equal(full.updated,updated);
+    assert.equal(badge.updated,full.updated);
+    assert.equal(badge.first,full.first);
+    if(updated)assert.equal(same(current,previous),false);
+  };
+  assert.equal(same(before,before.map(row=>({...row}))),true);
+  compare(before,null,false);
+  compare(before,[],true);
+  compare([],before,true);
+  compare([...before].reverse(),before,false);
+  compare([...before,before[0]],before,false);
+  compare(before,[...before,entry({name:'Name 0',note:'Other'})],true);
+  compare([...before,entry({intent:'ft'})],before,false);
+  compare([entry({name:'PIKACHU'})],[entry()],false);
+  for(const change of [{name:'Eevee'},{note:'Changed'},{type:'gmax'},{p:'L'},{mod:'hat'},
+    {gender:'f'},{lucky:true},{shiny:true},{xxl:true},{xxs:true},{isBackgroundV2:true,backgroundId:'art'}]){
+    const current=before.slice();
+    current[59]={...current[59],...change};
+    compare(current,before,true);
+  }
+});
 test('group overview skips expired pairs and rechecks freshness across clock changes',()=>{
   const {appFunction}=require('./helpers/application-source.cjs');
   const favorite={key:'alice',displayName:'Alice',targetUid:'uid',tagIds:[]};

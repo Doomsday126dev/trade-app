@@ -103,6 +103,85 @@ test('Up next selects the first non-expired event in each supported category',()
   assert.deepEqual(Array.from(events.UP_NEXT_CATEGORIES),['spotlight_hour','max_monday','raid_day','community_day']);
 });
 
+test('featured event species use managed rows only when the projection is unambiguous',()=>{
+  const source=html.slice(html.indexOf('function eventWantedIds('),html.indexOf('function eventWantsHtml('));
+  const rows=Array.from({length:100},(_,index)=>({
+    side:'lf',deleted:false,entityId:String(index),name:'Species '+index,
+    catalogId:'species:'+index,no:index+1,p:'H',mod:'',gender:'',note:'',backgroundId:'',qty:1
+  }));
+  const profile={intentDeclarations:rows};
+  let projections=0;
+  const wanted=vm.runInNewContext(source+'\neventWantedIds',{
+    cur:'Owner',allData:{users:{Owner:profile}},OWNED_MY_LIST_TYPES:['wishlist'],
+    backgroundV2PrototypeAdapter:null,
+    accountSyncCatalogEntryForName:(_lane,name)=>({no:Number(name.split(' ')[1])+1}),
+    pokemonCatalogDomain:{catalogKey:name=>name==='Species 99'?'Species 0':name},
+    productDeclarations(){
+      projections++;
+      // The full projection stringifies managed keys and deduplicates aliases.
+      for(const row of rows)String(row.entityId);
+      return {entries:rows.slice(0,99).map(row=>({...row,intent:'lf'}))};
+    }
+  });
+  assert.deepEqual([...wanted()],rows.slice(0,99).map(row=>row.no));
+  assert.equal(projections,1);
+  rows[99]={...rows[0],entityId:'duplicate'};
+  assert.deepEqual([...wanted()],rows.slice(0,99).map(row=>row.no));
+  assert.equal(projections,1);
+  rows[50].entityId={toString:null};
+  assert.throws(wanted,TypeError);
+  assert.equal(projections,2);
+});
+
+test('a malformed managed row anywhere falls back before the first event catalog lookup',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const row={side:'lf',deleted:false,name:'Pikachu',catalogId:'species:25',no:25,
+    p:'H',mod:'',gender:'',note:'',backgroundId:'',qty:1};
+  const rows=Array.from({length:100},(_,i)=>({...row,entityId:String(i)}));
+  const profile={intentDeclarations:rows},data={users:{Owner:profile}};
+  let lookups=0,projections=0;
+  const context={
+    cur:'Owner',allData:data,OWNED_MY_LIST_TYPES:['wishlist'],backgroundV2PrototypeAdapter:null,
+    accountSyncCatalogEntryForName(){lookups++;return {no:25};},
+    pokemonCatalogDomain:{catalogKey:name=>name},
+    productDeclarations(){projections++;return {entries:[{intent:'lf',no:133},{intent:'ft',no:1}]};}
+  };
+  const wanted=vm.runInNewContext(appFunction('eventWantedIds')+'\neventWantedIds',context);
+  for(const i of [0,49,98,99]){
+    const original=rows[i];
+    rows[i]={...original,entityId:null,no:0};
+    assert.deepEqual([...wanted()],[133]);
+    assert.equal(lookups,0);
+    rows[i]=original;
+  }
+  for(const [obj,key,value] of [[profile,'publicDeclarations',[]],[profile,'specialTradeBoard',{lf:[row]}],
+    [data,'wishlist',{Owner:{Pikachu:'H'}}],[context,'backgroundV2PrototypeAdapter',{}]]){
+    const previous=obj[key];
+    obj[key]=value;
+    assert.deepEqual([...wanted()],[133]);
+    assert.equal(lookups,0);
+    if(previous===undefined)delete obj[key];else obj[key]=previous;
+  }
+  assert.equal(projections,8);
+  assert.deepEqual([...wanted()],[25]);
+  for(const i of [0,49,98,99]){
+    rows[i].no=0;
+    assert.deepEqual([...wanted()],[25]);
+    rows[i].no=25;
+  }
+  rows[98].no=133;
+  assert.deepEqual([...wanted()],[25]);
+  rows[98].name='Custom';
+  context.accountSyncCatalogEntryForName=(_type,name)=>name==='Custom'?null:{no:25};
+  assert.deepEqual([...wanted()],[25,133]);
+  assert.equal(projections,8);
+  rows[98].no=0;
+  assert.deepEqual([...wanted()],[133]);
+  assert.equal(projections,9);
+  context.cur='';
+  assert.deepEqual([...wanted()],[]);
+});
+
 test('calendar marks meaningful starts while selected-date filtering retains multi-day occupancy',()=>{
   const events=loadDomain(),now=Date.parse('2026-08-09T12:00:00Z');
   const fixture=[

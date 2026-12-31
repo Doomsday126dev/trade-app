@@ -66,7 +66,9 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
-const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205'||marker==='2026-12-31.206';
+const usesBackground206=marker==='2026-12-31.206'||marker==='2026-12-31.207';
+const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205'||usesBackground206;
+if(marker==='2026-12-31.207')assert.equal(requestedRuntimeSha,'','Apri .207 requires a separate exact source pin before deployment');
 if(marker==='2026-12-31.206'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'07ff52b651fba072df477268789cb92b6bc939a8');
 if(marker==='2026-12-31.205'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
 if(marker==='2026-12-30.204'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
@@ -433,7 +435,7 @@ test('conditional publication listener cannot become broad or outlive the write'
       assert.equal(listeners.length,1);
       assert.equal(listeners[0].handler,'ensureBackgroundOwnerRuntime');
       assert.equal(listeners[0].expression,"onValue(ref(db,'backgroundStores/'+token+'/head'),next,error)");
-      const expectedOwnerHash=marker==='2026-12-31.206'
+      const expectedOwnerHash=usesBackground206
         ? '6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006'
         : '019b745c04f32d93a641a92c3489a3133939548e79bd02ecd02594903fec1dd2';
       assert.equal(listeners[0].handlerHash,expectedOwnerHash);
@@ -917,7 +919,7 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   const expectedChanges=['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot'];
   // This fixture comes from the control checkout even when testing a rollback.
   const controlRelease=fs.readFileSync(path.join(dir,'js/domain/clientRelease.js'),'utf8');
-  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")){
+  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")||controlRelease.includes("const RELEASE_ID='2026-12-31.207';")){
     expectedChanges.push('ensureBackgroundOwnerRuntime','resolveBackgroundPublicRows');
   }
   assert.deepEqual([...changes].sort(),expectedChanges.sort());
@@ -1099,6 +1101,15 @@ test('Apri .201 through .205 preserve every .200 read site and refuse mismatched
   assert.deepEqual(inventory(fifthBatchSource),backgroundSites);
 });
 
+test('Apri .207 local checks preserve the .206 contract and reject the rollback SHA',()=>{
+  const {releaseContract,fifthBatchSource}=require('../scripts/lib/apri-195-reads.cjs');
+  const base=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194];
+  const rollback=releaseContract(fifthBatchSource,'2026-12-31.206',base);
+  assert.deepEqual(releaseContract('','2026-12-31.207',base),rollback);
+  assert.throws(()=>releaseContract(fifthBatchSource,'2026-12-31.207',base),/requires its exact release marker/);
+  assert.equal(releaseContract('d'.repeat(40),'2026-12-31.207',base),null);
+});
+
 test('Apri .206 pins only the two reviewed background handlers and retains .205 rollback',t=>{
   const {releaseContract,fourthBatchSource}=require('../scripts/lib/apri-195-reads.cjs');
   const base=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194];
@@ -1111,7 +1122,7 @@ test('Apri .206 pins only the two reviewed background handlers and retains .205 
     resolveBackgroundPublicRows:'d6e407619a7b92de3b37023c0ba6bd35d8d13ec5871879be30702f9cc765dce2'
   }});
   assert.throws(()=>releaseContract(fourthBatchSource,'2026-12-31.206',base),/requires its exact release marker/);
-  if(marker!=='2026-12-31.206')return;
+  if(!usesBackground206)return;
   const dir=fixture(t),file='js/app/application.js';
   const valid=check(dir);
   assert.equal(valid.status,0,valid.stderr);
