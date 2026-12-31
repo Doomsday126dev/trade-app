@@ -67,7 +67,7 @@ const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
 const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205'||marker==='2026-12-31.206';
-if(marker==='2026-12-31.206')assert.equal(requestedRuntimeSha,'','Unregistered .206 is local only');
+if(marker==='2026-12-31.206'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'07ff52b651fba072df477268789cb92b6bc939a8');
 if(marker==='2026-12-31.205'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
 if(marker==='2026-12-30.204'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
 if(marker==='2026-12-29.203'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
@@ -1057,7 +1057,8 @@ test('Apri .200 preserves every .199 read site and refuses older or mismatched r
 });
 
 test('Apri .201 through .205 preserve every .200 read site and refuse mismatched release IDs',t=>{
-  const {fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  const {fifthBatchSource,fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource}=require('../scripts/lib/apri-195-reads.cjs');
+  assert.equal(fifthBatchSource,'07ff52b651fba072df477268789cb92b6bc939a8');
   assert.equal(fourthBatchSource,'ce9f0ba2c7e5887d719522176a50a183f7998b0d');
   assert.equal(thirdBatchSource,'4b0ce15a10876e7198fd24f2482f636421a4edc4');
   assert.equal(secondBatchSource,'da7f3a1591e19f3fd805da3235cd0dc1f6f88b00');
@@ -1074,7 +1075,7 @@ test('Apri .201 through .205 preserve every .200 read site and refuse mismatched
     const sites=JSON.parse(exact.stdout).directReads;
     assert.equal(sites.length,35);
     assert.deepEqual(sites,JSON.parse(local.stdout).directReads);
-    for(const wrong of [fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
+    for(const wrong of [fifthBatchSource,fourthBatchSource,thirdBatchSource,secondBatchSource,batchSource,journeysSource,editorSource,settingsSource,syncSource,polishSource,linkingSource]){
       if(wrong===sha)continue;
       const result=check(dir,wrong);
       assert.notEqual(result.status,0);
@@ -1090,6 +1091,12 @@ test('Apri .201 through .205 preserve every .200 read site and refuse mismatched
   assert.deepEqual(inventory(secondBatchSource),rollbackSites);
   assert.deepEqual(inventory(thirdBatchSource),rollbackSites);
   assert.deepEqual(inventory(fourthBatchSource),rollbackSites);
+  const backgroundSites=rollbackSites.map(site=>{
+    if(site.handler==='ensureBackgroundOwnerRuntime')return {...site,handlerHash:'6ac99e50e12640c3df49afca18ff088d68f0e5367033b3b95813da57f0e80006'};
+    if(site.handler==='resolveBackgroundPublicRows')return {...site,handlerHash:'d6e407619a7b92de3b37023c0ba6bd35d8d13ec5871879be30702f9cc765dce2'};
+    return site;
+  });
+  assert.deepEqual(inventory(fifthBatchSource),backgroundSites);
 });
 
 test('Apri .206 pins only the two reviewed background handlers and retains .205 rollback',t=>{
