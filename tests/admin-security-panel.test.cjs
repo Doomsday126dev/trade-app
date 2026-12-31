@@ -83,7 +83,8 @@ test('tracked broad-read strings are confined to explicit historical or emulator
     'tests/firebase/database.rules.share-visibility.json'
   ]);
   const tracked=execFileSync('git',['ls-files'],{cwd:root,encoding:'utf8'}).trim().split('\n').filter(Boolean);
-  const containing=tracked.filter(file=>readFileSync(path.join(root,file),'utf8').includes(obsoleteRead));
+  // The ASCII literal has the same bytes in UTF-8, even inside binary files.
+  const containing=tracked.filter(file=>readFileSync(path.join(root,file)).includes(obsoleteRead));
   assert.deepEqual(containing.sort(),[...allowed].sort());
   assert.match(readFileSync(path.join(root,'docs/PILOT-MONITORING.md'),'utf8'),/ARCHIVED HISTORICAL RUNBOOK/);
   assert.match(readFileSync(path.join(root,'docs/PILOT-ROLLOUT.md'),'utf8'),/ARCHIVED HISTORICAL RUNBOOK/);
