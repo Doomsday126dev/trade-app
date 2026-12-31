@@ -139,6 +139,37 @@ test('actual repository/validator path distinguishes empty and every blocked sou
   expect(await page.evaluate(()=>_safeTransferController.snapshot().error.code)).toBe('partial_source');
 });
 
+test('closed language changes defer reads until reopening the current selection',async({page})=>{
+  await bootCandidate(page);
+  await establishFixture(page,{results:{
+    Ada:{ok:true,value:projection('Ada',[declaration('Pikachu')])},
+    Bert:{ok:true,value:projection('Bert',[declaration('Squirtle')])}
+  },group:false});
+  await openFromSettingsTools(page);await waitForPhase(page,'ready');
+  await page.locator('#stb-trainer-grid .stb-trainer-chip').filter({hasText:'Bert'}).click();
+  await waitForPhase(page,'ready');
+  expect(await page.evaluate(()=>_safeTransferController.snapshot().plan.protectedSpecies)).toEqual([25]);
+
+  const hidden=await page.evaluate(async value=>{
+    closeModal('safe-transfer-modal');
+    __safeTransportReads.length=0;
+    __safeResults.Ada={ok:true,value};
+    await changeInterfaceLocale('ja');
+    changePokemonGoSearchLocale('de');
+    return {phase:_safeTransferController.snapshot().phase,reads:__safeTransportReads};
+  },projection('Ada',[declaration('Eevee')]));
+  expect(hidden).toEqual({phase:'invalidated',reads:[]});
+
+  await page.evaluate(()=>openSafeTransferModal());
+  await waitForPhase(page,'ready');
+  const reopened=await page.evaluate(()=>{
+    const plan=_safeTransferController.snapshot().plan;
+    return {reads:__safeTransportReads,species:plan.protectedSpecies,locale:plan.gameLocale};
+  });
+  expect(reopened).toEqual({reads:['publicShares/Ada'],species:[133],locale:'de'});
+  await expect(page.locator('[data-safe-transfer-scope]')).toContainText('選択範囲');
+});
+
 test('actual language controls localize candidate UI while Pokémon GO command language remains independently selectable',async({page})=>{
   await bootCandidate(page);
   await establishFixture(page,{results:{Ada:{ok:true,value:projection('Ada',[declaration('Pikachu')])}},group:false});
