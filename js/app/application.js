@@ -10446,16 +10446,18 @@ async function changeBackgroundMode(action,runtime=backgroundOwnerRuntime){
   runtime.busy=true;
   renderBackgroundRecovery();
   try{
-    const state=runtime.repository.snapshot();
+    let state=runtime.repository.snapshot();
     if(state.pending)throw Error('pending-intent');
     const path='backgroundStores/'+runtime.token;
     if(action==='exit'&&state.entries.length)throw Error('requests-remain');
+    if(action!=='resume')state=null;
     if(unpublish){runtime.unpublishing=true;shareWithdrawalEpoch++;}
     if(action==='pause'||action==='exit'){
       await write(path+'/mode','maintenance');
       runtime.paused=true;
     }else if(action==='resume'){
       const result=await runtime.protocol.resume(state.head,state.entries);
+      state=null;
       check();
       if(result.status!==200)throw Error('resume-failed');
       await runtime.repository.hydrate();
