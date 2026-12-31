@@ -453,6 +453,7 @@ test('a shared link opens only a compact language picker, including after transl
     for(const [width,locale] of [[320,'en'],[390,'ja'],[430,'es'],[1440,'de']]){
       await page.setViewportSize({width,height:900});
       await page.locator('#share-language-trigger').click();await page.locator('#settings-language').selectOption(locale);await page.keyboard.press('Escape');
+      await expect(page.locator('html')).toHaveAttribute('lang',locale);
       for(const intent of ['lf']){
         await expect(page.locator('[data-public-share-action="intent"]')).toHaveCount(0);
         await expect(page.locator('.share-pcard')).toHaveCount(2);
