@@ -1179,6 +1179,7 @@ async function removeWantsGroups(keys,opener){
   let before=JSON.stringify(productDeclarations().entries);
   const backgrounds=[],mutations=[],seen=new Set();
   const current=()=>cur===owner&&auth?.currentUser?.uid===uid&&_sessionTransientGeneration===generation;
+  let byId;
   const status=document.getElementById('wants-removal-status');
   const tell=key=>{if(current()){status.hidden=false;status.textContent=i18nCore.t(key,{count:groups.length});}};
   wantsRemovalBusy=true;tell('removal.working');
@@ -1187,7 +1188,14 @@ async function removeWantsGroups(keys,opener){
     for(const group of groups)for(const entry of group){
       if(entry.isBackgroundV2){if(!backgrounds.some(item=>item.key===entry.key))backgrounds.push({key:entry.key,revision:entry.revision});continue;}
       for(const source of [entry,...entry.aliases||[]]){
-        const entity=combinedSourceEntity(source);
+        if(groups.length>=512&&source.ref?.managed&&byId===undefined){
+          byId=new Map();
+          for(const entity of accountSyncCanonicalEntities){
+            if(!entity||typeof entity.entityId!=='string'){byId=null;break;}
+            if(!entity.deleted&&!byId.has(entity.entityId))byId.set(entity.entityId,entity);
+          }
+        }
+        const entity=byId&&source.ref?.managed?byId.get(source.ref.entityId):combinedSourceEntity(source);
         if(!entity||entity.ownerUid!==uid)throw Error('source-changed');
         if(seen.has(entity.entityId))continue;seen.add(entity.entityId);
         mutations.push({kind:'delete',entityType:'tradeEntry',entityId:entity.entityId,expectedGeneration:entity.generation,expectedRevision:entity.revision});
