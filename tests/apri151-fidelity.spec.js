@@ -72,7 +72,11 @@ test('a late public summary cannot update another account session',async({page})
  await page.waitForFunction(()=>typeof window.__releasePublication==='function');await page.evaluate(()=>{auth={currentUser:{uid:'different-fixture-owner'}};cur='OtherFixture';resetFavoriteBrowseSession();__releasePublication();});await page.waitForTimeout(100);await expect(page.locator('.favorite-publication time')).toHaveCount(0);expect(await page.evaluate(()=>__trustedWrites.length)).toBe(0);
 });
 test('seven UID-bound Favorites survive six-second identity latency with serialized batched requests',async({page})=>{
+ // Drive the simulated resolver and the application's own deadlines together.
+ const start=new Date('2026-10-27T12:00:00Z');
+ await page.clock.install({time:start});
  await fixture(page);await page.setViewportSize({width:1440,height:1000});
+ await page.clock.pauseAt(new Date(start.getTime()+60_000));
  await page.evaluate(()=>{
   const store=ensureTrainerHistoryStore();store.clear();for(let i=0;i<7;i++)store.toggleFavorite('LatencyTrainer'+i,{targetUid:'latency-uid-'+i});
   window.__identityCalls=[];window.__identityActive=0;window.__identityMax=0;window.__publicationReads=[];window.__trustedWrites=[];
@@ -81,9 +85,37 @@ test('seven UID-bound Favorites survive six-second identity latency with seriali
   managedPublicShareRepository={read:async name=>{__publicationReads.push(name);return{ok:true,value:{version:1,username:name,profile:{},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.parse('2026-10-26T14:35:00Z')}};}};
   managedFavoriteAdditions={};favoriteShareSessionCache=null;favoriteIdentityResolverSession=null;switchTab('find');setTrainerDiscoveryMode('favorites');renderTrainerQuickLists();
  });
+ const batches=[2,2,2,1];
+ let completed=0;
+ for(const [index,size] of batches.entries()){
+  // The first request starts in an IntersectionObserver callback, outside the clock.
+  await expect.poll(()=>page.evaluate(()=>__identityActive)).toBe(1);
+  await page.clock.runFor(5_999);
+  const pending=await page.evaluate(()=>({
+   batches:__identityCalls.map(names=>names.length),active:__identityActive,reads:__publicationReads.length,
+   statuses:[...favoriteShareSessionCache.snapshot().records.values()].map(r=>r.status)
+  }));
+  expect(pending).toEqual({
+   batches:batches.slice(0,index+1),active:1,reads:completed,statuses:Array(completed).fill('published')
+  });
+  await page.clock.runFor(1);
+  completed+=size;
+  expect(await page.evaluate(()=>__publicationReads.length)).toBe(completed);
+ }
+ // Include the remainder of the original 35-second observation window.
+ await page.clock.runFor(11_000);
+ const evidence=await page.evaluate(()=>({
+  calls:__identityCalls,max:__identityMax,reads:__publicationReads,writes:__trustedWrites.length,
+  statuses:[...favoriteShareSessionCache.snapshot().records.values()].map(r=>r.status)
+ }));
+ const expected=Array.from({length:7},(_,i)=>'LatencyTrainer'+i);
+ expect(evidence.calls.map(names=>names.length)).toEqual(batches);
+ expect(evidence.calls.flat().sort()).toEqual(expected);
+ expect(evidence.max).toBe(1);
+ expect(evidence.reads.sort()).toEqual(expected);
+ expect(evidence.writes).toBe(0);
+ expect(evidence.statuses).toEqual(Array(7).fill('published'));
  await expect(page.locator('#favorite-trainers-list .favorite-publication time')).toHaveCount(7,{timeout:35000});
- const evidence=await page.evaluate(()=>({calls:__identityCalls.map(x=>x.length),max:__identityMax,reads:__publicationReads.length,writes:__trustedWrites.length,statuses:[...favoriteShareSessionCache.snapshot().records.values()].map(r=>r.status)}));
- expect(evidence.calls).toEqual([2,2,2,1]);expect(evidence.max).toBe(1);expect(evidence.reads).toBe(7);expect(evidence.writes).toBe(0);expect(evidence.statuses.every(s=>s==='published')).toBe(true);
 });
 test('transient cached metadata failure is visible and retried at most once on re-entry',async({page})=>{
  await fixture(page);await page.evaluate(()=>{const store=ensureTrainerHistoryStore();store.clear();store.toggleFavorite('RetryTrainer');window.__retryReads=0;managedPublicShareRepository={read:async name=>{__retryReads++;return __retryReads===1?{ok:false,error:{code:'network/offline'}}:{ok:true,value:{version:1,username:name,profile:{},lists:{wishlist:{Pikachu:'H'},dynamax:{},gmax:{},costumes:{}},publishedListTypes:['wishlist','dynamax','gmax','costumes'],updatedAt:Date.parse('2026-10-26T14:35:00Z')}};}};managedFavoriteAdditions={};favoriteShareSessionCache=null;switchTab('find');setTrainerDiscoveryMode('favorites');renderTrainerQuickLists();});
