@@ -41,7 +41,7 @@ jobs:
       pages: write
       id-token: write
     # Pin the reusable control workflow to Commit A's full immutable SHA.
-    uses: Doomsday126dev/trade-app/.github/workflows/pages-release-control.yml@9d1742ec980776492c606ffdd8533942f947e2d3
+    uses: Doomsday126dev/trade-app/.github/workflows/pages-release-control.yml@d6b9a6424ed008f1012a12b1b1411bb097947f3a
     with:
       runtime_source_sha: ${{ inputs.runtime_source_sha }}
       runtime_release_id: ${{ inputs.runtime_release_id }}
@@ -51,4 +51,4 @@ jobs:
       confirmation: ${{ inputs.confirmation }}
       control_selector_tag: ${{ github.ref_name }}
       dispatcher_sha: ${{ github.sha }}
-      control_workflow_sha: "9d1742ec980776492c606ffdd8533942f947e2d3"
+      control_workflow_sha: "d6b9a6424ed008f1012a12b1b1411bb097947f3a"
