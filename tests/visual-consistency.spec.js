@@ -74,7 +74,7 @@ test('compact cards wrap long localized labels beside selection and actions',asy
     expect(layout.row.width).toBeLessThanOrEqual(540);
     expect(layout.textRects.length).toBeGreaterThanOrEqual(2);
     expect(layout.whiteSpace).toBe('normal');expect(layout.overflow).toBe('visible');expect(layout.fontSize).toBe('14px');
-    expect(layout.sprite.width).toBe(42);expect(layout.targets).toHaveLength(2);
+    expect(layout.sprite.width).toBe(48);expect(layout.sprite.height).toBe(48);expect(layout.targets).toHaveLength(2);
     for(const target of layout.targets){expect(target.width).toBeGreaterThanOrEqual(40);expect(target.height).toBeGreaterThanOrEqual(44);}
     expect(layout.sprite.right).toBeLessThanOrEqual(layout.name.left+1);
     expect(layout.name.right).toBeLessThanOrEqual(layout.actions.left+1);
