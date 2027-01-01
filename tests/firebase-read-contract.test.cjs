@@ -66,7 +66,8 @@ const polishRuntime=marker==='2026-12-17.196';
 const syncRuntime=marker==='2026-12-17.197';
 const settingsRuntime=marker==='2026-12-26.199';
 const editorRuntime=marker==='2026-12-26.200';
-const usesBackground206=marker==='2026-12-31.206'||marker==='2026-12-31.207';
+const usesBackground206=marker==='2026-12-31.206'||marker==='2026-12-31.207'||marker==='2026-12-31.208';
+if(marker==='2026-12-31.208')assert.equal(requestedRuntimeSha,'','Apri .208 requires a separate exact source pin before deployment');
 const batchRuntime=marker==='2026-12-29.202'||marker==='2026-12-29.203'||marker==='2026-12-30.204'||marker==='2026-12-31.205'||usesBackground206;
 if(marker==='2026-12-31.207'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'fc2facecc94ee556f1317c755c468d06ff1c2cbe');
 if(marker==='2026-12-31.206'&&requestedRuntimeSha)assert.equal(requestedRuntimeSha,'07ff52b651fba072df477268789cb92b6bc939a8');
@@ -919,7 +920,7 @@ test('Apri .195 pins all 35 direct calls without accepting them as the .194 rele
   const expectedChanges=['decideMemberRequest','doLogin','loadPublicShareData','prepareDefaultCommunity','prepareNonDefaultCommunity','readGoogleAdmissionPolicy','readGoogleRequest','readOwnerShareVisibility','readPendingGoogleRequests','repairMemberAccount','resolveGoogleAccountBinding','runLoginHealthCheck','syncOwnAuthIndex','writeVerifiedLegacyPublicSnapshot'];
   // This fixture comes from the control checkout even when testing a rollback.
   const controlRelease=fs.readFileSync(path.join(dir,'js/domain/clientRelease.js'),'utf8');
-  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")||controlRelease.includes("const RELEASE_ID='2026-12-31.207';")){
+  if(controlRelease.includes("const RELEASE_ID='2026-12-31.206';")||controlRelease.includes("const RELEASE_ID='2026-12-31.207';")||controlRelease.includes("const RELEASE_ID='2026-12-31.208';")){
     expectedChanges.push('ensureBackgroundOwnerRuntime','resolveBackgroundPublicRows');
   }
   assert.deepEqual([...changes].sort(),expectedChanges.sort());
@@ -1101,6 +1102,15 @@ test('Apri .201 through .205 preserve every .200 read site and refuse mismatched
   });
   assert.deepEqual(inventory(fifthBatchSource),backgroundSites);
   assert.deepEqual(inventory(sixthBatchSource),backgroundSites);
+});
+
+test('Apri .208 local checks retain the .207 read contract and reject the rollback SHA',()=>{
+  const {releaseContract,sixthBatchSource}=require('../scripts/lib/apri-195-reads.cjs');
+  const base=window.PogoData.firebaseReadRegistry.SOURCE_CALL_CONTRACTS[release194];
+  const rollback=releaseContract(sixthBatchSource,'2026-12-31.207',base);
+  assert.deepEqual(releaseContract('','2026-12-31.208',base),rollback);
+  assert.throws(()=>releaseContract(sixthBatchSource,'2026-12-31.208',base),/requires its exact release marker/);
+  assert.equal(releaseContract('d'.repeat(40),'2026-12-31.208',base),null);
 });
 
 test('Apri .207 local checks preserve the .206 contract and reject the rollback SHA',()=>{

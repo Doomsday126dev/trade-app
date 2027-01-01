@@ -199,7 +199,7 @@ test('verified catalogue joins preserve artwork restrictions and do not qualify 
 // clean offline report can omit some of the archival rows or have stale pins.
 test('all reviewed runtime fingerprints still resolve, including rows absent from the current queue',()=>{
  const root=path.resolve(__dirname,'..');
- const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review,apri199RuntimeReview:account,apri200RuntimeReview:editor,apri201RuntimeReview:journeys}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
+ const {rows,provenance:{apri194RuntimeReview:prior,apri196RuntimeReview:review,apri199RuntimeReview:account,apri200RuntimeReview:editor,apri201RuntimeReview:journeys,apri208RuntimeReview:picker}}=JSON.parse(fs.readFileSync(path.join(root,'data/catalogue-sources/review-crosswalk.json')));
  const context=loadContext(root);
  const available=new Set(context.identities.all.map(item=>item.catalogId));
  const fingerprints=new Map();
@@ -229,7 +229,19 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(editor.candidateResolver,'e578c4e931a0e42eb25f73b703de4975e0576212fb1cfac6bb1c15158e1c344e');
  assert.equal(journeys.baseline,'e03bda1dbe292adc7efe1a16a3a7e67c241e05b0');
  assert.equal(journeys.priorResolver,editor.candidateResolver);
- assert.equal(context.resolverHash,journeys.candidateResolver);
+ assert.equal(journeys.candidateResolver,'cbabbc193135a45c5c1b283be2e8af6425cd97c85236632972b85d77ad404d81');
+ assert.equal(picker.baseline,'fc2facecc94ee556f1317c755c468d06ff1c2cbe');
+ assert.equal(picker.priorResolver,journeys.candidateResolver);
+ assert.equal(picker.candidateResolver,'a896e5681f1ed45d7637546c38e3a00afb35629c8f365833d0ce39e3ae786188');
+ assert.equal(context.resolverHash,picker.candidateResolver);
+ assert.equal(picker.priorObservationCount,rows.length);
+ assert.equal(picker.observationDigest,journeys.observationDigest);
+ assert.equal(picker.reviewedRowCount,checked);
+ assert.equal(picker.reviewedIdentities,fingerprints.size);
+ assert.equal(picker.allPickerIdentities,available.size);
+ assert.equal(picker.proofGroups,context.proofs.size);
+ assert.equal(picker.routeCases,available.size*6);
+ assert.equal(picker.routeDigest,journeys.routeDigest);
  assert.equal(journeys.priorObservationCount,rows.length);
  assert.equal(journeys.observationDigest,editor.observationDigest);
  assert.equal(journeys.reviewedRowCount,checked);
@@ -250,7 +262,7 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(account.reviewedIdentities,fingerprints.size);
  assert.equal(account.allPickerIdentities,available.size);
  assert.equal(account.proofGroups,context.proofs.size);
- // Reconstruct both earlier registers using today's proofs. A change in
+ // Reconstruct the earlier registers using today's proofs. A change in
  // artwork, variants or identity order must fail even if the queue is empty.
  const previousPins=resolverHash=>rows.filter(r=>r.catalogId).map(({catalogId})=>{
    const proofs=[...(context.proofs.get(catalogId)||[])].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
@@ -262,5 +274,7 @@ test('all reviewed runtime fingerprints still resolve, including rows absent fro
  assert.equal(hash(previousPins(account.candidateResolver)),editor.priorFingerprintDigest);
  assert.equal(journeys.priorFingerprintDigest,'d784398d90961aeceb68e688524008a30219d96fff22b5e3b70c864324a5dbee');
  assert.equal(hash(previousPins(editor.candidateResolver)),journeys.priorFingerprintDigest);
+ assert.equal(picker.priorFingerprintDigest,'f05ca0fc39d1f27382ae784c16959b963f15daa82abd309c5effb1eedd724aed');
+ assert.equal(hash(previousPins(journeys.candidateResolver)),picker.priorFingerprintDigest);
  assert.equal(hash(rows.map(({runtimeFingerprint,...observation})=>observation)),review.observationDigest);
 });

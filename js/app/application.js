@@ -512,7 +512,8 @@ function openSpecialOrder(restored=null){
   if(document.getElementById('special-order'))return false;
   if(!restored&&deferListEdit(document.querySelector('#combined-list .order-open'),()=>openSpecialOrder()))return true;
   const owner=cur,uid=auth?.currentUser?.uid,generation=_sessionTransientGeneration;
-  const initial=specialOrderSnapshot(),groups=combinedGroups().filter(g=>priorityValueDomain.isSpecialTradeWant(g[0]));
+  let initial=specialOrderSnapshot();
+  const groups=combinedGroups().filter(g=>priorityValueDomain.isSpecialTradeWant(g[0]));
   const byItem=new Map(groups.map(g=>[g[0],g]));
   let items=priorityValueDomain.orderSpecial([...byItem.keys()]),selected=-1,busy=false;
   const opener=document.querySelector('#combined-list .order-open')||document.getElementById('wants-add-name');
@@ -736,6 +737,7 @@ function openSpecialOrder(restored=null){
                 status.textContent=i18nCore.t('order.failed');renderBackgroundRecovery();
               }
             };
+            initial=null;
           }
           renderBackgroundRecovery();
         }
@@ -1369,7 +1371,7 @@ function selectCombinedGroup(index,selected,checkbox){
   // Keep its controls clear of either fixed navigation bar without moving focus.
   checkbox?.closest('.wants-row')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
 }
-let wantsPickerItems=[],wantsPickerLocale='';
+let wantsPickerItems=[],wantsCatalogCache=null;
 function showWantsPickerEmpty(input,show){
   const message=document.getElementById(input.id+'-empty');
   if(!message)return;
@@ -1384,6 +1386,7 @@ function closeWantsPicker(input){
 function renderWantsPicker(input){
   const list=document.getElementById(input.getAttribute('aria-controls'));if(!list||input.readOnly)return;
   const query=normalizeAcText(input.value);
+  wantsCatalog();
   // A fully entered reviewed costume is already an exact choice; keep its
   // requirements controls reachable. Partial/family queries still show aliases.
   if(costumeSpriteCatalogDomain.resolve({name:input.value})&&wantsPickerItems.some(item=>normalizeAcText(item.name)===query)){closeWantsPicker(input);return;}
@@ -1412,19 +1415,45 @@ function renderWantsPicker(input){
 }
 function chooseWantsPicker(input,index){
   const item=input._pickerRows?.[index];if(!item)return;
+  // The locale or eligibility may have changed since the options were drawn.
+  if(wantsCatalog().byName.get(item.name)!==item){renderWantsPicker(input);return;}
   input.value=item.name;closeWantsPicker(input);if(input.id==='combined-name'){refreshCombinedGenderOptions();finishCombinedPokemonChoice();}else if(input.id==='wants-add-name'){openWantsAddEditor(input);}else input.focus({preventScroll:true});
 }
-function prepareWantsCatalog(){
+function currentCatalogInputs(cache){
   const locale=i18nCore.getLocale();
-  if(wantsPickerLocale!==locale||!wantsPickerItems.length){
-    const items=new Map();
-    for(const entry of _specialAllItems()){
-      const prior=items.get(entry.name)||{...entry,search:''};
-      // Aliases help matching, but never become a second visible name.
-      prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
-    }
-    wantsPickerItems=[...items.values()];wantsPickerLocale=locale;
+  // Check the live catalog, including in-place edits, before reusing a choice.
+  // Only identity, eligibility and display fields feed the editor's rows.
+  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
+    pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
+  if(cache?.provider===listSource&&cache.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
+    cache.mythical.length===UNTRADEABLE_MYTHICAL_NAMES.size&&cache.mythical.every(name=>UNTRADEABLE_MYTHICAL_NAMES.has(name))&&
+    sources.every((rows,lane)=>{
+      const previous=cache.sources[lane];
+      return rows.length===previous.length&&rows.every((row,index)=>{
+        const saved=previous[index];
+        return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
+          row.displayName===saved.displayName&&row.dn===saved.dn&&row.gender===saved.gender&&row.maxType===saved.maxType;
+      });
+    }))return cache;
+  const snapshot=sources.map(rows=>rows.map(({name,no,speciesId,displayName,dn,gender,maxType})=>
+    ({name,no,speciesId,displayName,dn,gender,maxType})));
+  return{provider:listSource,locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot};
+}
+function wantsCatalog(){
+  const inputs=currentCatalogInputs(wantsCatalogCache?.inputs);
+  if(inputs===wantsCatalogCache?.inputs)return wantsCatalogCache;
+  const items=new Map();
+  for(const entry of _specialAllItems({editorOnly:true})){
+    const prior=items.get(entry.name)||{...entry,search:''};
+    // Aliases help matching, but never become a second visible name.
+    prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
   }
+  wantsPickerItems=[...items.values()];
+  wantsCatalogCache={inputs,byName:items};
+  return wantsCatalogCache;
+}
+function prepareWantsCatalog(){
+  wantsCatalog();
   for(const id of ['wants-add-name','combined-name']){
     const input=document.getElementById(id);if(!input)continue;
     if(id==='combined-name')input.setAttribute('aria-label',i18nCore.t('wantEditor.pokemon'));
@@ -1458,20 +1487,22 @@ function prepareWantsCatalog(){
 // Review states remain available to catalogue monitoring; uncertain availability is not a user-facing label.
 function catalogueVariantReleaseLabel(entry){return '';}
 
-function editorBackgroundOptions({name,shiny,gender}){
+function editorBackgroundOptions({name,shiny,gender},verified){
   const active=backgroundCatalogueReady()&&(backgroundV2PrototypeAdapter?.testOnly===true||(BACKGROUND_ROLLOUT.enabled&&!!auth?.currentUser?.uid));
   const catalog=active?accountSyncCatalogIdentity('wishlist',name):null;
-  const source=catalog?_nameToSpriteEntry(name):null,category=source?(maxTypeForEntry(source,'wishlist')||'wishlist'):'wishlist';
+  const source=catalog&&verified?.catalogId===catalog.catalogId&&!BackgroundEditorAdapter.intrinsicBindingForName(name)
+    ?verified:catalog?_nameToSpriteEntry(name):null;
+  const category=source?(maxTypeForEntry(source,'wishlist')||'wishlist'):'wishlist';
   const choices=catalog?productShareBackgroundChoices({name,catalogId:catalog.catalogId,category,shiny,gender}):[];
   return {active,catalog,choices};
 }
-function refreshCombinedBackgroundChoices(){
+function refreshCombinedBackgroundChoices(verified){
   const host=document.getElementById('combined-background-field'),select=document.getElementById('combined-background');
   if(!host||!select)return;
   const {active,catalog,choices}=editorBackgroundOptions({
     name:document.getElementById('combined-name').value,shiny:document.getElementById('combined-shiny').checked,
     gender:document.getElementById('combined-gender').value
-  });
+  },verified);
   const saved=combinedEditor?.entries?.[0];
   if(combinedEditor){
     if(combinedEditor.backgroundCatalogId!==catalog?.catalogId)combinedEditor.backgroundSelection=[];
@@ -1483,11 +1514,11 @@ function refreshCombinedBackgroundChoices(){
   select.innerHTML=`<option value="">${escHtml(i18nCore.t('share.noBackground'))}</option>`+choices.map(choice=>`<option value="${escAttr(valueFor(choice))}">${escHtml(choice.label)}${BackgroundEditorAdapter.intrinsicBinding(choice.catalogId)?' · '+escHtml(BackgroundEditorAdapter.intrinsicBinding(choice.catalogId).name):''}</option>`).join('');
   if(choices.some(choice=>valueFor(choice)===previous))select.value=previous;else select.value='';
   select.disabled=(BACKGROUND_ROLLOUT.enabled&&backgroundOwnerRuntime?.paused)||!!saved?.isBackgroundV2&&!choices.some(choice=>choice.id===saved.backgroundId&&choice.catalogId===saved.catalogId);
-  renderCombinedBackgroundHelp();
+  renderCombinedBackgroundHelp(verified);
 }
-function renderCombinedBackgroundHelp(){
+function renderCombinedBackgroundHelp(verified){
   const host=document.getElementById('combined-background-help');
-  if(!host)return;host.textContent=combinedEditor?.backgroundAddOrigin?i18nCore.t('backgroundBatch.existingUnchanged'):'';renderCombinedBackgroundBatch();renderCombinedPokemonSummary();
+  if(!host)return;host.textContent=combinedEditor?.backgroundAddOrigin?i18nCore.t('backgroundBatch.existingUnchanged'):'';renderCombinedBackgroundBatch();renderCombinedPokemonSummary(verified);
 }
 // The batch picker belongs to the signed-in editor, not the startup shell.
 // Create its controls and scoped styles once, only when the editor is opened.
@@ -1611,8 +1642,8 @@ function currentBatchIdentity(draft,select){
      preview.image!==art?.firstElementChild||art.style.backgroundImage)return null;
   const locale=i18nCore.getLocale();
   // A picker without the same locale snapshot needs its own refresh path.
-  if(typeof wantsPickerLocale==='undefined'||wantsPickerLocale!==locale)return null;
-  const entry=wantsPickerItems.find(item=>item.name===name);
+  if(wantsCatalogCache?.inputs.locale!==locale)return null;
+  const entry=wantsCatalog().byName.get(name);
   if(!entry?.no||entry.catalogId!==draft.backgroundCatalogId||maxPresentationType(entry)||
      draft.backgroundChoices.some(choice=>choice?.catalogId!==entry.catalogId||choice.shiny))return null;
   const source=DB.wishlist.find(item=>item.name===name)||LEGENDARY_AVATAR_ENTRIES.find(item=>item.name===name);
@@ -1661,13 +1692,35 @@ function selectCombinedBackgrounds(all){
   renderCombinedBackgroundBatch();
 }
 
-function refreshCombinedShinyAvailability(){
+function currentShinyChoice(name,box){
+  const draft=combinedEditor,entry=draft?.entries?.[0],input=document.getElementById('combined-name');
+  const field=document.getElementById('combined-name-field'),art=document.getElementById('combined-identity-art');
+  const preview=combinedArtwork.get(draft),locale=i18nCore.getLocale();
+  if(!entry||draft.entries.length!==1||entry.category!=='wishlist'||entry.isBackgroundV2||
+    draft.owner!==cur||draft.uid!==auth?.currentUser?.uid||draft.sessionGeneration!==_sessionTransientGeneration||
+    draft.saving||draft.backgroundBatch||draft.backgroundAddOrigin||!input.readOnly||entry.name!==name||
+    !field?.hidden||field.dataset.editing||document.getElementById('combined-background').value||
+    !preview?.image?.isConnected||preview.image!==art?.firstElementChild)return;
+  const row=DB.wishlist.find(item=>item.name===name);
+  const item=wantsCatalog().byName.get(name);
+  if(!row||!item||!isTradeableForWishlist(row)||!selectableSpriteEntry(row)||maxPresentationType(row)||
+    pokemonCatalogDomain.resolveLegacyKey(name)||row.no!==item.no||row.no!==entry.no||
+    item.catalogId!==pokemonCatalogDomain.decorateCatalogEntry(row).catalogId||entry.catalogId&&item.catalogId!==entry.catalogId||
+    item.dn!==pokemonDisplayName(row)||item.canonicalDn!==(row.displayName||row.name)||item.canonicalDn!==name||
+    item.gender!==(row.gender||''))return;
+  const gender=document.getElementById('combined-gender').value;
+  if(gender&&!combinedAllowedGenders(name).includes(gender))return;
+  // Only the shiny flag may differ from the last verified preview.
+  if(preview.key===JSON.stringify([row.no,item.catalogId,name,gender,item.dn,!box.checked,entry.category,locale]))return item;
+}
+function refreshCombinedShinyAvailability(toggled=false){
   const name=document.getElementById('combined-name').value,box=document.getElementById('combined-shiny'),hint=document.getElementById('combined-shiny-hint');
   const status=costumeSpriteCatalogDomain.resolve({name})?.shinyAvailability,blocked=status&&status!=='released';
   box.disabled=!!blocked&&!box.checked;
   hint.hidden=!blocked;hint.textContent=blocked?i18nCore.t(status==='needs-identification'?'costume.shinyYearRequired':'costume.shinyNotReleased'):'';
-  renderCombinedPokemonSummary();
-  refreshCombinedBackgroundChoices();
+  const verified=toggled&&!blocked&&currentShinyChoice(name,box);
+  renderCombinedPokemonSummary(verified);
+  refreshCombinedBackgroundChoices(verified);
 }
 function combinedAllowedGenders(name){
   const eligibility=window.PogoDomain.publicPokemonDex.variantStatus?.(name);if(eligibility)return eligibility.genders;
@@ -1773,10 +1826,10 @@ function editSavedWant(){
   if(preserveDraft)wantDecision.inform(i18nCore.t('addFlow.draftKept'));
 }
 const combinedArtwork=new WeakMap();
-function renderCombinedPokemonSummary(){
+function renderCombinedPokemonSummary(verified){
   const host=document.getElementById('combined-identity'),input=document.getElementById('combined-name'),field=document.getElementById('combined-name-field');
   if(!host||!input||!field)return;
-  let entry=_specialAllItems().find(entry=>entry.name===input.value)||combinedEditor?.entries?.[0];
+  let entry=verified||wantsCatalog().byName.get(input.value)||combinedEditor?.entries?.[0];
   // Use the same reviewed, local-only catalog slice as the picker. IDs
   // such as event locations are shared across many Pokémon and forms.
   const value=document.getElementById('combined-background').value;
@@ -1845,7 +1898,7 @@ function submitCombinedEditor(){
 }
 function finishCombinedPokemonChoice(){
   const field=document.getElementById('combined-name-field'),input=document.getElementById('combined-name');
-  if(!_specialAllItems().some(entry=>entry.name===input.value)){field.dataset.editing='true';renderCombinedPokemonSummary();return false;}
+  if(!wantsCatalog().byName.has(input.value)){field.dataset.editing='true';renderCombinedPokemonSummary();return false;}
   delete field.dataset.editing;closeWantsPicker(input);
   if(combinedEditor&&!combinedEditor.entries.length&&!combinedEditor.priorityChosen){
     const entry=_nameToSpriteEntry(input.value);
@@ -1905,7 +1958,11 @@ function refreshSavedWantPreferences(){
       !host.classList.contains('choosing');
   }
   if(unchanged){showSavedWant(input.value);renderWantContext();}
-  else renderCombinedPokemonSummary();
+  else{
+    // A stale saved preview must be rebuilt from the live catalog.
+    if(saved)wantsCatalogCache=null;
+    renderCombinedPokemonSummary();
+  }
   renderCombinedBackgroundBatch();
 }
 function refreshCombinedSize(){
@@ -2641,7 +2698,7 @@ async function saveCombinedEditor(remove=false){
   const sides=remove?[]:['lf'];
   if(!catalog)return fail('myList.selectPokemon');
   if(!sides.length&&!draft.entries.length)return fail('phase2.chooseSide');
-  if(!draft.entries.length&&!_specialAllItems().some(e=>e.name===name))return fail('myList.selectPokemon');
+  if(!draft.entries.length&&!wantsCatalog().byName.has(name))return fail('myList.selectPokemon');
   const changes={};for(const field of ['mod','note','gender'])changes[field]=document.getElementById('combined-'+field).value;
   for(const field of ['shiny','lucky','xxl','xxs'])changes[field]=document.getElementById('combined-'+field).checked;
   const costume=costumeSpriteCatalogDomain.resolve({name}),allowedGenders=combinedAllowedGenders(name);
@@ -3145,7 +3202,14 @@ function _trimScaleCache(){
   keys.sort((a,b)=>(spriteScaleCache[a]?.t||0)-(spriteScaleCache[b]?.t||0));
   for(let i=0;i<drop;i++)delete spriteScaleCache[keys[i]];
 }
+let scaleSaveTimer=null;
 function _saveScaleCache(){
+  if(scaleSaveTimer===null)scaleSaveTimer=setTimeout(_flushScaleCache,250);
+}
+function _flushScaleCache(){
+  if(scaleSaveTimer===null)return;
+  clearTimeout(scaleSaveTimer);
+  scaleSaveTimer=null;
   try{
     _trimScaleCache();
     localStorage.setItem(SPRITE_SCALE_CACHE_KEY,JSON.stringify(spriteScaleCache));
@@ -3158,6 +3222,8 @@ function _saveScaleCache(){
     }catch{}
   }
 }
+window.addEventListener('pagehide',_flushScaleCache);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)_flushScaleCache();});
 // Coarse default per source — used as fallback while detection runs (or fails on CORS).
 function spriteSourceScale(url){
   if(!url)return 1;
@@ -3181,6 +3247,7 @@ function _drainSpriteScaleQueue(){
       _scaleDetectInflight.delete(task.url);
       task.resolve(spriteScaleCache[task.url]);
       _drainSpriteScaleQueue();
+      if(!_scaleDetectActive)_flushScaleCache();
     });
   }
 }
@@ -3288,9 +3355,15 @@ function _spriteTransform(scale,cx,cy,offsetX=0,offsetY=0){
     transformOrigin:`${ox}% ${oy}%`
   };
 }
+const pendingSpriteScales=new Map();
 function _updateRenderedScale(url,entry){
+  if(!pendingSpriteScales.size)requestAnimationFrame(_applyRenderedScales);
+  pendingSpriteScales.set(url,entry);
+}
+function _applyRenderedScales(){
   document.querySelectorAll('img[data-src-key]').forEach(img=>{
-    if(img.dataset.srcKey===url){
+    const entry=pendingSpriteScales.get(img.dataset.srcKey);
+    if(entry){
       const cap=parseFloat(img.dataset.scaleCap||'');
       const rawScale=entry?.scale||1;
       const opticalScale=parseFloat(img.dataset.opticalScale||'1')||1;
@@ -3301,6 +3374,7 @@ function _updateRenderedScale(url,entry){
       img.style.transformOrigin=transformOrigin;
     }
   });
+  pendingSpriteScales.clear();
 }
 function effectiveSpriteScale(url){
   const cached=spriteScaleCache[url];
@@ -8379,6 +8453,46 @@ function groupSnapshotEntries(username,snapshot){
   for(const type of PUBLIC_SHARE_TYPES)source[type]={[username]:snapshot?.lists?.[type]||{}};
   return productDeclarations(username,source).entries.map(e=>priorityValueDomain.isSpecialTradeWant(e)?{...e,p:''}:e);
 }
+function trainerGroupInputs(){
+  const state=ensureTrainerHistoryStore()?.read();
+  return trainerGroupMembers(state).map(item=>{
+    const record=trainerGroupRecord(item);
+    const member={...item,...(record||{status:trainerGroupState.busy?'loading':'unavailable'})};
+    const baseline=state.snapshots[item.key];
+    const saved=baseline?.targetUid===(item.targetUid||'')?baseline.snapshot:null;
+    return{member,item,saved};
+  });
+}
+function trainerGroupModelFromInputs(inputs,scope){
+  const members=inputs.map(({member,item,saved})=>{
+    member.previous=saved?groupSnapshotEntries(item.displayName,saved):null;
+    return member;
+  });
+  return tradeListComparisonDomain.groupWants(members,{scope,skipUnavailableChanges:true,nameKey:pokemonCatalogDomain.catalogKey,normalizeQualifier:normalizeTradeQualifier});
+}
+function trainerGroupCopyMembers(){
+  // Keep the live membership and publication checks without comparing or
+  // aggregating wants. Quick Copy rebuilds the selected trainer's plan.
+  const nested=value=>value!==null&&typeof value==='object';
+  const inputs=trainerGroupInputs();
+  const needsProjection=inputs.some(({member,saved})=>{
+    // Saved history is size-checked, but can contain malformed declarations.
+    // Keep the original projection for unexpected shapes.
+    if(Array.isArray(saved?.declarations)){
+      if(saved.declarations.some(row=>!row||typeof row.name!=='string'||Object.values(row).some(nested)))return true;
+    }else if(Object.values(saved?.lists||{}).some(list=>Object.values(list||{}).some(nested)))return true;
+    return member.entries!=null&&(!Array.isArray(member.entries)||member.entries.some(row=>
+      !row||typeof row.name!=='string'||nested(row.mod)||nested(row.type)||nested(row.gender)||
+      nested(row.backgroundId)||nested(row.p)||nested(row.dn)||nested(row.no)));
+  });
+  if(needsProjection)return trainerGroupModelFromInputs(inputs,trainerGroupState.scope).members;
+  const members=inputs.map(({member})=>{
+    member.entries=[];
+    member.previous=null;
+    return member;
+  });
+  return tradeListComparisonDomain.groupWants(members,{skipUnavailableChanges:true}).members;
+}
 function groupChangeLabel(member){
   const changes=member.changes;if(!changes)return groupText(member.status);
   if(changes.first)return groupText('first');
@@ -10964,7 +11078,13 @@ async function requestProductShareImage(deliver){
       job.releaseSnapshot=()=>{snapshot=null;};
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
         JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
-      return renderProductShareImage(entries,owner,selections);
+      // A small selection can reuse artwork queued by the previous preview.
+      // Only the synchronous setup belongs to this job. Never accelerate
+      // background or Max requests as a side effect of an earlier sprite.
+      job.reuseQueuedArt=scope==='selected'&&entries.length<=CANVAS_IMAGE_CONCURRENCY&&canvasImageQueue.length>0&&
+        !selections.size&&entries.every(entry=>!entry.isBackgroundV2&&!maxPresentationType(entry));
+      try{return renderProductShareImage(entries,owner,selections);}
+      finally{delete job.reuseQueuedArt;}
     })();
   }
   if(!deliver)job.previewing=true;
@@ -11096,12 +11216,43 @@ function layoutProductShareImage(entries,measure,limit=8,owner=''){
   }
   return{width,height:y+4,padding,rows,nameFont,detailFont,heading,extra};
 }
+function createImageBackgroundLookup(){
+  let catalog,records,locale,index,inputs,lookups=0;
+  return entry=>{
+    if(entry.isBackgroundV2===true||!backgroundCatalogueReady())return productShareBackgroundChoices(entry);
+    const currentLocale=i18nCore.getLocale();
+    if(catalog!==backgroundExportCatalog||records!==backgroundExportCatalog.records||locale!==currentLocale){
+      catalog=backgroundExportCatalog;
+      records=catalog.records;
+      locale=currentLocale;
+      index=undefined;
+      lookups=0;
+    }
+    // The first choice stays on the original path. Repeated legacy lookups
+    // also rebuild the lane's name map, so they benefit sooner than exact IDs.
+    const legacy=!(entry.catalogId||entry.ref?.catalogId);
+    if(index===undefined&&++lookups>=(legacy?2:4)){
+      const supported=Array.isArray(records)&&Object.isFrozen(records)&&
+        Array.from(records).every(record=>record&&Object.isFrozen(record)&&
+          typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string');
+      index=supported?createShareBackgroundIndex():null;
+    }
+    if(legacy&&index){
+      // Foreground art can finish after another lookup has cached a lane.
+      const current=currentCatalogInputs(inputs);
+      if(current!==inputs)index.namesByLane.clear();
+      inputs=current;
+    }
+    return productShareBackgroundChoices(entry,index);
+  };
+}
 async function renderProductShareImage(entries,owner,selections=new Map(),{category='',style='cards'}={}){
   const canvas=document.createElement('canvas');
   const {width,height,padding,rows,nameFont,detailFont,heading,extra}=layoutProductShareImage(entries,canvas.getContext('2d'),style==='classic'?6:8,owner);
   // Preflight before fetching artwork. Scale down for mobile WebKit, never truncate.
   const scale=[2,1.5,1,.75].find(value=>Math.ceil(width*value)*Math.ceil(height*value)<=12000000&&Math.ceil(height*value)<=16384);
   if(!scale)throw new Error('export.imageTooLarge');
+  const choicesForImage=createImageBackgroundLookup();
   await Promise.all(rows.flatMap(row=>row.items.map(async item=>{
     const {entry}=item;
     const gender=entry.gender||PogoDomain.priorityValues.entryGender(entry.mod);
@@ -11110,7 +11261,7 @@ async function renderProductShareImage(entries,owner,selections=new Map(),{categ
     if(type)item.maxIcon=await loadCanvasImage(maxPresentationIcon(type));
     const selectedId=selections.get(productSelectionKey(entry))||(entry.isBackgroundV2?entry.backgroundId:'');
     if(selectedId){
-      const choice=productShareBackgroundChoices(entry).find(record=>record.id===selectedId);
+      const choice=choicesForImage(entry).find(record=>record.id===selectedId);
       item.background=choice&&await loadCanvasImage(choice.url);
       if(!item.background)throw new Error('export.imageBackgroundUnavailable');
     }
@@ -12090,7 +12241,7 @@ function loadCanvasImage(url){
   let complete;
   const pending=new Promise(resolve=>{complete=resolve;});
   canvasImageCache.set(url,pending);
-  canvasImageQueue.push(()=>{
+  const start=()=>{
     const img=new Image();
     let settled=false;
     const finish=value=>{
@@ -12104,19 +12255,49 @@ function loadCanvasImage(url){
     img.onload=()=>finish(img);
     img.onerror=()=>finish(null);
     try{img.src=url;}catch{finish(null);}
-  });
+  };
+  start.url=url;
+  canvasImageQueue.push(start);
   drainCanvasImageQueue();
   return pending;
 }
+function copyQueuedCanvasArt(url){
+  if(!/^assets\/sprites\/go\/[a-z0-9-]+\.png$/i.test(url)||!canvasImageQueue.some(start=>start.url===url))return null;
+  try{
+    const source=new URL(url,document.baseURI);
+    const img=document.querySelector(`#combined-list img[data-src-key="${url}"]`);
+    if(source.origin!==location.origin||!img?.complete||img.currentSrc!==source.href)return null;
+    const {naturalWidth:w,naturalHeight:h}=img;
+    if(!w||!h||w>256||h>256)return null;
+    // Snapshot before yielding. A row can be recycled while other items load.
+    // The renderer reads intrinsic dimensions even on this private canvas.
+    const copy=document.createElement('canvas');
+    copy.width=copy.naturalWidth=w;
+    copy.height=copy.naturalHeight=h;
+    copy.getContext('2d').drawImage(img,0,0);
+    if(!canvasImageHasVisiblePixels(copy,true))return null;
+    // Drawing the original avoids a second color conversion on WebKit.
+    // Never keep detached list rows alive waiting for the rest of the PNG.
+    if(typeof WeakRef==='function'){
+      copy.queuedImage=new WeakRef(img);
+      copy.queuedSrc=source.href;
+    }
+    return copy;
+  }catch{return null;}
+}
 // Load with cascading fallback — try each URL in order until one succeeds
 async function loadCanvasImageWithFallback(urls){
+  if(productShareImageJob?.reuseQueuedArt&&urls.length===1){
+    const copy=copyQueuedCanvasArt(urls[0]);
+    if(copy)return copy;
+  }
   for(const url of urls){
     const img=await loadCanvasImage(url);
     if(img&&canvasImageHasVisiblePixels(img))return img;
   }
   return null;
 }
-function canvasImageHasVisiblePixels(img){
+function canvasImageHasVisiblePixels(img,requireReadable=false){
   if(canvasImageUsableCache.has(img))return canvasImageUsableCache.get(img);
   if(!img?.naturalWidth||!img?.naturalHeight)return false;
   let ok=true;
@@ -12139,9 +12320,9 @@ function canvasImageHasVisiblePixels(img){
     // Treat those as failures so export falls through to the next sprite source.
     ok=visible>=8&&alphaTotal>=900;
   }catch{
-    // If the browser refuses pixel inspection, keep the image instead of
-    // accidentally rejecting all CORS-restricted fallbacks.
-    ok=true;
+    // Only a readable local copy can replace a pending load. Preserve the
+    // existing handling of CORS-restricted fallbacks from the image queue.
+    ok=!requireReadable;
   }
   canvasImageUsableCache.set(img,ok);
   return ok;
@@ -12162,7 +12343,9 @@ function drawImageContain(ctx,img,x,y,w,h){
   const targetW=w*0.92,targetH=h*0.92;
   const r=Math.min(targetW/box.sw,targetH/box.sh);
   const dw=box.sw*r,dh=box.sh*r;
-  ctx.drawImage(img,box.sx,box.sy,box.sw,box.sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  const original=img.queuedImage?.deref();
+  const source=original?.complete&&original.currentSrc===img.queuedSrc?original:img;
+  ctx.drawImage(source,box.sx,box.sy,box.sw,box.sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
 const imageTrimCache=new WeakMap();
 function imageTrimBox(img){
@@ -16639,7 +16822,7 @@ function _safeTransferUniverse(){
   const snapshot=sources.map(rows=>rows.map(row=>row&&({
     name:row.name,no:row.no,speciesId:row.speciesId,displayName:row.displayName,dn:row.dn,maxType:row.maxType
   })));
-  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe};
+  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe,catalog:null};
   return universe;
 }
 function _safeTransferScope(model=_safeTransferScopeModel(),selected=_safeTransferSelectedMembers(model)){
@@ -16697,7 +16880,10 @@ async function _safeTransferLoadSnapshot(request,context={}){
   return Object.freeze({contractVersion:safeTransferRestorationDomain.CONTRACT_VERSION,account:request.account,scope:request.scope,universe:request.universe,sources:Object.freeze(sources)});
 }
 function _safeTransferPlan(snapshot,request){
-  const catalog=safeTransferRestorationDomain.createCatalog(_safeTransferCatalogEntries());
+  // Check even alias-only edits that leave the species/version unchanged.
+  // Build the resolver after the reads, never on the path to starting them.
+  _safeTransferUniverse();
+  const catalog=safeTransferUniverseCache.catalog??=safeTransferRestorationDomain.createCatalog(_safeTransferCatalogEntries());
   return safeTransferRestorationDomain.commandPlan(safeTransferRestorationDomain.evaluate(snapshot,{catalog}),{syntax:pokemonGoSearchSyntaxDomain,locale:request.gameLocale});
 }
 function _ensureSafeTransferController(){
@@ -17445,11 +17631,37 @@ function avatarOptionEntries(){
   return entries;
 }
 function avatarEntryForCatalogId(catalogId){return avatarOptionEntries().find(entry=>entry.catalogId===catalogId)||null;}
-function avatarEntryForName(name){
+function avatarEntryForName(name,lookup){
   const norm=normalizeSpriteKey(name);
   if(!norm)return null;
   const resolved=pokemonCatalogDomain.resolveLegacyKey(name);
-  const direct=avatarOptionEntries().find(e=>(resolved&&e.catalogId===resolved.catalogId)||normalizeSpriteKey(e.displayName)===norm||normalizeSpriteKey(e.name)===norm||(e.legacyAliases||[]).some(alias=>normalizeSpriteKey(alias)===norm));
+  const rows=avatarOptionEntries();
+  if(lookup&&lookup.rows!==rows)Object.assign(lookup,{rows,scanned:0,index:null});
+  let direct;
+  if(lookup&&lookup.scanned>=2200){
+    // Only index a column batch after enough misses or late matches to
+    // outweigh building the maps. Keep the first match in display order.
+    if(!lookup.index){
+      const names=new Map(),ids=new Map();
+      for(const [i,e] of rows.entries()){
+        if(!ids.has(e.catalogId))ids.set(e.catalogId,i);
+        for(const label of [e.displayName,e.name,...(e.legacyAliases||[])]){
+          const key=normalizeSpriteKey(label);
+          if(!names.has(key))names.set(key,i);
+        }
+      }
+      lookup.index={names,ids};
+    }
+    const {names,ids}=lookup.index;
+    const idPosition=resolved?ids.get(resolved.catalogId):undefined;
+    const position=Math.min(names.get(norm)??Infinity,idPosition??Infinity);
+    if(position<rows.length)direct=rows[position];
+  }else{
+    direct=rows.find(e=>{
+      if(lookup)lookup.scanned++;
+      return (resolved&&e.catalogId===resolved.catalogId)||normalizeSpriteKey(e.displayName)===norm||normalizeSpriteKey(e.name)===norm||(e.legacyAliases||[]).some(alias=>normalizeSpriteKey(alias)===norm);
+    });
+  }
   if(direct)return direct;
   const legacy=spriteSourceIndex().get(norm)||null;
   return legacy?pokemonCatalogDomain.decorateCatalogEntry(legacy):null;
@@ -17750,7 +17962,7 @@ function selectableSpriteEntry(entry){
   if(context.unresolved)return false;
   return !reviewed.knownVariant||reviewed.status==='exact'&&reviewed.urls.length>0;
 }
-function _specialAllItems(){
+function _specialAllItems({editorOnly=false}={}){
   // Reuse the wishlist autocomplete pool (now includes legendaries via listSource)
   const seen=new Set();const out=[];
   ['wishlist','dynamax','gmax','costumes'].forEach(t=>{
@@ -17762,8 +17974,9 @@ function _specialAllItems(){
       if(!e?.name||seen.has(key))return;
       if(!selectableSpriteEntry(e))return;
       seen.add(key);
-      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,spriteUrl:entrySpriteUrl(e,e.name),catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
-      item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
+      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,spriteUrl:editorOnly?undefined:entrySpriteUrl(e,e.name),catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
+      // The editor builds its own search terms and renders only the chosen art.
+      if(!editorOnly)item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
       out.push(item);
     });
   });
@@ -21177,12 +21390,12 @@ async function previewPreservedFavorites(candidateIds){
     segments.append(summary,mode);tools.append(segments,choose,find,priority);
     card.append(tools,roster,list);panel.append(card);
     const people=new Map(members.map(m=>[m.key,m])),avatars=new Map();
-    const avatar=m=>{
+    const avatar=(m,lookup)=>{
       if(!avatars.has(m.key)){
         const av=element('span',Array.from(m.displayName)[0].toUpperCase(),'compare-avatar');
         av.title=m.displayName;
         av.setAttribute('aria-hidden','true');
-        const entry=m.avatarPokemon&&avatarEntryForName(m.avatarPokemon);
+        const entry=m.avatarPokemon&&avatarEntryForName(m.avatarPokemon,lookup);
         if(entry?.no){
           av.innerHTML=_avatarImgHtml(entry.no,entry.name,entry.catalogId);
           // Let the trainer tooltip apply across the entire avatar.
@@ -21316,12 +21529,16 @@ async function previewPreservedFavorites(candidateIds){
         const scroll=element('div','','matrix-scroll'),table=element('table','','demand-matrix');
         table.setAttribute('aria-label',label('compare'));
         const header=table.createTHead().insertRow();header.append(element('th',i18nCore.t('wantEditor.pokemon')));
+        // Catalog rows can change between draws. Share lookup work only
+        // while building these headers synchronously.
+        // Small groups can finish before the index pays for its construction.
+        const avatarLookup=columns.length>=6?{}:undefined;
         for(const member of columns){
           const th=element('th',''),trainer=open(member),name=element('span','','matrix-name');
           th.scope='col';
           name.innerHTML=trainerNameHtml(member.displayName);
           trainer.title=member.displayName;
-          trainer.replaceChildren(avatar(member),name);
+          trainer.replaceChildren(avatar(member,avatarLookup),name);
           th.append(trainer);header.append(th);
         }
         scroll.tabIndex=0;
@@ -21650,7 +21867,7 @@ async function previewPreservedFavorites(candidateIds){
           [plan.total+' '+t(plan.total===1?'request':'wants'),m.aged?groupAgeLabel(m):m.updatedAt?i18nCore.formatDate(new Date(m.updatedAt),{dateStyle:'medium'}):'',plan.unresolved?t('manual')+' '+plan.unresolved:''].filter(Boolean).join(' · ');
         caption.append(element('div',status,'type-meta'));
         if(!plan||plan.unresolved)continue;
-        const signature=JSON.stringify([m.targetUid,m.listSnapshot,plan.locale]);
+        let signature=JSON.stringify([m.targetUid,m.listSnapshot,plan.locale]);
         plan.parts.forEach((part,index)=>{
           const slot=JSON.stringify([m.key,filter,index]),remembered=marks.get(slot);
           const title=m.displayName+' · '+label(filter)+(plan.parts.length>1?' '+(index+1)+'/'+plan.parts.length:'');
@@ -21664,11 +21881,12 @@ async function previewPreservedFavorites(candidateIds){
           }
           const b=button('',async()=>{
             if(!current()||!b.isConnected)return;
-            const latest=trainerGroupModel().members.find(item=>item.key===m.key);
+            const latest=trainerGroupCopyMembers().find(item=>item.key===m.key);
             const live=ensureFavoriteShareSessionCache()?.peek(m);
             if(!latest||live?.fetchedAt!==m.fetchedAt||!['published','published_empty'].includes(live?.status)||
               latest.targetUid!==m.targetUid||JSON.stringify(latest.listSnapshot)!==JSON.stringify(m.listSnapshot)||
-              planFor(latest,filter)?.parts[index]!==part){feedback(t('refresh'));return;}
+              planFor(latest,filter)?.parts[index]!==part||
+              !tradeListComparisonDomain.isFreshPublication(live,Date.now())){feedback(t('refresh'));return;}
             try{
               await copyText(part,{isCurrent:()=>current()&&b.isConnected});
               if(!current()||!b.isConnected)return;
@@ -21676,8 +21894,11 @@ async function previewPreservedFavorites(candidateIds){
               feedback(t('copied')+' · '+title,true);
             }catch{if(current()&&b.isConnected)feedback(t('failed'));}
           },'btn btn-secondary prep-copy');
-          paintCopy(remembered===signature);
-          if(remembered&&remembered!==signature)caption.append(element('small',t('changed')));
+          // Reuse the marked string so the copy handlers retain only one equal signature.
+          const copied=remembered===signature;
+          if(copied)signature=remembered;
+          paintCopy(copied);
+          if(remembered&&!copied)caption.append(element('small',t('changed')));
           row.append(b);
         });
       }

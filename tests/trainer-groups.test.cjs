@@ -267,6 +267,77 @@ test('group rename checks fresh tags after authority and skips stale sessions',a
   assert.deepEqual(calls,[]);
 });
 
+test('single trainer Quick Copy projects only the selected plan and rejects stale bindings',()=>{
+  const {appFunction}=require('./helpers/application-source.cjs');
+  const now=Date.now();
+  const favorites=['alice','bob'].map(key=>({key,displayName:key,targetUid:key,tagIds:['team']}));
+  const records=favorites.map(item=>member(item.key,{...item,fetchedAt:now,listSnapshot:{name:'Pikachu'}}));
+  const snapshots=Object.fromEntries(records.map(row=>[row.key,{targetUid:row.targetUid,snapshot:{name:'Eevee'}}]));
+  const projections=[];
+  const context=vm.createContext({
+    Date:{now:()=>now},
+    trainerGroupState:{id:'team',scope:'new',records},
+    ensureTrainerHistoryStore:()=>({read:()=>({favorites,snapshots})}),
+    tradeListComparisonDomain:window.PogoDomain.tradeListComparison,
+    pokemonCatalogDomain:{},normalizeTradeQualifier:String,
+    groupSnapshotEntries:(name,snapshot)=>{projections.push(name);return[entry({name:snapshot.name})];}
+  });
+  const names=['trainerGroupMembers','trainerGroupRecord','trainerGroupInputs','trainerGroupModel','trainerGroupModelFromInputs','trainerGroupCopyMembers'];
+  vm.runInContext(names.map(appFunction).join('\n'),context);
+  const model=context.trainerGroupModel();
+  projections.length=0;
+  const app=fs.readFileSync('js/app/application.js','utf8');
+  const slice=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+  const guard=slice('const latest=trainerGroupCopyMembers().find','try{');
+  const live={...records[0]};
+  Object.assign(context,{
+    m:model.members[0],filter:'*',index:0,part:'Pikachu',t:String,feedback:()=>{},
+    ensureFavoriteShareSessionCache:()=>({peek:()=>live}),
+    searchStringDomain:{contextualSearchPlan:rows=>({parts:rows.map(row=>row.name)})},
+    pokemonGoSearchLocale:()=>'en'
+  });
+  vm.runInContext(slice('function planFor(member,scope)','function quickGroup(host,model)')+
+    'function canCopy(){'+guard+'return true;}',context);
+  assert.equal(context.canCopy(),true);
+  assert.deepEqual(projections,['alice']);
+  live.status='transport_error';
+  assert.equal(context.canCopy(),undefined);
+  live.status='published';
+  records[0].fetchedAt=now-300001;
+  assert.equal(context.canCopy(),undefined);
+  records[0].fetchedAt=now;
+  records[0].listSnapshot={name:'Eevee'};
+  assert.equal(context.canCopy(),undefined);
+  records[0].listSnapshot=live.listSnapshot;
+  context.part='obsolete';
+  assert.equal(context.canCopy(),undefined);
+  context.part='Pikachu';
+  context.Date.now=()=>now+300001;
+  assert.equal(context.canCopy(),undefined);
+  context.Date.now=()=>now;
+  favorites[0].targetUid='replacement';
+  assert.equal(context.canCopy(),undefined);
+  assert.deepEqual(projections,['alice','alice','alice']);
+  favorites[0].targetUid='alice';
+  context.groupSnapshotEntries=(name,snapshot)=>{
+    if(name==='bob'&&!snapshot.name)throw Error('Invalid saved projection');
+    return[entry({name:snapshot.name})];
+  };
+  for(const snapshot of [
+    {declarations:[null]},
+    {declarations:[entry({mod:{toString:null}})]},
+    {declarations:[entry({category:{toString:null}})]},
+    {lists:{wishlist:{Pikachu:{toString:null}}}}
+  ]){
+    snapshots.bob.snapshot=snapshot;
+    assert.throws(()=>context.canCopy(),/Invalid saved projection/);
+  }
+  snapshots.bob.snapshot={name:'Eevee'};
+  records[1].entries=[null];
+  assert.throws(()=>context.canCopy(),/intent/);
+  records[1].entries=[entry({mod:{toString:null}})];
+  assert.throws(()=>context.canCopy(),/primitive value/);
+});
 test('access expiration excludes results but publication age does not revoke public wants',()=>{
   const result=groupWants([member('private',{status:'not_published'}),member('expired',{fetchedAt:now-300001}),member('old',{updatedAt:now-31*86400000}),member('unknown',{updatedAt:null}),member('future',{updatedAt:now+1})],{now});
   assert.equal(result.members.length,5);assert.equal(result.entries.length,1);
