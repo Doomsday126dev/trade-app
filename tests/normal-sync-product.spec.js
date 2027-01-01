@@ -51,6 +51,59 @@ test('legacy account preserves inert FT while wants edits and publication surviv
   await reopened.evaluate(()=>stopAccountSyncRuntime());
 });
 
+test('preserved review shows only the changed priority and keeps the saved list after reopening',async({page,context})=>{
+  const wishlist={Pikachu:'H',Bulbasaur:'M'};
+  const remote={authIndex:{'normal-product-uid':{username:'NormalProduct'}},users:{NormalProduct:{authUid:'normal-product-uid'}},wishlist:{NormalProduct:wishlist}};
+  // Populate the previous device copy through the app before the first sync.
+  const seed=await context.newPage();
+  await require('./helpers/login-transport.cjs').installLoginTransport(seed);
+  await seed.goto('./?seed-older-copy');
+  await require('./helpers/trusted-account.cjs').loadFullApp(seed,'seed-older-copy');
+  expect(await seed.evaluate(older=>{
+    activateOwnedSession('normal-product-uid','NormalProduct');
+    return saveLocal({wishlist:{NormalProduct:older}});
+  },{...wishlist,Pikachu:'L'})).toBe(true);
+  await seed.close();
+
+  const first=await install(page,remote);
+  expect(first.state.state).toBe('review-required');
+  expect(first.state.recoveryCandidateCount).toBe(1);
+  await page.evaluate(()=>openSettingsPanel('account',{section:'data'}));
+  const review=page.locator('#trainer-sync-preserved-review');
+  await review.locator('summary').click();
+  const rows=review.locator('.trainer-sync-preserved-item');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Pikachu');
+  expect(await page.evaluate(()=>accountSyncPreservedReviewDisplay.summary.items.map(({fields,candidate,current})=>
+    [fields,candidate.values.priority,current.values.priority]))).toEqual([[['priority'],'L','H']]);
+
+  const action=review.locator('button');
+  const before=await page.evaluate(()=>__normal.writes.length);
+  // Confirmation follows an asynchronous recheck of the displayed candidates.
+  await Promise.all([page.waitForEvent('dialog').then(dialog=>dialog.dismiss()),action.click()]);
+  await expect(review).toBeVisible();
+  expect(await page.evaluate(()=>__normal.writes.length)).toBe(before);
+  await Promise.all([page.waitForEvent('dialog').then(dialog=>dialog.accept()),action.click()]);
+  await settled(page);
+  await expect(review).toBeHidden();
+  const saved=await page.evaluate(async()=>{
+    await stopAccountSyncRuntime();
+    return {remote:__normal.remote,receipts:__normal.writes.filter(path=>path.includes('/accountSyncRecoveryReviews/'))};
+  });
+  expect(saved.receipts).toHaveLength(1);
+  expect(saved.remote.wishlist.NormalProduct).toEqual(wishlist);
+  await page.close();
+
+  const next=await context.newPage();
+  const resumed=await install(next,saved.remote);
+  await settled(next);
+  expect(resumed.state.recoveryCandidateCount).toBe(0);
+  expect(await next.evaluate(()=>__normal.writes.filter(path=>path.startsWith('accountSync/')||path.includes('/accountSyncRecoveryReviews/')))).toEqual([]);
+  expect(await next.evaluate(()=>Object.fromEntries(accountSyncCanonicalEntities.map(row=>
+    [accountSyncCatalogEntryForId(row.identity.catalogId).name,row.values.priority])))).toEqual(wishlist);
+  await next.evaluate(()=>stopAccountSyncRuntime());
+});
+
 test('wants editor saves and prioritizes through the existing canonical runtime',async({page})=>{
   await install(page);await settled(page);
   await page.evaluate(()=>openCombinedEditor());
