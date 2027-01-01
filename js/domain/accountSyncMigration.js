@@ -70,6 +70,20 @@
     return Object.freeze({present,board:emptyBoard(value)});
   }
   function canonicalKey(value){return`${String(value?.entityType||'')}|${String(value?.entityId||'')}`;}
+  function sameLegacyRecord(a,b){
+    // Only prove equality for matching normalized data fields. Canonical JSON
+    // omits undefined properties and must read accessors exactly once.
+    if(model.plainObject(a)&&model.plainObject(b)){
+      const keys=Object.keys(a),other=Object.keys(b);
+      if(keys.length===other.length&&keys.every((key,index)=>{
+        if(key!==other[index])return false;
+        const value=Object.getOwnPropertyDescriptor(a,key)?.value;
+        return (typeof value==='string'||typeof value==='boolean'||Number.isFinite(value))&&
+          value===Object.getOwnPropertyDescriptor(b,key)?.value;
+      }))return true;
+    }
+    return model.canonicalJson(a)===model.canonicalJson(b);
+  }
   function partitionCanonicalRows(rows=[]){
     const grouped=new Map();
     for(const row of rows){const key=canonicalKey(row),values=grouped.get(key)||[];values.push(row);grouped.set(key,values);}
@@ -157,7 +171,12 @@
       if(knownQueued)continue;
       if(!input.canonicalInitialized&&!current&&!remote&&!seeds.has(key)){seeds.set(key,row);rememberSeed(row);continue;}
       if(current&&!current.deleted&&model.canonicalJson(current.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(current.values)===model.canonicalJson(row.values)){rememberSeed(row);continue;}
-      if(remote&&model.canonicalJson(remote.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(remote.values)===model.canonicalJson(row.values))continue;
+      if(remote){
+        const bothLists=remote.identity.surface==='my-list'&&row.identity.surface==='my-list';
+        if(bothLists
+          ?sameLegacyRecord(remote.identity,row.identity)&&sameLegacyRecord(remote.values,row.values)
+          :model.canonicalJson(remote.identity)===model.canonicalJson(row.identity)&&model.canonicalJson(remote.values)===model.canonicalJson(row.values))continue;
+      }
       recoveryCandidates.push(await candidate(ownerUid,input.canonicalInitialized?'stale-device-cache':'ambiguous-local-cache',row,sourceFingerprint));
     }
     for(const [queueKey,encoded] of queued){
