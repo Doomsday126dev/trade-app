@@ -16768,7 +16768,7 @@ function _safeTransferUniverse(){
   const snapshot=sources.map(rows=>rows.map(row=>row&&({
     name:row.name,no:row.no,speciesId:row.speciesId,displayName:row.displayName,dn:row.dn,maxType:row.maxType
   })));
-  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe};
+  safeTransferUniverseCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,universe,catalog:null};
   return universe;
 }
 function _safeTransferScope(model=_safeTransferScopeModel(),selected=_safeTransferSelectedMembers(model)){
@@ -16826,7 +16826,10 @@ async function _safeTransferLoadSnapshot(request,context={}){
   return Object.freeze({contractVersion:safeTransferRestorationDomain.CONTRACT_VERSION,account:request.account,scope:request.scope,universe:request.universe,sources:Object.freeze(sources)});
 }
 function _safeTransferPlan(snapshot,request){
-  const catalog=safeTransferRestorationDomain.createCatalog(_safeTransferCatalogEntries());
+  // Check even alias-only edits that leave the species/version unchanged.
+  // Build the resolver after the reads, never on the path to starting them.
+  _safeTransferUniverse();
+  const catalog=safeTransferUniverseCache.catalog??=safeTransferRestorationDomain.createCatalog(_safeTransferCatalogEntries());
   return safeTransferRestorationDomain.commandPlan(safeTransferRestorationDomain.evaluate(snapshot,{catalog}),{syntax:pokemonGoSearchSyntaxDomain,locale:request.gameLocale});
 }
 function _ensureSafeTransferController(){
