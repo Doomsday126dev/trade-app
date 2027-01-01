@@ -17974,12 +17974,9 @@ function _specialAllItems({editorOnly=false}={}){
       if(!e?.name||seen.has(key))return;
       if(!selectableSpriteEntry(e))return;
       seen.add(key);
-      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
+      const item={name:e.name,dn:pokemonDisplayName(e),canonicalDn:e.displayName||e.name,no:e.no||null,spriteUrl:editorOnly?undefined:entrySpriteUrl(e,e.name),catalogId:key,gender:['f','m'].includes(e.gender)?e.gender:'',legacyAliases:e.legacyAliases,searchAliases:e.searchAliases};
       // The editor builds its own search terms and renders only the chosen art.
-      if(!editorOnly){
-        item.spriteUrl=entrySpriteUrl(e,e.name);
-        item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
-      }
+      if(!editorOnly)item.search=normalizeAcText(pokemonSearchLabels(e).join(' '));
       out.push(item);
     });
   });
