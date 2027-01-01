@@ -105,6 +105,32 @@ test('actual Settings route refreshes exact group sources, resolves aliases, and
   expect(await page.evaluate(()=>__safeTransportReads.length)).toBe(6);
 });
 
+test('closed game-language refresh reuses the catalog, re-reads wants and rejects a removed alias on copy',async({page})=>{
+  await bootCandidate(page);
+  await establishFixture(page,{results:{Ada:{ok:true,value:projection('Ada',[declaration('Pikachu')])}},group:false});
+  await page.evaluate(()=>{DB.wishlist.find(row=>row.name==='Bulbasaur').dn='Test alias';});
+  await openFromSettingsTools(page);await waitForPhase(page,'ready');
+  await page.locator('#safe-transfer-modal .ov-x').click();
+  await expect(page.locator('#safe-transfer-modal')).toBeHidden();
+  await page.evaluate(value=>{
+    const entries=_safeTransferCatalogEntries;
+    window.__catalogBuilds=0;
+    _safeTransferCatalogEntries=()=>{__catalogBuilds++;return entries();};
+    __safeResults.Ada={ok:true,value};
+    changePokemonGoSearchLocale('de');
+  },projection('Ada',[declaration('Test alias')]));
+  await page.waitForFunction(()=>_safeTransferController.snapshot().phase==='ready');
+  const plan=await page.evaluate(()=>_safeTransferController.snapshot().plan);
+  expect(plan.gameLocale).toBe('de');
+  expect(plan.protectedSpecies).toEqual([1]);
+  expect(await page.evaluate(()=>copySafeTransferString(0))).toMatchObject({status:'copied',value:plan.commands[0].value});
+  expect(await page.evaluate(()=>__catalogBuilds)).toBe(0);
+  await page.evaluate(()=>{delete DB.wishlist.find(row=>row.name==='Bulbasaur').dn;});
+  expect(await page.evaluate(()=>copySafeTransferString(0))).toMatchObject({status:'stale'});
+  expect(await page.evaluate(()=>__safeTransportReads)).toEqual(Array(4).fill('publicShares/Ada'));
+  expect(await page.evaluate(()=>__safeDirectWrites)).toEqual([plan.commands[0].value]);
+});
+
 test('actual repository path protects the exact five-want set',async({page})=>{
   await bootCandidate(page);
   await establishFixture(page,{results:{
