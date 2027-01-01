@@ -216,6 +216,7 @@ function backgroundImageHarness(){
   context.structuredClone=structuredClone;
   vm.runInContext(fs.readFileSync(path.join(root,'js/domain/backgroundPersistence.js'),'utf8'),context);
   vm.runInContext(source.slice(source.indexOf('function createShareBackgroundIndex('),source.indexOf('function selectProductShareBackground(')),context);
+  vm.runInContext(require('./helpers/application-source.cjs').appFunction('currentCatalogInputs'),context);
   const entries=['Pikachu','Eevee','Snom','Gible'].map((name,i)=>entry(name,{
     key:name,category:'wishlist',p:'H',...(i===1?{catalogId:name}:{})
   }));
@@ -225,9 +226,12 @@ function backgroundImageHarness(){
   })))});
   const requests=[];
   Object.assign(context,{
+    DB:{wishlist:[],dynamax:[],gmax:[],costumes:[]},
+    LEGENDARY_AVATAR_ENTRIES:[],EXTRA_FORM_ENTRIES:[],EXTRA_COSTUME_ENTRIES:[],
+    MAX_TYPE_LABELS:{dynamax:'Dynamax'},UNTRADEABLE_MYTHICAL_NAMES:new Set(),
     backgroundExportCatalog:catalog('old-'),
     backgroundCatalogueReady:()=>true,
-    pokemonCatalogDomain:{normalizeCatalogKey:name=>name,decorateCatalogEntry:row=>row},
+    pokemonCatalogDomain:{verifiedMissingEntries:[],normalizeCatalogKey:name=>name,decorateCatalogEntry:row=>row},
     listSource:()=>entries.map(({name})=>({name,catalogId:name})),
     loadCanvasImage:async url=>{requests.push(url);return{name:url};}
   });
@@ -279,4 +283,22 @@ test('unresolved or failed selected backgrounds still reject the image',async()=
   context.listSource=()=>[...original(),{name:'Snom',catalogId:'different'}];
   context.loadCanvasImage=async url=>({name:url});
   await assert.rejects(context.renderProductShareImage(entries,'Fixture',selections),/export.imageBackgroundUnavailable/);
+});
+
+for(const change of ['replacement','in-place edit'])test('late legacy art rejects a newly ambiguous name after '+change,async()=>{
+  const {context,entries,selections,requests}=backgroundImageHarness();
+  let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  context.loadCanvasImageWithFallback=async e=>e.name==='Gible'?pending:e;
+  const original=context.listSource;
+  if(change==='in-place edit')context.listSource=()=>[...original(),...context.DB.wishlist];
+  const rendering=context.renderProductShareImage(entries,'Fixture',selections);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests.length,3);
+  const conflict={name:'Gible',catalogId:'other_gible'};
+  if(change==='replacement')context.listSource=()=>[...original(),conflict];
+  else context.DB.wishlist.push(conflict);
+  release(entries[3]);
+  await assert.rejects(rendering,/export.imageBackgroundUnavailable/);
+  assert.equal(requests.length,3);
 });

@@ -23,6 +23,7 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   const load=new Function(...Object.keys(fixture),[
     'let wantsPickerItems=[],wantsCatalogCache=null;',
     appFunction('_specialAllItems'),
+    appFunction('currentCatalogInputs'),
     appFunction('wantsCatalog'),
     'return {wantsCatalog,_specialAllItems,items:()=>wantsPickerItems};'
   ].join('\n'));

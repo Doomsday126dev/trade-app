@@ -1419,25 +1419,29 @@ function chooseWantsPicker(input,index){
   if(wantsCatalog().byName.get(item.name)!==item){renderWantsPicker(input);return;}
   input.value=item.name;closeWantsPicker(input);if(input.id==='combined-name'){refreshCombinedGenderOptions();finishCombinedPokemonChoice();}else if(input.id==='wants-add-name'){openWantsAddEditor(input);}else input.focus({preventScroll:true});
 }
-function wantsCatalog(){
+function currentCatalogInputs(cache){
   const locale=i18nCore.getLocale();
   // Check the live catalog, including in-place edits, before reusing a choice.
   // Only identity, eligibility and display fields feed the editor's rows.
   const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
     pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
-  const cache=wantsCatalogCache;
-  if(cache?.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
+  if(cache?.provider===listSource&&cache.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
     cache.mythical.length===UNTRADEABLE_MYTHICAL_NAMES.size&&cache.mythical.every(name=>UNTRADEABLE_MYTHICAL_NAMES.has(name))&&
     sources.every((rows,lane)=>{
-    const previous=cache.sources[lane];
-    return rows.length===previous.length&&rows.every((row,index)=>{
-      const saved=previous[index];
-      return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
-        row.displayName===saved.displayName&&row.dn===saved.dn&&row.gender===saved.gender&&row.maxType===saved.maxType;
-    });
-  }))return wantsCatalogCache;
+      const previous=cache.sources[lane];
+      return rows.length===previous.length&&rows.every((row,index)=>{
+        const saved=previous[index];
+        return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
+          row.displayName===saved.displayName&&row.dn===saved.dn&&row.gender===saved.gender&&row.maxType===saved.maxType;
+      });
+    }))return cache;
   const snapshot=sources.map(rows=>rows.map(({name,no,speciesId,displayName,dn,gender,maxType})=>
     ({name,no,speciesId,displayName,dn,gender,maxType})));
+  return{provider:listSource,locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot};
+}
+function wantsCatalog(){
+  const inputs=currentCatalogInputs(wantsCatalogCache?.inputs);
+  if(inputs===wantsCatalogCache?.inputs)return wantsCatalogCache;
   const items=new Map();
   for(const entry of _specialAllItems({editorOnly:true})){
     const prior=items.get(entry.name)||{...entry,search:''};
@@ -1445,7 +1449,7 @@ function wantsCatalog(){
     prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
   }
   wantsPickerItems=[...items.values()];
-  wantsCatalogCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,byName:items};
+  wantsCatalogCache={inputs,byName:items};
   return wantsCatalogCache;
 }
 function prepareWantsCatalog(){
@@ -1638,7 +1642,7 @@ function currentBatchIdentity(draft,select){
      preview.image!==art?.firstElementChild||art.style.backgroundImage)return null;
   const locale=i18nCore.getLocale();
   // A picker without the same locale snapshot needs its own refresh path.
-  if(wantsCatalogCache?.locale!==locale)return null;
+  if(wantsCatalogCache?.inputs.locale!==locale)return null;
   const entry=wantsCatalog().byName.get(name);
   if(!entry?.no||entry.catalogId!==draft.backgroundCatalogId||maxPresentationType(entry)||
      draft.backgroundChoices.some(choice=>choice?.catalogId!==entry.catalogId||choice.shiny))return null;
@@ -11207,7 +11211,7 @@ function layoutProductShareImage(entries,measure,limit=8,owner=''){
   return{width,height:y+4,padding,rows,nameFont,detailFont,heading,extra};
 }
 function createImageBackgroundLookup(){
-  let catalog,records,locale,index,lookups=0;
+  let catalog,records,locale,index,inputs,lookups=0;
   return entry=>{
     if(entry.isBackgroundV2===true||!backgroundCatalogueReady())return productShareBackgroundChoices(entry);
     const currentLocale=i18nCore.getLocale();
@@ -11226,6 +11230,12 @@ function createImageBackgroundLookup(){
         Array.from(records).every(record=>record&&Object.isFrozen(record)&&
           typeof Object.getOwnPropertyDescriptor(record,'catalogId')?.value==='string');
       index=supported?createShareBackgroundIndex():null;
+    }
+    if(legacy&&index){
+      // Foreground art can finish after another lookup has cached a lane.
+      const current=currentCatalogInputs(inputs);
+      if(current!==inputs)index.namesByLane.clear();
+      inputs=current;
     }
     return productShareBackgroundChoices(entry,index);
   };
