@@ -1415,23 +1415,26 @@ function renderWantsPicker(input){
 }
 function chooseWantsPicker(input,index){
   const item=input._pickerRows?.[index];if(!item)return;
+  // The locale or eligibility may have changed since the options were drawn.
+  if(wantsCatalog().byName.get(item.name)!==item){renderWantsPicker(input);return;}
   input.value=item.name;closeWantsPicker(input);if(input.id==='combined-name'){refreshCombinedGenderOptions();finishCombinedPokemonChoice();}else if(input.id==='wants-add-name'){openWantsAddEditor(input);}else input.focus({preventScroll:true});
 }
 function wantsCatalog(){
   const locale=i18nCore.getLocale();
   // Check the live catalog, including in-place edits, before reusing a choice.
   // Only identity, eligibility and display fields feed the editor's rows.
-  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes];
+  const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
+    pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
   if(wantsCatalogCache?.locale===locale&&sources.every((rows,lane)=>{
     const previous=wantsCatalogCache.sources[lane];
     return rows.length===previous.length&&rows.every((row,index)=>{
       const saved=previous[index];
       return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
-        row.displayName===saved.displayName&&row.gender===saved.gender&&row.maxType===saved.maxType;
+        row.displayName===saved.displayName&&row.dn===saved.dn&&row.gender===saved.gender&&row.maxType===saved.maxType;
     });
   }))return wantsCatalogCache;
-  const snapshot=sources.map(rows=>rows.map(({name,no,speciesId,displayName,gender,maxType})=>
-    ({name,no,speciesId,displayName,gender,maxType})));
+  const snapshot=sources.map(rows=>rows.map(({name,no,speciesId,displayName,dn,gender,maxType})=>
+    ({name,no,speciesId,displayName,dn,gender,maxType})));
   const items=new Map();
   for(const entry of _specialAllItems({editorOnly:true})){
     const prior=items.get(entry.name)||{...entry,search:''};

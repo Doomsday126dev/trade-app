@@ -6,11 +6,11 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   const DB={wishlist:[{name:'Pikachu',no:25}],dynamax:[],gmax:[],costumes:[]};
   let locale='en',spriteCalls=0;
   const fixture={
-    DB,
+    DB,EXTRA_COSTUME_ENTRIES:[],EXTRA_FORM_ENTRIES:[],LEGENDARY_AVATAR_ENTRIES:[],
     i18nCore:{getLocale:()=>locale},
     listSource:lane=>DB[lane],
     maxTradeEntries:lane=>DB[lane],
-    pokemonCatalogDomain:{canonicalizeEntries:rows=>rows,catalogKey:name=>name},
+    pokemonCatalogDomain:{verifiedMissingEntries:[],canonicalizeEntries:rows=>rows,catalogKey:name=>name},
     selectableSpriteEntry:row=>row.no!==151,
     pokemonDisplayName:row=>locale+':'+(row.displayName||row.name),
     pokemonNamesI18n:{regionalSearchName:()=>''},
@@ -32,6 +32,11 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   assert.equal(first.byName.has('missing'),false);
   assert.equal(spriteCalls,0);
 
+  fixture.EXTRA_FORM_ENTRIES.push({name:'Test form',no:1});
+  const added=wantsCatalog();
+  assert.notEqual(added,first);
+  fixture.EXTRA_FORM_ENTRIES[0].gender='f';
+  assert.notEqual(wantsCatalog(),added);
   locale='ja';
   assert.equal(wantsCatalog().byName.get('Pikachu').dn,'ja:Pikachu');
   const variant={name:'Variant',no:25,searchAliases:['costume']};
@@ -50,4 +55,24 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   DB.wishlist.push({name:'Pikachu',no:25});
   assert.equal(_specialAllItems()[0].spriteUrl,'art');
   assert.equal(spriteCalls,1);
+});
+
+test('a suggestion from an obsolete catalog cannot silently select a different identity',()=>{
+  const old={name:'Pikachu',catalogId:'earlier'};
+  const input={_pickerRows:[old],value:'Pika'};
+  let current,redraws=0,closed=0;
+  const choose=new Function('wantsCatalog','renderWantsPicker','closeWantsPicker',
+    appFunction('chooseWantsPicker')+';return chooseWantsPicker;')(
+    ()=>({byName:new Map([[old.name,current]])}),()=>redraws++,()=>closed++);
+  for(current of [undefined,{...old,catalogId:'new'}, {...old,dn:'別の表示'}]){
+    choose(input,0);
+    assert.equal(input.value,'Pika');
+    assert.equal(closed,0);
+  }
+  assert.equal(redraws,3);
+  current=old;
+  input.focus=()=>{};
+  choose(input,0);
+  assert.equal(input.value,'Pikachu');
+  assert.equal(closed,1);
 });
