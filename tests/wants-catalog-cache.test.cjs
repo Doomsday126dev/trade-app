@@ -6,9 +6,10 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   const DB={wishlist:[{name:'Pikachu',no:25}],dynamax:[],gmax:[],costumes:[]};
   let locale='en',spriteCalls=0;
   const fixture={
+    MAX_TYPE_LABELS:{dynamax:'Dynamax'},UNTRADEABLE_MYTHICAL_NAMES:new Set(),
     DB,EXTRA_COSTUME_ENTRIES:[],EXTRA_FORM_ENTRIES:[],LEGENDARY_AVATAR_ENTRIES:[],
     i18nCore:{getLocale:()=>locale},
-    listSource:lane=>DB[lane],
+    listSource:lane=>DB[lane].filter(row=>!fixture.UNTRADEABLE_MYTHICAL_NAMES.has(row.name)),
     maxTradeEntries:lane=>DB[lane],
     pokemonCatalogDomain:{verifiedMissingEntries:[],canonicalizeEntries:rows=>rows,catalogKey:name=>name},
     selectableSpriteEntry:row=>row.no!==151,
@@ -32,9 +33,17 @@ test('editor reuses eligible rows, invalidates changed sources and defers sprite
   assert.equal(first.byName.has('missing'),false);
   assert.equal(spriteCalls,0);
 
+  fixture.UNTRADEABLE_MYTHICAL_NAMES.add('Pikachu');
+  assert.equal(wantsCatalog().byName.has('Pikachu'),false);
+  fixture.UNTRADEABLE_MYTHICAL_NAMES.delete('Pikachu');
+  const eligible=wantsCatalog();
+  assert.ok(eligible.byName.has('Pikachu'));
+  fixture.MAX_TYPE_LABELS.dynamax='Changed';
+  const relabeled=wantsCatalog();
+  assert.notEqual(relabeled,eligible);
   fixture.EXTRA_FORM_ENTRIES.push({name:'Test form',no:1});
   const added=wantsCatalog();
-  assert.notEqual(added,first);
+  assert.notEqual(added,relabeled);
   fixture.EXTRA_FORM_ENTRIES[0].gender='f';
   assert.notEqual(wantsCatalog(),added);
   locale='ja';

@@ -1425,8 +1425,11 @@ function wantsCatalog(){
   // Only identity, eligibility and display fields feed the editor's rows.
   const sources=[DB.wishlist,DB.dynamax,DB.gmax,DB.costumes,EXTRA_COSTUME_ENTRIES,EXTRA_FORM_ENTRIES,
     pokemonCatalogDomain.verifiedMissingEntries,LEGENDARY_AVATAR_ENTRIES];
-  if(wantsCatalogCache?.locale===locale&&sources.every((rows,lane)=>{
-    const previous=wantsCatalogCache.sources[lane];
+  const cache=wantsCatalogCache;
+  if(cache?.locale===locale&&cache.maxLabel===MAX_TYPE_LABELS.dynamax&&
+    cache.mythical.length===UNTRADEABLE_MYTHICAL_NAMES.size&&cache.mythical.every(name=>UNTRADEABLE_MYTHICAL_NAMES.has(name))&&
+    sources.every((rows,lane)=>{
+    const previous=cache.sources[lane];
     return rows.length===previous.length&&rows.every((row,index)=>{
       const saved=previous[index];
       return saved&&row.name===saved.name&&row.no===saved.no&&row.speciesId===saved.speciesId&&
@@ -1442,7 +1445,7 @@ function wantsCatalog(){
     prior.search+=' '+normalizeAcText([entry.name,entry.dn,pokemonNamesI18n.regionalSearchName(entry),...(entry.searchAliases||[]),costumeSpriteCatalogDomain.resolve({name:entry.name})?.no===25?'costume Pikachu':''].join(' '));items.set(entry.name,prior);
   }
   wantsPickerItems=[...items.values()];
-  wantsCatalogCache={locale,sources:snapshot,byName:items};
+  wantsCatalogCache={locale,maxLabel:MAX_TYPE_LABELS.dynamax,mythical:[...UNTRADEABLE_MYTHICAL_NAMES],sources:snapshot,byName:items};
   return wantsCatalogCache;
 }
 function prepareWantsCatalog(){
