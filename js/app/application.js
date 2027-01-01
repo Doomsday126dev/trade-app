@@ -11078,7 +11078,13 @@ async function requestProductShareImage(deliver){
       job.releaseSnapshot=()=>{snapshot=null;};
       job.valid=()=>current()&&snapshot===JSON.stringify(productShareSnapshot)&&productShareSnapshotCurrent()&&
         JSON.stringify([...selections])===JSON.stringify([...productShareBackgroundSelections]);
-      return renderProductShareImage(entries,owner,selections);
+      // A small selection can reuse artwork queued by the previous preview.
+      // Only the synchronous setup belongs to this job. Never accelerate
+      // background or Max requests as a side effect of an earlier sprite.
+      job.reuseQueuedArt=scope==='selected'&&entries.length<=CANVAS_IMAGE_CONCURRENCY&&canvasImageQueue.length>0&&
+        !selections.size&&entries.every(entry=>!entry.isBackgroundV2&&!maxPresentationType(entry));
+      try{return renderProductShareImage(entries,owner,selections);}
+      finally{delete job.reuseQueuedArt;}
     })();
   }
   if(!deliver)job.previewing=true;
@@ -12235,7 +12241,7 @@ function loadCanvasImage(url){
   let complete;
   const pending=new Promise(resolve=>{complete=resolve;});
   canvasImageCache.set(url,pending);
-  canvasImageQueue.push(()=>{
+  const start=()=>{
     const img=new Image();
     let settled=false;
     const finish=value=>{
@@ -12249,19 +12255,49 @@ function loadCanvasImage(url){
     img.onload=()=>finish(img);
     img.onerror=()=>finish(null);
     try{img.src=url;}catch{finish(null);}
-  });
+  };
+  start.url=url;
+  canvasImageQueue.push(start);
   drainCanvasImageQueue();
   return pending;
 }
+function copyQueuedCanvasArt(url){
+  if(!/^assets\/sprites\/go\/[a-z0-9-]+\.png$/i.test(url)||!canvasImageQueue.some(start=>start.url===url))return null;
+  try{
+    const source=new URL(url,document.baseURI);
+    const img=document.querySelector(`#combined-list img[data-src-key="${url}"]`);
+    if(source.origin!==location.origin||!img?.complete||img.currentSrc!==source.href)return null;
+    const {naturalWidth:w,naturalHeight:h}=img;
+    if(!w||!h||w>256||h>256)return null;
+    // Snapshot before yielding. A row can be recycled while other items load.
+    // The renderer reads intrinsic dimensions even on this private canvas.
+    const copy=document.createElement('canvas');
+    copy.width=copy.naturalWidth=w;
+    copy.height=copy.naturalHeight=h;
+    copy.getContext('2d').drawImage(img,0,0);
+    if(!canvasImageHasVisiblePixels(copy,true))return null;
+    // Drawing the original avoids a second color conversion on WebKit.
+    // Never keep detached list rows alive waiting for the rest of the PNG.
+    if(typeof WeakRef==='function'){
+      copy.queuedImage=new WeakRef(img);
+      copy.queuedSrc=source.href;
+    }
+    return copy;
+  }catch{return null;}
+}
 // Load with cascading fallback — try each URL in order until one succeeds
 async function loadCanvasImageWithFallback(urls){
+  if(productShareImageJob?.reuseQueuedArt&&urls.length===1){
+    const copy=copyQueuedCanvasArt(urls[0]);
+    if(copy)return copy;
+  }
   for(const url of urls){
     const img=await loadCanvasImage(url);
     if(img&&canvasImageHasVisiblePixels(img))return img;
   }
   return null;
 }
-function canvasImageHasVisiblePixels(img){
+function canvasImageHasVisiblePixels(img,requireReadable=false){
   if(canvasImageUsableCache.has(img))return canvasImageUsableCache.get(img);
   if(!img?.naturalWidth||!img?.naturalHeight)return false;
   let ok=true;
@@ -12284,9 +12320,9 @@ function canvasImageHasVisiblePixels(img){
     // Treat those as failures so export falls through to the next sprite source.
     ok=visible>=8&&alphaTotal>=900;
   }catch{
-    // If the browser refuses pixel inspection, keep the image instead of
-    // accidentally rejecting all CORS-restricted fallbacks.
-    ok=true;
+    // Only a readable local copy can replace a pending load. Preserve the
+    // existing handling of CORS-restricted fallbacks from the image queue.
+    ok=!requireReadable;
   }
   canvasImageUsableCache.set(img,ok);
   return ok;
@@ -12307,7 +12343,9 @@ function drawImageContain(ctx,img,x,y,w,h){
   const targetW=w*0.92,targetH=h*0.92;
   const r=Math.min(targetW/box.sw,targetH/box.sh);
   const dw=box.sw*r,dh=box.sh*r;
-  ctx.drawImage(img,box.sx,box.sy,box.sw,box.sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  const original=img.queuedImage?.deref();
+  const source=original?.complete&&original.currentSrc===img.queuedSrc?original:img;
+  ctx.drawImage(source,box.sx,box.sy,box.sw,box.sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
 const imageTrimCache=new WeakMap();
 function imageTrimBox(img){
