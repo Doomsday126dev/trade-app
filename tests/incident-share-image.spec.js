@@ -1,5 +1,47 @@
 const {test,expect}=require('@playwright/test');
 const {installShareApplication}=require('./helpers/share-application.cjs');
+test('selected preview reuses displayed local art without moving the blocked full-list requests',async({page})=>{
+  await installShareApplication(page,{allowRemoteArtwork:false});
+  await page.evaluate(async()=>{
+    const name='Bulbasaur (Red Party)';
+    allData.users[cur].intentDeclarations=[{entityId:'selected',side:'lf',name,p:'H'}];
+    for(const type of OWNED_MY_LIST_TYPES)allData[type][cur]={};
+    renderMyList();
+    const [entry]=productDeclarations().entries;
+    const [url]=exportSpriteFallbackUrls(entry);
+    const shown=document.querySelector(`#combined-list img[data-src-key="${url}"]`);
+    shown.loading='eager';
+    await shown.decode();
+    const paint=drawImageContain;
+    window.__painted=[];
+    drawImageContain=(ctx,img,...args)=>{
+      window.__painted.push([img.naturalWidth,img.naturalHeight]);
+      return paint(ctx,img,...args);
+    };
+    window.__expected=[shown.naturalWidth,shown.naturalHeight];
+    const NativeImage=window.Image;
+    window.__held=[];
+    window.Image=class{set src(url){window.__held.push(this);}removeAttribute(){}};
+    try{for(let i=0;i<6;i++)loadCanvasImage('hold-'+i);}
+    finally{window.Image=NativeImage;}
+    openProductShare('image',new Set([productSelectionKey(entry)]));
+  });
+  try{
+    await page.selectOption('#product-share-scope','full');
+    await page.locator('#product-share-preview-wrap summary').click();
+    await expect.poll(()=>page.evaluate(()=>[canvasImageActive,canvasImageQueue.length])).toEqual([6,1]);
+    await page.evaluate(()=>{window.__full=productShareImageJob;});
+    await page.selectOption('#product-share-scope','selected');
+    await expect(page.locator('.share-image-preview')).toHaveCount(1);
+    const state=await page.evaluate(()=>({active:canvasImageActive,queued:canvasImageQueue.length,
+      valid:productShareImageJob.valid(),stale:!__full.valid(),
+      drawn:JSON.stringify(__painted)===JSON.stringify([__expected])}));
+    expect(state).toEqual({active:6,queued:1,valid:true,stale:true,drawn:true});
+  }finally{await page.evaluate(()=>__held.forEach(img=>img.onerror?.()));}
+  await page.evaluate(()=>__full.ready.then(()=>{}));
+  await expect(page.locator('.share-image-preview')).toHaveCount(1);
+  expect(await page.evaluate(()=>canvasImageQueue.length+canvasImageActive)).toBe(0);
+});
 test('screenshot export incident probes', async ({page})=>{
   test.setTimeout(90000);
   await installShareApplication(page,{allowRemoteArtwork:false});
