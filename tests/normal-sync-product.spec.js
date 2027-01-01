@@ -56,7 +56,7 @@ test('preserved review shows only the changed priority and keeps the saved list 
   const remote={authIndex:{'normal-product-uid':{username:'NormalProduct'}},users:{NormalProduct:{authUid:'normal-product-uid'}},wishlist:{NormalProduct:wishlist}};
   // Populate the previous device copy through the app before the first sync.
   const seed=await context.newPage();
-  await require('./helpers/login-transport.cjs').installLoginTransport(seed);
+  await require('./helpers/login-transport.cjs').installLoginTransport(seed,{uid:'normal-product-uid',username:'NormalProduct'});
   await seed.goto('./?seed-older-copy');
   await require('./helpers/trusted-account.cjs').loadFullApp(seed,'seed-older-copy');
   expect(await seed.evaluate(older=>{
@@ -74,8 +74,7 @@ test('preserved review shows only the changed priority and keeps the saved list 
   const rows=review.locator('.trainer-sync-preserved-item');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Pikachu');
-  expect(await page.evaluate(()=>accountSyncPreservedReviewDisplay.summary.items.map(({fields,candidate,current})=>
-    [fields,candidate.values.priority,current.values.priority]))).toEqual([[['priority'],'L','H']]);
+  await expect(rows.locator('p').last()).toHaveText('Priority: older Low; saved High.');
 
   const action=review.locator('button');
   const before=await page.evaluate(()=>__normal.writes.length);
@@ -90,7 +89,11 @@ test('preserved review shows only the changed priority and keeps the saved list 
     await stopAccountSyncRuntime();
     return {remote:__normal.remote,receipts:__normal.writes.filter(path=>path.includes('/accountSyncRecoveryReviews/'))};
   });
-  expect(saved.receipts).toHaveLength(1);
+  const receipts=saved.remote.authIndex['normal-product-uid'].accountSyncRecoveryReviews;
+  const [key]=Object.keys(receipts);
+  expect(saved.receipts).toEqual(['authIndex/normal-product-uid/accountSyncRecoveryReviews/'+key]);
+  expect(receipts[key]).toMatchObject({kind:'recovery-review-acceptance',ownerUid:'normal-product-uid',
+    trainerUsername:'NormalProduct',candidateCount:1,evidenceFingerprint:key});
   expect(saved.remote.wishlist.NormalProduct).toEqual(wishlist);
   await page.close();
 
