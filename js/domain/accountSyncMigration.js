@@ -282,7 +282,14 @@
       else if(current){
         const sameIdentity=model.canonicalJson(candidate.identity)===model.canonicalJson(current.identity);
         fields=[...new Set([...Object.keys(candidate.values||{}),...Object.keys(current.values||{})])]
-          .filter(key=>model.canonicalJson(candidate.values?.[key])!==model.canonicalJson(current.values?.[key])).sort();
+          .filter(key=>{
+            const prior=candidate.values?.[key];
+            if(prior===null||prior===undefined||typeof prior==='string'||typeof prior==='number'||typeof prior==='boolean'){
+              const saved=current.values?.[key];
+              return prior!==saved&&model.canonicalJson(prior)!==model.canonicalJson(saved);
+            }
+            return model.canonicalJson(prior)!==model.canonicalJson(current.values?.[key]);
+          }).sort();
         const unknownOrder=sameIdentity&&candidate.entityType==='tradeEntry'&&candidate.source==='legacy-remote'&&candidate.values?.sortOrder===100000&&fields.includes('sortOrder');
         if(unknownOrder)fields=fields.filter(key=>key!=='sortOrder');
         if(!sameIdentity)fields.unshift('identity');
