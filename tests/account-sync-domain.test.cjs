@@ -706,6 +706,91 @@ test('public projection contains only active product values and no journal metad
   for(const forbidden of ['ownerUid','revision','fieldRevisions','fieldMutations','fieldMutationHashes','lifecycleMutation','inputHash','deleted'])assert.equal(forbidden in projection[0],false,forbidden);
 });
 
+test('migration record comparison preserves canonical omissions, complex values and getter reads',()=>{
+  // Normalized My List rows currently have fixed keys. Probe the private comparator
+  // directly so a future optional field cannot change recovery decisions.
+  const window=load(),model=window.PogoDomain.accountSyncModel;
+  const source=readFileSync(path.join(root,'js/domain/accountSyncMigration.js'),'utf8');
+  vm.runInNewContext(source.replace('root.accountSyncMigration=', 'root.compare=sameLegacyRecord;root.accountSyncMigration='),{window});
+  const compare=window.PogoDomain.compare;
+  for(const [a,b] of [
+    [{priority:'H'},{priority:'H',note:undefined}],
+    [{note:undefined},{note:null}],
+    [{sortOrder:NaN},{sortOrder:null}],
+    [{note:'H',lucky:true},{lucky:true,note:'H'}],
+    [{sortOrder:{rank:2,tags:[undefined]}},{sortOrder:{tags:[null],rank:2}}],
+    [{sortOrder:{rank:2}},{sortOrder:{rank:3}}],
+    [null,{}],[[],{}],[{quantity:1},{quantity:'1'}]
+  ]){
+    const equal=model.canonicalJson(a)===model.canonicalJson(b);
+    assert.equal(compare(a,b),equal);
+    assert.equal(compare(b,a),equal);
+  }
+  let reads=0;
+  assert.equal(compare({get quantity(){return ++reads;}},{quantity:2}),false);
+  assert.equal(reads,1);
+});
+
+test('migration preserves ambiguous aliases and queue intent alongside matched normalized lists',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  const lists={wishlist:{One:{p:'H'},Alias:{p:'L'},Same:{p:'M'},Changed:{p:'M'}}};
+  const input={ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-list',legacyRemoteLists:lists,
+    legacyLocalLists:{wishlist:{Same:{priority:'M'},Changed:{p:'H'}}},
+    legacyQueue:{edit:{kind:'my-list-update',path:'wishlist/Owner',data:{Changed:{priority:'L'}}}}};
+  const plan=await migration.buildMigrationPlan(input,{catalogIdentity:(_type,name)=>({catalogId:name==='Alias'?'One':name})});
+  assert.equal(plan.ok,true);
+  assert.deepEqual(Array.from(plan.recoveryCandidates,row=>[row.reason,row.values.priority]).sort(),[
+    ['duplicate-canonical-identity','H'],['duplicate-canonical-identity','L']
+  ]);
+  assert.deepEqual(Array.from(plan.tradeSeeds,row=>[row.identity.catalogId,row.values.priority]).sort(),[['Changed','L'],['Same','M']]);
+  assert.equal(plan.sourceDeletionAllowed,false);
+  assert.equal(plan.resumable,true);
+});
+
+test('migration compares normalized list values and preserves distinct identities sharing an entry ID',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-list',
+    legacyRemoteLists:{wishlist:{Pikachu:{priority:'H',note:'é'},Eevee:{priority:'M'}}},
+    legacyLocalLists:{wishlist:{Pikachu:{p:'H',note:'e\u0301'},Eevee:{priority:'M',alias:true}}}
+  },{catalogIdentity:(_type,name,raw)=>({catalogId:raw.alias?name+' ':name})});
+  assert.equal(plan.ok,true);
+  assert.equal(plan.recoveryCandidates.length,1);
+  assert.equal(plan.recoveryCandidates[0].identity.catalogId,'Eevee ');
+  assert.equal(plan.recoveryCandidates[0].reason,'ambiguous-local-cache');
+});
+
+test('migration compares non-scalar custom order results by their canonical contents',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  const order=['Pikachu'];
+  order.indexOf=()=>({rank:0,valueOf(){return this.rank;}});
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-order',
+    orders:{wishlist:{priorities:{H:order}}},
+    legacyRemoteLists:{wishlist:{Pikachu:{priority:'H'}}},
+    legacyLocalLists:{wishlist:{Pikachu:{priority:'H'}}}
+  });
+  assert.equal(plan.ok,true);
+  assert.equal(plan.tradeSeeds[0].values.sortOrder.rank,0);
+  assert.equal(plan.recoveryCandidates.length,0);
+});
+
+test('migration retains canonical comparison for both board lanes with irregular getters',async()=>{
+  const migration=load().PogoDomain.accountSyncMigration;
+  function board(order){
+    let orderReads=0,priorityReads=0;
+    return {lf:[{name:'Eevee',get sortOrder(){return ++orderReads<=2?3:order;}}],
+      ft:[{name:'Pikachu',get priority(){return priorityReads++?{label:'H'}:'H';}}]};
+  }
+  const plan=await migration.buildMigrationPlan({
+    ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-board',
+    legacyRemoteBoard:board(Infinity),legacyLocalBoard:board(NaN)
+  });
+  assert.equal(plan.ok,true);
+  assert.equal(plan.tradeSeeds.length,2);
+  assert.equal(plan.recoveryCandidates.length,0);
+});
+
 test('migration unions safe records, replays known queue intent, and quarantines stale-device cache',async()=>{
   const window=load(),migration=window.PogoDomain.accountSyncMigration,parse=value=>({priority:String(value||'').charAt(0)}),catalog=(_type,name)=>({catalogId:`pokemon:${name.toLowerCase()}`});
   const initial=await migration.buildMigrationPlan({ownerUid:'uid-owner',username:'Owner',deviceInstallId:'device-a',legacyRemoteLists:{wishlist:{Pikachu:'H',Eevee:'L'}},legacyLocalLists:{wishlist:{Pikachu:'H',Rayquaza:'M'}},legacyQueue:{queued:{kind:'my-list-update',path:'wishlist/Owner',data:{Pikachu:'M',Eevee:null}}},favorites:[{displayName:'Friend',tagIds:['old']}],tags:{old:{label:'Raid'}},canonicalInitialized:false},{parseListValue:parse,catalogIdentity:catalog,resolveFavoriteUid:async()=> 'uid-friend'});
